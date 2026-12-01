@@ -1,0 +1,5 @@
+.pragma library
+function month(t) { var d=new Date(t); return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2); }
+function record(s,t,url) { var m=month(t); if(!s[m])s[m]={}; if(!s[m][url])s[m][url]={views:0,skips:0,seconds:0,paused:0,favourites:0,returns:0}; return s[m][url]; }
+function elapsed(s,start,end,url,paused) { if(!url || end<=start)return; while(start<end){var d=new Date(start);var boundary=new Date(d.getFullYear(),d.getMonth()+1,1).getTime();var stop=Math.min(end,boundary);var r=record(s,start,url);var sec=(stop-start)/1000;r.seconds+=sec;if(paused)r.paused+=sec;start=stop;} }
+function rows(s,period) { var out={}; Object.keys(s).forEach(function(m){if(period!=='all'&&m!==period)return;Object.keys(s[m]).forEach(function(u){if(!out[u])out[u]={url:u,views:0,skips:0,seconds:0,paused:0,favourites:0,returns:0};var r=s[m][u];Object.keys(r).forEach(function(k){out[u][k]=(out[u][k]||0)+r[k];});});});return Object.keys(out).map(function(u){return out[u];}).sort(function(a,b){return b.seconds-a.seconds;}); }

@@ -1,0 +1,34 @@
+import QtQuick
+import QtQuick.Controls as QQC
+import QtQuick.Layouts
+import QtQuick.Dialogs
+import org.kde.kirigami as Kirigami
+Kirigami.FormLayout {
+    property alias cfg_Folder: folder.text
+    property alias cfg_Minutes: interval.value
+    property alias cfg_TransitionMs: transition.value
+    property alias cfg_Paused: pause.checked
+    property alias cfg_SourceMode: sourceMode.currentIndex
+    property alias cfg_WallhavenQuery: query.text
+    property alias cfg_WallhavenResolution: resolution.text
+    property alias cfg_InterfaceTheme: themeChoice.currentIndex
+    property alias cfg_WallhavenCategory: categoryChoice.currentIndex
+    property alias cfg_WallhavenPurity: purityChoice.currentIndex
+    QQC.ComboBox { id: themeChoice; Kirigami.FormData.label: "Interface theme:"; model: ["Moonlight", "Nightshade"] }
+    QQC.ComboBox { id: categoryChoice; Kirigami.FormData.label: "Wallhaven categories:"; visible: sourceMode.currentIndex===1; model: ["General + anime", "General", "Anime", "People", "All categories"] }
+    QQC.ComboBox { id: purityChoice; Kirigami.FormData.label: "Wallhaven purity:"; visible: sourceMode.currentIndex===1; model: ["SFW", "SFW + sketchy", "Sketchy"] }
+    QQC.ComboBox { id: sourceMode; Kirigami.FormData.label: "Image source:"; model: ["Local folder", "Wallhaven"] }
+    QQC.TextField { id: query; Kirigami.FormData.label: "Wallhaven search:"; visible: sourceMode.currentIndex===1; placeholderText: "space" }
+    QQC.TextField { id: resolution; Kirigami.FormData.label: "Minimum resolution:"; visible: sourceMode.currentIndex===1; placeholderText: "3440x1440"; validator: RegularExpressionValidator { regularExpression: /[0-9]+x[0-9]+/ } }
+    QQC.Label { visible: sourceMode.currentIndex===1; text: "Online images require internet access. Authenticated searches are not supported."; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+    RowLayout {
+        visible: sourceMode.currentIndex===0
+        Kirigami.FormData.label: "Wallpaper folder:"
+        QQC.TextField { id: folder; Layout.fillWidth: true; placeholderText: "/home/user/Pictures/Wallpapers" }
+        QQC.Button { text: "Browse…"; onClicked: picker.open() }
+    }
+    QQC.SpinBox { id: interval; Kirigami.FormData.label: "Interval (minutes):"; from: 1; to: 1440; value: 5; editable: true }
+    QQC.CheckBox { id: pause; Kirigami.FormData.label: "Rotation:"; text: "Paused" }
+    QQC.SpinBox { id: transition; Kirigami.FormData.label: "Crossfade (milliseconds):"; from: 0; to: 5000; stepSize: 100; value: 800; editable: true }
+    FolderDialog { id: picker; onAccepted: folder.text = selectedFolder.toString() }
+}

@@ -1,0 +1,275 @@
+import QtQuick
+import QtQuick.Controls as QQC
+import QtQuick.Layouts
+import QtQuick.Window
+import "stats.js" as Stats
+import org.kde.plasma.core as PlasmaCore
+import Qt.labs.folderlistmodel
+import org.kde.plasma.plasmoid
+import "rotation.js" as Rotation
+WallpaperItem {
+    id: root
+    contextualActions: [
+        PlasmaCore.Action { text: qsTr("Wallpaper Library"); icon.name: "view-grid"; onTriggered: { root.openLibrary() } },
+        PlasmaCore.Action { text: qsTr("Previous Wallpaper"); icon.name: "go-previous"; enabled: root.back.length > 0; onTriggered: root.previous() },
+        PlasmaCore.Action { text: wallpaper.configuration.Paused ? qsTr("Resume Slideshow") : qsTr("Pause Slideshow"); icon.name: wallpaper.configuration.Paused ? "media-playback-start" : "media-playback-pause"; onTriggered: { root.account(); wallpaper.configuration.Paused = !wallpaper.configuration.Paused; root.wasPaused=wallpaper.configuration.Paused; wallpaper.configuration.writeConfig() } },
+        PlasmaCore.Action { text: qsTr("Open Current Image"); icon.name: "image-x-generic"; enabled: root.currentImage !== ""; onTriggered: Qt.openUrlExternally(root.currentImage) },
+        PlasmaCore.Action { text: root.favourites.indexOf(root.currentImage)>=0 ? qsTr("Remove from Favourites") : qsTr("Add to Favourites"); icon.name: "rating"; enabled: root.currentImage !== ""; onTriggered: root.toggleFavourite() },
+        PlasmaCore.Action { text: qsTr("View Wallpaper Statistics"); icon.name: "view-statistics"; onTriggered: { root.account(); dashboard.refresh(); dashboard.show(); dashboard.raise(); dashboard.requestActivate() } },
+        PlasmaCore.Action { text: qsTr("Reshuffle Remaining Wallpapers"); icon.name: "view-refresh"; enabled: root.state.queue.length > 1; onTriggered: { Rotation.shuffle(root.state.queue); root.save() } },
+        PlasmaCore.Action {
+            text: qsTr("Next Wallpaper")
+            icon.name: "go-next"
+            enabled: root.initialized && root.sourceReady && root.eligible().length > 1
+            onTriggered: {
+                root.advance(true)
+            }
+        },
+        PlasmaCore.Action {
+            text: qsTr("Open Wallpaper Folder")
+            icon.name: "folder-open"
+            enabled: root.currentImage.indexOf("file:") === 0 && root.currentImage.lastIndexOf("/") > 7
+            onTriggered: {
+                var imageUrl = root.currentImage
+                Qt.openUrlExternally(imageUrl.substring(0, imageUrl.lastIndexOf("/") + 1))
+            }
+        }
+    ]
+    property string folderPath: wallpaper.configuration.Folder || ""
+    property string localFolderUrl: folderPath === "" ? "" : (folderPath.indexOf("file:")===0 ? folderPath : "file://" + folderPath.split("/").map(encodeURIComponent).join("/"))
+    property int sourceMode: wallpaper.configuration.SourceMode || 0
+    property string query: wallpaper.configuration.WallhavenQuery || "space"
+    property bool nightshade: wallpaper.configuration.InterfaceTheme === 1
+    property string categoryMask: ["110","100","010","001","111"][wallpaper.configuration.WallhavenCategory || 0] || "110"
+    property string purityMask: ["100","110","010"][wallpaper.configuration.WallhavenPurity || 0] || "100"
+    property string remoteKey: "wallhaven:" + query + ":" + wallpaper.configuration.WallhavenResolution + (categoryMask === "110" && purityMask === "100" ? "" : ":" + categoryMask + ":" + purityMask)
+    property string folderUrl: sourceMode === 0 ? localFolderUrl : remoteKey
+    property bool sourceReady: sourceMode === 0 ? catalog.status === FolderListModel.Ready : remoteImages.length > 0
+    property var remoteImages: []
+    property int requestGeneration: 0
+    property bool fetching: false
+    function loadRemote() {
+        requestGeneration++;
+        fetching=false;
+        if(sourceMode!==1)return;
+        var generation=requestGeneration, key=remoteKey;
+        remoteImages=[];
+        try { var saved=JSON.parse(wallpaper.configuration.RemoteCatalog); if(saved.key===key && Array.isArray(saved.urls))remoteImages=saved.urls; } catch(e) {}
+        if(remoteImages.length)refresh.restart();
+        fetching=true;
+        var xhr=new XMLHttpRequest();
+        var endpoint="https://wallhaven.cc/api/v1/search?q="+encodeURIComponent(query)+"&categories="+categoryMask+"&purity="+purityMask+"&sorting=random&atleast="+encodeURIComponent(wallpaper.configuration.WallhavenResolution || "1920x1080");
+        xhr.onreadystatechange=function(){
+            if(xhr.readyState!==XMLHttpRequest.DONE || generation!==requestGeneration)return;
+            fetching=false;
+            if(xhr.status!==200){console.warn("Arcane Wallhaven HTTP "+xhr.status);return;}
+            try {
+                var data=JSON.parse(xhr.responseText).data;
+                var urls=data.map(function(item){return item.path;}).filter(function(u){return typeof u==="string" && /^https:\/\/w\.wallhaven\.cc\//.test(u);});
+                if(!urls.length)return;
+                var merged=remoteImages.slice(); urls.forEach(function(u){if(merged.indexOf(u)<0)merged.push(u);});
+                remoteImages=merged;
+                wallpaper.configuration.RemoteCatalog=JSON.stringify({key:key,urls:merged}); wallpaper.configuration.writeConfig();
+                refresh.restart();
+            } catch(e){console.warn("Arcane Wallhaven: "+e);}
+        };
+        xhr.open("GET",endpoint); xhr.send();
+    }
+    Timer { interval: 1800000; repeat: true; running: root.initialized && root.sourceMode===1; onTriggered: if(!root.fetching)root.loadRemote() }
+    property var state: ({folder:"",current:"",seen:[],queue:[]})
+    property bool initialized: false
+    property var identities: ({})
+    function reconcileNames() {
+        var fresh={}, old=identities, removed={}, added={};
+        for(var i=0;i<catalog.count;i++) {
+            var u=catalog.get(i,"fileUrl").toString();
+            var size=catalog.get(i,"fileSize"), modified=catalog.get(i,"fileModified");
+            if(size>0 && modified) fresh[u]=String(size)+":"+String(modified);
+        }
+        Object.keys(old).forEach(function(u){if(!(u in fresh)){var k=old[u];(removed[k]||(removed[k]=[])).push(u);}});
+        Object.keys(fresh).forEach(function(u){if(!(u in old)){var k=fresh[u];(added[k]||(added[k]=[])).push(u);}});
+        if(state.folder===folderUrl) Object.keys(removed).forEach(function(k){
+            if(removed[k].length!==1 || !added[k] || added[k].length!==1)return;
+            var a=removed[k][0], b=added[k][0];
+            if(Object.keys(old).filter(function(u){return old[u]===k;}).length!==1 || Object.keys(fresh).filter(function(u){return fresh[u]===k;}).length!==1)return;
+            function replace(u){return u===a?b:u;}
+            state.seen=state.seen.map(replace); state.queue=state.queue.map(replace); state.current=replace(state.current);
+            back=back.map(replace); forward=forward.map(replace); favourites=favourites.map(replace); excluded=excluded.map(replace); wallpaper.configuration.Excluded=JSON.stringify(excluded); wallpaper.configuration.writeConfig();
+            Object.keys(statistics).forEach(function(m){var bucket=statistics[m];if(bucket && bucket[a] && !bucket[b]){bucket[b]=bucket[a];delete bucket[a];}});
+            if(currentImage===a)currentImage=b;
+        });
+        identities=fresh; wallpaper.configuration.Identities=JSON.stringify(fresh); wallpaper.configuration.writeConfig();
+    }
+    property string currentImage: ""
+    property var statistics: ({})
+    property var back: []
+    property var forward: []
+    property var favourites: []
+    property var excluded: []
+    property int libraryRevision: 0
+    property string restoredDisplay: ""
+    function eligible() { return files().filter(function(u){return excluded.indexOf(u)<0;}); }
+    function toggleExcluded(url) {
+        var a=excluded.slice(), i=a.indexOf(url);
+        if(i>=0)a.splice(i,1); else a.push(url);
+        excluded=a; wallpaper.configuration.Excluded=JSON.stringify(a); wallpaper.configuration.writeConfig();
+        back=back.filter(function(u){return excluded.indexOf(u)<0;});
+        forward=forward.filter(function(u){return excluded.indexOf(u)<0;});
+        sync(false); refreshLibrary();
+    }
+    function selectWallpaper(url) {
+        if(!initialized || !sourceReady || eligible().indexOf(url)<0)return;
+        if(url===currentImage)return;
+        Rotation.reconcile(state,eligible());
+        state.queue=state.queue.filter(function(u){return u!==url;});
+        if(state.seen.indexOf(url)<0)state.seen.push(url);
+        state.current=url;
+        if(currentImage)back=back.concat([currentImage]).slice(-200);
+        forward=[]; display(url,false); save(); persistPlayback();
+        if(rotationTimer.running)rotationTimer.restart();
+        refreshLibrary();
+    }
+    function toggleLibraryFavourite(url) {
+        var a=favourites.slice(), i=a.indexOf(url);
+        if(i>=0)a.splice(i,1); else {a.push(url);Stats.record(statistics,Date.now(),url).favourites++;}
+        favourites=a; account(); persistPlayback(); refreshLibrary();
+    }
+    property double lastTick: 0
+    property bool wasPaused: false
+    function persistPlayback() { wallpaper.configuration.Playback=JSON.stringify({back:back,forward:forward,favourites:favourites,display:currentImage}); wallpaper.configuration.writeConfig(); }
+    function account() {
+        var now=Date.now();
+        if(lastTick && now-lastTick <= 65000) Stats.elapsed(statistics,lastTick,now,currentImage,wasPaused);
+        lastTick=now; wasPaused=wallpaper.configuration.Paused;
+        wallpaper.configuration.Statistics=JSON.stringify(statistics); wallpaper.configuration.writeConfig();
+    }
+    function display(url,returned) {
+        if(url===currentImage)return;
+        account(); currentImage=url;
+        if(url) { var r=Stats.record(statistics,Date.now(),url); r.views++; if(returned)r.returns++; }
+        wallpaper.configuration.Statistics=JSON.stringify(statistics); wallpaper.configuration.writeConfig(); persistPlayback();
+    }
+    function advance(manual) {
+        if(!initialized || !sourceReady)return;
+        account(); var old=currentImage;
+        if(manual && old) Stats.record(statistics,Date.now(),old).skips++;
+        if(forward.length) { var f=forward.slice(); var target=f.pop(); forward=f; if(eligible().indexOf(target)>=0) { if(old)back=back.concat([old]).slice(-200); display(target,true); } else sync(true); }
+        else sync(true);
+        account(); persistPlayback(); if(rotationTimer.running)rotationTimer.restart();
+    }
+    function previous() {
+        var b=back.slice(); var available=eligible();
+        while(b.length) { var target=b.pop(); if(available.indexOf(target)>=0 && target!==currentImage) { if(currentImage)forward=forward.concat([currentImage]); back=b; display(target,true); if(rotationTimer.running)rotationTimer.restart(); return; } }
+        back=b; persistPlayback();
+    }
+    function toggleFavourite() {
+        var a=favourites.slice();var i=a.indexOf(currentImage);if(i>=0)a.splice(i,1);else {a.push(currentImage);Stats.record(statistics,Date.now(),currentImage).favourites++;} favourites=a;account();persistPlayback(); refreshLibrary();
+    }
+    Timer { interval: 15000; running: root.initialized; repeat: true; onTriggered: root.account() }
+    Component.onDestruction: { if(initialized)account() }
+
+    function files() {
+        if(sourceMode===1)return remoteImages.slice();
+        var a=[]; for(var i=0;i<catalog.count;i++) a.push(catalog.get(i,"fileUrl").toString()); return a;
+    }
+    function save() { wallpaper.configuration.Rotation=JSON.stringify(state); wallpaper.configuration.writeConfig(); }
+    function sync(advance) {
+        if(!initialized || !sourceReady || !folderUrl) return;
+        if(sourceMode===0)reconcileNames();
+        var a=eligible();
+        if(state.folder!==folderUrl) { state={folder:folderUrl,current:"",seen:[],queue:[]}; back=[]; forward=[]; }
+        Rotation.reconcile(state,a);
+        if(advance || !state.current) Rotation.next(state,a);
+        if(advance || !currentImage || a.indexOf(currentImage)<0) {
+            if(currentImage && currentImage!==state.current && a.indexOf(currentImage)>=0) back=back.concat([currentImage]).slice(-200);
+            var target=(!advance && !currentImage && a.indexOf(restoredDisplay)>=0)?restoredDisplay:state.current;
+            restoredDisplay=""; display(target,false);
+        } save(); persistPlayback(); libraryRevision++; refreshLibrary();
+    }
+    Component.onCompleted: {
+        try { var s=JSON.parse(wallpaper.configuration.Rotation); if(s && Array.isArray(s.queue) && Array.isArray(s.seen)) state=s; } catch(e) {}
+        try { statistics=JSON.parse(wallpaper.configuration.Statistics)||{}; } catch(e) {}
+        try { var p=JSON.parse(wallpaper.configuration.Playback); back=p.back||[]; forward=p.forward||[]; favourites=p.favourites||[]; restoredDisplay=p.display||""; } catch(e) {}
+        try { identities=JSON.parse(wallpaper.configuration.Identities)||{}; } catch(e) {}
+        try { excluded=JSON.parse(wallpaper.configuration.Excluded)||[]; if(!Array.isArray(excluded))excluded=[]; } catch(e) {}
+        lastTick=Date.now(); wasPaused=wallpaper.configuration.Paused;
+        initialized=true; if(sourceMode===1)loadRemote(); else refresh.restart();
+    }
+    onFolderUrlChanged: { if(initialized) { if(sourceMode===1)loadRemote(); else { requestGeneration++; fetching=false; refresh.restart(); } } }
+    FolderListModel {
+        id: catalog
+        folder: root.localFolderUrl
+        nameFilters: ["*.jpg","*.jpeg","*.png","*.webp","*.bmp","*.avif","*.JPG","*.JPEG","*.PNG","*.WEBP"]
+        showDirs: false
+        onStatusChanged: refresh.restart()
+        onCountChanged: refresh.restart()
+        onDataChanged: refresh.restart()
+    }
+    Timer { id: refresh; interval: 400; onTriggered: root.sync(false) }
+    Timer { id: rotationTimer; interval: Math.max(1,wallpaper.configuration.Minutes)*60000; running: root.initialized && root.sourceReady && !wallpaper.configuration.Paused && root.folderUrl!==""; repeat: true; onTriggered: root.advance(false) }
+    Window {
+        id: dashboard; title: qsTr("Arcane Wallpaper Statistics"); width: 760; height: 650; minimumWidth: 480; minimumHeight: 400; color: root.nightshade ? "#210e15" : "#19151f"
+        property var entries: []
+        function refresh() { rotationSummary.text = "Rotation: " + root.state.seen.length + " seen / " + root.state.queue.length + " remaining"; entries=Stats.rows(root.statistics,period.currentIndex===0?Stats.month(Date.now()):"all"); }
+        SystemPalette { id: systemPalette }
+        ColumnLayout { anchors.fill: parent; anchors.margins: 18; spacing: 12
+            QQC.Label { color: root.nightshade ? "#f5e0e6" : "#e8e0ef"; text: "Arcane Wallpaper Statistics"; font.pixelSize: 24 }
+            QQC.Label { color: root.nightshade ? "#f5e0e6" : "#e8e0ef"; id: rotationSummary; text: "" }
+            RowLayout {
+                QQC.ComboBox { id: period; model: ["This month", "All time"]; onActivated: dashboard.refresh() }
+                QQC.ComboBox { id: sort; model: ["Display time", "Most skipped", "Most viewed", "Most paused"]; onActivated: dashboard.refresh() }
+                QQC.Button { text: "Refresh"; onClicked: { root.account(); dashboard.refresh() } }
+            }
+            QQC.Label { color: root.nightshade ? "#f5e0e6" : "#e8e0ef"; text: dashboard.entries.length ? "Longest displayed: " + decodeURIComponent(dashboard.entries[0].url.split('/').pop()) : "No statistics yet"; Layout.fillWidth: true; elide: Text.ElideRight }
+            ListView { Layout.fillWidth: true; Layout.fillHeight: true; clip: true; spacing: 8
+                model: dashboard.entries.slice().sort(function(a,b){var k=["seconds","skips","views","paused"][sort.currentIndex];return b[k]-a[k]})
+                delegate: RowLayout { width: ListView.view.width; height: 86; required property var modelData
+                    Image { source: modelData.url; Layout.preferredWidth: 130; Layout.preferredHeight: 80; fillMode: Image.PreserveAspectFit; sourceSize.width: 260; asynchronous: true }
+                    ColumnLayout { Layout.fillWidth: true
+                        QQC.Label { color: root.nightshade ? "#f5e0e6" : "#e8e0ef"; text: decodeURIComponent(modelData.url.split('/').pop()); elide: Text.ElideRight; Layout.fillWidth: true; font.bold: true }
+                        QQC.Label { color: root.nightshade ? "#f5e0e6" : "#e8e0ef"; text: Math.floor(modelData.seconds/3600)+"h "+Math.floor(modelData.seconds%3600/60)+"m displayed · "+modelData.views+" views · "+modelData.skips+" skips"; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                        QQC.Label { color: root.nightshade ? "#f5e0e6" : "#e8e0ef"; text: Math.floor(modelData.paused/60)+"m paused · "+modelData.returns+" returns"+(root.favourites.indexOf(modelData.url)>=0?" · ★ Favourite":"") }
+                    }
+                }
+            }
+            QQC.Label { color: root.nightshade ? "#f5e0e6" : "#e8e0ef"; text: "Local statistics only. Display time is not a measure of attention."; wrapMode: Text.Wrap; Layout.fillWidth: true }
+        }
+    }
+    property var library: null
+    function openLibrary() {
+        if (!library) {
+            var component = Qt.createComponent("LibraryWindow.qml");
+            if (component.status !== Component.Ready) { console.warn("Arcane library: " + component.errorString()); return; }
+            library = component.createObject(root, {engine: root, dashboard: dashboard});
+            if (!library) { console.warn("Arcane library creation failed: " + component.errorString()); return; }
+        }
+        library.refresh(); library.show(); library.raise(); library.requestActivate();
+    }
+    function refreshLibrary() { if (library && library.visible) library.refresh(); }
+    Rectangle { anchors.fill: parent; color: "black" }
+    property int front: 0
+    property int pending: -1
+    function loadWallpaper() {
+        fade.stop();
+        var visibleImage=front===0?layerA:layerB;
+        var incoming=front===0?layerB:layerA;
+        visibleImage.opacity=1; incoming.opacity=0;
+        visibleImage.z=1; incoming.z=2;
+        pending=1-front;
+        incoming.source=currentImage;
+        if(incoming.status===Image.Ready) readyWallpaper(pending);
+        if(!currentImage){visibleImage.source="";incoming.source="";pending=-1;}
+    }
+    function readyWallpaper(index) {
+        if(index!==pending)return;
+        var incoming=index===0?layerA:layerB;
+        if(incoming.source.toString()!==currentImage)return;
+        pending=-1;
+        fade.target=incoming; fade.duration=Math.max(0,wallpaper.configuration.TransitionMs);
+        front=index; fade.start();
+    }
+    onCurrentImageChanged: loadWallpaper()
+    Image { id: layerA; anchors.fill: parent; fillMode: Image.PreserveAspectCrop; asynchronous: true; cache: false; opacity: 1; onStatusChanged: { if(status===Image.Ready)root.readyWallpaper(0); else if(status===Image.Error && root.pending===0) { root.pending=-1; console.warn("Arcane image failed: "+source); } } }
+    Image { id: layerB; anchors.fill: parent; fillMode: Image.PreserveAspectCrop; asynchronous: true; cache: false; opacity: 0; onStatusChanged: { if(status===Image.Ready)root.readyWallpaper(1); else if(status===Image.Error && root.pending===1) { root.pending=-1; console.warn("Arcane image failed: "+source); } } }
+    NumberAnimation { id: fade; property: "opacity"; from: 0; to: 1; easing.type: Easing.InOutQuad; onFinished: { var old=root.front===0?layerB:layerA; old.opacity=0; old.source=""; } }
+}

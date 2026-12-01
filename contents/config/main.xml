@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"><kcfgfile name=""/><group name="General">
+<entry name="Folder" type="String"><default></default></entry>
+<entry name="Minutes" type="Int"><default>5</default></entry>
+<entry name="Rotation" type="String"><default></default></entry>
+<entry name="Paused" type="Bool"><default>false</default></entry>
+<entry name="Statistics" type="String"><default>{}</default></entry>
+<entry name="Playback" type="String"><default>{}</default></entry>
+<entry name="TransitionMs" type="Int"><default>800</default></entry>
+<entry name="Identities" type="String"><default>{}</default></entry>
+<entry name="Excluded" type="String"><default>[]</default></entry>
+<entry name="SourceMode" type="Int"><default>0</default></entry>
+<entry name="WallhavenQuery" type="String"><default>space</default></entry>
+<entry name="WallhavenResolution" type="String"><default>1920x1080</default></entry>
+<entry name="RemoteCatalog" type="String"><default>{}</default></entry>
+<entry name="InterfaceTheme" type="Int"><default>0</default></entry>
+<entry name="WallhavenCategory" type="Int"><default>0</default></entry>
+<entry name="WallhavenPurity" type="Int"><default>0</default></entry>
+</group></kcfg>

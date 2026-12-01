@@ -1,0 +1,16 @@
+{
+  "KPlugin": {
+    "Id": "org.arcane.wallpaper",
+    "Name": "Arcane Wallpaper Engine",
+    "Description": "Persistent non-repeating local and Wallhaven wallpaper rotation",
+    "Version": "1.4.1",
+    "License": "MIT",
+    "Authors": [
+      {
+        "Name": "Arcane"
+      }
+    ]
+  },
+  "KPackageStructure": "Plasma/Wallpaper",
+  "X-Plasma-API-Minimum-Version": "6.0"
+}
