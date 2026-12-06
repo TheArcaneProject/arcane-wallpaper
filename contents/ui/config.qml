@@ -26,8 +26,14 @@ Kirigami.FormLayout {
     RowLayout {
         visible: sourceMode.currentIndex===0
         Kirigami.FormData.label: "Wallpaper folder:"
-        QQC.TextField { id: folder; Layout.fillWidth: true; placeholderText: "/home/user/Pictures/Wallpapers" }
+        QQC.TextField { id: folder; Layout.fillWidth: true; placeholderText: qsTr("Choose a wallpaper folder…") }
         QQC.Button { text: "Browse…"; onClicked: picker.open() }
+    }
+    Kirigami.InlineMessage {
+        visible: sourceMode.currentIndex === 0 && folder.text.trim() === ""
+        type: Kirigami.MessageType.Warning
+        text: qsTr("No wallpaper folder selected. Browse to a folder containing your wallpapers.")
+        Layout.fillWidth: true
     }
     QQC.CheckBox {
         id: includeSubfolders

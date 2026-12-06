@@ -88,6 +88,11 @@ WallpaperItem {
         recursiveSignature = "";
         recursiveError = "";
         scanKick.stop();
+        if (missingLocalFolder) {
+            display("", false);
+            refreshLibrary();
+            return;
+        }
         if (includeSubfolders && localFolderUrl) scanKick.restart();
         else refresh.restart();
     }
@@ -144,7 +149,8 @@ WallpaperItem {
     }
 
     property string folderPath: wallpaper.configuration.Folder || ""
-    property string localFolderUrl: folderPath === "" ? "" : (folderPath.indexOf("file:")===0 ? folderPath : "file://" + folderPath.split("/").map(encodeURIComponent).join("/"))
+    readonly property bool missingLocalFolder: sourceMode === 0 && folderPath.trim() === ""
+    property string localFolderUrl: folderPath.trim() === "" ? "" : (folderPath.indexOf("file:")===0 ? folderPath : "file://" + folderPath.split("/").map(encodeURIComponent).join("/"))
     property int sourceMode: wallpaper.configuration.SourceMode || 0
     property string query: wallpaper.configuration.WallhavenQuery || "space"
     property bool nightshade: wallpaper.configuration.InterfaceTheme === 1
@@ -152,7 +158,7 @@ WallpaperItem {
     property string purityMask: ["100","110","010"][wallpaper.configuration.WallhavenPurity || 0] || "100"
     property string remoteKey: "wallhaven:" + query + ":" + wallpaper.configuration.WallhavenResolution + (categoryMask === "110" && purityMask === "100" ? "" : ":" + categoryMask + ":" + purityMask)
     property string folderUrl: sourceMode === 0 ? localFolderUrl : remoteKey
-    property bool sourceReady: sourceMode === 0 ? (includeSubfolders ? recursiveReady && recursiveFolder === localFolderUrl : catalog.status === FolderListModel.Ready) : remoteImages.length > 0
+    property bool sourceReady: sourceMode === 0 ? (!missingLocalFolder && (includeSubfolders ? recursiveReady && recursiveFolder === localFolderUrl : catalog.status === FolderListModel.Ready)) : remoteImages.length > 0
     property var remoteImages: []
     property int requestGeneration: 0
     property bool fetching: false
@@ -275,6 +281,7 @@ WallpaperItem {
     Component.onDestruction: { if(initialized)account() }
 
     function localEntries() {
+        if (missingLocalFolder) return [];
         if (includeSubfolders)
             return recursiveReady && recursiveFolder === localFolderUrl ? recursiveEntries : [];
         var rows = [];
@@ -366,6 +373,49 @@ WallpaperItem {
     }
     function refreshLibrary() { if (library && library.visible) library.refresh(); }
     Rectangle { anchors.fill: parent; color: "black" }
+    Rectangle {
+        anchors.centerIn: parent
+        width: Math.min(440, Math.max(0, root.width - 48))
+        height: missingFolderText.implicitHeight + 40
+        radius: 10
+        color: root.nightshade ? "#210e15" : "#19151f"
+        border.color: root.nightshade ? "#a85b72" : "#9665c9"
+        visible: root.initialized && root.missingLocalFolder
+        z: 3
+        Column {
+            id: missingFolderText
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.margins: 20
+            spacing: 8
+            Text {
+                width: parent.width
+                text: qsTr("Arcane Wallpaper")
+                color: root.nightshade ? "#e5bdca" : "#d8c2f0"
+                font.pixelSize: 20
+                font.bold: true
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+            }
+            Text {
+                width: parent.width
+                text: qsTr("No wallpaper folder selected")
+                color: "#f5e8ef"
+                font.pixelSize: 16
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+            }
+            Text {
+                width: parent.width
+                text: qsTr("Right-click the desktop, open Desktop and Wallpaper, and choose a wallpaper folder.")
+                color: "#cfc4d5"
+                font.pixelSize: 14
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+            }
+        }
+    }
     property int front: 0
     property int pending: -1
     function loadWallpaper() {
