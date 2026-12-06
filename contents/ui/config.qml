@@ -6,6 +6,7 @@ import org.kde.kirigami as Kirigami
 Kirigami.FormLayout {
     property alias cfg_Folder: folder.text
     property alias cfg_MonitorTag: monitorTag.text
+    property alias cfg_IncludeSubfolders: includeSubfolders.checked
     property alias cfg_Minutes: interval.value
     property alias cfg_TransitionMs: transition.value
     property alias cfg_Paused: pause.checked
@@ -27,6 +28,12 @@ Kirigami.FormLayout {
         Kirigami.FormData.label: "Wallpaper folder:"
         QQC.TextField { id: folder; Layout.fillWidth: true; placeholderText: "/home/user/Pictures/Wallpapers" }
         QQC.Button { text: "Browse…"; onClicked: picker.open() }
+    }
+    QQC.CheckBox {
+        id: includeSubfolders
+        Kirigami.FormData.label: qsTr("Folder scanning:")
+        visible: sourceMode.currentIndex === 0
+        text: qsTr("Include subfolders")
     }
     QQC.TextField {
         id: monitorTag

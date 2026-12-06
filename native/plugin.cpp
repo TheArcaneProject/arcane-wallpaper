@@ -1,6 +1,7 @@
 #include <QQmlExtensionPlugin>
 #include <qqml.h>
 #include "menubridge.h"
+#include "recursivescanner.h"
 
 class ArcaneContextMenuPlugin : public QQmlExtensionPlugin
 {
@@ -10,6 +11,7 @@ public:
     void registerTypes(const char *uri) override
     {
         qmlRegisterType<MenuBridge>(uri, 1, 0, "MenuBridge");
+        qmlRegisterType<RecursiveScanner>(uri, 1, 0, "RecursiveScanner");
     }
 };
 

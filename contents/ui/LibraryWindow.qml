@@ -23,6 +23,13 @@ Window {
         ColumnLayout { anchors.fill: parent; anchors.margins: 16; spacing: 10
             QQC.Label { color: "#f5e8ef"; text: qsTr("Wallpaper Library"); font.pixelSize: 24 }
             QQC.Label { color: "#f5e8ef"; visible: engine.sourceMode === 0 && engine.monitorTag !== ""; text: qsTr("Monitor tag: %1").arg(engine.monitorTag) }
+            QQC.Label {
+                color: "#f5e8ef"
+                visible: engine.sourceMode === 0 && engine.includeSubfolders
+                text: engine.recursiveError || (engine.recursiveReady ? qsTr("Including subfolders") : qsTr("Scanning subfolders…"))
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
+            }
             RowLayout {
                 QQC.TextField { id: search; placeholderText: qsTr("Search filenames…"); Layout.fillWidth: true; onTextChanged: if (library.visible) library.refresh() }
                 QQC.ComboBox { id: filter; model: ["All wallpapers", "Favourites", "Unseen", "Excluded"]; onActivated: library.refresh() }

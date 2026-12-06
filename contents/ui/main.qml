@@ -72,6 +72,77 @@ WallpaperItem {
     }
     property string monitorTag: (wallpaper.configuration.MonitorTag || "").trim()
     onMonitorTagChanged: { if (initialized && sourceMode === 0) refresh.restart() }
+    property bool includeSubfolders: wallpaper.configuration.IncludeSubfolders || false
+    property QtObject recursiveScanner: null
+    property var recursiveEntries: []
+    property string recursiveSignature: ""
+    property string recursiveFolder: ""
+    property bool recursiveReady: false
+    property string recursiveError: ""
+    onIncludeSubfoldersChanged: if (initialized && sourceMode === 0) prepareLocalScan()
+
+    function prepareLocalScan() {
+        recursiveReady = false;
+        recursiveFolder = "";
+        recursiveEntries = [];
+        recursiveSignature = "";
+        recursiveError = "";
+        scanKick.stop();
+        if (includeSubfolders && localFolderUrl) scanKick.restart();
+        else refresh.restart();
+    }
+
+    function scanRecursive() {
+        if (!initialized || sourceMode !== 0 || !includeSubfolders || !localFolderUrl) return;
+        if (!recursiveScanner) {
+            var component = Qt.createComponent("RecursiveScanner.qml");
+            if (component.status !== Component.Ready) {
+                recursiveError = qsTr("Recursive scanner unavailable. Install the updated Arcane native module.");
+                console.warn("Arcane recursive scanner: " + component.errorString());
+                refreshLibrary();
+                return;
+            }
+            recursiveScanner = component.createObject(root);
+            if (!recursiveScanner) {
+                recursiveError = qsTr("Could not initialise recursive scanner.");
+                refreshLibrary();
+                return;
+            }
+        }
+        var result = recursiveScanner.scan(localFolderUrl);
+        if (!result.ok) {
+            recursiveReady = false;
+            recursiveError = result.error;
+            refreshLibrary();
+            return;
+        }
+        var rows = [];
+        for (var i = 0; i < result.entries.length; ++i) {
+            var entry = result.entries[i];
+            rows.push({url: entry.url.toString(), size: entry.size, modified: entry.modified});
+        }
+        var signature = JSON.stringify(rows.map(function(row) {
+            return [row.url, row.size, String(row.modified)];
+        }));
+        var changed = !recursiveReady || recursiveFolder !== localFolderUrl || recursiveSignature !== signature;
+        recursiveError = "";
+        if (changed) {
+            recursiveEntries = rows;
+            recursiveSignature = signature;
+            recursiveFolder = localFolderUrl;
+            recursiveReady = true;
+            refresh.restart();
+        }
+    }
+
+    Timer { id: scanKick; interval: 400; onTriggered: root.scanRecursive() }
+    Timer {
+        interval: 30000
+        repeat: true
+        running: root.initialized && root.sourceMode === 0 && root.includeSubfolders && root.localFolderUrl !== ""
+        onTriggered: root.scanRecursive()
+    }
+
     property string folderPath: wallpaper.configuration.Folder || ""
     property string localFolderUrl: folderPath === "" ? "" : (folderPath.indexOf("file:")===0 ? folderPath : "file://" + folderPath.split("/").map(encodeURIComponent).join("/"))
     property int sourceMode: wallpaper.configuration.SourceMode || 0
@@ -81,7 +152,7 @@ WallpaperItem {
     property string purityMask: ["100","110","010"][wallpaper.configuration.WallhavenPurity || 0] || "100"
     property string remoteKey: "wallhaven:" + query + ":" + wallpaper.configuration.WallhavenResolution + (categoryMask === "110" && purityMask === "100" ? "" : ":" + categoryMask + ":" + purityMask)
     property string folderUrl: sourceMode === 0 ? localFolderUrl : remoteKey
-    property bool sourceReady: sourceMode === 0 ? catalog.status === FolderListModel.Ready : remoteImages.length > 0
+    property bool sourceReady: sourceMode === 0 ? (includeSubfolders ? recursiveReady && recursiveFolder === localFolderUrl : catalog.status === FolderListModel.Ready) : remoteImages.length > 0
     property var remoteImages: []
     property int requestGeneration: 0
     property bool fetching: false
@@ -118,11 +189,9 @@ WallpaperItem {
     property var identities: ({})
     function reconcileNames() {
         var fresh={}, old=identities, removed={}, added={};
-        for(var i=0;i<catalog.count;i++) {
-            var u=catalog.get(i,"fileUrl").toString();
-            var size=catalog.get(i,"fileSize"), modified=catalog.get(i,"fileModified");
-            if(size>0 && modified) fresh[u]=String(size)+":"+String(modified);
-        }
+        localEntries().forEach(function(row) {
+            if(row.size>0 && row.modified) fresh[row.url]=String(row.size)+":"+String(row.modified);
+        });
         Object.keys(old).forEach(function(u){if(!(u in fresh)){var k=old[u];(removed[k]||(removed[k]=[])).push(u);}});
         Object.keys(fresh).forEach(function(u){if(!(u in old)){var k=fresh[u];(added[k]||(added[k]=[])).push(u);}});
         if(state.folder===folderUrl) Object.keys(removed).forEach(function(k){
@@ -205,10 +274,17 @@ WallpaperItem {
     Timer { interval: 15000; running: root.initialized; repeat: true; onTriggered: root.account() }
     Component.onDestruction: { if(initialized)account() }
 
+    function localEntries() {
+        if (includeSubfolders)
+            return recursiveReady && recursiveFolder === localFolderUrl ? recursiveEntries : [];
+        var rows = [];
+        for (var i=0; i<catalog.count; ++i)
+            rows.push({url: catalog.get(i,"fileUrl").toString(), size: catalog.get(i,"fileSize"), modified: catalog.get(i,"fileModified")});
+        return rows;
+    }
     function files() {
         if(sourceMode===1)return remoteImages.slice();
-        var a=[]; for(var i=0;i<catalog.count;i++) a.push(catalog.get(i,"fileUrl").toString());
-        return MonitorTags.filter(a, monitorTag);
+        return MonitorTags.filter(localEntries().map(function(row) { return row.url; }), monitorTag);
     }
     function save() { wallpaper.configuration.Rotation=JSON.stringify(state); wallpaper.configuration.writeConfig(); }
     function sync(advance) {
@@ -235,18 +311,18 @@ WallpaperItem {
         try { identities=JSON.parse(wallpaper.configuration.Identities)||{}; } catch(e) {}
         try { excluded=JSON.parse(wallpaper.configuration.Excluded)||[]; if(!Array.isArray(excluded))excluded=[]; } catch(e) {}
         lastTick=Date.now(); wasPaused=wallpaper.configuration.Paused;
-        initialized=true; if(sourceMode===1)loadRemote(); else refresh.restart();
+        initialized=true; if(sourceMode===1)loadRemote(); else prepareLocalScan();
         setupNativeContextMenu();
     }
-    onFolderUrlChanged: { if(initialized) { if(sourceMode===1)loadRemote(); else { requestGeneration++; fetching=false; refresh.restart(); } } }
+    onFolderUrlChanged: { if(initialized) { if(sourceMode===1) { scanKick.stop(); loadRemote(); } else { requestGeneration++; fetching=false; prepareLocalScan(); } } }
     FolderListModel {
         id: catalog
         folder: root.localFolderUrl
         nameFilters: ["*.jpg","*.jpeg","*.png","*.webp","*.bmp","*.avif","*.JPG","*.JPEG","*.PNG","*.WEBP"]
         showDirs: false
-        onStatusChanged: refresh.restart()
-        onCountChanged: refresh.restart()
-        onDataChanged: refresh.restart()
+        onStatusChanged: if (!root.includeSubfolders) refresh.restart()
+        onCountChanged: if (!root.includeSubfolders) refresh.restart()
+        onDataChanged: if (!root.includeSubfolders) refresh.restart()
     }
     Timer { id: refresh; interval: 400; onTriggered: root.sync(false) }
     Timer { id: rotationTimer; interval: Math.max(1,wallpaper.configuration.Minutes)*60000; running: root.initialized && root.sourceReady && !wallpaper.configuration.Paused && root.folderUrl!==""; repeat: true; onTriggered: root.advance(false) }
