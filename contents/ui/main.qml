@@ -8,6 +8,7 @@ import Qt.labs.folderlistmodel
 import org.kde.plasma.plasmoid
 import "rotation.js" as Rotation
 import "monitorTags.js" as MonitorTags
+import "wallpaperPairs.js" as Pairs
 WallpaperItem {
     id: root
     property bool nativeMenuReady: false
@@ -72,6 +73,18 @@ WallpaperItem {
     }
     property string monitorTag: (wallpaper.configuration.MonitorTag || "").trim()
     onMonitorTagChanged: { if (initialized && sourceMode === 0) refresh.restart() }
+    property string configuredCompanionTag: (wallpaper.configuration.CompanionTag || "").trim()
+    readonly property string companionTag: configuredCompanionTag || (monitorTag.toLowerCase() === "21x9" ? "16x9" : monitorTag.toLowerCase() === "16x9" ? "21x9" : "")
+    property var pairIndex: ({pairs: [], byUrl: {}})
+    onCompanionTagChanged: if (initialized && sourceMode === 0) refreshLibrary()
+    function updatePairIndex() {
+        pairIndex = sourceMode === 0 && sourceReady && monitorTag && companionTag
+            ? Pairs.detect(localEntries().map(function(row) { return row.url; }), monitorTag, companionTag)
+            : {pairs: [], byUrl: {}};
+    }
+    function companionFor(url) { return pairIndex.byUrl[url] || ""; }
+    function relativeDirectory(url) { return sourceMode === 0 ? Pairs.relativeDirectory(url, localFolderUrl) : ""; }
+    function filenameFor(url) { return Pairs.filename(url); }
     property bool includeSubfolders: wallpaper.configuration.IncludeSubfolders || false
     property QtObject recursiveScanner: null
     property var recursiveEntries: []

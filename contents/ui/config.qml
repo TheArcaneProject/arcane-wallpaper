@@ -6,6 +6,7 @@ import org.kde.kirigami as Kirigami
 Kirigami.FormLayout {
     property alias cfg_Folder: folder.text
     property alias cfg_MonitorTag: monitorTag.text
+    property alias cfg_CompanionTag: companionTag.text
     property alias cfg_IncludeSubfolders: includeSubfolders.checked
     property alias cfg_Minutes: interval.value
     property alias cfg_TransitionMs: transition.value
@@ -50,6 +51,18 @@ Kirigami.FormLayout {
     QQC.Label {
         visible: sourceMode.currentIndex === 0
         text: qsTr("Only filenames containing this tag are eligible on this desktop. Leave blank for all wallpapers. Example: Blossom-21x9.png")
+        wrapMode: Text.WordWrap
+        Layout.fillWidth: true
+    }
+    QQC.TextField {
+        id: companionTag
+        Kirigami.FormData.label: qsTr("Companion tag:")
+        visible: sourceMode.currentIndex === 0 && monitorTag.text.trim() !== ""
+        placeholderText: qsTr("Automatic for 21x9 / 16x9")
+    }
+    QQC.Label {
+        visible: sourceMode.currentIndex === 0 && monitorTag.text.trim() !== ""
+        text: qsTr("Detect companion images for the other monitor. Playback is still independent.")
         wrapMode: Text.WordWrap
         Layout.fillWidth: true
     }

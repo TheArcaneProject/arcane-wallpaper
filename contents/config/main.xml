@@ -2,6 +2,7 @@
 <kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"><kcfgfile name=""/><group name="General">
 <entry name="Folder" type="String"><default></default></entry>
 <entry name="MonitorTag" type="String"><default></default></entry>
+<entry name="CompanionTag" type="String"><default></default></entry>
 <entry name="IncludeSubfolders" type="Bool"><default>false</default></entry>
 <entry name="Minutes" type="Int"><default>5</default></entry>
 <entry name="Rotation" type="String"><default></default></entry>
