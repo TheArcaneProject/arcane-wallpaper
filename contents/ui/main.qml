@@ -7,6 +7,7 @@ import org.kde.plasma.core as PlasmaCore
 import Qt.labs.folderlistmodel
 import org.kde.plasma.plasmoid
 import "rotation.js" as Rotation
+import "monitorTags.js" as MonitorTags
 WallpaperItem {
     id: root
     property bool nativeMenuReady: false
@@ -69,6 +70,8 @@ WallpaperItem {
         nativeMenuBridge = bridge;
         nativeMenuReady = true;
     }
+    property string monitorTag: (wallpaper.configuration.MonitorTag || "").trim()
+    onMonitorTagChanged: { if (initialized && sourceMode === 0) refresh.restart() }
     property string folderPath: wallpaper.configuration.Folder || ""
     property string localFolderUrl: folderPath === "" ? "" : (folderPath.indexOf("file:")===0 ? folderPath : "file://" + folderPath.split("/").map(encodeURIComponent).join("/"))
     property int sourceMode: wallpaper.configuration.SourceMode || 0
@@ -204,7 +207,8 @@ WallpaperItem {
 
     function files() {
         if(sourceMode===1)return remoteImages.slice();
-        var a=[]; for(var i=0;i<catalog.count;i++) a.push(catalog.get(i,"fileUrl").toString()); return a;
+        var a=[]; for(var i=0;i<catalog.count;i++) a.push(catalog.get(i,"fileUrl").toString());
+        return MonitorTags.filter(a, monitorTag);
     }
     function save() { wallpaper.configuration.Rotation=JSON.stringify(state); wallpaper.configuration.writeConfig(); }
     function sync(advance) {
@@ -213,6 +217,10 @@ WallpaperItem {
         var a=eligible();
         if(state.folder!==folderUrl) { state={folder:folderUrl,current:"",seen:[],queue:[]}; back=[]; forward=[]; }
         Rotation.reconcile(state,a);
+        if (sourceMode === 0 && monitorTag) {
+            back = back.filter(function(u) { return a.indexOf(u) >= 0; });
+            forward = forward.filter(function(u) { return a.indexOf(u) >= 0; });
+        }
         if(advance || !state.current) Rotation.next(state,a);
         if(advance || !currentImage || a.indexOf(currentImage)<0) {
             if(currentImage && currentImage!==state.current && a.indexOf(currentImage)>=0) back=back.concat([currentImage]).slice(-200);

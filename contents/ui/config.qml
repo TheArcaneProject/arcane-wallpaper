@@ -5,6 +5,7 @@ import QtQuick.Dialogs
 import org.kde.kirigami as Kirigami
 Kirigami.FormLayout {
     property alias cfg_Folder: folder.text
+    property alias cfg_MonitorTag: monitorTag.text
     property alias cfg_Minutes: interval.value
     property alias cfg_TransitionMs: transition.value
     property alias cfg_Paused: pause.checked
@@ -26,6 +27,18 @@ Kirigami.FormLayout {
         Kirigami.FormData.label: "Wallpaper folder:"
         QQC.TextField { id: folder; Layout.fillWidth: true; placeholderText: "/home/user/Pictures/Wallpapers" }
         QQC.Button { text: "Browse…"; onClicked: picker.open() }
+    }
+    QQC.TextField {
+        id: monitorTag
+        Kirigami.FormData.label: qsTr("Monitor tag:")
+        visible: sourceMode.currentIndex === 0
+        placeholderText: qsTr("e.g. 21x9 (optional)")
+    }
+    QQC.Label {
+        visible: sourceMode.currentIndex === 0
+        text: qsTr("Only filenames containing this tag are eligible on this desktop. Leave blank for all wallpapers. Example: Blossom-21x9.png")
+        wrapMode: Text.WordWrap
+        Layout.fillWidth: true
     }
     QQC.SpinBox { id: interval; Kirigami.FormData.label: "Interval (minutes):"; from: 1; to: 1440; value: 5; editable: true }
     QQC.CheckBox { id: pause; Kirigami.FormData.label: "Rotation:"; text: "Paused" }
