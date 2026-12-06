@@ -3,6 +3,7 @@
 <entry name="Folder" type="String"><default></default></entry>
 <entry name="MonitorTag" type="String"><default></default></entry>
 <entry name="CompanionTag" type="String"><default></default></entry>
+<entry name="LinkedPlayback" type="Bool"><default>false</default></entry>
 <entry name="IncludeSubfolders" type="Bool"><default>false</default></entry>
 <entry name="Minutes" type="Int"><default>5</default></entry>
 <entry name="Rotation" type="String"><default></default></entry>

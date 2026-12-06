@@ -25,16 +25,16 @@ WallpaperItem {
         icon.name: "preferences-desktop-wallpaper"
     }
     PlasmaCore.Action { id: libraryAction; text: qsTr("Wallpaper Library"); icon.name: "view-grid"; onTriggered: { root.openLibrary() } }
-    PlasmaCore.Action { id: previousAction; text: qsTr("Previous Wallpaper"); icon.name: "go-previous"; enabled: root.back.length > 0; onTriggered: root.previous() }
-    PlasmaCore.Action { id: pauseAction; text: wallpaper.configuration.Paused ? qsTr("Resume Slideshow") : qsTr("Pause Slideshow"); icon.name: wallpaper.configuration.Paused ? "media-playback-start" : "media-playback-pause"; onTriggered: { root.account(); wallpaper.configuration.Paused = !wallpaper.configuration.Paused; root.wasPaused=wallpaper.configuration.Paused; wallpaper.configuration.writeConfig() } }
+    PlasmaCore.Action { id: previousAction; text: qsTr("Previous Wallpaper"); icon.name: "go-previous"; enabled: root.linkedRequested ? !!root.linkedState.canPrevious : root.back.length > 0; onTriggered: root.previous() }
+    PlasmaCore.Action { id: pauseAction; text: wallpaper.configuration.Paused ? qsTr("Resume Slideshow") : qsTr("Pause Slideshow"); icon.name: wallpaper.configuration.Paused ? "media-playback-start" : "media-playback-pause"; enabled: !root.linkedRequested || !!root.linkedState.ready; onTriggered: root.togglePause() }
     PlasmaCore.Action { id: openImageAction; text: qsTr("Open Current Image"); icon.name: "image-x-generic"; enabled: root.currentImage !== ""; onTriggered: Qt.openUrlExternally(root.currentImage) }
     PlasmaCore.Action { id: favouriteAction; text: root.favourites.indexOf(root.currentImage)>=0 ? qsTr("Remove from Favourites") : qsTr("Add to Favourites"); icon.name: "rating"; enabled: root.currentImage !== ""; onTriggered: root.toggleFavourite() }
     PlasmaCore.Action { id: statisticsAction; text: qsTr("View Wallpaper Statistics"); icon.name: "view-statistics"; onTriggered: { root.account(); dashboard.refresh(); dashboard.show(); dashboard.raise(); dashboard.requestActivate() } }
-    PlasmaCore.Action { id: reshuffleAction; text: qsTr("Reshuffle Remaining Wallpapers"); icon.name: "view-refresh"; enabled: root.state.queue.length > 1; onTriggered: { Rotation.shuffle(root.state.queue); root.save() } }
+    PlasmaCore.Action { id: reshuffleAction; text: qsTr("Reshuffle Remaining Wallpapers"); icon.name: "view-refresh"; enabled: root.linkedRequested ? (root.linkedState.remaining || []).length > 1 : root.state.queue.length > 1; onTriggered: root.reshufflePlayback() }
     PlasmaCore.Action { id: nextAction;
             text: qsTr("Next Wallpaper")
             icon.name: "go-next"
-            enabled: root.initialized && root.sourceReady && root.eligible().length > 1
+            enabled: root.initialized && root.sourceReady && (root.linkedRequested ? !!root.linkedState.canNext : root.eligible().length > 1)
             onTriggered: {
                 root.advance(true)
             }
@@ -76,7 +76,7 @@ WallpaperItem {
     property string configuredCompanionTag: (wallpaper.configuration.CompanionTag || "").trim()
     readonly property string companionTag: configuredCompanionTag || (monitorTag.toLowerCase() === "21x9" ? "16x9" : monitorTag.toLowerCase() === "16x9" ? "21x9" : "")
     property var pairIndex: ({pairs: [], byUrl: {}})
-    onCompanionTagChanged: if (initialized && sourceMode === 0) refreshLibrary()
+    onCompanionTagChanged: if (initialized && sourceMode === 0) { refresh.restart(); refreshLibrary(); }
     function updatePairIndex() {
         pairIndex = sourceMode === 0 && sourceReady && monitorTag && companionTag
             ? Pairs.detect(localEntries().map(function(row) { return row.url; }), monitorTag, companionTag)
@@ -85,6 +85,94 @@ WallpaperItem {
     function companionFor(url) { return pairIndex.byUrl[url] || ""; }
     function relativeDirectory(url) { return sourceMode === 0 ? Pairs.relativeDirectory(url, localFolderUrl) : ""; }
     function filenameFor(url) { return Pairs.filename(url); }
+    readonly property bool linkedRequested: sourceMode === 0 && !!wallpaper.configuration.LinkedPlayback
+    property QtObject linkBridge: null
+    property var linkedState: ({ready:false, status:"waiting", urls:[], remaining:[]})
+    property bool applyingLinked: false
+    property bool localPaused: wallpaper.configuration.Paused
+    onLocalPausedChanged: {
+        if (initialized && linkedRequested && linkBridge && linkedState.ready && !applyingLinked)
+            linkBridge.setPaused(localPaused)
+    }
+    onLinkedRequestedChanged: {
+        if (!initialized) return;
+        if (!linkedRequested && linkBridge) linkBridge.leave();
+        refresh.restart();
+    }
+    onSourceReadyChanged: {
+        if (initialized && linkedRequested && !sourceReady && linkBridge) linkBridge.leave();
+    }
+    function applyLinkedState() {
+        if (!linkBridge) return;
+        linkedState = linkBridge.state;
+        if (!linkedRequested || !linkedState.ready) { refreshLibrary(); return; }
+        applyingLinked = true;
+        if (wallpaper.configuration.Paused !== linkedState.paused) {
+            account();
+            wallpaper.configuration.Paused = linkedState.paused;
+            wasPaused = linkedState.paused;
+            wallpaper.configuration.writeConfig();
+        }
+        applyingLinked = false;
+        display(linkedState.url || "", linkedState.reason === "return");
+        refreshLibrary();
+    }
+    function updateLinked() {
+        if (!linkedRequested || !sourceReady || !monitorTag || !companionTag ||
+            monitorTag.toLowerCase() === companionTag.toLowerCase()) {
+            if (linkBridge) linkBridge.leave();
+            linkedState = {ready:false, status:"waiting", urls:[], remaining:[]};
+            refreshLibrary();
+            return;
+        }
+        if (!linkBridge) {
+            var component = Qt.createComponent("LinkedPlayback.qml");
+            if (component.status !== Component.Ready) {
+                linkedState = {ready:false, status:"unavailable", urls:[], remaining:[]};
+                console.warn("Arcane linked playback: " + component.errorString());
+                refreshLibrary();
+                return;
+            }
+            linkBridge = component.createObject(root);
+            if (!linkBridge) {
+                linkedState = {ready:false, status:"unavailable", urls:[], remaining:[]};
+                refreshLibrary();
+                return;
+            }
+            linkBridge.stateChanged.connect(root.applyLinkedState);
+        }
+        updatePairIndex();
+        var allowed = localEligible();
+        var pairs = {};
+        pairIndex.pairs.forEach(function(pair) {
+            if (allowed.indexOf(pair.first) < 0) return;
+            // Both monitors produce the same key, regardless of tag order.
+            var key = JSON.stringify([pair.first, pair.second].sort());
+            pairs[key] = pair.first;
+        });
+        linkBridge.configure(localFolderUrl, monitorTag, companionTag, pairs,
+            Math.max(1, wallpaper.configuration.Minutes)*60000, localPaused,
+            currentImage || restoredDisplay);
+    }
+    function togglePause() {
+        if (linkedRequested) {
+            if (linkBridge && linkedState.ready) linkBridge.setPaused(!linkedState.paused);
+            return;
+        }
+        account();
+        wallpaper.configuration.Paused = !wallpaper.configuration.Paused;
+        wasPaused = wallpaper.configuration.Paused;
+        wallpaper.configuration.writeConfig();
+    }
+    function reshufflePlayback() {
+        if (linkedRequested) { if (linkBridge && linkedState.ready) linkBridge.reshuffle(); return; }
+        Rotation.shuffle(state.queue); save();
+    }
+    function isUnseen(url) {
+        return linkedRequested ? (linkedState.remaining || []).indexOf(url) >= 0 : state.queue.indexOf(url) >= 0;
+    }
+    property int rotationMinutes: wallpaper.configuration.Minutes
+    onRotationMinutesChanged: if (initialized && linkedRequested) refresh.restart()
     property bool includeSubfolders: wallpaper.configuration.IncludeSubfolders || false
     property QtObject recursiveScanner: null
     property var recursiveEntries: []
@@ -233,7 +321,8 @@ WallpaperItem {
     property var excluded: []
     property int libraryRevision: 0
     property string restoredDisplay: ""
-    function eligible() { return files().filter(function(u){return excluded.indexOf(u)<0;}); }
+    function localEligible() { return files().filter(function(u){return excluded.indexOf(u)<0;}); }
+    function eligible() { return linkedRequested ? (linkedState.urls || []) : localEligible(); }
     function toggleExcluded(url) {
         var a=excluded.slice(), i=a.indexOf(url);
         if(i>=0)a.splice(i,1); else a.push(url);
@@ -244,6 +333,7 @@ WallpaperItem {
     }
     function selectWallpaper(url) {
         if(!initialized || !sourceReady || eligible().indexOf(url)<0)return;
+        if (linkedRequested) { if (linkBridge) linkBridge.select(url); return; }
         if(url===currentImage)return;
         Rotation.reconcile(state,eligible());
         state.queue=state.queue.filter(function(u){return u!==url;});
@@ -276,6 +366,13 @@ WallpaperItem {
     }
     function advance(manual) {
         if(!initialized || !sourceReady)return;
+        if (linkedRequested) {
+            if (linkBridge && linkedState.canNext) {
+                if (manual && currentImage) { account(); Stats.record(statistics,Date.now(),currentImage).skips++; }
+                linkBridge.next();
+            }
+            return;
+        }
         account(); var old=currentImage;
         if(manual && old) Stats.record(statistics,Date.now(),old).skips++;
         if(forward.length) { var f=forward.slice(); var target=f.pop(); forward=f; if(eligible().indexOf(target)>=0) { if(old)back=back.concat([old]).slice(-200); display(target,true); } else sync(true); }
@@ -283,6 +380,7 @@ WallpaperItem {
         account(); persistPlayback(); if(rotationTimer.running)rotationTimer.restart();
     }
     function previous() {
+        if (linkedRequested) { if (linkBridge) linkBridge.previous(); return; }
         var b=back.slice(); var available=eligible();
         while(b.length) { var target=b.pop(); if(available.indexOf(target)>=0 && target!==currentImage) { if(currentImage)forward=forward.concat([currentImage]); back=b; display(target,true); if(rotationTimer.running)rotationTimer.restart(); return; } }
         back=b; persistPlayback();
@@ -291,7 +389,7 @@ WallpaperItem {
         var a=favourites.slice();var i=a.indexOf(currentImage);if(i>=0)a.splice(i,1);else {a.push(currentImage);Stats.record(statistics,Date.now(),currentImage).favourites++;} favourites=a;account();persistPlayback(); refreshLibrary();
     }
     Timer { interval: 15000; running: root.initialized; repeat: true; onTriggered: root.account() }
-    Component.onDestruction: { if(initialized)account() }
+    Component.onDestruction: { if (linkBridge) linkBridge.leave(); if(initialized)account() }
 
     function localEntries() {
         if (missingLocalFolder) return [];
@@ -308,7 +406,13 @@ WallpaperItem {
     }
     function save() { wallpaper.configuration.Rotation=JSON.stringify(state); wallpaper.configuration.writeConfig(); }
     function sync(advance) {
-        if(!initialized || !sourceReady || !folderUrl) return;
+        if(!initialized) return;
+        if (linkedRequested) {
+            if (sourceReady && folderUrl) reconcileNames();
+            updateLinked();
+            return;
+        }
+        if(!sourceReady || !folderUrl) return;
         if(sourceMode===0)reconcileNames();
         var a=eligible();
         if(state.folder!==folderUrl) { state={folder:folderUrl,current:"",seen:[],queue:[]}; back=[]; forward=[]; }
@@ -345,7 +449,7 @@ WallpaperItem {
         onDataChanged: if (!root.includeSubfolders) refresh.restart()
     }
     Timer { id: refresh; interval: 400; onTriggered: root.sync(false) }
-    Timer { id: rotationTimer; interval: Math.max(1,wallpaper.configuration.Minutes)*60000; running: root.initialized && root.sourceReady && !wallpaper.configuration.Paused && root.folderUrl!==""; repeat: true; onTriggered: root.advance(false) }
+    Timer { id: rotationTimer; interval: Math.max(1,wallpaper.configuration.Minutes)*60000; running: root.initialized && !root.linkedRequested && root.sourceReady && !wallpaper.configuration.Paused && root.folderUrl!==""; repeat: true; onTriggered: root.advance(false) }
     Window {
         id: dashboard; title: qsTr("Arcane Wallpaper Statistics"); width: 760; height: 650; minimumWidth: 480; minimumHeight: 400; color: root.nightshade ? "#210e15" : "#19151f"
         property var entries: []

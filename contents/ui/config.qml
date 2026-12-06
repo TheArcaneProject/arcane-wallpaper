@@ -7,6 +7,7 @@ Kirigami.FormLayout {
     property alias cfg_Folder: folder.text
     property alias cfg_MonitorTag: monitorTag.text
     property alias cfg_CompanionTag: companionTag.text
+    property alias cfg_LinkedPlayback: linkedPlayback.checked
     property alias cfg_IncludeSubfolders: includeSubfolders.checked
     property alias cfg_Minutes: interval.value
     property alias cfg_TransitionMs: transition.value
@@ -62,7 +63,19 @@ Kirigami.FormLayout {
     }
     QQC.Label {
         visible: sourceMode.currentIndex === 0 && monitorTag.text.trim() !== ""
-        text: qsTr("Detect companion images for the other monitor. Playback is still independent.")
+        text: qsTr("Detect companion images for the other monitor.")
+        wrapMode: Text.WordWrap
+        Layout.fillWidth: true
+    }
+    QQC.CheckBox {
+        id: linkedPlayback
+        Kirigami.FormData.label: qsTr("Duo playback:")
+        visible: sourceMode.currentIndex === 0
+        text: qsTr("Synchronise paired wallpapers")
+    }
+    QQC.Label {
+        visible: sourceMode.currentIndex === 0 && linkedPlayback.checked
+        text: qsTr("Enable on both monitors with the same folder and complementary tags. Only complete pairs rotate. The 21x9 monitor controls the interval; for custom tags, the alphabetically first tag controls it.")
         wrapMode: Text.WordWrap
         Layout.fillWidth: true
     }
