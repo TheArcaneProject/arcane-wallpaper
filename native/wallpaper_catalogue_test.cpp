@@ -56,6 +56,13 @@ int main(int argc,char **argv) {
     if (a.saveLibraryPreferences(1,2,79) || a.saveLibraryPreferences(1,2,401)) return 29;
     if (!a.saveLibraryPreferences(1,2,400) || !b.reload() ||
         b.data().value("libraryPreferences").toMap().value("thumbnail").toInt()!=400) return 30;
+    const QVariantMap folders{{dir.path(),QVariantMap{{"enabled",true},{"recursive",true}}}};
+    if (!a.saveLibraryFolders(false,{},folders) || !b.reload() ||
+        b.data().value("libraryFolders").toMap()!=folders) return 31;
+    if (a.saveLibraryFolders(false,{},{})) return 32;
+    if (!b.saveLibraryFolders(true,folders,{}) || !a.reload() ||
+        !a.data().contains("libraryFolders") || !a.data().value("libraryFolders").toMap().isEmpty()) return 33;
+    if (a.saveLibraryFolders(true,{},QVariantMap{{"relative",QVariantMap{{"enabled",true},{"recursive",true}}}})) return 34;
     QLockFile lock(path+".lock");
     if (!lock.tryLock() || a.setSetupCompleted(false)) return 18;
     lock.unlock();

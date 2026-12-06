@@ -51,6 +51,16 @@ Window {
             if(error){actionNotice=error;actionError=true}
             refresh()
         }
+        property QtObject foldersWindow: null
+        function openFolders() {
+            if(!foldersWindow) {
+                var component=Qt.createComponent("LibraryFoldersWindow.qml")
+                if(component.status!==Component.Ready){actionError=true;actionNotice=component.errorString();return}
+                foldersWindow=component.createObject(library,{engine:engine})
+                if(!foldersWindow){actionError=true;actionNotice=qsTr("Could not open folder manager.");return}
+            }
+            foldersWindow.show();foldersWindow.raise();foldersWindow.requestActivate()
+        }
         property QtObject setsWindow: null
         function openSets() {
             if (!setsWindow) {
@@ -270,7 +280,8 @@ Window {
             RowLayout {
                 QQC.TextField { id: search; placeholderText: qsTr("Search filenames…"); Layout.fillWidth: true; onTextChanged: if (library.visible) library.refresh() }
                 QQC.ComboBox { id: filter; enabled:!library.assignmentMode; model: ["All wallpapers", "Favourites (active displays)", "Unseen (this desktop)", "Excluded (this desktop)", "Paired (this desktop)"]; onActivated: library.refresh() }
-                QQC.Button { text: qsTr("Refresh"); onClicked: {engine.reloadAssignments();library.refresh()} }
+                QQC.Button { text: qsTr("Manage folders…");visible:engine.sourceMode===0;onClicked:library.openFolders() }
+                QQC.Button { text: qsTr("Refresh"); onClicked: {engine.reloadAssignments();engine.rescanLibraryFolders();library.refresh()} }
             }
             Flow {
                 Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:6

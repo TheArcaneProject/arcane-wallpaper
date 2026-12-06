@@ -5,6 +5,11 @@ Native.DisplayControl {
     id: bridge
     required property Item engine
     property string snapshotKey: ""
+    readonly property bool managedLibrary: catalogue && catalogue.data.libraryFolders!==undefined
+    property QtObject sourceScanner: Native.LibrarySourceScanner {
+        folders: bridge.managedLibrary && bridge.engine.sourceMode===0 ? bridge.catalogue.data.libraryFolders : ({})
+        onChanged: if(bridge.engine.initialized) bridge.engine.refreshLibrary()
+    }
     property QtObject catalogue: Native.WallpaperCatalogue {
         onChanged: bridge.publishCatalogue()
     }
@@ -35,7 +40,8 @@ Native.DisplayControl {
     libraryState: engine.initialized ? ({
         files:engine.sourceMode===0 && engine.sourceReady ? engine.allLocalFiles() : [],
         eligible:engine.libraryEligibleSnapshot,
-        current:engine.currentImage,ready:engine.sourceReady,usage:engine.libraryUsageSnapshot
+        current:engine.currentImage,ready:engine.sourceReady,usage:engine.libraryUsageSnapshot,
+        managed:bridge.managedLibrary,managedFiles:bridge.sourceScanner.files
     }) : ({})
     onWallpaperRequested: function(url) {engine.displayFromLibrary(url)}
     target: engine

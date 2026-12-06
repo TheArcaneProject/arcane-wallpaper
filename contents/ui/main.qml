@@ -56,9 +56,29 @@ WallpaperItem {
     property string manualOverride: ""
     function centralFiles() {
         if (sourceMode!==0) return files()
+        if (displayEndpoint && displayEndpoint.managedLibrary) return Array.prototype.slice.call(displayEndpoint.sourceScanner.files)
         var result=displayEndpoint ? Array.prototype.slice.call(displayEndpoint.libraryFiles()) : []
         allLocalFiles().forEach(function(u){if(result.indexOf(u)<0) result.push(u)})
         return result
+    }
+    function libraryFolderSettings() {
+        if(!displayEndpoint || !displayEndpoint.catalogue)return {managed:false,folders:{}}
+        var managed=displayEndpoint.managedLibrary
+        return {managed:managed,folders:managed?displayEndpoint.catalogue.data.libraryFolders:displayEndpoint.legacyFolders()}
+    }
+    function saveLibraryFolders(managed,expected,folders) {
+        if(!displayEndpoint || !displayEndpoint.catalogue)return qsTr("Local catalogue unavailable.")
+        var store=displayEndpoint.catalogue
+        return store.saveLibraryFolders(managed,expected,folders)?"":store.error
+    }
+    function libraryFolderPath(url) {
+        return displayEndpoint?displayEndpoint.sourceScanner.localPath(url):""
+    }
+    function rescanLibraryFolders() {
+        if(displayEndpoint)displayEndpoint.sourceScanner.rescan()
+    }
+    function libraryFolderStatus() {
+        return displayEndpoint?displayEndpoint.sourceScanner.status:{}
     }
     function savedWallpaperSets() {
         return displayEndpoint && displayEndpoint.catalogue ? displayEndpoint.catalogue.data.sets || {} : {}

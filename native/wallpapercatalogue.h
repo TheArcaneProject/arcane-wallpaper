@@ -131,6 +131,19 @@ public:
         return ids;
     }
 
+    // The presence of libraryFolders distinguishes managed mode from legacy
+    // discovery. An empty managed map intentionally means an empty library.
+    Q_INVOKABLE bool saveLibraryFolders(bool hadFolders,const QVariantMap &expected,const QVariantMap &folders) {
+        return mutate([&](QJsonObject &doc,QString &message) {
+            if(doc.contains("libraryFolders")!=hadFolders ||
+                doc.value("libraryFolders").toObject().toVariantMap()!=expected) {
+                message=tr("Library folders changed elsewhere. Reopen the manager.");return false;
+            }
+            const auto next=QJsonObject::fromVariantMap(folders);
+            if(!validFolders(next)) {message=tr("Invalid local library folder configuration.");return false;}
+            doc.insert("libraryFolders",next);return true;
+        });
+    }
     Q_INVOKABLE bool saveLibraryPreferences(int grouping,int sorting,int thumbnail) {
         if (grouping<0 || grouping>3 || sorting<0 || sorting>3 || (thumbnail<80 || thumbnail>400))
             return fail(tr("Invalid library preferences."));
@@ -220,10 +233,20 @@ private:
         const QUuid uuid(id);
         return !uuid.isNull() && uuid.toString(QUuid::WithoutBraces)==id;
     }
+    static bool validFolders(const QJsonObject &folders) {
+        for(auto it=folders.begin();it!=folders.end();++it) {
+            const auto row=it.value().toObject();
+            if(!QDir::isAbsolutePath(it.key()) || QDir::cleanPath(it.key())!=it.key() ||
+                !it.value().isObject() || !row.value("enabled").isBool() ||
+                !row.value("recursive").isBool())return false;
+        }
+        return true;
+    }
     static bool valid(const QJsonObject &doc) {
         if (doc.value("schemaVersion")!=QJsonValue(1) || !doc.value("setupCompleted").isBool()
             || !doc.value("displays").isObject() || !doc.value("assignments").isObject()
             || !doc.value("sets").isObject()) return false;
+        if (doc.contains("libraryFolders") && (!doc.value("libraryFolders").isObject() || !validFolders(doc.value("libraryFolders").toObject()))) return false;
         if (doc.contains("libraryPreferences")) {
             if (!doc.value("libraryPreferences").isObject()) return false;
             const auto p=doc.value("libraryPreferences").toObject();

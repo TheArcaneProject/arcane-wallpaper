@@ -1,6 +1,7 @@
 #pragma once
 #include "displaysettings.h"
 #include "displayidentity.h"
+#include "librarysources.h"
 #include <QObject>
 #include <QQuickItem>
 #include <QQuickWindow>
@@ -44,7 +45,21 @@ public:
         if (libraryState_==state) return;
         libraryState_=state;emit libraryStateChanged();notifyRegistry();
     }
+    Q_INVOKABLE QVariantMap legacyFolders() const {
+        QVariantMap result;
+        for(auto *client:clients()) {
+            if(client->connector().isEmpty() || client->settings_.isEmpty() ||
+                client->settings_.value("sourceMode").toInt()!=0)continue;
+            const auto path=LibrarySources::path(client->settings_.value("folder").toString());
+            if(path.isEmpty())continue;
+            const bool recursive=client->settings_.value("recursive").toBool() ||
+                result.value(path).toMap().value("recursive").toBool();
+            result.insert(path,QVariantMap{{"enabled",true},{"recursive",recursive}});
+        }
+        return result;
+    }
     Q_INVOKABLE QStringList libraryFiles() const {
+        if(libraryState_.value("managed").toBool())return libraryState_.value("managedFiles").toStringList();
         QSet<QString> files;
         for (auto *client:clients()) {
             if (client->connector().isEmpty() || client->settings_.isEmpty() ||

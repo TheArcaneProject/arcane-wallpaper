@@ -6,6 +6,7 @@
 #include "wallpapercatalogue.h"
 #include "displaydiscovery.h"
 #include "displaycontrol.h"
+#include "librarysources.h"
 
 class ArcaneContextMenuPlugin : public QQmlExtensionPlugin
 {
@@ -20,6 +21,7 @@ public:
         qmlRegisterType<WallpaperCatalogue>(uri, 1, 0, "WallpaperCatalogue");
         qmlRegisterType<DisplayDiscovery>(uri, 1, 0, "DisplayDiscovery");
         qmlRegisterType<DisplayControl>(uri, 1, 0, "DisplayControl");
+        qmlRegisterType<LibrarySourceScanner>(uri, 1, 0, "LibrarySourceScanner");
     }
 };
 
