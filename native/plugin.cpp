@@ -3,6 +3,7 @@
 #include "menubridge.h"
 #include "recursivescanner.h"
 #include "linkedplayback.h"
+#include "wallpapercatalogue.h"
 
 class ArcaneContextMenuPlugin : public QQmlExtensionPlugin
 {
@@ -14,6 +15,7 @@ public:
         qmlRegisterType<MenuBridge>(uri, 1, 0, "MenuBridge");
         qmlRegisterType<RecursiveScanner>(uri, 1, 0, "RecursiveScanner");
         qmlRegisterType<LinkedPlayback>(uri, 1, 0, "LinkedPlayback");
+        qmlRegisterType<WallpaperCatalogue>(uri, 1, 0, "WallpaperCatalogue");
     }
 };
 

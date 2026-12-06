@@ -1,0 +1,20 @@
+# Arcane Wallpaper roadmap
+
+Standalone KDE Plasma wallpaper manager. No mandatory Arcane Core dependency. Preserve original artwork and existing settings, make basic workflows accessible without documentation, and support arbitrary display configurations.
+
+## Current development
+- Native context menu, monitor tags, recursive scanner, missing-folder warning: merged.
+- Pair detection and linked duo playback: implemented on feature branches; automated tests passed and linked rotation including nested pairs confirmed on desktop. Remaining desktop regression checks before merging.
+- Persistent catalogue: native storage foundation, schema validation and tests. No playback change.
+
+## Next, in dependency order
+1. Physical display discovery and stable identity mapping; distinguish identical monitors without guessing; identify displays visually; handle reconnects.
+2. Central display manager and shared configuration, from one screen.
+3. Library manual/bulk assignments and optional import of existing filename tags; preserve data and detect ambiguous migration.
+4. Explicit arbitrary-size wallpaper sets and independent sync groups; integrate catalogue with playback and exclusions.
+5. Mixed solo and linked rotation, persistence and restart behaviour.
+6. Set previews and library usability.
+7. First-run wizard, optional skip, re-open from menu, one-time migration for existing users and contextual help. Wizard only after underlying features work.
+8. Regression tests, release documentation, packaging, KDE Store and AUR feasibility.
+
+Do not require users to rename artwork. Automatic tag discovery remains optional. Display labels are not identities. Existing independent and linked playback must remain available during migration.

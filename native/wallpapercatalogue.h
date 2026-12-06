@@ -1,0 +1,226 @@
+#pragma once
+#include <QObject>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QLockFile>
+#include <QSaveFile>
+#include <QSet>
+#include <QStandardPaths>
+#include <QUrl>
+#include <QVariant>
+#include <QUuid>
+#include <functional>
+
+class WallpaperCatalogue : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QString filePath READ filePath CONSTANT)
+    Q_PROPERTY(QVariantMap data READ data NOTIFY changed)
+    Q_PROPERTY(QString error READ error NOTIFY changed)
+public:
+    explicit WallpaperCatalogue(QObject *parent = nullptr)
+        : WallpaperCatalogue(QDir(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation))
+            .filePath("arcane/wallpaper-library.json"), parent) {}
+    // Explicit path is available to native tests, not to QML.
+    explicit WallpaperCatalogue(const QString &path, QObject *parent = nullptr)
+        : QObject(parent), path_(path) { reload(); }
+    QString filePath() const { return path_; }
+    QVariantMap data() const { return data_.toVariantMap(); }
+    QString error() const { return error_; }
+
+    Q_INVOKABLE bool reload() {
+        QJsonObject fresh;
+        QString message;
+        if (!read(fresh, message)) return fail(message);
+        data_ = fresh; error_.clear(); emit changed(); return true;
+    }
+
+    // Display IDs are opaque UUIDs, independent of connector, label or resolution.
+    Q_INVOKABLE QString createDisplay(const QString &label, const QString &connector,
+                                      const QString &hardwareKey) {
+        if (label.trimmed().isEmpty()) { fail(tr("Display label cannot be empty.")); return {}; }
+        const QString id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        const bool ok = mutate([&](QJsonObject &doc, QString &message) {
+            auto displays = doc.value("displays").toObject();
+            if (!hardwareKey.isEmpty()) {
+                for (const auto &v : displays)
+                    if (v.toObject().value("hardwareKey").toString() == hardwareKey) {
+                        message = tr("Hardware identity is already registered."); return false;
+                    }
+            }
+            displays.insert(id, QJsonObject{{"label",label.trimmed()},{"connector",connector},{"hardwareKey",hardwareKey}});
+            doc.insert("displays", displays); return true;
+        });
+        return ok ? id : QString();
+    }
+
+    Q_INVOKABLE bool updateDisplay(const QString &id, const QString &label,
+                                   const QString &connector, const QString &hardwareKey) {
+        return mutate([&](QJsonObject &doc, QString &message) {
+            auto displays = doc.value("displays").toObject();
+            if (!displays.contains(id) || label.trimmed().isEmpty()) {
+                message = tr("Unknown display or empty label."); return false;
+            }
+            for (auto it=displays.begin(); it!=displays.end(); ++it)
+                if (it.key()!=id && !hardwareKey.isEmpty() &&
+                    it.value().toObject().value("hardwareKey").toString()==hardwareKey) {
+                    message = tr("Hardware identity is already registered."); return false;
+                }
+            displays.insert(id,QJsonObject{{"label",label.trimmed()},{"connector",connector},{"hardwareKey",hardwareKey}});
+            doc.insert("displays",displays); return true;
+        });
+    }
+
+    // An empty list clears the explicit assignment. It does not delete the image.
+    Q_INVOKABLE bool assign(const QUrl &image, const QStringList &displayIds) {
+        return assignMany(QVariantList{QVariant::fromValue(image)}, displayIds);
+    }
+
+    // One transaction for bulk assignment; invalid input changes nothing.
+    Q_INVOKABLE bool assignMany(const QVariantList &images, const QStringList &displayIds) {
+        if (images.isEmpty()) return fail(tr("No images selected."));
+        return mutate([&](QJsonObject &doc, QString &message) {
+            const auto displays = doc.value("displays").toObject();
+            QJsonArray ids;
+            for (const auto &id : displayIds) {
+                if (!displays.contains(id)) { message = tr("Unknown display ID."); return false; }
+                if (!ids.contains(id)) ids.append(id);
+            }
+            auto assignments = doc.value("assignments").toObject();
+            for (const auto &image : images) {
+                const QString key = imageKey(image.toUrl());
+                if (key.isEmpty()) { message = tr("Select an absolute local image path."); return false; }
+                if (ids.isEmpty()) assignments.remove(key); else assignments.insert(key,ids);
+            }
+            doc.insert("assignments",assignments); return true;
+        });
+    }
+
+    // Set membership is separate from solo eligibility; one image per display,
+    // arbitrary group size, independent of filenames and folder layout.
+    Q_INVOKABLE QString saveSet(const QString &id, const QString &name, const QVariantMap &members) {
+        if (name.trimmed().isEmpty() || members.size()<2) {
+            fail(tr("A wallpaper set needs a name and at least two displays.")); return {};
+        }
+        const QString key = id.isEmpty() ? QUuid::createUuid().toString(QUuid::WithoutBraces) : id;
+        const bool ok = mutate([&](QJsonObject &doc, QString &message) {
+            auto sets = doc.value("sets").toObject();
+            if (!id.isEmpty() && !sets.contains(id)) { message = tr("Unknown wallpaper set."); return false; }
+            const auto displays = doc.value("displays").toObject();
+            QJsonObject map;
+            for (auto it=members.cbegin(); it!=members.cend(); ++it) {
+                const QString image = imageKey(it.value().toUrl());
+                if (!displays.contains(it.key()) || image.isEmpty()) {
+                    message = tr("Invalid display or image in wallpaper set."); return false;
+                }
+                map.insert(it.key(),image);
+            }
+            sets.insert(key,QJsonObject{{"name",name.trimmed()},{"members",map}});
+            doc.insert("sets",sets); return true;
+        });
+        return ok ? key : QString();
+    }
+
+    Q_INVOKABLE bool removeSet(const QString &id) {
+        return mutate([&](QJsonObject &doc, QString &message) {
+            auto sets = doc.value("sets").toObject();
+            if (!sets.contains(id)) { message = tr("Unknown wallpaper set."); return false; }
+            sets.remove(id); doc.insert("sets",sets); return true;
+        });
+    }
+
+    // Wizard state is global and is only written when explicitly completed or skipped.
+    Q_INVOKABLE bool setSetupCompleted(bool completed) {
+        return mutate([&](QJsonObject &doc, QString &) { doc.insert("setupCompleted",completed); return true; });
+    }
+signals:
+    void changed();
+private:
+    QString path_, error_;
+    QJsonObject data_;
+    static QJsonObject empty() {
+        return {{"schemaVersion",1},{"setupCompleted",false},{"displays",QJsonObject{}},
+                {"assignments",QJsonObject{}},{"sets",QJsonObject{}}};
+    }
+    static QString imageKey(const QUrl &url) {
+        if (!url.isLocalFile() || !url.host().isEmpty() || url.hasQuery() || url.hasFragment()
+            || !QDir::isAbsolutePath(url.toLocalFile())) return {};
+        return QUrl::fromLocalFile(QDir::cleanPath(url.toLocalFile())).toString(QUrl::FullyEncoded);
+    }
+    static bool validId(const QString &id) {
+        const QUuid uuid(id);
+        return !uuid.isNull() && uuid.toString(QUuid::WithoutBraces)==id;
+    }
+    static bool valid(const QJsonObject &doc) {
+        if (doc.value("schemaVersion")!=QJsonValue(1) || !doc.value("setupCompleted").isBool()
+            || !doc.value("displays").isObject() || !doc.value("assignments").isObject()
+            || !doc.value("sets").isObject()) return false;
+        const auto displays=doc.value("displays").toObject();
+        QSet<QString> hardwareKeys;
+        for (auto it=displays.begin(); it!=displays.end(); ++it) {
+            const auto v=it.value().toObject();
+            if (!validId(it.key()) || !it.value().isObject() || !v.value("label").isString()
+                || v.value("label").toString().trimmed().isEmpty() || !v.value("connector").isString()
+                || !v.value("hardwareKey").isString()) return false;
+            const QString hw=v.value("hardwareKey").toString();
+            if (!hw.isEmpty() && hardwareKeys.contains(hw)) return false;
+            if (!hw.isEmpty()) hardwareKeys.insert(hw);
+        }
+        const auto assignments=doc.value("assignments").toObject();
+        for (auto it=assignments.begin(); it!=assignments.end(); ++it) {
+            if (imageKey(QUrl(it.key()))!=it.key() || !it.value().isArray() || it.value().toArray().isEmpty()) return false;
+            QSet<QString> seen;
+            for (const auto &id : it.value().toArray()) {
+                if (!id.isString() || !displays.contains(id.toString()) || seen.contains(id.toString())) return false;
+                seen.insert(id.toString());
+            }
+        }
+        const auto sets=doc.value("sets").toObject();
+        for (auto it=sets.begin(); it!=sets.end(); ++it) {
+            const auto v=it.value().toObject(), members=v.value("members").toObject();
+            if (!validId(it.key()) || !it.value().isObject() || !v.value("name").isString()
+                || v.value("name").toString().trimmed().isEmpty() || !v.value("members").isObject()
+                || members.size()<2) return false;
+            for (auto m=members.begin(); m!=members.end(); ++m) {
+                const QString url=m.value().toString();
+                if (!displays.contains(m.key()) || !m.value().isString() || url.isEmpty() || imageKey(QUrl(url))!=url) return false;
+            }
+        }
+        return true;
+    }
+    bool read(QJsonObject &out, QString &message) const {
+        QFile f(path_);
+        if (!QFileInfo::exists(path_) && !QFileInfo(path_).isSymLink()) { out=empty(); return true; }
+        if (!f.open(QIODevice::ReadOnly)) { message=f.errorString(); return false; }
+        QJsonParseError parse;
+        const auto doc=QJsonDocument::fromJson(f.readAll(), &parse);
+        if (parse.error!=QJsonParseError::NoError || !doc.isObject()) {
+            message=tr("Wallpaper catalogue is invalid JSON. Original file preserved."); return false;
+        }
+        out=doc.object();
+        if (!valid(out)) { message=tr("Unsupported or invalid catalogue schema. Original file preserved."); return false; }
+        return true;
+    }
+    bool fail(const QString &message) { error_=message; emit changed(); return false; }
+    bool mutate(const std::function<bool(QJsonObject &, QString &)> &operation) {
+        if (!QDir().mkpath(QFileInfo(path_).absolutePath())) return fail(tr("Cannot create catalogue directory."));
+        QLockFile lock(path_+".lock");
+        // Do not block the Plasma GUI waiting on another writer.
+        if (!lock.tryLock(0)) return fail(tr("Wallpaper catalogue is busy or locked. Try again."));
+        QJsonObject fresh;
+        QString message;
+        if (!read(fresh,message) || !operation(fresh,message)) return fail(message);
+        if (!valid(fresh)) return fail(tr("Catalogue update failed validation."));
+        QSaveFile file(path_);
+        file.setDirectWriteFallback(false);
+        if (!file.open(QIODevice::WriteOnly)) return fail(file.errorString());
+        const QByteArray bytes=QJsonDocument(fresh).toJson(QJsonDocument::Indented);
+        if (file.write(bytes)!=bytes.size()) { file.cancelWriting(); return fail(file.errorString()); }
+        if (!file.commit()) return fail(file.errorString());
+        lock.unlock();
+        data_=fresh; error_.clear(); emit changed(); return true;
+    }
+};

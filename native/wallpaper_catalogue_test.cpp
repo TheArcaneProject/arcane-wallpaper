@@ -1,0 +1,54 @@
+#include "wallpapercatalogue.h"
+#include <QCoreApplication>
+#include <QTemporaryDir>
+#include <QDebug>
+
+int main(int argc,char **argv) {
+    QCoreApplication app(argc,argv);
+    QTemporaryDir dir;
+    if (!dir.isValid()) return 1;
+    const QString path=dir.filePath("arcane/wallpaper-library.json");
+    WallpaperCatalogue a(path), b(path);
+    if (QFileInfo::exists(path) || a.data().value("schemaVersion").toInt()!=1 || !a.error().isEmpty()) return 2;
+    const QString d1=a.createDisplay("Main","DP-1","hardware1");
+    const QString d2=b.createDisplay("Right","DP-2","hardware2");
+    const QString d3=a.createDisplay("Upper","HDMI-1","hardware3");
+    const QString d4=b.createDisplay("Aux","HDMI-2","");
+    if (d1.isEmpty() || d2.isEmpty() || d3.isEmpty() || d4.isEmpty()) return 3;
+    if (!a.reload() || a.data().value("displays").toMap().size()!=4) return 4;
+    if (!a.createDisplay("Duplicate","DP-3","hardware1").isEmpty()) return 5;
+    if (!a.updateDisplay(d1,"Ultrawide","DP-3","hardware1")) return 6;
+    const QUrl image=QUrl::fromLocalFile(dir.filePath("A space.png"));
+    const QUrl other=QUrl::fromLocalFile(dir.filePath("Other.png"));
+    const QString key=image.toString(QUrl::FullyEncoded);
+    if (!a.assignMany({QVariant::fromValue(image),QVariant::fromValue(other)},{d1,d2,d2})) return 7;
+    if (!b.reload() || b.data().value("assignments").toMap().value(key).toList().size()!=2) return 8;
+    if (a.assignMany({QVariant::fromValue(image),QVariant::fromValue(QUrl("https://example.org/image.png"))},{d3})) return 9;
+    if (a.assign(image,{"unknown"})) return 10;
+    if (!a.reload() || a.data().value("assignments").toMap().value(key).toList().size()!=2) return 11;
+    const QString set=a.saveSet("","Star Wars",{{d1,image},{d2,other},{d3,image},{d4,other}});
+    if (set.isEmpty()) return 12;
+    if (!b.reload() || b.data().value("sets").toMap().value(set).toMap().value("members").toMap().size()!=4) return 13;
+    if (!b.saveSet("","Incomplete",{{d1,image}}).isEmpty()) return 14;
+    if (!a.assign(image,{}) || !b.setSetupCompleted(true)) return 15;
+    WallpaperCatalogue restored(path);
+    if (!restored.error().isEmpty() || !restored.data().value("setupCompleted").toBool()
+        || restored.data().value("assignments").toMap().contains(key)
+        || !restored.data().value("sets").toMap().contains(set)) return 16;
+    if (!restored.removeSet(set) || !a.reload() || !a.data().value("sets").toMap().isEmpty()) return 17;
+    QLockFile lock(path+".lock");
+    if (!lock.tryLock() || a.setSetupCompleted(false)) return 18;
+    lock.unlock();
+    auto corrupt=[&](const QByteArray &bytes) {
+        QFile f(path);
+        if (!f.open(QIODevice::WriteOnly|QIODevice::Truncate)) return false;
+        if (f.write(bytes)!=bytes.size()) return false;
+        f.close();
+        if (a.reload() || a.setSetupCompleted(false)) return false;
+        if (!f.open(QIODevice::ReadOnly)) return false;
+        return f.readAll()==bytes;
+    };
+    if (!corrupt("{broken") || !corrupt("{\"schemaVersion\":99}")) return 19;
+    qInfo()<<"Wallpaper catalogue checks passed";
+    return 0;
+}
