@@ -1,0 +1,34 @@
+#include "displaysettings.h"
+#include <QCoreApplication>
+#include <QTemporaryDir>
+#include <QDebug>
+
+int main(int argc,char **argv) {
+    QCoreApplication app(argc,argv);
+    QTemporaryDir dir,other;
+    if (!dir.isValid() || !other.isValid()) return 1;
+    QVariantMap a{{"sourceMode",0},{"folder",dir.path()},{"monitorTag","21x9"},{"companionTag",""},
+                  {"recursive",true},{"minutes",5},{"linked",false}};
+    auto b=a;b.insert("monitorTag","16x9");b.insert("folder",QUrl::fromLocalFile(dir.path()).toString());
+    if (!DisplaySettings::validatePair(a,b).isEmpty()) return 2;
+    if (DisplaySettings::validatePair(a,a).isEmpty()) return 3;
+    b.insert("recursive",false);
+    if (DisplaySettings::validatePair(a,b).isEmpty()) return 4;
+    b.insert("recursive",true);b.insert("folder",other.path());
+    if (DisplaySettings::validatePair(a,b).isEmpty()) return 5;
+    b.insert("folder",dir.path());b.insert("sourceMode",1);
+    if (DisplaySettings::validatePair(a,b).isEmpty()) return 6;
+    b.insert("sourceMode",0);b.insert("monitorTag","right");b.insert("companionTag","left");
+    auto custom=a;custom.insert("monitorTag","left");custom.insert("companionTag","right");
+    if (!DisplaySettings::validatePair(custom,b).isEmpty()) return 7;
+    auto patch=a;patch.remove("sourceMode");patch.remove("linked");
+    if (!DisplaySettings::validateEdit(a,patch).isEmpty()) return 8;
+    a.insert("linked",true);
+    if (DisplaySettings::validateEdit(a,patch).isEmpty()) return 9;
+    a.insert("linked",false);patch.insert("minutes",0);
+    if (DisplaySettings::validateEdit(a,patch).isEmpty()) return 10;
+    patch.insert("minutes",5);patch.insert("folder","https://example.org");
+    if (DisplaySettings::validateEdit(a,patch).isEmpty()) return 11;
+    qInfo()<<"Display settings checks passed";
+    return 0;
+}

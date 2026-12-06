@@ -25,9 +25,33 @@ WallpaperItem {
         icon.name: "preferences-desktop-wallpaper"
     }
     property QtObject discoveryWindow: null
+    property QtObject displayEndpoint: null
+    function setupDisplayEndpoint() {
+        var component=Qt.createComponent("DisplayEndpoint.qml")
+        if (component.status!==Component.Ready) {
+            console.warn("Arcane display control unavailable: "+component.errorString())
+            return
+        }
+        displayEndpoint=component.createObject(root,{engine:root})
+    }
+    function applyDisplaySettings(patch) {
+        if (!initialized) return
+        if (patch.linked!==undefined) {
+            wallpaper.configuration.LinkedPlayback=patch.linked
+        } else {
+            if (sourceMode!==0 || linkedRequested) return
+            wallpaper.configuration.Folder=patch.folder
+            wallpaper.configuration.MonitorTag=patch.monitorTag
+            wallpaper.configuration.CompanionTag=patch.companionTag
+            wallpaper.configuration.IncludeSubfolders=patch.recursive
+            wallpaper.configuration.Minutes=patch.minutes
+        }
+        wallpaper.configuration.writeConfig()
+        refresh.restart()
+    }
     PlasmaCore.Action {
         id: displaysAction
-        text: qsTr("Display Discovery")
+        text: qsTr("Display Manager")
         icon.name: "video-display"
         onTriggered: {
             if (!root.discoveryWindow) {
@@ -458,6 +482,7 @@ WallpaperItem {
         lastTick=Date.now(); wasPaused=wallpaper.configuration.Paused;
         initialized=true; if(sourceMode===1)loadRemote(); else prepareLocalScan();
         setupNativeContextMenu();
+        setupDisplayEndpoint();
     }
     onFolderUrlChanged: { if(initialized) { if(sourceMode===1) { scanKick.stop(); loadRemote(); } else { requestGeneration++; fetching=false; prepareLocalScan(); } } }
     FolderListModel {
