@@ -51,6 +51,11 @@ int main(int argc,char **argv) {
     if (record.value("portKey").toString()!=DisplayIdentity::portKey("DP-6","WAM","UG34") ||
         record.value("label").toString()!="Main") return 24;
     if (!a.rememberDisplay("","Unknown","DP-9","","","",true).isEmpty()) return 25;
+    if (!a.saveLibraryPreferences(1,2,80) || !b.reload() ||
+        b.data().value("libraryPreferences").toMap().value("thumbnail").toInt()!=80) return 28;
+    if (a.saveLibraryPreferences(1,2,79) || a.saveLibraryPreferences(1,2,401)) return 29;
+    if (!a.saveLibraryPreferences(1,2,400) || !b.reload() ||
+        b.data().value("libraryPreferences").toMap().value("thumbnail").toInt()!=400) return 30;
     QLockFile lock(path+".lock");
     if (!lock.tryLock() || a.setSetupCompleted(false)) return 18;
     lock.unlock();

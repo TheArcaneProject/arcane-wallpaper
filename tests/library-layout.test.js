@@ -15,4 +15,14 @@ assert.deepEqual(rows(2,2,[],0).filter(x=>x.header).map(x=>x.key),["fav","other"
 assert.deepEqual(rows(3,2,[],0).filter(x=>x.header).map(x=>x.key),["","Ultrawide"]);
 assert.equal(rows(0,1,[],0).length,3);
 assert.equal(rows(0,2,[],0).length,2);
-console.log("Library layout tests passed (10 checks)");
+assert.equal(ctx.thumbnailWidth(0),180);
+assert.equal(ctx.thumbnailWidth(1),240);
+assert.equal(ctx.thumbnailWidth(2),320);
+assert.equal(ctx.thumbnailWidth(undefined),240);
+assert.equal(ctx.thumbnailWidth(60),80);
+assert.equal(ctx.thumbnailWidth(450),400);
+assert.equal(ctx.thumbnailMetrics(820,80).columns,10);
+assert.equal(ctx.thumbnailMetrics(820,81).width,81);
+assert.equal(ctx.thumbnailMetrics(60,240).width,60);
+assert.ok(ctx.thumbnailMetrics(820,80).height<100);
+console.log("Library layout tests passed (20 checks)");

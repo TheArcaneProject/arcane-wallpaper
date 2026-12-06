@@ -35,3 +35,17 @@ function rows(urls,mode,columns,collapsed,usage,assigned,name,sort) {
     });
     return result;
 }
+
+ // Legacy preset indices migrate to their original approximate widths.
+function thumbnailWidth(value) {
+    if(value===0)return 180;
+    if(value===1)return 240;
+    if(value===2)return 320;
+    if(typeof value!=="number" || !isFinite(value))return 240;
+    return Math.max(80,Math.min(400,Math.round(value)));
+}
+function thumbnailMetrics(available,requested) {
+    var width=Math.min(Math.max(1,available),thumbnailWidth(requested));
+    return {width:width,columns:Math.max(1,Math.floor(available/width)),
+        height:Math.ceil(width*0.57+(width<150?34:width<220?68:150))};
+}
