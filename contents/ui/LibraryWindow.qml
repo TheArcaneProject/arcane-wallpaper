@@ -15,7 +15,7 @@ Window {
         property bool assignmentMode: engine && engine.sourceMode===0 && allImages.checked
         onAssignmentModeChanged: {marked=[];selected="";if (visible) refresh()}
         function markedImages() {
-            return marked.length ? marked.slice() : selected ? [selected] : []
+            return assignmentMode ? marked.slice() : selected ? [selected] : []
         }
         function toggleMarked(url,checked) {
             if (checked && marked.indexOf(url)<0) marked=marked.concat([url])
