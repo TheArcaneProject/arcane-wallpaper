@@ -36,6 +36,15 @@ int main(int argc,char **argv) {
         || restored.data().value("assignments").toMap().contains(key)
         || !restored.data().value("sets").toMap().contains(set)) return 16;
     if (!restored.removeSet(set) || !a.reload() || !a.data().value("sets").toMap().isEmpty()) return 17;
+    const auto manual=a.rememberDisplay("","Ultrawide","DP-5","WAM","UG34","",true);
+    if (manual.isEmpty() || !a.rememberDisplay("","Duplicate","DP-5","WAM","UG34","",true).isEmpty()) return 20;
+    if (!a.assign(image,{manual}) || !a.renameDisplay(manual,"Main")) return 21;
+    if (a.rememberDisplay(manual,"Main","DP-6","WAM","UG34","",true)!=manual) return 22;
+    if (!b.reload() || b.data().value("assignments").toMap().value(key).toList().first().toString()!=manual) return 23;
+    auto record=b.data().value("displays").toMap().value(manual).toMap();
+    if (record.value("portKey").toString()!=DisplayIdentity::portKey("DP-6","WAM","UG34") ||
+        record.value("label").toString()!="Main") return 24;
+    if (!a.rememberDisplay("","Unknown","DP-9","","","",true).isEmpty()) return 25;
     QLockFile lock(path+".lock");
     if (!lock.tryLock() || a.setSetupCompleted(false)) return 18;
     lock.unlock();

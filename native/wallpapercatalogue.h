@@ -14,6 +14,7 @@
 #include <QVariant>
 #include <QUuid>
 #include <functional>
+#include "displayidentity.h"
 
 class WallpaperCatalogue : public QObject {
     Q_OBJECT
@@ -69,8 +70,53 @@ public:
                     it.value().toObject().value("hardwareKey").toString()==hardwareKey) {
                     message = tr("Hardware identity is already registered."); return false;
                 }
-            displays.insert(id,QJsonObject{{"label",label.trimmed()},{"connector",connector},{"hardwareKey",hardwareKey}});
+            auto record=displays.value(id).toObject();
+            // Explicit legacy API changes identity; do not retain a stale port key.
+            record.remove("portKey"); record.remove("manufacturer"); record.remove("model");
+            record.insert("label",label.trimmed()); record.insert("connector",connector);
+            record.insert("hardwareKey",hardwareKey);
+            displays.insert(id,record);
             doc.insert("displays",displays); return true;
+        });
+    }
+
+    // The UI must obtain explicit consent before calling this for a port binding.
+    // Rebinding preserves the display UUID and all assignments/set membership.
+    Q_INVOKABLE QString rememberDisplay(const QString &id, const QString &label,
+                                        const QString &connector, const QString &manufacturer,
+                                        const QString &model, const QString &hardwareKey,
+                                        bool bindToPort) {
+        if (label.trimmed().isEmpty()) { fail(tr("Display label cannot be empty.")); return {}; }
+        const QString pk=bindToPort?DisplayIdentity::portKey(connector,manufacturer,model):QString();
+        const QString hw=bindToPort?QString():hardwareKey;
+        if ((bindToPort && pk.isEmpty()) || (!bindToPort && hw.isEmpty())) {
+            fail(tr("No usable identity for this display.")); return {};
+        }
+        const QString key=id.isEmpty()?QUuid::createUuid().toString(QUuid::WithoutBraces):id;
+        const bool ok=mutate([&](QJsonObject &doc,QString &message) {
+            auto displays=doc.value("displays").toObject();
+            if (!id.isEmpty() && !displays.contains(id)) {message=tr("Unknown display.");return false;}
+            for (auto it=displays.begin();it!=displays.end();++it) {
+                if (it.key()==key) continue;
+                const auto old=it.value().toObject();
+                if ((!hw.isEmpty() && old.value("hardwareKey").toString()==hw) ||
+                    (!pk.isEmpty() && old.value("portKey").toString()==pk)) {
+                    message=tr("This identity is already registered. Choose the existing registration.");return false;
+                }
+            }
+            displays.insert(key,QJsonObject{{"label",label.trimmed()},{"connector",connector},
+                {"hardwareKey",hw},{"manufacturer",manufacturer},{"model",model},{"portKey",pk}});
+            doc.insert("displays",displays);return true;
+        });
+        return ok?key:QString();
+    }
+
+    Q_INVOKABLE bool renameDisplay(const QString &id,const QString &label) {
+        return mutate([&](QJsonObject &doc,QString &message) {
+            auto displays=doc.value("displays").toObject();
+            if (!displays.contains(id) || label.trimmed().isEmpty()) {message=tr("Unknown display or empty label.");return false;}
+            auto record=displays.value(id).toObject();record.insert("label",label.trimmed());
+            displays.insert(id,record);doc.insert("displays",displays);return true;
         });
     }
 
@@ -159,7 +205,7 @@ private:
             || !doc.value("displays").isObject() || !doc.value("assignments").isObject()
             || !doc.value("sets").isObject()) return false;
         const auto displays=doc.value("displays").toObject();
-        QSet<QString> hardwareKeys;
+        QSet<QString> hardwareKeys,portKeys;
         for (auto it=displays.begin(); it!=displays.end(); ++it) {
             const auto v=it.value().toObject();
             if (!validId(it.key()) || !it.value().isObject() || !v.value("label").isString()
@@ -168,6 +214,16 @@ private:
             const QString hw=v.value("hardwareKey").toString();
             if (!hw.isEmpty() && hardwareKeys.contains(hw)) return false;
             if (!hw.isEmpty()) hardwareKeys.insert(hw);
+            // Optional fields keep existing schema-v1 catalogues readable.
+            for (const auto &field : {QString("portKey"),QString("manufacturer"),QString("model")})
+                if (v.contains(field) && !v.value(field).isString()) return false;
+            const QString pk=v.value("portKey").toString();
+            if (!pk.isEmpty()) {
+                if (!hw.isEmpty() || portKeys.contains(pk) ||
+                    pk!=DisplayIdentity::portKey(v.value("connector").toString(),
+                        v.value("manufacturer").toString(),v.value("model").toString())) return false;
+                portKeys.insert(pk);
+            }
         }
         const auto assignments=doc.value("assignments").toObject();
         for (auto it=assignments.begin(); it!=assignments.end(); ++it) {

@@ -36,6 +36,29 @@ int main(int argc,char **argv) {
     if (status(r,"a")!="connected" || status(r,"b")!="connected") return 10;
     r=match({},registered);
     if (status(r,"a")!="offline" || status(r,"b")!="offline" || r.value("registered").toList().size()!=3) return 11;
+    const auto pk=portKey("DP-1","WAM","UG34");
+    if (pk.isEmpty() || pk!=portKey("DP-1","wam","ug34") ||
+        pk==portKey("DP-2","WAM","UG34") || !portKey("DP-1","WAM","").isEmpty()) return 12;
+    const QVariantMap manual{{"m",QVariantMap{{"connector","DP-1"},{"hardwareKey",""},{"portKey",pk},{"label","Main"}}}};
+    auto panel=[](const QString &port,const QString &model) {
+        return QVariantMap{{"connector",port},{"manufacturer","WAM"},{"model",model},{"hardwareKey",""}};
+    };
+    r=match({panel("DP-1","UG34")},manual);
+    if (row(r,0).value("displayId").toString()!="m" || row(r,0).value("matchMethod").toString()!="port" ||
+        status(r,"m")!="connected") return 13;
+    r=match({},manual);
+    if (status(r,"m")!="offline") return 14;
+    r=match({panel("DP-1","Different")},manual);
+    if (!row(r,0).value("displayId").toString().isEmpty() || status(r,"m")!="ambiguous") return 15;
+    r=match({panel("DP-2","UG34")},manual);
+    if (!row(r,0).value("displayId").toString().isEmpty() || status(r,"m")!="offline") return 16;
+    r=match({panel("DP-1","UG34"),panel("DP-1","UG34")},manual);
+    if (!row(r,0).value("displayId").toString().isEmpty()) return 17;
+    auto mixed=manual;
+    mixed.insert("serial",reg("DP-2",a));
+    auto withSerial=panel("DP-1","UG34");withSerial.insert("hardwareKey",a);
+    r=match({withSerial},mixed);
+    if (row(r,0).value("status").toString()!="ambiguous" || !row(r,0).value("displayId").toString().isEmpty()) return 18;
     qInfo()<<"Display identity checks passed";
     return 0;
 }

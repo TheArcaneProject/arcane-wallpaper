@@ -9,3 +9,12 @@ Saved registrations remain in JSON when monitors disappear. The screen list refr
 This stage does not change wallpaper assignments or linked playback. Existing duo mode still waits for a missing instance. Future group engine default is continue rotating with offline members retained, then restore the current set on reconnect, with configurable alternatives.
 
 Desktop test: build, run CTest, install native module and package, restart Plasma. Open Display Discovery, note both connectors and serial availability. Remember uniquely identified displays, turn off one monitor, check live and saved lists, then turn it back on. If the OS keeps reporting the screen as connected, Arcane cannot infer that its panel is powered off. Restart Plasma and check saved IDs are recognised. No need to change wallpaper configuration. Do not register an ambiguous screen until the manual identification UI is available.
+
+
+## Manual identification and registration
+
+Click the display name (or Identify inside the registration dialog) to request a non-activating fullscreen label on that output for approximately 2.2 seconds. Qt/Wayland fullscreen output selection is used; final placement depends on the compositor and requires a live test.
+
+Remember display opens a name and registration dialog. For a unique serial, the serial identity is saved; otherwise, with explicit confirmation, a connector+manufacturer+model hash is saved. A model and unique connector are required. The latter is a port binding, not proof of the physical panel's identity. Identical serial-less panels swapped between ports cannot be distinguished. A different reported model at a known connector will not automatically inherit its registration. If both serial and port match different records, the result is ambiguous. Select an offline/ambiguous registration to rebind it explicitly, retaining its UUID and assignments. Rename preserves identity. No display is deleted on disconnect.
+
+Existing version-1 catalogues remain readable; optional manufacturer, model and portKey fields are added on explicit save. Registration changes do not alter playback yet. Test clicking each display name on Wayland, remembering both serial-less monitors, restarting Plasma, powering off each display and reconnecting. Verify saved display count and names stay stable.
