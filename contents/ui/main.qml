@@ -14,8 +14,8 @@ WallpaperItem {
     property bool nativeMenuReady: false
     property QtObject nativeMenuBridge: null
     // Keep the same action objects in the native menu and the fallback.
-    readonly property var wallpaperActions: [nextAction, previousAction, pauseAction, reshuffleAction, openImageAction, openFolderAction, favouriteAction, libraryAction, statisticsAction]
-    readonly property var groupedWallpaperActions: [nextAction, previousAction, pauseAction, reshuffleAction, playbackSeparator, openImageAction, openFolderAction, favouriteAction, imageSeparator, libraryAction, statisticsAction]
+    readonly property var wallpaperActions: [nextAction, previousAction, pauseAction, reshuffleAction, openImageAction, openFolderAction, favouriteAction, libraryAction, displaysAction, statisticsAction]
+    readonly property var groupedWallpaperActions: [nextAction, previousAction, pauseAction, reshuffleAction, playbackSeparator, openImageAction, openFolderAction, favouriteAction, imageSeparator, libraryAction, displaysAction, statisticsAction]
     PlasmaCore.Action { id: playbackSeparator; isSeparator: true }
     PlasmaCore.Action { id: imageSeparator; isSeparator: true }
     contextualActions: nativeMenuReady ? [arcaneMenuAction] : wallpaperActions
@@ -23,6 +23,27 @@ WallpaperItem {
         id: arcaneMenuAction
         text: qsTr("Arcane Wallpaper")
         icon.name: "preferences-desktop-wallpaper"
+    }
+    property QtObject discoveryWindow: null
+    PlasmaCore.Action {
+        id: displaysAction
+        text: qsTr("Display Discovery")
+        icon.name: "video-display"
+        onTriggered: {
+            if (!root.discoveryWindow) {
+                var component=Qt.createComponent("DisplayDiscoveryWindow.qml")
+                if (component.status !== Component.Ready) {
+                    console.warn("Arcane display discovery: " + component.errorString())
+                    return
+                }
+                root.discoveryWindow=component.createObject(root)
+            }
+            if (root.discoveryWindow) {
+                root.discoveryWindow.show()
+                root.discoveryWindow.raise()
+                root.discoveryWindow.requestActivate()
+            }
+        }
     }
     PlasmaCore.Action { id: libraryAction; text: qsTr("Wallpaper Library"); icon.name: "view-grid"; onTriggered: { root.openLibrary() } }
     PlasmaCore.Action { id: previousAction; text: qsTr("Previous Wallpaper"); icon.name: "go-previous"; enabled: root.linkedRequested ? !!root.linkedState.canPrevious : root.back.length > 0; onTriggered: root.previous() }

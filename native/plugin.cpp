@@ -4,6 +4,7 @@
 #include "recursivescanner.h"
 #include "linkedplayback.h"
 #include "wallpapercatalogue.h"
+#include "displaydiscovery.h"
 
 class ArcaneContextMenuPlugin : public QQmlExtensionPlugin
 {
@@ -16,6 +17,7 @@ public:
         qmlRegisterType<RecursiveScanner>(uri, 1, 0, "RecursiveScanner");
         qmlRegisterType<LinkedPlayback>(uri, 1, 0, "LinkedPlayback");
         qmlRegisterType<WallpaperCatalogue>(uri, 1, 0, "WallpaperCatalogue");
+        qmlRegisterType<DisplayDiscovery>(uri, 1, 0, "DisplayDiscovery");
     }
 };
 
