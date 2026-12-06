@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import QtQuick.Window
 import QtQuick.Dialogs as Dialogs
 import Arcane.Wallpaper.Native 1.0 as Native
+import "displayStatus.js" as DisplayStatus
 
 Window {
     id: win
@@ -25,21 +26,54 @@ Window {
     function toggleSelection(id,checked) {
         selectedIds=checked?selectedIds.concat([id]):selectedIds.filter(function(v){return v!==id})
     }
+    property var playbackRequest: null
+    readonly property string playbackResult: {
+        if (!playbackRequest) return ""
+        var request=playbackRequest
+        var rows=resolved.screens
+        var liveEndpoints=endpoints
+        return DisplayStatus.playbackStatus(request.enabled, request.ids.map(function(id) {
+            var row=rows.find(function(r){return r.displayId===id && r.status==="matched"})
+            return row ? liveEndpoints[row.connector] : null
+        }))
+    }
+    readonly property string playbackMessage: {
+        switch (playbackResult) {
+        case "linked": return qsTr("Duo playback active on both displays.")
+        case "independent": return qsTr("Independent playback enabled on selected displays.")
+        case "empty": return qsTr("Duo enabled — no complete eligible wallpaper pairs.")
+        case "waiting": return qsTr("Duo enabled — waiting for the companion display or wallpaper scan.")
+        case "disconnected": return qsTr("A display is unavailable — playback status cannot be confirmed.")
+        case "unavailable": return qsTr("Duo playback unavailable — check the native module.")
+        case "applying": return qsTr("Applying playback settings…")
+        default: return ""
+        }
+    }
+    readonly property string playbackColour: playbackResult==="linked" || playbackResult==="independent" ? "#a4d8aa"
+        : playbackResult==="unavailable" ? "#ffaaaa"
+        : playbackResult==="empty" || playbackResult==="disconnected" ? "#f0cc83" : "#c9bfd2"
+    function setNotice(message,isError) {
+        playbackRequest=null
+        notice=message
+        noticeError=isError
+    }
     function setLinked(enabled) {
+        setNotice("",false)
         catalogue.reload()
         discovery.refresh()
-        if (catalogue.error) {notice=catalogue.error;return}
+        if (catalogue.error) {setNotice(catalogue.error,true);return}
         var rows=selectedRows()
-        if (rows.length!==selectedIds.length) {notice=qsTr("A selected display is unavailable. Clear the selection and try again.");return}
-        notice=control.setLinked(rows,enabled)
-        if (!notice) notice=enabled?qsTr("Linked playback requested on both displays."):qsTr("Independent playback requested on selected displays.")
+        if (rows.length!==selectedIds.length) {setNotice(qsTr("A selected display is unavailable. Clear the selection and try again."),true);return}
+        var error=control.setLinked(rows,enabled)
+        if (error) {setNotice(error,true);return}
+        playbackRequest={enabled:enabled,ids:rows.map(function(r){return r.displayId})}
     }
     function openSettings(row) {
         catalogue.reload();discovery.refresh()
         var matches=resolved.screens.filter(function(s){return s.displayId===row.displayId && selectable(s)})
-        if (catalogue.error || matches.length!==1) {notice=catalogue.error || qsTr("Display is unavailable.");return}
+        if (catalogue.error || matches.length!==1) {setNotice(catalogue.error || qsTr("Display is unavailable."),true);return}
         var live=matches[0], current=endpoints[live.connector]
-        if (current.linked) {notice=qsTr("Disable linked playback before editing this display.");return}
+        if (current.linked) {setNotice(qsTr("Disable linked playback before editing this display."),true);return}
         settingsDialog.displayId=live.displayId
         settingsDialog.label=live.label
         settingsDialog.original=JSON.stringify(current)
@@ -68,7 +102,7 @@ Window {
             }
             problem=control.edit(rows[0],{folder:folderField.text.trim(),monitorTag:monitorField.text.trim(),
                 companionTag:companionField.text.trim(),recursive:scanField.checked,minutes:minutesField.value})
-            if (!problem) {win.notice=qsTr("Wallpaper settings sent to %1.").arg(label);close()}
+            if (!problem) {win.setNotice(qsTr("Wallpaper settings sent to %1.").arg(label),false);close()}
         }
         contentItem: ColumnLayout {
             spacing:8
@@ -101,16 +135,17 @@ Window {
     }
     onVisibleChanged: if (visible) { catalogue.reload(); discovery.refresh(); }
     property string notice: ""
+    property bool noticeError: false
     function identify(row) {
-        notice = discovery.identify(row.connector, row.label || qsTr("Display %1").arg(row.number))
-            ? "" : qsTr("Could not identify this output. Refresh and try again.")
+        if (!discovery.identify(row.connector, row.label || qsTr("Display %1").arg(row.number)))
+            setNotice(qsTr("Could not identify this output. Refresh and try again."),true)
     }
     function openRegistration(row) {
-        notice=""
+        setNotice("",false)
         catalogue.reload()
         discovery.refresh()
         var live=resolved.screens.filter(function(s){return s.connector===row.connector})
-        if (live.length!==1) {notice=qsTr("Display changed. Refresh and try again.");return}
+        if (live.length!==1) {setNotice(qsTr("Display changed. Refresh and try again."),true);return}
         registration.target=live[0]
         registration.choices=[{id:"",label:qsTr("Create new registration")}].concat(
             resolved.registered.filter(function(r){return r.status!=="connected"}).map(function(r){
@@ -226,7 +261,12 @@ Window {
             color: "#c9bfd2"; wrapMode: Text.WordWrap; Layout.fillWidth: true
         }
         QQC.Label { visible: catalogue.error !== ""; text: catalogue.error; color: "#ffaaaa"; wrapMode: Text.WordWrap; Layout.fillWidth: true }
-        QQC.Label { visible: win.notice !== ""; text: win.notice; color: "#ffaaaa"; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        QQC.Label {
+            visible: win.notice !== "" || win.playbackMessage !== ""
+            text: win.notice || win.playbackMessage
+            color: win.notice ? (win.noticeError ? "#ffaaaa" : "#c9bfd2") : win.playbackColour
+            wrapMode: Text.WordWrap; Layout.fillWidth: true
+        }
         QQC.ScrollView {
             Layout.fillWidth: true; Layout.fillHeight: true
             contentWidth: availableWidth
@@ -274,7 +314,7 @@ Window {
                                 text: !displayCard.endpoint.available ? qsTr("No unique active Arcane wallpaper instance")
                                     : displayCard.endpoint.sourceMode!==0 ? qsTr("Wallhaven — local settings unavailable")
                                     : qsTr("%1 · %2 min · tag: %3").arg(displayCard.endpoint.linked ? qsTr("Duo (%1)").arg(displayCard.endpoint.linkedStatus || qsTr("waiting")) : qsTr("Independent")).arg(displayCard.endpoint.minutes).arg(displayCard.endpoint.monitorTag || qsTr("none"))
-                                color:"#d8c2f0"; Layout.fillWidth:true;wrapMode:Text.WordWrap
+                                color: displayCard.endpoint.linked && displayCard.endpoint.linkedStatus==="linked" ? "#a4d8aa" : "#d8c2f0"; Layout.fillWidth:true;wrapMode:Text.WordWrap
                             }
                             QQC.Label {
                                 visible:displayCard.endpoint.available && displayCard.endpoint.sourceMode===0
