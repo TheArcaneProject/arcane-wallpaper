@@ -1,5 +1,6 @@
 #pragma once
 #include "displayidentity.h"
+#include "displayordering.h"
 #include <QObject>
 #include <QGuiApplication>
 #include <QScreen>
@@ -8,10 +9,17 @@
 #include <QLabel>
 #include <QWindow>
 #include <QFont>
+#ifdef ARCANE_HAVE_KSCREEN
+#include <KScreen/Config>
+#include <KScreen/Output>
+#include <KScreen/ConfigMonitor>
+#include <KScreen/GetConfigOperation>
+#endif
 
 class DisplayDiscovery : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantList screens READ screens NOTIFY changed)
+    Q_PROPERTY(QString prioritySource READ prioritySource NOTIFY changed)
 public:
     explicit DisplayDiscovery(QObject *parent=nullptr):QObject(parent) {
         auto *app=qobject_cast<QGuiApplication *>(QCoreApplication::instance());
@@ -23,9 +31,25 @@ public:
         });
         connect(app,&QGuiApplication::primaryScreenChanged,this,[this](QScreen *){schedule();});
         for (auto *s:app->screens()) watch(s);
+#ifdef ARCANE_HAVE_KSCREEN
+        connect(KScreen::ConfigMonitor::instance(), &KScreen::ConfigMonitor::configurationChanged,
+            this,[this]{ rebuild(); });
+#endif
         refresh();
     }
-    ~DisplayDiscovery() override { clearIdentification(); }
+    ~DisplayDiscovery() override {
+        clearIdentification();
+#ifdef ARCANE_HAVE_KSCREEN
+        if (config_) KScreen::ConfigMonitor::instance()->removeConfig(config_);
+#endif
+    }
+    QString prioritySource() const {
+#ifdef ARCANE_HAVE_KSCREEN
+        if (config_) return "kscreen";
+        if (pending_) return "loading";
+#endif
+        return "unavailable";
+    }
     QVariantList screens() const {return screens_;}
 
     // Fullscreen requests let Wayland select the requested output; absolute
@@ -64,6 +88,39 @@ public:
         return true;
     }
     Q_INVOKABLE void refresh() {
+        rebuild();
+#ifdef ARCANE_HAVE_KSCREEN
+        if (pending_) return;
+        pending_=true;
+        emit changed();
+        auto *op=new KScreen::GetConfigOperation();
+        connect(op,&KScreen::GetConfigOperation::finished,this,[this,op](KScreen::ConfigOperation *) {
+            pending_=false;
+            if (config_) KScreen::ConfigMonitor::instance()->removeConfig(config_);
+            config_.clear();
+            if (!op->hasError() && op->config()) {
+                config_=op->config();
+                KScreen::ConfigMonitor::instance()->addConfig(config_);
+            }
+            rebuild();
+            emit changed();
+        });
+#endif
+    }
+    Q_INVOKABLE QVariantMap resolve(const QVariantMap &registered) const {
+        return DisplayIdentity::match(screens_,registered);
+    }
+signals:
+    void changed();
+private:
+#ifdef ARCANE_HAVE_KSCREEN
+    KScreen::ConfigPtr config_;
+    bool pending_=false;
+    // Older Plasma 6 versions may not provide Output::uuid().
+    template<class T> static auto uuidOf(const T &output,int) -> decltype(output->uuid()) {return output->uuid();}
+    template<class T> static QString uuidOf(const T &,long) {return {};}
+#endif
+    void rebuild() {
         QVariantList rows;
         const auto all=QGuiApplication::screens();
         for (qsizetype i=0;i<all.size();++i) {
@@ -77,17 +134,22 @@ public:
                 {"x",g.x()},{"y",g.y()},{"width",g.width()},{"height",g.height()},
                 {"scale",scale},{"estimatedPixelWidth",qRound(g.width()*scale)},
                 {"estimatedPixelHeight",qRound(g.height()*scale)},
-                {"primary",s==QGuiApplication::primaryScreen()}
+                {"primary",false}
             });
         }
+        QVariantList outputs;
+#ifdef ARCANE_HAVE_KSCREEN
+        if (config_) {
+            for (const auto &output:config_->outputs()) {
+                if (!output || !output->isEnabled() || !output->isConnected()) continue;
+                outputs.append(QVariantMap{{"connector",output->name()},{"number",output->id()},
+                    {"priority",int(output->priority())},{"outputUuid",uuidOf(output,0)}});
+            }
+        }
+#endif
+        rows=DisplayOrdering::apply(rows,outputs);
         if (rows!=screens_) {screens_=rows;emit changed();}
     }
-    Q_INVOKABLE QVariantMap resolve(const QVariantMap &registered) const {
-        return DisplayIdentity::match(screens_,registered);
-    }
-signals:
-    void changed();
-private:
     QVariantList screens_;
     QPointer<QLabel> overlay_;
     QPointer<QScreen> identifiedScreen_;

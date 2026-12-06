@@ -1,4 +1,5 @@
 #include "displayidentity.h"
+#include "displayordering.h"
 #include <QCoreApplication>
 #include <QDebug>
 
@@ -59,6 +60,22 @@ int main(int argc,char **argv) {
     auto withSerial=panel("DP-1","UG34");withSerial.insert("hardwareKey",a);
     r=match({withSerial},mixed);
     if (row(r,0).value("status").toString()!="ambiguous" || !row(r,0).value("displayId").toString().isEmpty()) return 18;
+    const QVariantList qtRows{
+        QVariantMap{{"connector","HDMI-A-1"},{"number",1},{"primary",true},{"hardwareKey","hdmi"}},
+        QVariantMap{{"connector","DP-1"},{"number",2},{"primary",false},{"hardwareKey","dp"}}};
+    const QVariantList kdeRows{
+        QVariantMap{{"connector","DP-1"},{"number",1},{"priority",1},{"outputUuid","uuid-dp"}},
+        QVariantMap{{"connector","HDMI-A-1"},{"number",2},{"priority",2},{"outputUuid","uuid-hdmi"}}};
+    auto ordered=DisplayOrdering::apply(qtRows,kdeRows);
+    if (ordered[0].toMap().value("connector").toString()!="DP-1" ||
+        !ordered[0].toMap().value("primary").toBool() || ordered[1].toMap().value("primary").toBool() ||
+        ordered[0].toMap().value("hardwareKey").toString()!="dp" ||
+        ordered[0].toMap().value("outputUuid").toString()!="uuid-dp") return 19;
+    ordered=DisplayOrdering::apply(qtRows,{});
+    if (ordered[0].toMap().value("primary").toBool() || ordered[0].toMap().value("priorityKnown").toBool()) return 20;
+    auto duplicate=kdeRows;duplicate.append(kdeRows[0]);
+    ordered=DisplayOrdering::apply(qtRows,duplicate);
+    if (ordered[1].toMap().value("priorityKnown").toBool()) return 21;
     qInfo()<<"Display identity checks passed";
     return 0;
 }

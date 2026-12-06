@@ -137,6 +137,12 @@ Window {
             text: qsTr("Click a display name to identify it. Remember a display by unique hardware identity or explicitly confirm its connector and model. Screen numbers and positions are temporary.")
             color: "#c9bfd2"; wrapMode: Text.WordWrap; Layout.fillWidth: true
         }
+        QQC.Label {
+            text: discovery.prioritySource==="kscreen" ? qsTr("Display numbering and primary priority: KDE KScreen")
+                : discovery.prioritySource==="loading" ? qsTr("Reading KDE display configuration…")
+                : qsTr("KDE display priority unavailable — temporary Qt numbering; primary unknown")
+            color: "#c9bfd2"; wrapMode: Text.WordWrap; Layout.fillWidth: true
+        }
         QQC.Label { visible: catalogue.error !== ""; text: catalogue.error; color: "#ffaaaa"; wrapMode: Text.WordWrap; Layout.fillWidth: true }
         QQC.Label { visible: win.notice !== ""; text: win.notice; color: "#ffaaaa"; wrapMode: Text.WordWrap; Layout.fillWidth: true }
         QQC.ScrollView {
@@ -159,6 +165,11 @@ Window {
                                 font.bold: true; Layout.fillWidth: true
                                 enabled: modelData.uniqueConnector
                                 onClicked: win.identify(modelData)
+                            }
+                            QQC.Label {
+                                text: (modelData.priorityKnown ? qsTr("KDE priority: %1").arg(modelData.priority) : qsTr("KDE priority: unknown")) +
+                                    (modelData.outputUuid ? " · " + modelData.outputUuid : "")
+                                color: "#c9bfd2"; Layout.fillWidth: true; wrapMode: Text.WordWrap
                             }
                             QQC.Label {
                                 text: [modelData.manufacturer,modelData.model].filter(function(v){return v}).join(" ") || qsTr("Unknown hardware")

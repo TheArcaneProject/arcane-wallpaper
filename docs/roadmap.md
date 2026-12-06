@@ -6,7 +6,7 @@ Standalone KDE Plasma wallpaper manager. No mandatory Arcane Core dependency. Pr
 - Native context menu, monitor tags, recursive scanner, missing-folder warning: merged.
 - Pair detection and linked duo playback: implemented on feature branches; automated tests passed and linked rotation including nested pairs confirmed on desktop. Remaining desktop regression checks before merging.
 - Persistent catalogue: native storage foundation, schema validation and tests passed. No playback change.
-- Display discovery: QScreen-based live inventory, conservative identity matching and diagnostic registration window; automated tests passed and live inventory verified (HDMI remains enumerated when powered off; DisplayPort disappears). Manual registration and identification overlay implemented on follow-up branch; pending live verification.
+- Display discovery: QScreen-based live inventory, conservative identity matching and diagnostic registration window; automated tests passed and live inventory verified (HDMI remains enumerated when powered off; DisplayPort disappears). Manual registration and identification overlay implemented; automated checks and live overlay placement confirmed. KScreen output numbering/priority correction implemented on follow-up branch; pending build and live verification.
 - Disconnection policy for the future group engine: continue rotating by default, retain offline registrations and restore current set on reconnect; optional pause or temporary independent playback. Existing duo coordinator still waits for both instances.
 
 ## Next, in dependency order
