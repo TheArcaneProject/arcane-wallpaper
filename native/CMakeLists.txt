@@ -1,0 +1,26 @@
+cmake_minimum_required(VERSION 3.21)
+project(ArcaneWallpaperNativeMenu LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_AUTOMOC ON)
+find_package(Qt6 REQUIRED COMPONENTS Core Widgets Qml)
+
+set(ARCANE_QML_INSTALL_DIR "" CACHE PATH "Qt 6 QML import directory")
+if(NOT ARCANE_QML_INSTALL_DIR)
+    message(FATAL_ERROR "Set ARCANE_QML_INSTALL_DIR to the Qt 6 QML import directory")
+endif()
+
+add_library(arcanecontextmenu MODULE plugin.cpp menubridge.h)
+target_link_libraries(arcanecontextmenu PRIVATE Qt6::Core Qt6::Widgets Qt6::Qml)
+set(module_dir "${ARCANE_QML_INSTALL_DIR}/Arcane/Wallpaper/Native")
+install(TARGETS arcanecontextmenu LIBRARY DESTINATION "${module_dir}")
+install(FILES qmldir DESTINATION "${module_dir}")
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(menu_bridge_test menu_bridge_test.cpp menubridge.h)
+    target_link_libraries(menu_bridge_test PRIVATE Qt6::Core Qt6::Widgets)
+    add_test(NAME menu_bridge_test COMMAND menu_bridge_test)
+    set_tests_properties(menu_bridge_test PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()

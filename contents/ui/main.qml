@@ -9,23 +9,31 @@ import org.kde.plasma.plasmoid
 import "rotation.js" as Rotation
 WallpaperItem {
     id: root
-    contextualActions: [
-        PlasmaCore.Action { text: qsTr("Wallpaper Library"); icon.name: "view-grid"; onTriggered: { root.openLibrary() } },
-        PlasmaCore.Action { text: qsTr("Previous Wallpaper"); icon.name: "go-previous"; enabled: root.back.length > 0; onTriggered: root.previous() },
-        PlasmaCore.Action { text: wallpaper.configuration.Paused ? qsTr("Resume Slideshow") : qsTr("Pause Slideshow"); icon.name: wallpaper.configuration.Paused ? "media-playback-start" : "media-playback-pause"; onTriggered: { root.account(); wallpaper.configuration.Paused = !wallpaper.configuration.Paused; root.wasPaused=wallpaper.configuration.Paused; wallpaper.configuration.writeConfig() } },
-        PlasmaCore.Action { text: qsTr("Open Current Image"); icon.name: "image-x-generic"; enabled: root.currentImage !== ""; onTriggered: Qt.openUrlExternally(root.currentImage) },
-        PlasmaCore.Action { text: root.favourites.indexOf(root.currentImage)>=0 ? qsTr("Remove from Favourites") : qsTr("Add to Favourites"); icon.name: "rating"; enabled: root.currentImage !== ""; onTriggered: root.toggleFavourite() },
-        PlasmaCore.Action { text: qsTr("View Wallpaper Statistics"); icon.name: "view-statistics"; onTriggered: { root.account(); dashboard.refresh(); dashboard.show(); dashboard.raise(); dashboard.requestActivate() } },
-        PlasmaCore.Action { text: qsTr("Reshuffle Remaining Wallpapers"); icon.name: "view-refresh"; enabled: root.state.queue.length > 1; onTriggered: { Rotation.shuffle(root.state.queue); root.save() } },
-        PlasmaCore.Action {
+    property bool nativeMenuReady: false
+    property QtObject nativeMenuBridge: null
+    readonly property var wallpaperActions: [libraryAction, previousAction, nextAction, pauseAction, openImageAction, openFolderAction, favouriteAction, statisticsAction, reshuffleAction]
+    contextualActions: nativeMenuReady ? [arcaneMenuAction] : wallpaperActions
+    PlasmaCore.Action {
+        id: arcaneMenuAction
+        text: qsTr("Arcane Wallpaper")
+        icon.name: "preferences-desktop-wallpaper"
+    }
+    PlasmaCore.Action { id: libraryAction; text: qsTr("Wallpaper Library"); icon.name: "view-grid"; onTriggered: { root.openLibrary() } }
+    PlasmaCore.Action { id: previousAction; text: qsTr("Previous Wallpaper"); icon.name: "go-previous"; enabled: root.back.length > 0; onTriggered: root.previous() }
+    PlasmaCore.Action { id: pauseAction; text: wallpaper.configuration.Paused ? qsTr("Resume Slideshow") : qsTr("Pause Slideshow"); icon.name: wallpaper.configuration.Paused ? "media-playback-start" : "media-playback-pause"; onTriggered: { root.account(); wallpaper.configuration.Paused = !wallpaper.configuration.Paused; root.wasPaused=wallpaper.configuration.Paused; wallpaper.configuration.writeConfig() } }
+    PlasmaCore.Action { id: openImageAction; text: qsTr("Open Current Image"); icon.name: "image-x-generic"; enabled: root.currentImage !== ""; onTriggered: Qt.openUrlExternally(root.currentImage) }
+    PlasmaCore.Action { id: favouriteAction; text: root.favourites.indexOf(root.currentImage)>=0 ? qsTr("Remove from Favourites") : qsTr("Add to Favourites"); icon.name: "rating"; enabled: root.currentImage !== ""; onTriggered: root.toggleFavourite() }
+    PlasmaCore.Action { id: statisticsAction; text: qsTr("View Wallpaper Statistics"); icon.name: "view-statistics"; onTriggered: { root.account(); dashboard.refresh(); dashboard.show(); dashboard.raise(); dashboard.requestActivate() } }
+    PlasmaCore.Action { id: reshuffleAction; text: qsTr("Reshuffle Remaining Wallpapers"); icon.name: "view-refresh"; enabled: root.state.queue.length > 1; onTriggered: { Rotation.shuffle(root.state.queue); root.save() } }
+    PlasmaCore.Action { id: nextAction;
             text: qsTr("Next Wallpaper")
             icon.name: "go-next"
             enabled: root.initialized && root.sourceReady && root.eligible().length > 1
             onTriggered: {
                 root.advance(true)
             }
-        },
-        PlasmaCore.Action {
+        }
+    PlasmaCore.Action { id: openFolderAction;
             text: qsTr("Open Wallpaper Folder")
             icon.name: "folder-open"
             enabled: root.currentImage.indexOf("file:") === 0 && root.currentImage.lastIndexOf("/") > 7
@@ -34,7 +42,29 @@ WallpaperItem {
                 Qt.openUrlExternally(imageUrl.substring(0, imageUrl.lastIndexOf("/") + 1))
             }
         }
-    ]
+
+    function setupNativeContextMenu() {
+        // The native module is optional; retain the original actions if unavailable.
+        var component = Qt.createComponent("NativeContextMenu.qml");
+        if (component.status !== Component.Ready) {
+            console.info("Arcane native context menu unavailable: " + component.errorString());
+            return;
+        }
+        var bridge = component.createObject(root);
+        if (!bridge) return;
+        if (!bridge.attach(arcaneMenuAction)) {
+            bridge.destroy();
+            return;
+        }
+        for (var i = 0; i < wallpaperActions.length; ++i) {
+            if (!bridge.addAction(wallpaperActions[i])) {
+                bridge.destroy();
+                return;
+            }
+        }
+        nativeMenuBridge = bridge;
+        nativeMenuReady = true;
+    }
     property string folderPath: wallpaper.configuration.Folder || ""
     property string localFolderUrl: folderPath === "" ? "" : (folderPath.indexOf("file:")===0 ? folderPath : "file://" + folderPath.split("/").map(encodeURIComponent).join("/"))
     property int sourceMode: wallpaper.configuration.SourceMode || 0
@@ -194,6 +224,7 @@ WallpaperItem {
         try { excluded=JSON.parse(wallpaper.configuration.Excluded)||[]; if(!Array.isArray(excluded))excluded=[]; } catch(e) {}
         lastTick=Date.now(); wasPaused=wallpaper.configuration.Paused;
         initialized=true; if(sourceMode===1)loadRemote(); else refresh.restart();
+        setupNativeContextMenu();
     }
     onFolderUrlChanged: { if(initialized) { if(sourceMode===1)loadRemote(); else { requestGeneration++; fetching=false; refresh.restart(); } } }
     FolderListModel {
