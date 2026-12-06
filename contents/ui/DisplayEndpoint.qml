@@ -25,7 +25,7 @@ Native.DisplayControl {
         interval: 2000
         repeat: true
         running: bridge.engine && bridge.engine.initialized && bridge.engine.sourceMode===0
-        onTriggered: bridge.reloadCatalogue()
+        onTriggered: {bridge.reloadCatalogue();bridge.engine.updateLibraryUsage()}
     }
     Component.onCompleted: reloadCatalogue()
     onRegistryChanged: {
@@ -35,7 +35,7 @@ Native.DisplayControl {
     libraryState: engine.initialized ? ({
         files:engine.sourceMode===0 && engine.sourceReady ? engine.allLocalFiles() : [],
         eligible:engine.libraryEligibleSnapshot,
-        current:engine.currentImage,ready:engine.sourceReady
+        current:engine.currentImage,ready:engine.sourceReady,usage:engine.libraryUsageSnapshot
     }) : ({})
     onWallpaperRequested: function(url) {engine.displayFromLibrary(url)}
     target: engine

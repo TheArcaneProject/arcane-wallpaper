@@ -3,13 +3,51 @@ import QtQuick.Controls as QQC
 import QtQuick.Layouts
 import QtQuick.Window
 import "wallpaperAssignments.js" as Assignments
+import "libraryLayout.js" as LibraryLayout
 Window {
         id: library; title: qsTr("Arcane Wallpaper Library"); width: 1000; height: 720; minimumWidth: 480; minimumHeight: 400; color: (engine && engine.nightshade ? "#210e15" : "#19151f")
         SystemPalette { id: systemPalette }
         property var engine
         property var dashboard
-        onVisibleChanged: if (visible) {engine.reloadAssignments();refresh()}
+        onVisibleChanged: if (visible) {engine.reloadAssignments();loadPreferences();refresh()}
         property var entries: []
+        property var usage: ({})
+        property var collapsed: []
+        property bool loadingPreferences: false
+        property int columns: Math.max(1,Math.floor(Math.max(1,grid.width-12)/([180,240,320][thumbnail.currentIndex] || 240)))
+        property real tileWidth: Math.max(1,(grid.width-12)/columns)
+        property real tileHeight: Math.max(220,tileWidth*0.57+118)
+        property var layoutRows: []
+        onColumnsChanged: rebuildRows()
+        function groupLabel(key) {
+            if (grouping.currentIndex===2) return key==="fav"?qsTr("Favourites"):qsTr("Other wallpapers")
+            if (grouping.currentIndex===3) return key || qsTr("Automatic filename rules")
+            return key || qsTr("Root folder")
+        }
+        function rebuildRows() {
+            if(!engine || !grouping || !sorting) return
+            var rows=LibraryLayout.rows(entries,engine.sourceMode===0?grouping.currentIndex:0,columns,
+                collapsed,usage,function(u){return engine.assignmentLabel(u)},function(u){return engine.filenameFor(u)},sorting.currentIndex)
+            if(JSON.stringify(rows)!==JSON.stringify(layoutRows)) layoutRows=rows
+        }
+        function toggleGroup(key) {
+            collapsed=collapsed.indexOf(key)>=0?collapsed.filter(function(k){return k!==key}):collapsed.concat([key])
+            rebuildRows()
+        }
+        function loadPreferences() {
+            loadingPreferences=true
+            var p=engine.libraryPreferences()
+            grouping.currentIndex=p.grouping===undefined?1:p.grouping
+            sorting.currentIndex=p.sorting===undefined?0:p.sorting
+            thumbnail.currentIndex=p.thumbnail===undefined?1:p.thumbnail
+            loadingPreferences=false
+        }
+        function preferencesChanged() {
+            if(loadingPreferences)return
+            var error=engine.saveLibraryPreferences(grouping.currentIndex,sorting.currentIndex,thumbnail.currentIndex)
+            if(error){actionNotice=error;actionError=true}
+            refresh()
+        }
         property string selected: ""
         property var marked: []
         property bool assignmentMode: engine && engine.sourceMode===0 && bulkSelection.checked
@@ -161,12 +199,15 @@ Window {
             var pool=engine.sourceMode===0 && !thisDisplay.checked?engine.centralFiles():engine.files();
             // Do not recreate menu delegates while a context menu is open.
             if (!imageMenu.visible) displayRows=engine.centralDisplays();
+            var nextUsage=engine.centralUsage()
+            if(JSON.stringify(nextUsage)!==JSON.stringify(usage)) usage=nextUsage
             var nextEntries=pool.filter(function(u){
                 var name=(engine.filenameFor(u) + ' ' + engine.relativeDirectory(u)).toLowerCase();
                 var ex=engine.excluded.indexOf(u)>=0;
-                return name.indexOf(query)>=0 && (assignmentMode || mode===0 || (mode===1 && engine.favourites.indexOf(u)>=0) || (mode===2 && !ex && engine.isUnseen(u)) || (mode===3 && ex) || (mode===4 && engine.companionFor(u)!==""));
+                return name.indexOf(query)>=0 && (assignmentMode || mode===0 || (mode===1 && usage[u] && usage[u].favourite) || (mode===2 && !ex && engine.isUnseen(u)) || (mode===3 && ex) || (mode===4 && engine.companionFor(u)!==""));
             });
             if (JSON.stringify(entries)!==JSON.stringify(nextEntries)) entries=nextEntries;
+            rebuildRows();
             if(pool.indexOf(selected)<0)selected="";
             marked=marked.filter(function(u){return pool.indexOf(u)>=0;});
         }
@@ -215,28 +256,68 @@ Window {
             }
             RowLayout {
                 QQC.TextField { id: search; placeholderText: qsTr("Search filenames…"); Layout.fillWidth: true; onTextChanged: if (library.visible) library.refresh() }
-                QQC.ComboBox { id: filter; enabled:!library.assignmentMode; model: ["All wallpapers", "Favourites (this desktop)", "Unseen (this desktop)", "Excluded (this desktop)", "Paired (this desktop)"]; onActivated: library.refresh() }
+                QQC.ComboBox { id: filter; enabled:!library.assignmentMode; model: ["All wallpapers", "Favourites (active displays)", "Unseen (this desktop)", "Excluded (this desktop)", "Paired (this desktop)"]; onActivated: library.refresh() }
                 QQC.Button { text: qsTr("Refresh"); onClicked: {engine.reloadAssignments();library.refresh()} }
+            }
+            Flow {
+                Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:6
+                Row {
+                    spacing:5
+                    QQC.Label {text:qsTr("Group by");anchors.verticalCenter:parent.verticalCenter}
+                    QQC.ComboBox {id:grouping;enabled:engine.sourceMode===0;model:[qsTr("None"),qsTr("Folder"),qsTr("Favourites"),qsTr("Assigned displays")];currentIndex:1;onActivated:{library.collapsed=[];library.preferencesChanged()}}
+                }
+                Row {
+                    spacing:5
+                    QQC.Label {text:qsTr("Sort by");anchors.verticalCenter:parent.verticalCenter}
+                    QQC.ComboBox {id:sorting;model:[qsTr("Filename"),qsTr("Most used (views)"),qsTr("Least used (views)"),qsTr("Display time")];onActivated:library.preferencesChanged()}
+                }
+                Row {
+                    spacing:5
+                    QQC.Label {text:qsTr("Thumbnails");anchors.verticalCenter:parent.verticalCenter}
+                    QQC.ComboBox {id:thumbnail;model:[qsTr("Small"),qsTr("Medium"),qsTr("Large")];currentIndex:1;onActivated:library.preferencesChanged()}
+                }
             }
             QQC.Label { color: "#f5e8ef"; text: qsTr("%1 shown · %2 in rotation on this desktop").arg(library.entries.length).arg(engine.eligible().length); Layout.fillWidth: true }
             QQC.Label {visible:library.actionNotice!=="";text:library.actionNotice;color:library.actionError?"#ffaaaa":"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
             QQC.Label {visible:engine.sourceMode===0;text:qsTr("Right-click an image to display it on a monitor. One-off choices do not change assignments or rotation rules.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
-            GridView { id: grid; Layout.fillWidth: true; Layout.fillHeight: true; clip: true; cellWidth: width/Math.max(1,Math.floor(width/220)); cellHeight: 248; model: library.entries
+            ListView {
+                id:grid;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:3
+                model:library.layoutRows
                 QQC.ScrollBar.vertical: QQC.ScrollBar {}
-                delegate: Item { id: tile; required property string modelData; width: grid.cellWidth; height: grid.cellHeight
+                delegate: Item {
+                    id:line
+                    required property var modelData
+                    width:Math.max(1,grid.width-12)
+                    height:modelData.header?38:library.tileHeight
+                    QQC.Button {
+                        visible:line.modelData.header
+                        anchors.fill:parent
+                        text:(library.collapsed.indexOf(line.modelData.key)>=0?"▸ ":"▾ ")+library.groupLabel(line.modelData.key)+" ("+line.modelData.count+")"
+                        onClicked:library.toggleGroup(line.modelData.key)
+                    }
+                    Row {
+                        anchors.fill:parent
+                        visible:!line.modelData.header
+                        Repeater {
+                            model:line.modelData.urls
+                            delegate:Item {
+                                id:tile
+                                required property string modelData
+                                width:library.tileWidth;height:library.tileHeight
                     Rectangle { anchors.fill: parent; anchors.margins: 4; radius: 5; color: (library.selected===tile.modelData || library.marked.indexOf(tile.modelData)>=0) ? (engine && engine.nightshade ? "#681b2e" : "#503366") : (engine && engine.nightshade ? "#32141e" : "#25202e"); border.color: engine.currentImage===tile.modelData ? (engine && engine.nightshade ? "#d42b46" : "#a76ad8") : (engine && engine.nightshade ? "#76505b" : "#51435e"); border.width: engine.currentImage===tile.modelData ? 2 : 1 }
                     ColumnLayout { anchors.fill: parent; anchors.margins: 10; spacing: 3
-                        Image { source: tile.modelData; Layout.fillWidth: true; Layout.fillHeight: true; fillMode: Image.PreserveAspectFit; sourceSize.width: 320; sourceSize.height: 200; asynchronous: true }
+                        Image { source: tile.modelData; Layout.fillWidth: true; Layout.fillHeight: true; fillMode: Image.PreserveAspectFit; sourceSize.width: Math.ceil(library.tileWidth*1.5); sourceSize.height: Math.ceil(library.tileWidth*0.9); asynchronous: true }
                         QQC.Label { text: engine.filenameFor(tile.modelData); Layout.fillWidth: true; elide: Text.ElideMiddle; color: library.selected===tile.modelData ? "#ffffff" : (engine && engine.nightshade ? "#f5e0e6" : "#e8e0ef") }
-                        QQC.Label { visible: engine.sourceMode === 0; text: engine.relativeDirectory(tile.modelData); Layout.fillWidth: true; elide: Text.ElideMiddle; color: "#c9bfd2"; font.pixelSize: 11 }
-                        QQC.Label { visible: engine.companionFor(tile.modelData)!==""; text: qsTr("Duo · %1").arg(engine.filenameFor(engine.companionFor(tile.modelData))); Layout.fillWidth: true; elide: Text.ElideMiddle; color: engine.nightshade ? "#e5bdca" : "#d8c2f0"; font.pixelSize: 11 }
+                        QQC.Label { visible: engine.sourceMode === 0; text: LibraryLayout.folder(tile.modelData); Layout.fillWidth: true; elide: Text.ElideMiddle; color: "#c9bfd2"; font.pixelSize: 11 }
+                        QQC.Label { visible: engine.companionFor(tile.modelData)!==""; text: qsTr("Companion: %1").arg(engine.filenameFor(engine.companionFor(tile.modelData))); Layout.fillWidth: true; elide: Text.ElideMiddle; color: engine.nightshade ? "#e5bdca" : "#d8c2f0"; font.pixelSize: 11 }
                         QQC.Label {
                             visible:engine.sourceMode===0
                             text:engine.assignmentLabel(tile.modelData) ? qsTr("Assigned: %1").arg(engine.assignmentLabel(tile.modelData)) : qsTr("Automatic filename rules")
                             color:"#d8c2f0";font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideRight
                         }
                         QQC.Label {visible:library.displayNames(tile.modelData)!=="";text:qsTr("Showing on: %1").arg(library.displayNames(tile.modelData));color:"#a4d8aa";font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideRight}
-                        QQC.Label { text: (engine.currentImage===tile.modelData ? "Current · " : "")+(engine.favourites.indexOf(tile.modelData)>=0 ? "★ · " : "")+(engine.excluded.indexOf(tile.modelData)>=0 ? "Excluded" : engine.eligible().indexOf(tile.modelData)<0 ? "Not in rotation" : "In rotation"); color: library.selected===tile.modelData ? "#ffffff" : (engine && engine.nightshade ? "#f5e0e6" : "#e8e0ef") }
+                        QQC.Label { text: qsTr("%1 views · %2 min").arg(Math.floor((library.usage[tile.modelData]||{}).views||0)).arg(Math.floor(((library.usage[tile.modelData]||{}).seconds||0)/60));color:"#c9bfd2";font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideRight }
+                        QQC.Label { text: (engine.currentImage===tile.modelData ? "Current · " : "")+(engine.favourites.indexOf(tile.modelData)>=0 ? "★ · " : "")+(engine.excluded.indexOf(tile.modelData)>=0 ? "Excluded" : engine.eligible().indexOf(tile.modelData)<0 ? qsTr("Not in this display’s rotation") : qsTr("In this display’s rotation")); color: library.selected===tile.modelData ? "#ffffff" : (engine && engine.nightshade ? "#f5e0e6" : "#e8e0ef") }
                     }
                     MouseArea {
                         anchors.fill:parent
@@ -253,6 +334,10 @@ Window {
                         anchors.top:parent.top;anchors.right:parent.right;anchors.margins:5
                         checked:library.marked.indexOf(tile.modelData)>=0
                         onToggled:library.toggleMarked(tile.modelData,checked)
+                    }
+
+                            }
+                        }
                     }
                 }
             }

@@ -53,6 +53,26 @@ public:
         }
         auto result=files.values();result.sort(Qt::CaseInsensitive);return result;
     }
+    Q_INVOKABLE QVariantMap libraryUsage() const {
+        QVariantMap result;
+        QHash<QString,int> counts;
+        for (auto *client:clients())
+            if (!client->connector().isEmpty() && !client->settings_.isEmpty()) ++counts[client->connector()];
+        for (auto *client:clients()) {
+            if (counts.value(client->connector())!=1 || client->settings_.value("sourceMode").toInt()!=0 ||
+                client->settings_.isEmpty()) continue;
+            const auto usage=client->libraryState_.value("usage").toMap();
+            for (auto it=usage.cbegin();it!=usage.cend();++it) {
+                auto row=result.value(it.key()).toMap();
+                const auto value=it.value().toMap();
+                row.insert("views",row.value("views").toDouble()+value.value("views").toDouble());
+                row.insert("seconds",row.value("seconds").toDouble()+value.value("seconds").toDouble());
+                row.insert("favourite",row.value("favourite").toBool()||value.value("favourite").toBool());
+                result.insert(it.key(),row);
+            }
+        }
+        return result;
+    }
     Q_INVOKABLE QVariantList libraryDisplays(const QVariantMap &registered) const {
         QVariantList result;
         for (auto it=registered.cbegin();it!=registered.cend();++it) {

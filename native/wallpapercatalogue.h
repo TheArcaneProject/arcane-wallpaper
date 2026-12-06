@@ -131,6 +131,15 @@ public:
         return ids;
     }
 
+    Q_INVOKABLE bool saveLibraryPreferences(int grouping,int sorting,int thumbnail) {
+        if (grouping<0 || grouping>3 || sorting<0 || sorting>3 || thumbnail<0 || thumbnail>2)
+            return fail(tr("Invalid library preferences."));
+        return mutate([&](QJsonObject &doc,QString &) {
+            doc.insert("libraryPreferences",QJsonObject{{"grouping",grouping},{"sorting",sorting},{"thumbnail",thumbnail}});
+            return true;
+        });
+    }
+
     // An empty list clears the explicit assignment. It does not delete the image.
     Q_INVOKABLE bool assign(const QUrl &image, const QStringList &displayIds) {
         return assignMany(QVariantList{QVariant::fromValue(image)}, displayIds);
@@ -215,6 +224,15 @@ private:
         if (doc.value("schemaVersion")!=QJsonValue(1) || !doc.value("setupCompleted").isBool()
             || !doc.value("displays").isObject() || !doc.value("assignments").isObject()
             || !doc.value("sets").isObject()) return false;
+        if (doc.contains("libraryPreferences")) {
+            if (!doc.value("libraryPreferences").isObject()) return false;
+            const auto p=doc.value("libraryPreferences").toObject();
+            for (const auto &key:{QString("grouping"),QString("sorting"),QString("thumbnail")}) {
+                const auto v=p.value(key);
+                const int n=v.toInt(-1);
+                if (!v.isDouble() || n<0 || n>(key=="thumbnail"?2:3) || v.toDouble()!=n) return false;
+            }
+        }
         const auto displays=doc.value("displays").toObject();
         QSet<QString> hardwareKeys,portKeys;
         for (auto it=displays.begin(); it!=displays.end(); ++it) {

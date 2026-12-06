@@ -1,0 +1,18 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),path=require("node:path");
+const ctx=vm.createContext({});
+vm.runInContext(fs.readFileSync(path.join(__dirname,"../contents/ui/libraryLayout.js"),"utf8").replace(/^\.pragma library\s*/m,""),ctx);
+const a="file:///a/One.png",b="file:///a/Two.png",c="file:///b/Three.png";
+const usage={[a]:{views:5,seconds:20,favourite:true},[b]:{views:1,seconds:40}};
+const plain=x=>JSON.parse(JSON.stringify(x)),name=u=>u.split("/").pop(),assign=u=>u===a?"Ultrawide":"";
+const rows=(mode,cols,collapsed,sort)=>plain(ctx.rows([a,b,c],mode,cols,collapsed,usage,assign,name,sort));
+assert.equal(ctx.folder("file:///my%20folder/one.png"),"/my folder");
+assert.deepEqual(plain(ctx.sortUrls([b,c,a],1,usage,name)),[a,b,c]);
+assert.deepEqual(plain(ctx.sortUrls([b,c,a],2,usage,name)),[c,b,a]);
+assert.deepEqual(plain(ctx.sortUrls([b,c,a],3,usage,name)),[b,a,c]);
+assert.deepEqual(rows(1,2,[],0).map(x=>x.header?x.key:x.urls),["/a",[a,b],"/b",[c]]);
+assert.deepEqual(rows(1,2,["/a"],0).map(x=>x.header?x.key:x.urls),["/a","/b",[c]]);
+assert.deepEqual(rows(2,2,[],0).filter(x=>x.header).map(x=>x.key),["fav","other"]);
+assert.deepEqual(rows(3,2,[],0).filter(x=>x.header).map(x=>x.key),["","Ultrawide"]);
+assert.equal(rows(0,1,[],0).length,3);
+assert.equal(rows(0,2,[],0).length,2);
+console.log("Library layout tests passed (10 checks)");

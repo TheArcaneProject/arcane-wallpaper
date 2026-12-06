@@ -32,6 +32,27 @@ WallpaperItem {
     property string assignmentError: ""
     property int assignmentRevision: 0
     property var libraryEligibleSnapshot: []
+    property var libraryUsageSnapshot: ({})
+    function updateLibraryUsage() {
+        var next={}
+        Stats.rows(statistics,"all").forEach(function(r){next[r.url]={views:r.views||0,seconds:r.seconds||0,favourite:false}})
+        favourites.forEach(function(u){
+            if(!next[u]) next[u]={views:0,seconds:0,favourite:true}
+            else next[u].favourite=true
+        })
+        if(JSON.stringify(next)!==JSON.stringify(libraryUsageSnapshot)) libraryUsageSnapshot=next
+    }
+    function centralUsage() {
+        return sourceMode===0 && displayEndpoint ? displayEndpoint.libraryUsage() : libraryUsageSnapshot
+    }
+    function libraryPreferences() {
+        return displayEndpoint && displayEndpoint.catalogue ? displayEndpoint.catalogue.data.libraryPreferences || {} : {}
+    }
+    function saveLibraryPreferences(group,sort,size) {
+        if (!displayEndpoint || !displayEndpoint.catalogue) return qsTr("Library catalogue unavailable.")
+        var store=displayEndpoint.catalogue
+        return store.saveLibraryPreferences(group,sort,size) ? "" : store.error
+    }
     property string manualOverride: ""
     function centralFiles() {
         if (sourceMode!==0) return files()
@@ -48,6 +69,7 @@ WallpaperItem {
         return displayEndpoint.requestWallpaper(id,assignmentDisplays,url)
     }
     function updateLibrarySnapshot() {
+        updateLibraryUsage()
         var next=eligible()
         if (JSON.stringify(next)!==JSON.stringify(libraryEligibleSnapshot)) libraryEligibleSnapshot=next.slice()
     }
