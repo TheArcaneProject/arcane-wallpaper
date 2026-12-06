@@ -51,6 +51,16 @@ Window {
             if(error){actionNotice=error;actionError=true}
             refresh()
         }
+        property QtObject setsWindow: null
+        function openSets() {
+            if (!setsWindow) {
+                var component=Qt.createComponent("WallpaperSetsWindow.qml")
+                if(component.status!==Component.Ready) {actionError=true;actionNotice=component.errorString();return}
+                setsWindow=component.createObject(library,{engine:engine})
+                if(!setsWindow) {actionError=true;actionNotice=qsTr("Could not open wallpaper sets.");return}
+            }
+            setsWindow.show();setsWindow.raise();setsWindow.requestActivate()
+        }
         property string selected: ""
         property var marked: []
         property bool assignmentMode: engine && engine.sourceMode===0 && bulkSelection.checked
@@ -371,6 +381,7 @@ Window {
             }
             QQC.Label { color: "#f5e8ef"; text: library.selected ? (engine.sourceMode === 0 ? engine.relativeDirectory(library.selected) + '/' : '') + engine.filenameFor(library.selected) : qsTr("Select a wallpaper"); Layout.fillWidth: true; elide: Text.ElideMiddle }
             Flow { Layout.fillWidth: true; Layout.preferredHeight: childrenRect.height; spacing: 6
+                QQC.Button {text:qsTr("Wallpaper sets…");visible:engine.sourceMode===0;enabled:!engine.assignmentError;onClicked:library.openSets()}
                 QQC.Button {text:qsTr("Assign to displays… (%1)").arg(library.markedImages().length);visible:engine.sourceMode===0;enabled:library.markedImages().length>0 && Object.keys(engine.assignmentDisplays).length>0 && !engine.assignmentError;onClicked:library.openAssignments()}
                 QQC.Button { text: engine.sourceMode===0?qsTr("Display on…"):qsTr("Display now"); enabled: library.selected!=="" && (engine.sourceMode===0 || engine.eligible().indexOf(library.selected)>=0); onClicked: {if(engine.sourceMode===0) library.openDisplayMenu(library.selected);else engine.selectWallpaper(library.selected)} }
                 QQC.Button { text: engine.favourites.indexOf(library.selected)>=0 ? qsTr("Remove favourite") : qsTr("Add favourite"); enabled: library.selected!=="" && engine.files().indexOf(library.selected)>=0; onClicked: engine.toggleLibraryFavourite(library.selected) }

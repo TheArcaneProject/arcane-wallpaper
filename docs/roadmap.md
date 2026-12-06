@@ -24,3 +24,5 @@ Standalone KDE Plasma wallpaper manager. No mandatory Arcane Core dependency. Pr
 Do not require users to rename artwork. Automatic tag discovery remains optional. Display labels are not identities. Existing independent and linked playback must remain available during migration.
 
 Library organisation stage: folder/favourite/assignment grouping, collapsible sections, filename/usage sorting and global size/group/sort preferences implemented on feature branch. Usage is aggregated across active unique local endpoints only. Custom collections, offline historical aggregation and additional filters remain future work.
+
+Named sets stage: editor, image selection and per-display previews, persistent named membership, deletion and one-off coordinated activation for arbitrary numbers of independent local displays. Automated and desktop checks pending. Continuous group rotation and offline catch-up are not implemented yet.

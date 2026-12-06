@@ -90,6 +90,35 @@ public:
         }
         return result;
     }
+    Q_INVOKABLE QString activateSet(const QVariantMap &members,const QVariantMap &registered) {
+        if (members.size()<2) return tr("A set needs at least two displays.");
+        QList<QPair<QPointer<DisplayControl>,QString>> requests;
+        QSet<DisplayControl *> seen;
+        // Validate every member before dispatching any request. A saved image
+        // may be outside the currently scanned folders, but must still exist.
+        for (auto it=members.cbegin();it!=members.cend();++it) {
+            auto *client=libraryClient(it.key(),registered);
+            const auto label=registered.value(it.key()).toMap().value("label",it.key()).toString();
+            if (!client || seen.contains(client)) return label+": "+tr("Display is offline or not uniquely available.");
+            const QUrl url(it.value().toString());
+            const auto error=DisplaySettings::validateSetMember(client->settings_,
+                client->libraryState_.value("ready").toBool(),url);
+            if (!error.isEmpty()) return label+": "+error;
+            seen.insert(client);
+            // Prefer the actual scanned URL spelling to preserve normal queue
+            // eligibility when the catalogue key uses fully encoded characters.
+            QString target=url.toString();
+            for (const auto &candidate:client->libraryState_.value("files").toStringList()) {
+                if (QUrl(candidate)==url) {target=candidate;break;}
+            }
+            requests.append(qMakePair(QPointer<DisplayControl>(client),target));
+        }
+        for (const auto &request:requests) {
+            if (!request.first) return tr("A display disappeared during activation.");
+            emit request.first->wallpaperRequested(request.second);
+        }
+        return {};
+    }
     Q_INVOKABLE QString requestWallpaper(const QString &id,const QVariantMap &registered,const QString &url) {
         auto *client=libraryClient(id,registered);
         if (!client || client->settings_.value("sourceMode").toInt()!=0 ||

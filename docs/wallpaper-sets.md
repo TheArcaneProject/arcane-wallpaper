@@ -1,0 +1,7 @@
+# Named wallpaper sets — stage 1
+
+Open Wallpaper Library → Wallpaper sets. Create a new set, enter a name, and choose one image for each of at least two registered monitors. The chooser lists scanned local images without filename or tag restrictions. Offline registered displays can be included when saving. Each member has its own preview; save, reopen, edit and delete sets independently of image assignments. Existing artwork is not modified. Saved paths may refer to readable local files outside current scans when activating.
+
+Activate set performs a preflight for every member: unique registered live instance, local ready source, legacy duo disabled and readable image file. If any preflight fails, no dispatch occurs. All validated requests are sent within the same event turn; asynchronous image loading/crossfades may finish at different times. Normal independent timers remain active, and a one-off override is not restored on restart. No continuous set rotation, offline catch-up or automatic regrouping yet. The UI reports request submission rather than successful decoding.
+
+Test with two differently named files (no tags required), save as Star Wars or Test, close/reopen, activate from either desktop, check both wallpapers, restart and check set persists. Edit one member, save, activate again. Try with DP disconnected or legacy duo enabled: request should fail before any wallpaper changes. Delete set and verify images remain. Test arbitrary membership storage with existing catalogue tests; actual 3+ monitor routing needs hardware verification.

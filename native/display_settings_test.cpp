@@ -2,6 +2,7 @@
 #include <QCoreApplication>
 #include <QTemporaryDir>
 #include <QDebug>
+#include <QFile>
 
 int main(int argc,char **argv) {
     QCoreApplication app(argc,argv);
@@ -29,6 +30,19 @@ int main(int argc,char **argv) {
     if (DisplaySettings::validateEdit(a,patch).isEmpty()) return 10;
     patch.insert("minutes",5);patch.insert("folder","https://example.org");
     if (DisplaySettings::validateEdit(a,patch).isEmpty()) return 11;
+    QFile image(dir.filePath("A wallpaper.png"));
+    if (!image.open(QIODevice::WriteOnly)) return 12;
+    image.write("test");image.close();
+    const auto url=QUrl::fromLocalFile(image.fileName());
+    if (!DisplaySettings::validateSetMember(a,true,url).isEmpty()) return 13;
+    if (DisplaySettings::validateSetMember(a,false,url).isEmpty()) return 14;
+    if (DisplaySettings::validateSetMember(a,true,QUrl("https://example.org/test.png")).isEmpty()) return 15;
+    if (DisplaySettings::validateSetMember(a,true,QUrl::fromLocalFile(dir.filePath("missing.png"))).isEmpty()) return 16;
+    a.insert("linked",true);
+    if (DisplaySettings::validateSetMember(a,true,url).isEmpty()) return 17;
+    a.insert("linked",false);a.insert("sourceMode",1);
+    if (DisplaySettings::validateSetMember(a,true,url).isEmpty()) return 18;
+    if (DisplaySettings::validateSetMember({},true,url).isEmpty()) return 19;
     qInfo()<<"Display settings checks passed";
     return 0;
 }

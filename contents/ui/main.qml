@@ -60,6 +60,27 @@ WallpaperItem {
         allLocalFiles().forEach(function(u){if(result.indexOf(u)<0) result.push(u)})
         return result
     }
+    function savedWallpaperSets() {
+        return displayEndpoint && displayEndpoint.catalogue ? displayEndpoint.catalogue.data.sets || {} : {}
+    }
+    function saveWallpaperSet(id,name,members) {
+        if (!displayEndpoint || !displayEndpoint.catalogue || sourceMode!==0) return {error:qsTr("Local catalogue unavailable.")}
+        var store=displayEndpoint.catalogue
+        var saved=store.saveSet(id,name,members)
+        return saved?{id:saved}:{error:store.error || qsTr("Could not save wallpaper set.")}
+    }
+    function deleteWallpaperSet(id) {
+        if (!displayEndpoint || !displayEndpoint.catalogue) return qsTr("Local catalogue unavailable.")
+        var store=displayEndpoint.catalogue
+        return store.removeSet(id)?"":store.error
+    }
+    function activateWallpaperSet(id) {
+        reloadAssignments()
+        if (!displayEndpoint || assignmentError) return assignmentError || qsTr("Local catalogue unavailable.")
+        var set=savedWallpaperSets()[id]
+        if (!set) return qsTr("Wallpaper set no longer exists.")
+        return displayEndpoint.activateSet(set.members,assignmentDisplays)
+    }
     function centralDisplays() {
         return displayEndpoint ? displayEndpoint.libraryDisplays(assignmentDisplays) : []
     }

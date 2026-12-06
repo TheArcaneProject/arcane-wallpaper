@@ -36,6 +36,18 @@ inline QString validatePair(const QVariantMap &a,const QVariantMap &b) {
         return QObject::tr("Both displays must use the same subfolder scanning option.");
     return {};
 }
+inline QString validateSetMember(const QVariantMap &settings,bool ready,const QUrl &url) {
+    if (settings.isEmpty() || settings.value("sourceMode").toInt()!=0 || !ready)
+        return QObject::tr("Display is unavailable or its local source is not ready.");
+    if (settings.value("linked").toBool())
+        return QObject::tr("Disable legacy duo playback before activating a named set.");
+    if (!url.isLocalFile() || !url.host().isEmpty() || url.hasQuery() || url.hasFragment() ||
+        !QDir::isAbsolutePath(url.toLocalFile()))
+        return QObject::tr("Invalid local wallpaper path.");
+    const QFileInfo info(url.toLocalFile());
+    if (!info.isFile() || !info.isReadable()) return QObject::tr("Wallpaper file is missing or unreadable.");
+    return {};
+}
 inline QString validateEdit(const QVariantMap &old,const QVariantMap &patch) {
     if (old.value("sourceMode").toInt()!=0) return QObject::tr("Only local folder settings can be edited here.");
     if (old.value("linked").toBool()) return QObject::tr("Disable linked playback before changing individual settings.");
