@@ -2,7 +2,33 @@ import QtQuick
 import Arcane.Wallpaper.Native 1.0 as Native
 
 Native.DisplayControl {
+    id: bridge
     required property Item engine
+    property string snapshotKey: ""
+    property QtObject catalogue: Native.WallpaperCatalogue {
+        onChanged: bridge.publishCatalogue()
+    }
+    function publishCatalogue() {
+        if (!catalogue || !engine || !engine.initialized) return
+        var data=catalogue.data
+        var id=registeredDisplayId(data.displays || {})
+        var key=JSON.stringify([id,data.displays || {},data.assignments || {},catalogue.error])
+        if (key===snapshotKey) return
+        snapshotKey=key
+        engine.updateAssignmentContext(id,data.displays || {},catalogue.error)
+    }
+    function reloadCatalogue() {
+        if (catalogue) catalogue.reload()
+        publishCatalogue()
+    }
+    property Timer cataloguePoll: Timer {
+        interval: 2000
+        repeat: true
+        running: bridge.engine && bridge.engine.initialized && bridge.engine.sourceMode===0
+        onTriggered: bridge.reloadCatalogue()
+    }
+    Component.onCompleted: reloadCatalogue()
+    onRegistryChanged: publishCatalogue()
     target: engine
     settings: engine.initialized ? ({
         sourceMode:engine.sourceMode, folder:engine.folderPath,

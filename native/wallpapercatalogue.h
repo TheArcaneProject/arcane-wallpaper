@@ -36,7 +36,10 @@ public:
         QJsonObject fresh;
         QString message;
         if (!read(fresh, message)) return fail(message);
-        data_ = fresh; error_.clear(); emit changed(); return true;
+        const bool updated=data_!=fresh || !error_.isEmpty();
+        data_=fresh;error_.clear();
+        if (updated) emit changed();
+        return true;
     }
 
     // Display IDs are opaque UUIDs, independent of connector, label or resolution.
@@ -118,6 +121,14 @@ public:
             auto record=displays.value(id).toObject();record.insert("label",label.trimmed());
             displays.insert(id,record);doc.insert("displays",displays);return true;
         });
+    }
+
+    // Use precisely the same canonical URL key for lookup and mutation.
+    Q_INVOKABLE QStringList assignmentIds(const QUrl &image) const {
+        QStringList ids;
+        const auto values=data_.value("assignments").toObject().value(imageKey(image)).toArray();
+        for (const auto &value:values) ids.append(value.toString());
+        return ids;
     }
 
     // An empty list clears the explicit assignment. It does not delete the image.
@@ -260,7 +271,7 @@ private:
         if (!valid(out)) { message=tr("Unsupported or invalid catalogue schema. Original file preserved."); return false; }
         return true;
     }
-    bool fail(const QString &message) { error_=message; emit changed(); return false; }
+    bool fail(const QString &message) { if (error_!=message) {error_=message;emit changed();} return false; }
     bool mutate(const std::function<bool(QJsonObject &, QString &)> &operation) {
         if (!QDir().mkpath(QFileInfo(path_).absolutePath())) return fail(tr("Cannot create catalogue directory."));
         QLockFile lock(path_+".lock");

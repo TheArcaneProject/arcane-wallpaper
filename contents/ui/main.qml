@@ -9,6 +9,7 @@ import org.kde.plasma.plasmoid
 import "rotation.js" as Rotation
 import "monitorTags.js" as MonitorTags
 import "wallpaperPairs.js" as Pairs
+import "wallpaperAssignments.js" as Assignments
 WallpaperItem {
     id: root
     property bool nativeMenuReady: false
@@ -26,6 +27,45 @@ WallpaperItem {
     }
     property QtObject discoveryWindow: null
     property QtObject displayEndpoint: null
+    property string assignmentDisplayId: ""
+    property var assignmentDisplays: ({})
+    property string assignmentError: ""
+    property int assignmentRevision: 0
+    function updateAssignmentContext(id,displays,error) {
+        assignmentDisplayId=id
+        assignmentDisplays=displays
+        assignmentError=error
+        assignmentRevision++
+        if (initialized && sourceMode===0 && !linkedRequested) refresh.restart()
+        refreshLibrary()
+    }
+    function reloadAssignments() {
+        if (displayEndpoint) displayEndpoint.reloadCatalogue()
+    }
+    function assignmentIds(url) {
+        // Establish a dependency for library labels and eligible-count bindings.
+        var revision=assignmentRevision
+        return displayEndpoint && displayEndpoint.catalogue && sourceMode===0
+            ? displayEndpoint.catalogue.assignmentIds(url) : []
+    }
+    function assignmentLabel(url) {
+        var ids=assignmentIds(url)
+        return ids.map(function(id) {
+            return assignmentDisplays[id] ? assignmentDisplays[id].label : id
+        }).join(", ")
+    }
+    function saveAssignments(urls,ids) {
+        if (sourceMode!==0 || !displayEndpoint || !displayEndpoint.catalogue)
+            return qsTr("Local wallpaper catalogue unavailable.")
+        var store=displayEndpoint.catalogue
+        var all=allLocalFiles()
+        if (!urls.length || urls.some(function(u){return all.indexOf(u)<0}))
+            return qsTr("The selected images are no longer in the local library.")
+        if (!store.assignMany(urls,ids)) return store.error || qsTr("Could not save assignments.")
+        displayEndpoint.publishCatalogue()
+        refreshLibrary()
+        return ""
+    }
     function setupDisplayEndpoint() {
         var component=Qt.createComponent("DisplayEndpoint.qml")
         if (component.status!==Component.Ready) {
@@ -445,9 +485,18 @@ WallpaperItem {
             rows.push({url: catalog.get(i,"fileUrl").toString(), size: catalog.get(i,"fileSize"), modified: catalog.get(i,"fileModified")});
         return rows;
     }
+    function allLocalFiles() {
+        return localEntries().map(function(row) {return row.url;});
+    }
     function files() {
         if(sourceMode===1)return remoteImages.slice();
-        return MonitorTags.filter(localEntries().map(function(row) { return row.url; }), monitorTag);
+        var urls=allLocalFiles();
+        // Existing tag-paired groups are deliberately unchanged in this stage.
+        if (linkedRequested || !displayEndpoint)
+            return MonitorTags.filter(urls,monitorTag);
+        return Assignments.eligible(urls,assignmentDisplayId,
+            function(url){return root.assignmentIds(url);},
+            function(url){return MonitorTags.matches(url,root.monitorTag);});
     }
     function save() { wallpaper.configuration.Rotation=JSON.stringify(state); wallpaper.configuration.writeConfig(); }
     function sync(advance) {
@@ -462,7 +511,7 @@ WallpaperItem {
         var a=eligible();
         if(state.folder!==folderUrl) { state={folder:folderUrl,current:"",seen:[],queue:[]}; back=[]; forward=[]; }
         Rotation.reconcile(state,a);
-        if (sourceMode === 0 && monitorTag) {
+        if (sourceMode === 0) {
             back = back.filter(function(u) { return a.indexOf(u) >= 0; });
             forward = forward.filter(function(u) { return a.indexOf(u) >= 0; });
         }

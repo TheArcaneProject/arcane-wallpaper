@@ -1,0 +1,18 @@
+const assert=require("node:assert/strict");
+const fs=require("node:fs"),vm=require("node:vm"),path=require("node:path");
+const ctx=vm.createContext({});
+vm.runInContext(fs.readFileSync(path.join(__dirname,"../contents/ui/wallpaperAssignments.js"),"utf8").replace(/^\.pragma library\s*/m,""),ctx);
+const urls=["21x9-A.png","16x9-B.png","untagged.png","21x9-C.png","shared.png"];
+const assigned={"16x9-B.png":["main"],"untagged.png":["side"],"21x9-C.png":["side"],"shared.png":["main","side"]};
+const ids=u=>assigned[u]||[];
+const filter=(id,tag)=>Array.from(ctx.eligible(urls,id,ids,u=>u.includes(tag)));
+assert.deepEqual(filter("main","21x9"),["21x9-A.png","16x9-B.png","shared.png"]);
+assert.deepEqual(filter("side","16x9"),["untagged.png","21x9-C.png","shared.png"]);
+assert.deepEqual(filter("","21x9"),["21x9-A.png"]);
+assert.deepEqual(filter("unknown",""),["21x9-A.png"]);
+delete assigned["21x9-C.png"];
+assert.deepEqual(filter("main","21x9"),["21x9-A.png","16x9-B.png","21x9-C.png","shared.png"]);
+assert.deepEqual(JSON.parse(JSON.stringify(ctx.commonIds(["shared.png"],ids))),{mixed:false,ids:["main","side"]});
+assert.deepEqual(JSON.parse(JSON.stringify(ctx.commonIds(["shared.png","untagged.png"],ids))),{mixed:true,ids:[]});
+assert.deepEqual(JSON.parse(JSON.stringify(ctx.commonIds(["21x9-A.png","21x9-C.png"],ids))),{mixed:false,ids:[]});
+console.log("Wallpaper assignment tests passed (8 checks)");

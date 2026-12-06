@@ -22,6 +22,12 @@ int main(int argc,char **argv) {
     const QUrl other=QUrl::fromLocalFile(dir.filePath("Other.png"));
     const QString key=image.toString(QUrl::FullyEncoded);
     if (!a.assignMany({QVariant::fromValue(image),QVariant::fromValue(other)},{d1,d2,d2})) return 7;
+    if (a.assignmentIds(image)!=QStringList{d1,d2} ||
+        a.assignmentIds(QUrl(image.toString(QUrl::FullyEncoded)))!=QStringList{d1,d2} ||
+        !a.assignmentIds(QUrl("https://example.org/image.png")).isEmpty()) return 26;
+    int updates=0;
+    QObject::connect(&a,&WallpaperCatalogue::changed,[&updates]{++updates;});
+    if (!a.reload() || updates!=0) return 27;
     if (!b.reload() || b.data().value("assignments").toMap().value(key).toList().size()!=2) return 8;
     if (a.assignMany({QVariant::fromValue(image),QVariant::fromValue(QUrl("https://example.org/image.png"))},{d3})) return 9;
     if (a.assign(image,{"unknown"})) return 10;

@@ -56,6 +56,27 @@ public:
         }
         return result;
     }
+    // Resolve the physical output of this wallpaper item, not the manager window.
+    Q_INVOKABLE QString registeredDisplayId(const QVariantMap &registered) const {
+        const auto name=connector();
+        if (name.isEmpty()) return {};
+        QVariantList live;
+        int count=0;
+        for (auto *screen:QGuiApplication::screens()) {
+            if (screen->name()==name) ++count;
+            live.append(QVariantMap{{"connector",screen->name()},{"manufacturer",screen->manufacturer()},
+                {"model",screen->model()},{"hardwareKey",DisplayIdentity::hardwareKey(
+                    screen->manufacturer(),screen->model(),screen->serialNumber())}});
+        }
+        if (count!=1) return {};
+        const auto result=DisplayIdentity::match(live,registered).value("screens").toList();
+        for (const auto &v:result) {
+            const auto row=v.toMap();
+            if (row.value("connector").toString()==name && row.value("status").toString()=="matched")
+                return row.value("displayId").toString();
+        }
+        return {};
+    }
     Q_INVOKABLE QString edit(const QVariantMap &display,const QVariantMap &patch) {
         auto *client=find(display);
         if (!client) return tr("Display changed or has no unique active Arcane wallpaper instance.");
