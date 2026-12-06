@@ -8,7 +8,7 @@ From the repository root:
 
 ```sh
 sudo pacman -S --needed cmake gcc make qt6-base qt6-declarative
-cmake -S native -B build/native -DARCANE_QML_INSTALL_DIR="$(qtpaths6 --query QT_INSTALL_QML)"
+cmake -S native -B build/native -DARCANE_QML_INSTALL_DIR=/usr/lib/qt6/qml
 cmake --build build/native
 ctest --test-dir build/native --output-on-failure
 sudo cmake --install build/native
@@ -21,8 +21,8 @@ The install step puts only the optional Arcane QML module in Qt's system import 
 ## Desktop acceptance checks
 
 - Right-click each desktop: exactly one Arcane Wallpaper entry, with a native arrow.
-- Hover over it: nine existing actions are available.
-- Check previous/next, pause/resume, favourites, library, statistics, reshuffle and opening the image/folder.
+- Hover over it: nine existing actions are available in three groups (playback, current image, library/statistics), with Next above Previous.
+- Check Next from image A moves to image B, Previous returns to A, and Next returns to B. Check pause/resume, favourites, library, statistics, reshuffle and opening the image/folder.
 - Verify disabled actions remain disabled and pause/favourite labels update.
 - Verify independent monitor state remains unchanged.
 - Verify the original flat menu remains available if the native module is removed and Plasma restarted.

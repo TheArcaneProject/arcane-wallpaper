@@ -11,7 +11,11 @@ WallpaperItem {
     id: root
     property bool nativeMenuReady: false
     property QtObject nativeMenuBridge: null
-    readonly property var wallpaperActions: [libraryAction, previousAction, nextAction, pauseAction, openImageAction, openFolderAction, favouriteAction, statisticsAction, reshuffleAction]
+    // Keep the same action objects in the native menu and the fallback.
+    readonly property var wallpaperActions: [nextAction, previousAction, pauseAction, reshuffleAction, openImageAction, openFolderAction, favouriteAction, libraryAction, statisticsAction]
+    readonly property var groupedWallpaperActions: [nextAction, previousAction, pauseAction, reshuffleAction, playbackSeparator, openImageAction, openFolderAction, favouriteAction, imageSeparator, libraryAction, statisticsAction]
+    PlasmaCore.Action { id: playbackSeparator; isSeparator: true }
+    PlasmaCore.Action { id: imageSeparator; isSeparator: true }
     contextualActions: nativeMenuReady ? [arcaneMenuAction] : wallpaperActions
     PlasmaCore.Action {
         id: arcaneMenuAction
@@ -56,8 +60,8 @@ WallpaperItem {
             bridge.destroy();
             return;
         }
-        for (var i = 0; i < wallpaperActions.length; ++i) {
-            if (!bridge.addAction(wallpaperActions[i])) {
+        for (var i = 0; i < groupedWallpaperActions.length; ++i) {
+            if (!bridge.addAction(groupedWallpaperActions[i])) {
                 bridge.destroy();
                 return;
             }
