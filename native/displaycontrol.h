@@ -15,6 +15,7 @@ class DisplayControl : public QObject {
     Q_PROPERTY(QQuickItem* target READ target WRITE setTarget NOTIFY targetChanged)
     Q_PROPERTY(QVariantMap settings READ settings WRITE setSettings NOTIFY settingsChanged)
     Q_PROPERTY(QVariantMap endpoints READ endpoints NOTIFY registryChanged)
+    Q_PROPERTY(QVariantMap libraryState READ libraryState WRITE setLibraryState NOTIFY libraryStateChanged)
 public:
     explicit DisplayControl(QObject *parent=nullptr):QObject(parent) {clients().insert(this);}
     ~DisplayControl() override {
@@ -37,6 +38,53 @@ public:
     void setSettings(const QVariantMap &settings) {
         if (settings_==settings) return;
         settings_=settings;emit settingsChanged();notifyRegistry();
+    }
+    QVariantMap libraryState() const {return libraryState_;}
+    void setLibraryState(const QVariantMap &state) {
+        if (libraryState_==state) return;
+        libraryState_=state;emit libraryStateChanged();notifyRegistry();
+    }
+    Q_INVOKABLE QStringList libraryFiles() const {
+        QSet<QString> files;
+        for (auto *client:clients()) {
+            if (client->connector().isEmpty() || client->settings_.isEmpty() ||
+                client->settings_.value("sourceMode").toInt()!=0) continue;
+            for (const auto &url:client->libraryState_.value("files").toStringList()) files.insert(url);
+        }
+        auto result=files.values();result.sort(Qt::CaseInsensitive);return result;
+    }
+    Q_INVOKABLE QVariantList libraryDisplays(const QVariantMap &registered) const {
+        QVariantList result;
+        for (auto it=registered.cbegin();it!=registered.cend();++it) {
+            auto *client=libraryClient(it.key(),registered);
+            QVariantMap row{{"id",it.key()},{"label",it.value().toMap().value("label")},{"available",false}};
+            if (client) {
+                row.insert("available",true);
+                row.insert("local",client->settings_.value("sourceMode").toInt()==0);
+                row.insert("ready",client->libraryState_.value("ready"));
+                row.insert("linked",client->settings_.value("linked"));
+                row.insert("eligible",client->libraryState_.value("eligible"));
+                row.insert("current",client->libraryState_.value("current"));
+            }
+            result.append(row);
+        }
+        return result;
+    }
+    Q_INVOKABLE QString requestWallpaper(const QString &id,const QVariantMap &registered,const QString &url) {
+        auto *client=libraryClient(id,registered);
+        if (!client || client->settings_.value("sourceMode").toInt()!=0 ||
+            !client->libraryState_.value("ready").toBool())
+            return tr("The selected display is offline, unavailable or not using a ready local source.");
+        if (!libraryFiles().contains(url)) return tr("This image is no longer in the scanned library.");
+        const QUrl local(url);
+        const QFileInfo file(local.toLocalFile());
+        if (!local.isLocalFile() || !local.host().isEmpty() || !file.isFile() || !file.isReadable())
+            return tr("The local image is no longer readable.");
+        if (client->settings_.value("linked").toBool() &&
+            !client->libraryState_.value("eligible").toStringList().contains(url))
+            return tr("This wallpaper is not part of an eligible duo on the selected display.");
+        emit client->wallpaperRequested(url);
+        return {};
     }
     QVariantMap endpoints() const {
         QVariantMap result;
@@ -113,12 +161,14 @@ public:
 signals:
     void targetChanged();
     void settingsChanged();
+    void libraryStateChanged();
+    void wallpaperRequested(const QString &url);
     void registryChanged();
     void settingsRequested(const QVariantMap &patch);
 private:
     QPointer<QQuickItem> target_;
     QPointer<QQuickWindow> window_;
-    QVariantMap settings_;
+    QVariantMap settings_,libraryState_;
     bool notificationPending_=false;
     static QSet<DisplayControl *> &clients() {static QSet<DisplayControl *> set;return set;}
     static void notifyRegistry() {
@@ -140,6 +190,16 @@ private:
             connect(window_,&QObject::destroyed,this,[this]{window_.clear();notifyRegistry();});
         }
         notifyRegistry();
+    }
+    static DisplayControl *libraryClient(const QString &id,const QVariantMap &registered) {
+        if (id.isEmpty() || !registered.contains(id)) return nullptr;
+        DisplayControl *found=nullptr;
+        for (auto *client:clients()) {
+            if (client->settings_.isEmpty() || client->registeredDisplayId(registered)!=id) continue;
+            if (found) return nullptr;
+            found=client;
+        }
+        return found;
     }
     static DisplayControl *find(const QVariantMap &display) {
         const auto name=display.value("connector").toString();

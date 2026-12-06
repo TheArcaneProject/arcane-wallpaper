@@ -31,6 +31,41 @@ WallpaperItem {
     property var assignmentDisplays: ({})
     property string assignmentError: ""
     property int assignmentRevision: 0
+    property var libraryEligibleSnapshot: []
+    property string manualOverride: ""
+    function centralFiles() {
+        if (sourceMode!==0) return files()
+        var result=displayEndpoint ? Array.prototype.slice.call(displayEndpoint.libraryFiles()) : []
+        allLocalFiles().forEach(function(u){if(result.indexOf(u)<0) result.push(u)})
+        return result
+    }
+    function centralDisplays() {
+        return displayEndpoint ? displayEndpoint.libraryDisplays(assignmentDisplays) : []
+    }
+    function requestLibraryWallpaper(id,url) {
+        reloadAssignments()
+        if (!displayEndpoint || assignmentError) return assignmentError || qsTr("Display control unavailable.")
+        return displayEndpoint.requestWallpaper(id,assignmentDisplays,url)
+    }
+    function updateLibrarySnapshot() {
+        var next=eligible()
+        if (JSON.stringify(next)!==JSON.stringify(libraryEligibleSnapshot)) libraryEligibleSnapshot=next.slice()
+    }
+    function displayFromLibrary(url) {
+        if (!initialized || sourceMode!==0 || !sourceReady) return
+        if (eligible().indexOf(url)>=0) {
+            manualOverride=""
+            selectWallpaper(url)
+        } else if (!linkedRequested) {
+            // A one-off choice does not change assignments, exclusions or the queue.
+            if (currentImage && eligible().indexOf(currentImage)>=0) back=back.concat([currentImage]).slice(-200)
+            forward=[]
+            manualOverride=url
+            display(url,false)
+            if (rotationTimer.running) rotationTimer.restart()
+            refreshLibrary()
+        }
+    }
     function updateAssignmentContext(id,displays,error) {
         assignmentDisplayId=id
         assignmentDisplays=displays
@@ -58,7 +93,7 @@ WallpaperItem {
         if (sourceMode!==0 || !displayEndpoint || !displayEndpoint.catalogue)
             return qsTr("Local wallpaper catalogue unavailable.")
         var store=displayEndpoint.catalogue
-        var all=allLocalFiles()
+        var all=centralFiles()
         if (!urls.length || urls.some(function(u){return all.indexOf(u)<0}))
             return qsTr("The selected images are no longer in the local library.")
         if (!store.assignMany(urls,ids)) return store.error || qsTr("Could not save assignments.")
@@ -181,6 +216,7 @@ WallpaperItem {
     }
     onLinkedRequestedChanged: {
         if (!initialized) return;
+        manualOverride="";
         if (!linkedRequested && linkBridge) linkBridge.leave();
         refresh.restart();
     }
@@ -419,6 +455,7 @@ WallpaperItem {
     function selectWallpaper(url) {
         if(!initialized || !sourceReady || eligible().indexOf(url)<0)return;
         if (linkedRequested) { if (linkBridge) linkBridge.select(url); return; }
+        manualOverride="";
         if(url===currentImage)return;
         Rotation.reconcile(state,eligible());
         state.queue=state.queue.filter(function(u){return u!==url;});
@@ -458,6 +495,7 @@ WallpaperItem {
             }
             return;
         }
+        manualOverride="";
         account(); var old=currentImage;
         if(manual && old) Stats.record(statistics,Date.now(),old).skips++;
         if(forward.length) { var f=forward.slice(); var target=f.pop(); forward=f; if(eligible().indexOf(target)>=0) { if(old)back=back.concat([old]).slice(-200); display(target,true); } else sync(true); }
@@ -465,6 +503,7 @@ WallpaperItem {
         account(); persistPlayback(); if(rotationTimer.running)rotationTimer.restart();
     }
     function previous() {
+        manualOverride="";
         if (linkedRequested) { if (linkBridge) linkBridge.previous(); return; }
         var b=back.slice(); var available=eligible();
         while(b.length) { var target=b.pop(); if(available.indexOf(target)>=0 && target!==currentImage) { if(currentImage)forward=forward.concat([currentImage]); back=b; display(target,true); if(rotationTimer.running)rotationTimer.restart(); return; } }
@@ -516,7 +555,7 @@ WallpaperItem {
             forward = forward.filter(function(u) { return a.indexOf(u) >= 0; });
         }
         if(advance || !state.current) Rotation.next(state,a);
-        if(advance || !currentImage || a.indexOf(currentImage)<0) {
+        if(advance || !currentImage || (!manualOverride && a.indexOf(currentImage)<0)) {
             if(currentImage && currentImage!==state.current && a.indexOf(currentImage)>=0) back=back.concat([currentImage]).slice(-200);
             var target=(!advance && !currentImage && a.indexOf(restoredDisplay)>=0)?restoredDisplay:state.current;
             restoredDisplay=""; display(target,false);
@@ -533,7 +572,7 @@ WallpaperItem {
         setupNativeContextMenu();
         setupDisplayEndpoint();
     }
-    onFolderUrlChanged: { if(initialized) { if(sourceMode===1) { scanKick.stop(); loadRemote(); } else { requestGeneration++; fetching=false; prepareLocalScan(); } } }
+    onFolderUrlChanged: { manualOverride=""; if(initialized) { if(sourceMode===1) { scanKick.stop(); loadRemote(); } else { requestGeneration++; fetching=false; prepareLocalScan(); } } }
     FolderListModel {
         id: catalog
         folder: root.localFolderUrl
@@ -583,7 +622,7 @@ WallpaperItem {
         }
         library.refresh(); library.show(); library.raise(); library.requestActivate();
     }
-    function refreshLibrary() { if (library && library.visible) library.refresh(); }
+    function refreshLibrary() { updateLibrarySnapshot(); if (library && library.visible) library.refresh(); }
     Rectangle { anchors.fill: parent; color: "black" }
     Rectangle {
         anchors.centerIn: parent

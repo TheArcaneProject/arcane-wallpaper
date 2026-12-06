@@ -12,7 +12,51 @@ Window {
         property var entries: []
         property string selected: ""
         property var marked: []
-        property bool assignmentMode: engine && engine.sourceMode===0 && allImages.checked
+        property bool assignmentMode: engine && engine.sourceMode===0 && bulkSelection.checked
+        property var displayRows: []
+        property string menuUrl: ""
+        property string actionNotice: ""
+        property bool actionError: false
+        function displayNames(url) {
+            return Array.prototype.slice.call(displayRows).filter(function(r){return r.current===url}).map(function(r){return r.label}).join(", ")
+        }
+        function canDisplay(row,url) {
+            return row.available && row.local && row.ready && (!row.linked || Array.prototype.indexOf.call(row.eligible || [],url)>=0)
+        }
+        function displayOn(row,url) {
+            var error=engine.requestLibraryWallpaper(row.id,url)
+            actionError=!!error
+            actionNotice=error || qsTr("Wallpaper requested on %1.").arg(row.label)
+        }
+        function openDisplayMenu(url) {
+            if (!url) return
+            engine.reloadAssignments()
+            displayRows=engine.centralDisplays()
+            menuUrl=url
+            imageMenu.popup()
+        }
+        QQC.Menu {
+            id:imageMenu
+            QQC.MenuItem {text:qsTr("Display on this desktop");visible:engine.sourceMode!==0 || displayRows.length===0;enabled:visible && engine.eligible().indexOf(library.menuUrl)>=0;onTriggered:engine.selectWallpaper(library.menuUrl)}
+            Instantiator {
+                model:engine.sourceMode===0?library.displayRows:[]
+                delegate:QQC.MenuItem {
+                    required property var modelData
+                    text:qsTr("Display on %1").arg(modelData.label)+(modelData.available ? modelData.local ? modelData.linked && !library.canDisplay(modelData,library.menuUrl) ? qsTr(" (not an eligible duo)") : "" : qsTr(" (Wallhaven)") : qsTr(" (offline or unavailable)"))
+                    enabled:library.canDisplay(modelData,library.menuUrl)
+                    onTriggered:library.displayOn(modelData,library.menuUrl)
+                }
+                onObjectAdded:function(index,object){imageMenu.insertItem(index,object)}
+                onObjectRemoved:function(index,object){imageMenu.removeItem(object)}
+            }
+            QQC.MenuSeparator {visible:engine.sourceMode===0}
+            QQC.MenuItem {
+                text:qsTr("Assign to displays…");visible:engine.sourceMode===0
+                enabled:visible && Object.keys(engine.assignmentDisplays).length>0 && !engine.assignmentError
+                onTriggered:library.openAssignments([library.menuUrl])
+            }
+            QQC.MenuItem {text:qsTr("Open image");onTriggered:Qt.openUrlExternally(library.menuUrl)}
+        }
         onAssignmentModeChanged: {marked=[];selected="";if (visible) refresh()}
         function markedImages() {
             return assignmentMode ? marked.slice() : selected ? [selected] : []
@@ -21,9 +65,9 @@ Window {
             if (checked && marked.indexOf(url)<0) marked=marked.concat([url])
             else if (!checked) marked=marked.filter(function(u){return u!==url})
         }
-        function openAssignments() {
+        function openAssignments(explicitImages) {
             engine.reloadAssignments()
-            var images=markedImages()
+            var images=explicitImages || markedImages()
             if (!images.length) return
             var common=Assignments.commonIds(images,function(u){return engine.assignmentIds(u)})
             assignmentDialog.images=images
@@ -114,18 +158,21 @@ Window {
             if (!engine || !search || !filter) return;
             engine.updatePairIndex();
             var query=search.text.toLowerCase(); var mode=filter.currentIndex;
-            var pool=assignmentMode?engine.allLocalFiles():engine.files();
-            entries=pool.filter(function(u){
+            var pool=engine.sourceMode===0 && !thisDisplay.checked?engine.centralFiles():engine.files();
+            // Do not recreate menu delegates while a context menu is open.
+            if (!imageMenu.visible) displayRows=engine.centralDisplays();
+            var nextEntries=pool.filter(function(u){
                 var name=(engine.filenameFor(u) + ' ' + engine.relativeDirectory(u)).toLowerCase();
                 var ex=engine.excluded.indexOf(u)>=0;
                 return name.indexOf(query)>=0 && (assignmentMode || mode===0 || (mode===1 && engine.favourites.indexOf(u)>=0) || (mode===2 && !ex && engine.isUnseen(u)) || (mode===3 && ex) || (mode===4 && engine.companionFor(u)!==""));
             });
+            if (JSON.stringify(entries)!==JSON.stringify(nextEntries)) entries=nextEntries;
             if(pool.indexOf(selected)<0)selected="";
             marked=marked.filter(function(u){return pool.indexOf(u)>=0;});
         }
         ColumnLayout { anchors.fill: parent; anchors.margins: 16; spacing: 10
             QQC.Label { color: "#f5e8ef"; text: qsTr("Wallpaper Library"); font.pixelSize: 24 }
-            QQC.Label { color: "#f5e8ef"; visible: engine.sourceMode === 0 && engine.monitorTag !== ""; text: qsTr("Monitor tag: %1").arg(engine.monitorTag) }
+            QQC.Label { color: "#f5e8ef"; visible: engine.sourceMode === 0 && engine.monitorTag !== ""; text: qsTr("This desktop’s monitor tag: %1").arg(engine.monitorTag) }
             QQC.Label {
                 color: "#f5e8ef"
                 visible: engine.sourceMode === 0 && engine.includeSubfolders
@@ -160,18 +207,21 @@ Window {
                 Layout.fillWidth:true;wrapMode:Text.WordWrap
             }
             RowLayout {
-                QQC.CheckBox {id:allImages;visible:engine.sourceMode===0;text:qsTr("All local images (assign to displays)")}
+                QQC.CheckBox {id:thisDisplay;visible:engine.sourceMode===0;text:qsTr("This display only");onToggled:library.refresh()}
+                QQC.CheckBox {id:bulkSelection;visible:engine.sourceMode===0;text:qsTr("Bulk selection")}
                 Item {Layout.fillWidth:true}
                 QQC.Button {visible:library.assignmentMode;text:qsTr("Select all shown");onClicked:library.marked=library.entries.slice()}
                 QQC.Button {visible:library.assignmentMode;text:qsTr("Clear selection");onClicked:{library.marked=[];library.selected=""}}
             }
             RowLayout {
                 QQC.TextField { id: search; placeholderText: qsTr("Search filenames…"); Layout.fillWidth: true; onTextChanged: if (library.visible) library.refresh() }
-                QQC.ComboBox { id: filter; enabled:!library.assignmentMode; model: ["All wallpapers", "Favourites", "Unseen", "Excluded", "Paired wallpapers"]; onActivated: library.refresh() }
+                QQC.ComboBox { id: filter; enabled:!library.assignmentMode; model: ["All wallpapers", "Favourites (this desktop)", "Unseen (this desktop)", "Excluded (this desktop)", "Paired (this desktop)"]; onActivated: library.refresh() }
                 QQC.Button { text: qsTr("Refresh"); onClicked: {engine.reloadAssignments();library.refresh()} }
             }
-            QQC.Label { color: "#f5e8ef"; text: library.entries.length + " shown · " + engine.files().length + " total · " + engine.eligible().length + " in rotation"; Layout.fillWidth: true }
-            GridView { id: grid; Layout.fillWidth: true; Layout.fillHeight: true; clip: true; cellWidth: width/Math.max(1,Math.floor(width/220)); cellHeight: 230; model: library.entries
+            QQC.Label { color: "#f5e8ef"; text: qsTr("%1 shown · %2 in rotation on this desktop").arg(library.entries.length).arg(engine.eligible().length); Layout.fillWidth: true }
+            QQC.Label {visible:library.actionNotice!=="";text:library.actionNotice;color:library.actionError?"#ffaaaa":"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+            QQC.Label {visible:engine.sourceMode===0;text:qsTr("Right-click an image to display it on a monitor. One-off choices do not change assignments or rotation rules.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+            GridView { id: grid; Layout.fillWidth: true; Layout.fillHeight: true; clip: true; cellWidth: width/Math.max(1,Math.floor(width/220)); cellHeight: 248; model: library.entries
                 QQC.ScrollBar.vertical: QQC.ScrollBar {}
                 delegate: Item { id: tile; required property string modelData; width: grid.cellWidth; height: grid.cellHeight
                     Rectangle { anchors.fill: parent; anchors.margins: 4; radius: 5; color: (library.selected===tile.modelData || library.marked.indexOf(tile.modelData)>=0) ? (engine && engine.nightshade ? "#681b2e" : "#503366") : (engine && engine.nightshade ? "#32141e" : "#25202e"); border.color: engine.currentImage===tile.modelData ? (engine && engine.nightshade ? "#d42b46" : "#a76ad8") : (engine && engine.nightshade ? "#76505b" : "#51435e"); border.width: engine.currentImage===tile.modelData ? 2 : 1 }
@@ -185,15 +235,18 @@ Window {
                             text:engine.assignmentLabel(tile.modelData) ? qsTr("Assigned: %1").arg(engine.assignmentLabel(tile.modelData)) : qsTr("Automatic filename rules")
                             color:"#d8c2f0";font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideRight
                         }
+                        QQC.Label {visible:library.displayNames(tile.modelData)!=="";text:qsTr("Showing on: %1").arg(library.displayNames(tile.modelData));color:"#a4d8aa";font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideRight}
                         QQC.Label { text: (engine.currentImage===tile.modelData ? "Current · " : "")+(engine.favourites.indexOf(tile.modelData)>=0 ? "★ · " : "")+(engine.excluded.indexOf(tile.modelData)>=0 ? "Excluded" : engine.eligible().indexOf(tile.modelData)<0 ? "Not in rotation" : "In rotation"); color: library.selected===tile.modelData ? "#ffffff" : (engine && engine.nightshade ? "#f5e0e6" : "#e8e0ef") }
                     }
                     MouseArea {
                         anchors.fill:parent
-                        onClicked:{
+                        acceptedButtons:Qt.LeftButton | Qt.RightButton
+                        onClicked:function(mouse){
                             library.selected=tile.modelData
+                            if (mouse.button===Qt.RightButton) {library.openDisplayMenu(tile.modelData);return}
                             if (library.assignmentMode) library.toggleMarked(tile.modelData,library.marked.indexOf(tile.modelData)<0)
                         }
-                        onDoubleClicked:if (!library.assignmentMode) engine.selectWallpaper(tile.modelData)
+                        onDoubleClicked:function(mouse){if (mouse.button===Qt.LeftButton && !library.assignmentMode) {if(engine.sourceMode===0) library.openDisplayMenu(tile.modelData);else engine.selectWallpaper(tile.modelData)}}
                     }
                     QQC.CheckBox {
                         visible:library.assignmentMode
@@ -206,7 +259,7 @@ Window {
             QQC.Label { color: "#f5e8ef"; text: library.selected ? (engine.sourceMode === 0 ? engine.relativeDirectory(library.selected) + '/' : '') + engine.filenameFor(library.selected) : qsTr("Select a wallpaper"); Layout.fillWidth: true; elide: Text.ElideMiddle }
             Flow { Layout.fillWidth: true; Layout.preferredHeight: childrenRect.height; spacing: 6
                 QQC.Button {text:qsTr("Assign to displays… (%1)").arg(library.markedImages().length);visible:engine.sourceMode===0;enabled:library.markedImages().length>0 && Object.keys(engine.assignmentDisplays).length>0 && !engine.assignmentError;onClicked:library.openAssignments()}
-                QQC.Button { text: qsTr("Display now"); enabled: library.selected!=="" && engine.eligible().indexOf(library.selected)>=0; onClicked: engine.selectWallpaper(library.selected) }
+                QQC.Button { text: engine.sourceMode===0?qsTr("Display on…"):qsTr("Display now"); enabled: library.selected!=="" && (engine.sourceMode===0 || engine.eligible().indexOf(library.selected)>=0); onClicked: {if(engine.sourceMode===0) library.openDisplayMenu(library.selected);else engine.selectWallpaper(library.selected)} }
                 QQC.Button { text: engine.favourites.indexOf(library.selected)>=0 ? qsTr("Remove favourite") : qsTr("Add favourite"); enabled: library.selected!=="" && engine.files().indexOf(library.selected)>=0; onClicked: engine.toggleLibraryFavourite(library.selected) }
                 QQC.Button { text: engine.excluded.indexOf(library.selected)>=0 ? qsTr("Include in rotation") : qsTr("Exclude from rotation"); enabled: library.selected!=="" && engine.files().indexOf(library.selected)>=0; onClicked: engine.toggleExcluded(library.selected) }
                 QQC.Button { text: qsTr("Open image"); enabled: library.selected!==""; onClicked: Qt.openUrlExternally(library.selected) }

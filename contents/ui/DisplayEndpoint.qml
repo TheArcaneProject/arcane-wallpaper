@@ -28,7 +28,16 @@ Native.DisplayControl {
         onTriggered: bridge.reloadCatalogue()
     }
     Component.onCompleted: reloadCatalogue()
-    onRegistryChanged: publishCatalogue()
+    onRegistryChanged: {
+        publishCatalogue()
+        if (engine) engine.refreshLibrary()
+    }
+    libraryState: engine.initialized ? ({
+        files:engine.sourceMode===0 && engine.sourceReady ? engine.allLocalFiles() : [],
+        eligible:engine.libraryEligibleSnapshot,
+        current:engine.currentImage,ready:engine.sourceReady
+    }) : ({})
+    onWallpaperRequested: function(url) {engine.displayFromLibrary(url)}
     target: engine
     settings: engine.initialized ? ({
         sourceMode:engine.sourceMode, folder:engine.folderPath,
