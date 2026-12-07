@@ -40,3 +40,12 @@ Library usability pass 1: visible-order Shift ranges, additive Ctrl+Shift select
 Library usability pass 2: independent section sorting (largest first by default), optional compact packing of adjacent small groups, persisted section display settings. Large groups remain row-virtualised. Existing selection logic follows packed visual order.
 
 Live set playback integration: application-owned native runtime, explicit group enable/disable, catalogue polling, readable exact-membership sets, shared desktop controls and manager controls, endpoint catch-up, single-image override protection. Group settings persist; current set, pause and queue/history remain session-only pending restart state persistence. Named sets bypass solo tag/assignment/exclusion rules; group-specific exclusions and central solo-source migration remain pending.
+
+## Revised priorities after live playback verification
+Native and desktop live-set playback checks passed (user reported). Adopt [terminology](terminology.md). Collections are now the next core feature, ahead of cosmetic refinements:
+1. Persistent manual collections, library creation and editing.
+2. Central independent collection playback, active collection per registered display; keep legacy rotation as fallback when no collection is selected.
+3. Collection selection for rotation groups; retain all compatible sets as the default for existing groups.
+4. Folder-backed collections and conservative bulk import of discovered companions as sets.
+5. Persistent playback state, duration controls (5 seconds to 24 hours), thumbnail status/selection distinction, unified Display Manager and group controls.
+6. Group exclusions/favourites, remaining library usability, performance, first-run and release regression checks.

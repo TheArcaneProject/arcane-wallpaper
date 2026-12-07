@@ -85,6 +85,25 @@ int main(int argc,char **argv) {
         !a.data().value("displays").toMap().contains(d1))return 42;
     if(!a.saveLibrarySidebarWidth(340)||a.saveLibrarySidebarWidth(100)||!a.saveLibraryPreferences(4,0,196)||!b.reload()||b.data().value("libraryPreferences").toMap().value("sidebarWidth").toInt()!=340)return 43;
     if(!a.saveLibrarySectionOptions(true,2,true)||a.saveLibrarySectionOptions(true,4,true)||!a.saveLibraryPreferences(1,0,196)||!b.reload()||b.data().value("libraryPreferences").toMap().value("sectionSort").toInt()!=2||!b.data().value("libraryPreferences").toMap().value("compactSections").toBool())return 44;
+    const auto collectionSet=a.saveSet("","Collection fixture",{{d1,image},{d2,other}});
+    const auto collection=a.saveCollection("",{},"WoW",{image,other,image},{collectionSet,collectionSet});
+    if(collectionSet.isEmpty()||collection.isEmpty()||!b.reload())return 45;
+    const auto savedCollection=b.data().value("collections").toMap().value(collection).toMap();
+    if(savedCollection.value("name").toString()!="WoW"||savedCollection.value("images").toStringList().size()!=2||
+        savedCollection.value("sets").toStringList()!=QStringList{collectionSet})return 46;
+    if(a.saveCollection("",{},"Shared",{image},{}).isEmpty())return 47;
+    if(!a.saveCollection("",{},"Remote",{QUrl("https://example.org/image.png")},{}).isEmpty()||
+        !a.saveCollection("",{},"Missing set",{image},{"unknown"}).isEmpty()||
+        !a.saveCollection("",{}," ",{image},{}).isEmpty())return 48;
+    if(a.saveCollection(collection,savedCollection,"Renamed",{other},{collectionSet})!=collection)return 49;
+    if(!b.saveCollection(collection,savedCollection,"Stale",{image},{}).isEmpty()||
+        b.removeCollection(collection,savedCollection))return 50;
+    if(!a.removeSet(collectionSet)||!b.reload())return 51;
+    const auto cleaned=b.data().value("collections").toMap().value(collection).toMap();
+    if(!cleaned.value("sets").toStringList().isEmpty()||cleaned.value("images").toStringList().size()!=1)return 52;
+    if(!b.removeCollection(collection,cleaned)||!a.reload()||
+        a.data().value("collections").toMap().contains(collection)||
+        a.data().value("collections").toMap().size()!=1)return 53;
     QLockFile lock(path+".lock");
     if (!lock.tryLock() || a.setSetupCompleted(false)) return 18;
     lock.unlock();

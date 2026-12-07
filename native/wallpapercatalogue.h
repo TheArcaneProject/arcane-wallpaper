@@ -228,7 +228,55 @@ public:
         return mutate([&](QJsonObject &doc, QString &message) {
             auto sets = doc.value("sets").toObject();
             if (!sets.contains(id)) { message = tr("Unknown wallpaper set."); return false; }
-            sets.remove(id); doc.insert("sets",sets); return true;
+            sets.remove(id); doc.insert("sets",sets);
+            // Collections reference stable set IDs, not copies of membership.
+            if(doc.contains("collections")){
+                auto collections=doc.value("collections").toObject();
+                for(auto it=collections.begin();it!=collections.end();++it){
+                    auto row=it.value().toObject();auto refs=row.value("sets").toArray();
+                    for(int i=refs.size()-1;i>=0;--i)if(refs.at(i).toString()==id)refs.removeAt(i);
+                    row.insert("sets",refs);it.value()=row;
+                }
+                doc.insert("collections",collections);
+            }
+            return true;
+        });
+    }
+
+    // A collection is a named pool of individual images and/or saved sets.
+    // It has no display membership, timer or playback state of its own.
+    Q_INVOKABLE QString saveCollection(const QString &id,const QVariantMap &expected,
+            const QString &name,const QVariantList &images,const QStringList &setIds) {
+        if(name.trimmed().isEmpty()){fail(tr("Enter a collection name."));return {};}
+        const auto key=id.isEmpty()?QUuid::createUuid().toString(QUuid::WithoutBraces):id;
+        const bool ok=mutate([&](QJsonObject &doc,QString &message){
+            auto collections=doc.value("collections").toObject();
+            if(!id.isEmpty()&&(!collections.contains(id)||collections.value(id).toObject()!=QJsonObject::fromVariantMap(expected))){
+                message=tr("Collection changed elsewhere. Reload before saving.");return false;
+            }
+            QJsonArray urls,refs;
+            for(const auto &image:images){
+                const auto url=imageKey(image.toUrl());
+                if(url.isEmpty()){message=tr("Collection images must be absolute local image paths.");return false;}
+                if(!urls.contains(url))urls.append(url);
+            }
+            const auto sets=doc.value("sets").toObject();
+            for(const auto &set:setIds){
+                if(!sets.contains(set)){message=tr("A selected wallpaper set no longer exists.");return false;}
+                if(!refs.contains(set))refs.append(set);
+            }
+            collections.insert(key,QJsonObject{{"name",name.trimmed()},{"images",urls},{"sets",refs}});
+            doc.insert("collections",collections);return true;
+        });
+        return ok?key:QString();
+    }
+    Q_INVOKABLE bool removeCollection(const QString &id,const QVariantMap &expected){
+        return mutate([&](QJsonObject &doc,QString &message){
+            auto collections=doc.value("collections").toObject();
+            if(!collections.contains(id)||collections.value(id).toObject()!=QJsonObject::fromVariantMap(expected)){
+                message=tr("Collection changed elsewhere. Reload before deleting.");return false;
+            }
+            collections.remove(id);doc.insert("collections",collections);return true;
         });
     }
 
@@ -397,6 +445,26 @@ private:
             for (auto m=members.begin(); m!=members.end(); ++m) {
                 const QString url=m.value().toString();
                 if (!displays.contains(m.key()) || !m.value().isString() || url.isEmpty() || imageKey(QUrl(url))!=url) return false;
+            }
+        }
+        if(doc.contains("collections")){
+            if(!doc.value("collections").isObject())return false;
+            const auto collections=doc.value("collections").toObject();
+            for(auto it=collections.begin();it!=collections.end();++it){
+                const auto row=it.value().toObject();
+                if(!validId(it.key())||!it.value().isObject()||!row.value("name").isString()||
+                    row.value("name").toString().trimmed().isEmpty()||!row.value("images").isArray()||!row.value("sets").isArray())return false;
+                QSet<QString> seen,seenSets;
+                for(const auto &image:row.value("images").toArray()){
+                    const auto url=image.toString();
+                    if(!image.isString()||url.isEmpty()||imageKey(QUrl(url))!=url||seen.contains(url))return false;
+                    seen.insert(url);
+                }
+                for(const auto &ref:row.value("sets").toArray()){
+                    const auto id=ref.toString();
+                    if(!ref.isString()||!sets.contains(id)||seenSets.contains(id))return false;
+                    seenSets.insert(id);
+                }
             }
         }
         return true;
