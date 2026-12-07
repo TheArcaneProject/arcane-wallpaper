@@ -34,6 +34,7 @@ Item {
     function selectAll(){selected=galleryItems.slice();anchor=selected[0]||""}
     function clearSelection(){selected=[];anchor=""}
     function removeSelected(){
+        if(!editing)return
         if(setsMode)setIds=setIds.filter(function(id){return selected.indexOf(id)<0})
         else {
             var keys=selected.map(function(u){return catalogue.canonicalImage(u)})
@@ -63,6 +64,18 @@ Item {
     readonly property var collectionList:Object.keys(collections).map(function(id){return {id:id,label:collections[id].name}}).sort(function(a,b){return a.label.localeCompare(b.label)||a.id.localeCompare(b.id)})
     readonly property var setList:Object.keys(sets).map(function(id){return {id:id,label:sets[id].name}}).sort(function(a,b){return a.label.localeCompare(b.label)||a.id.localeCompare(b.id)})
     property string editId:""
+    property bool editing:false
+    readonly property bool showingCollection:!!editId||editing
+    function coverFor(id,record){
+        var manual=record.images||[]
+        if(manual.length)return manual[0]
+        var refs=record.sets||[]
+        for(var i=0;i<refs.length;i++){var m=(sets[refs[i]]||{}).members||{},keys=Object.keys(m);if(keys.length)return m[keys[0]]}
+        return id===editId&&effectiveImages.length?effectiveImages[0]:""
+    }
+    function browseFallback(){load(collectionList.length?collectionList[0].id:"")}
+    function beginEdit(){if(editId){editing=true;clearSelection()}}
+    function finishEdit(){if(!dirty){editing=false;clearSelection()}}
     property var original:({})
     property var images:[]
     property var setIds:[]
@@ -132,6 +145,7 @@ Item {
         if(JSON.stringify(next)!==JSON.stringify(pool))pool=next
     }
     function load(id){
+        editing=false
         editId=collections[id]?id:""
         original=editId?JSON.parse(JSON.stringify(collections[id])):({})
         images=Array.prototype.slice.call(original.images||[])
@@ -139,6 +153,7 @@ Item {
         folders=JSON.parse(JSON.stringify(original.folders||{}))
         excludedImages=Array.prototype.slice.call(original.excludedImages||[])
         nameField.text=original.name||""
+        tabs.currentIndex=!(original.images||[]).length&&!Object.keys(original.folders||{}).length&&(original.sets||[]).length?1:0
         clearSelection()
         notice="";problem=false
     }
@@ -149,28 +164,30 @@ Item {
     }
     function draft(urls){
         load("")
+        editing=true
         images=uniqueImages(urls)
         var folder=urls.length?Companions.directory(urls[0]):""
         if(folder && urls.every(function(u){return Companions.directory(u)===folder}))nameField.text=folder.slice(folder.lastIndexOf("/")+1)
     }
     function requestDraft(urls){
         reload()
-        if(dirty){discard.pendingId="";discard.pendingImages=urls.slice();discard.open();return}
+        if(dirty){discard.pendingId="";discard.pendingImages=urls.slice();discard.createDraft=true;discard.open();return}
         draft(urls)
     }
-    function requestLoad(id){
-        if(dirty){discard.pendingId=id;discard.pendingImages=[];discard.open();return}
-        load(id)
+    function requestLoad(id,create){
+        if(dirty){discard.pendingId=id;discard.pendingImages=[];discard.createDraft=!!create;discard.open();return}
+        if(create)draft([]);else load(id)
     }
     function announce(message,error){notice=message;problem=error}
     function save(){
+        if(!editing)return
         var id=catalogue.saveCollectionSources(editId,original,nameField.text,images,setIds,folders,excludedImages)
         if(!id){announce(catalogue.error,true);return}
         reload();load(id);announce(qsTr("Collection saved."),false)
     }
     function remove(){
         if(!catalogue.removeCollection(editId,original)){announce(catalogue.error,true);return}
-        reload();load("");announce(qsTr("Collection removed. Original images and saved sets are unchanged."),false)
+        reload();browseFallback();announce(qsTr("Collection removed. Original images and saved sets are unchanged."),false)
     }
     function setDisplay(id,collection){
         var expected=bindings[id]||""
@@ -196,9 +213,10 @@ Item {
         id:discard;title:qsTr("Discard unsaved changes?");modal:true;anchors.centerIn:parent
         property string pendingId:""
         property var pendingImages:[]
+        property bool createDraft:false
         standardButtons:QQC.Dialog.Yes|QQC.Dialog.No
-        onAccepted:{if(pendingImages.length)win.draft(pendingImages);else win.load(pendingId);pendingImages=[]}
-        onRejected:pendingImages=[]
+        onAccepted:{if(createDraft)win.draft(pendingImages);else win.load(pendingId);pendingImages=[];createDraft=false}
+        onRejected:{pendingImages=[];createDraft=false}
         QQC.Label {text:qsTr("Your unsaved collection edits will be lost.")}
     }
     QQC.Dialog {
@@ -413,8 +431,8 @@ Item {
     QQC.Menu {
         id:itemMenu
         QQC.MenuItem {text:qsTr("Open image");visible:!win.setsMode;enabled:win.selected.length===1;onTriggered:Qt.openUrlExternally(win.selected[0])}
-        QQC.MenuItem {text:qsTr("Select all");onTriggered:win.selectAll()}
-        QQC.MenuItem {text:qsTr("Remove selected from collection (%1)").arg(win.selected.length);enabled:win.selected.length>0;onTriggered:win.removeSelected()}
+        QQC.MenuItem {text:qsTr("Select all");visible:win.editing;onTriggered:win.selectAll()}
+        QQC.MenuItem {text:qsTr("Remove selected from collection (%1)").arg(win.selected.length);visible:win.editing;enabled:win.selected.length>0;onTriggered:win.removeSelected()}
     }
     ColumnLayout {
         anchors.fill:parent;anchors.margins:12;spacing:10
@@ -422,7 +440,7 @@ Item {
             Layout.fillWidth:true
             QQC.Label {text:qsTr("Collections");font.pixelSize:23;font.bold:true;color:"#f5e8ef"}
             Item {Layout.fillWidth:true}
-            QQC.Button {text:qsTr("New collection");icon.name:"list-add";onClicked:win.requestLoad("")}
+            QQC.Button {text:qsTr("New collection");icon.name:"list-add";onClicked:win.requestLoad("",true)}
             QQC.ToolButton {icon.name:"view-refresh";onClicked:{win.reload();win.requestLoad(win.editId)}
                 QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Reload collection")}
         }
@@ -442,11 +460,17 @@ Item {
                             id:collectionRow;required property var modelData
                             readonly property var record:win.collections[modelData.id]||({})
                             readonly property var active:win.activeLabels(modelData.id)
-                            width:Math.max(1,sideList.width-10);height:collectionText.implicitHeight+18;radius:5
+                            width:Math.max(1,sideList.width-10);height:Math.max(72,collectionText.implicitHeight+18);radius:5
                             color:win.editId===modelData.id?"#49335d":hover.containsMouse?"#30273b":"transparent"
                             border.color:win.editId===modelData.id?"#b486e6":"transparent"
+                            Rectangle {
+                                id:cover;anchors.left:parent.left;anchors.leftMargin:7;anchors.verticalCenter:parent.verticalCenter
+                                width:52;height:48;radius:4;color:"#19151f"
+                                Image {id:coverImage;anchors.fill:parent;anchors.margins:2;source:win.coverFor(collectionRow.modelData.id,collectionRow.record);fillMode:Image.PreserveAspectFit;sourceSize.width:104;sourceSize.height:96;asynchronous:true}
+                                QQC.Label {anchors.centerIn:parent;visible:!coverImage.source.toString()||coverImage.status===Image.Error;text:"▣";color:"#b486e6";font.pixelSize:20}
+                            }
                             ColumnLayout {
-                                id:collectionText;anchors.left:parent.left;anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter;anchors.margins:9;spacing:3
+                                id:collectionText;anchors.left:cover.right;anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter;anchors.margins:8;spacing:3
                                 QQC.Label {text:collectionRow.modelData.label;color:"#f5e8ef";font.bold:true;Layout.fillWidth:true;elide:Text.ElideRight}
                                 QQC.Label {text:Object.keys(collectionRow.record.folders||{}).length?qsTr("%1 folders · %2 manual · %3 sets").arg(Object.keys(collectionRow.record.folders).length).arg((collectionRow.record.images||[]).length).arg((collectionRow.record.sets||[]).length):qsTr("%1 wallpapers · %2 sets").arg((collectionRow.record.images||[]).length).arg((collectionRow.record.sets||[]).length);color:"#c9bfd2";font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideRight}
                                 QQC.Label {visible:collectionRow.active.length>0;text:qsTr("Active · %1").arg(collectionRow.active.join(", "));color:"#a4d8aa";font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideRight}
@@ -457,31 +481,41 @@ Item {
                         }
                     }
                     QQC.Label {visible:!win.collectionList.length;text:qsTr("Create a collection to organise your wallpapers.");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:"#c9bfd2"}
-                    QQC.Label {visible:!win.editId;text:qsTr("New collection draft");color:"#b486e6";Layout.fillWidth:true}
+                    QQC.Label {visible:win.editing&&!win.editId;text:qsTr("New collection draft");color:"#b486e6";Layout.fillWidth:true}
                 }
             }
             ColumnLayout {
                 Layout.fillWidth:true;Layout.fillHeight:true;spacing:7
                 RowLayout {
-                    Layout.fillWidth:true
-                    QQC.TextField {id:nameField;Layout.fillWidth:true;placeholderText:qsTr("Name your collection");font.pixelSize:19}
-                    QQC.ToolButton {icon.name:"edit-delete";enabled:!!win.editId&&!win.dirty;onClicked:confirmDelete.open();QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Remove collection")}
-                    QQC.Button {text:qsTr("Play on…");icon.name:"media-playback-start";enabled:!!win.editId&&!win.dirty&&(win.canPlayIndependent||win.setIds.length>0);onClicked:playMenu.popup()}
+                    Layout.fillWidth:true;visible:win.showingCollection
+                    QQC.Label {visible:!win.editing;text:nameField.text;font.pixelSize:22;font.bold:true;color:"#f5e8ef";Layout.fillWidth:true;elide:Text.ElideRight}
+                    QQC.TextField {id:nameField;visible:win.editing;Layout.fillWidth:true;placeholderText:qsTr("Name your collection");font.pixelSize:19}
+                    QQC.Button {text:qsTr("Play on…");icon.name:"media-playback-start";visible:!win.editing;enabled:!!win.editId&&!win.dirty&&(win.canPlayIndependent||win.setIds.length>0);onClicked:playMenu.popup()}
+                    QQC.Button {text:qsTr("Edit");icon.name:"document-edit";visible:!win.editing&&!!win.editId;onClicked:win.beginEdit()}
+                    QQC.ToolButton {
+                        visible:!!win.editId&&!win.editing;text:"⋮";Accessible.name:qsTr("Collection actions");onClicked:collectionMenu.open()
+                        QQC.Menu {id:collectionMenu
+                            QQC.MenuItem {text:qsTr("Reload collection");onTriggered:{win.reload();win.requestLoad(win.editId)}}
+                            QQC.MenuItem {text:qsTr("Remove collection…");onTriggered:confirmDelete.open()}
+                        }
+                    }
                 }
+                QQC.Label {visible:!win.showingCollection;text:qsTr("Your collections");font.pixelSize:22;font.bold:true;color:"#f5e8ef"}
+                QQC.Label {visible:!win.showingCollection;text:qsTr("Choose a saved collection or create one to organise your artwork.");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:"#c9bfd2"}
                 QQC.Label {visible:win.activeLabels(win.editId).length>0;text:qsTr("Active on: %1").arg(win.activeLabels(win.editId).join(", "));color:"#a4d8aa";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                 RowLayout {
-                    Layout.fillWidth:true
+                    Layout.fillWidth:true;visible:win.showingCollection
                     QQC.TabBar {
                         id:tabs;Layout.fillWidth:true
                         onCurrentIndexChanged:win.clearSelection()
                         QQC.TabButton {text:qsTr("Wallpapers (%1)").arg(win.effectiveImages.length)}
                         QQC.TabButton {text:qsTr("Sets (%1)").arg(win.setIds.length)}
                     }
-                    QQC.Button {text:win.setsMode?qsTr("Add sets…"):qsTr("Add wallpapers…");icon.name:"list-add";onClicked:win.setsMode?setPicker.open():picker.open()}
-                    QQC.Button {text:qsTr("Folders (%1)").arg(Object.keys(win.folders).length);icon.name:"folder";onClicked:foldersDialog.open()}
+                    QQC.Button {visible:win.editing;text:win.setsMode?qsTr("Add sets…"):qsTr("Add wallpapers…");icon.name:"list-add";onClicked:win.setsMode?setPicker.open():picker.open()}
+                    QQC.Button {visible:win.editing;text:qsTr("Folders (%1)").arg(Object.keys(win.folders).length);icon.name:"folder";onClicked:foldersDialog.open()}
                 }
                 RowLayout {
-                    Layout.fillWidth:true
+                    Layout.fillWidth:true;visible:win.showingCollection
                     QQC.Label {
                         text:win.collectionKind+qsTr(" collection")+(win.hasFolders?qsTr(" · %1 manual · %2 discovered · %3 excluded").arg(win.images.length).arg(win.discoveredImages.length).arg(win.excludedImages.length):"")
                         color:"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideRight
@@ -499,10 +533,10 @@ Item {
                     color:"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap
                 }
                 Flow {
-                    Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:5
-                    QQC.ToolButton {text:qsTr("Select all");enabled:win.galleryItems.length>0;onClicked:win.selectAll()}
-                    QQC.ToolButton {text:qsTr("Clear selection");enabled:win.selected.length>0;onClicked:win.clearSelection()}
-                    QQC.ToolButton {text:qsTr("Remove selected (%1)").arg(win.selected.length);icon.name:"list-remove";enabled:win.selected.length>0;onClicked:win.removeSelected()}
+                    Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:5;visible:win.showingCollection
+                    QQC.ToolButton {visible:win.editing;text:qsTr("Select all");enabled:win.galleryItems.length>0;onClicked:win.selectAll()}
+                    QQC.ToolButton {visible:win.editing;text:qsTr("Clear selection");enabled:win.selected.length>0;onClicked:win.clearSelection()}
+                    QQC.ToolButton {visible:win.editing;text:qsTr("Remove selected (%1)").arg(win.selected.length);icon.name:"list-remove";enabled:win.selected.length>0;onClicked:win.removeSelected()}
                     QQC.Label {text:qsTr("Thumbnails");color:"#c9bfd2";height:thumb.height;verticalAlignment:Text.AlignVCenter}
                     QQC.Slider {id:thumb;from:120;to:400;stepSize:10;value:win.thumbnailWidth;width:120;onMoved:win.thumbnailWidth=Math.round(value)}
                 }
@@ -511,10 +545,10 @@ Item {
                     readonly property var metrics:LibraryLayout.thumbnailMetrics(Math.max(1,width-12),win.thumbnailWidth)
                     cellWidth:Math.max(1,(width-12)/metrics.columns)
                     cellHeight:Math.max(110,Math.ceil(cellWidth*0.57)+40)
-                    model:win.galleryItems
+                    model:win.showingCollection?win.galleryItems:[]
                     QQC.ScrollBar.vertical:QQC.ScrollBar {}
                     Keys.onPressed:function(event){
-                        if(event.key===Qt.Key_A&&(event.modifiers&Qt.ControlModifier)){win.selectAll();event.accepted=true}
+                        if(win.editing&&event.key===Qt.Key_A&&(event.modifiers&Qt.ControlModifier)){win.selectAll();event.accepted=true}
                         else if(event.key===Qt.Key_Escape){win.clearSelection();event.accepted=true}
                     }
                     delegate:Item {
@@ -546,20 +580,20 @@ Item {
                         QQC.Label {visible:tile.marked;anchors.top:parent.top;anchors.right:parent.right;anchors.margins:9;text:"✓";font.bold:true;color:"#e6ccff"}
                         MouseArea {
                             id:tileMouse;anchors.fill:parent;hoverEnabled:true;acceptedButtons:Qt.LeftButton|Qt.RightButton
-                            onClicked:function(mouse){gallery.forceActiveFocus();win.selectItem(tile.modelData,mouse.modifiers,mouse.button===Qt.RightButton);if(mouse.button===Qt.RightButton)itemMenu.popup()}
+                            onClicked:function(mouse){gallery.forceActiveFocus();if(win.editing){win.selectItem(tile.modelData,mouse.modifiers,mouse.button===Qt.RightButton);if(mouse.button===Qt.RightButton)itemMenu.popup()}else if(mouse.button===Qt.RightButton&&!win.setsMode){win.selected=[tile.modelData];itemMenu.popup()}}
                             onDoubleClicked:function(mouse){if(!win.setsMode&&mouse.button===Qt.LeftButton&&!(mouse.modifiers&(Qt.ControlModifier|Qt.ShiftModifier)))Qt.openUrlExternally(tile.modelData)}
                         }
                         QQC.ToolTip.visible:tileMouse.containsMouse&&!itemMenu.visible
                         QQC.ToolTip.text:tile.label+(win.setsMode?"\n"+Object.keys(tile.members).map(function(id){return win.displayLabel(id)}).join(", "):"\n"+Companions.directory(tile.modelData))
                     }
-                    QQC.Label {anchors.centerIn:parent;visible:!gallery.count;text:win.setsMode?qsTr("No sets in this collection"):qsTr("No wallpapers in this collection");color:"#c9bfd2"}
+                    QQC.Label {anchors.centerIn:parent;visible:win.showingCollection&&!gallery.count;text:win.setsMode?qsTr("No sets in this collection"):qsTr("No wallpapers in this collection");color:"#c9bfd2"}
                 }
                 QQC.Label {visible:!!win.notice||!!catalogue.error;text:win.notice||catalogue.error;color:win.problem||catalogue.error?"#ffaaaa":"#a4d8aa";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                 RowLayout {
                     Layout.fillWidth:true
                     QQC.Label {text:win.dirty?qsTr("Unsaved changes"):qsTr("%1 wallpapers · %2 sets").arg(win.effectiveImages.length).arg(win.setIds.length);color:win.dirty?"#f0cc83":"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideRight}
-                    QQC.Button {text:qsTr("Discard changes");enabled:win.dirty;onClicked:win.load(win.editId)}
-                    QQC.Button {text:qsTr("Save collection");enabled:win.dirty&&!!nameField.text.trim();onClicked:win.save()}
+                    QQC.Button {visible:win.editing;text:win.dirty?qsTr("Discard changes"):qsTr("Done");onClicked:if(win.editId)win.load(win.editId);else win.browseFallback()}
+                    QQC.Button {visible:win.editing;text:qsTr("Save collection");enabled:win.dirty&&!!nameField.text.trim();onClicked:win.save()}
                 }
             }
         }
