@@ -15,8 +15,8 @@ WallpaperItem {
     property bool nativeMenuReady: false
     property QtObject nativeMenuBridge: null
     // Keep the same action objects in the native menu and the fallback.
-    readonly property var wallpaperActions: [libraryAction, nextAction, previousAction, pauseAction, reshuffleAction, openImageAction, openFolderAction, favouriteAction, displaysAction, statisticsAction]
-    readonly property var groupedWallpaperActions: [libraryAction, librarySeparator, nextAction, previousAction, pauseAction, reshuffleAction, playbackSeparator, openImageAction, openFolderAction, favouriteAction, imageSeparator, displaysAction, statisticsAction]
+    readonly property var wallpaperActions: [libraryAction, playbackAction, nextAction, previousAction, pauseAction, reshuffleAction, openImageAction, openFolderAction, favouriteAction, displaysAction, statisticsAction]
+    readonly property var groupedWallpaperActions: [libraryAction, playbackAction, librarySeparator, nextAction, previousAction, pauseAction, reshuffleAction, playbackSeparator, openImageAction, openFolderAction, favouriteAction, imageSeparator, displaysAction, statisticsAction]
     PlasmaCore.Action { id: librarySeparator; isSeparator: true }
     PlasmaCore.Action { id: playbackSeparator; isSeparator: true }
     PlasmaCore.Action { id: imageSeparator; isSeparator: true }
@@ -248,23 +248,10 @@ WallpaperItem {
         id: displaysAction
         text: qsTr("Display Manager")
         icon.name: "video-display"
-        onTriggered: {
-            if (!root.discoveryWindow) {
-                var component=Qt.createComponent("DisplayDiscoveryWindow.qml")
-                if (component.status !== Component.Ready) {
-                    console.warn("Arcane display discovery: " + component.errorString())
-                    return
-                }
-                root.discoveryWindow=component.createObject(root)
-            }
-            if (root.discoveryWindow) {
-                root.discoveryWindow.show()
-                root.discoveryWindow.raise()
-                root.discoveryWindow.requestActivate()
-            }
-        }
+        onTriggered: root.openLibrary(4)
     }
     PlasmaCore.Action { id: libraryAction; text: qsTr("Wallpaper Library"); icon.name: "view-grid"; onTriggered: { root.openLibrary() } }
+    PlasmaCore.Action { id: playbackAction; text: qsTr("Playback and queue"); icon.name:"view-media-playlist"; enabled:root.sourceMode===0; onTriggered:root.openLibrary(3) }
     PlasmaCore.Action { id: previousAction; text: qsTr("Previous Wallpaper"); icon.name: "go-previous"; enabled: root.groupActive ? !!root.groupState.canPrevious : root.linkedRequested ? !!root.linkedState.canPrevious : root.back.length > 0; onTriggered: root.previous() }
     PlasmaCore.Action { id: pauseAction; text: root.effectivePaused ? qsTr("Resume Slideshow") : qsTr("Pause Slideshow"); icon.name: root.effectivePaused ? "media-playback-start" : "media-playback-pause"; enabled: root.groupActive ? root.groupState.count>0 : !root.linkedRequested || !!root.linkedState.ready; onTriggered: root.togglePause() }
     PlasmaCore.Action { id: openImageAction; text: qsTr("Open Current Image"); icon.name: "image-x-generic"; enabled: root.currentImage !== ""; onTriggered: Qt.openUrlExternally(root.currentImage) }
@@ -744,7 +731,7 @@ WallpaperItem {
         }
     }
     property var library: null
-    function openLibrary() {
+    function openLibrary(page) {
         if (!library) {
             var component = Qt.createComponent("LibraryWindow.qml");
             if (component.status !== Component.Ready) { console.warn("Arcane library: " + component.errorString()); return; }
@@ -752,6 +739,7 @@ WallpaperItem {
             if (!library) { console.warn("Arcane library creation failed: " + component.errorString()); return; }
         }
         library.refresh(); library.show(); library.raise(); library.requestActivate();
+        library.navigate(page===undefined?0:page)
     }
     function refreshLibrary() { updateLibrarySnapshot(); if (library && library.visible) library.refresh(); }
     Rectangle { anchors.fill: parent; color: "black" }

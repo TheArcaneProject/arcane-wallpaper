@@ -7,7 +7,7 @@ import "libraryLayout.js" as LibraryLayout
 import "companionDiscovery.js" as Companions
 import "librarySelection.js" as Selection
 Window {
-        id: library; title: qsTr("Arcane Wallpaper Library"); width: 1000; height: 720; minimumWidth: 480; minimumHeight: 400; color: (engine && engine.nightshade ? "#210e15" : "#19151f")
+        id: library; title: qsTr("Arcane Wallpaper"); width: 1180; height: 780; minimumWidth: 700; minimumHeight: 580; color: (engine && engine.nightshade ? "#210e15" : "#19151f")
         SystemPalette { id: systemPalette }
         property var engine
         property var dashboard
@@ -132,37 +132,22 @@ Window {
             if(error){actionNotice=error;actionError=true}
             refresh()
         }
-        property QtObject foldersWindow: null
-        function openFolders() {
-            if(!foldersWindow) {
-                var component=Qt.createComponent("LibraryFoldersWindow.qml")
-                if(component.status!==Component.Ready){actionError=true;actionNotice=component.errorString();return}
-                foldersWindow=component.createObject(library,{engine:engine})
-                if(!foldersWindow){actionError=true;actionNotice=qsTr("Could not open folder manager.");return}
-            }
-            foldersWindow.show();foldersWindow.raise();foldersWindow.requestActivate()
+        property int pageIndex:0
+        function navigate(index){
+            if(index>0&&engine.sourceMode!==0)return false
+            var loader=[null,collectionsLoader,setsLoader,playbackLoader,displaysLoader,groupsLoader,foldersLoader][index]
+            if(loader){loader.active=true;if(loader.status!==Loader.Ready){actionError=true;actionNotice=qsTr("Could not open this page.");return false}}
+            pageIndex=index
+            return true
         }
-        property QtObject collectionsWindow:null
-        function openCollections(urls) {
-            if(!collectionsWindow){
-                var component=Qt.createComponent("CollectionsWindow.qml")
-                if(component.status!==Component.Ready){actionError=true;actionNotice=component.errorString();return}
-                collectionsWindow=component.createObject(library,{engine:engine})
-                if(!collectionsWindow){actionError=true;actionNotice=qsTr("Could not open collections.");return}
-            }
-            collectionsWindow.show();collectionsWindow.raise();collectionsWindow.requestActivate()
-            if(urls && urls.length)collectionsWindow.requestDraft(urls)
+        function openFolders(){navigate(6)}
+        function openCollections(urls){
+            if(navigate(1)&&urls&&urls.length)collectionsLoader.item.requestDraft(urls)
         }
-        property QtObject setsWindow: null
-        function openSets() {
-            if (!setsWindow) {
-                var component=Qt.createComponent("WallpaperSetsWindow.qml")
-                if(component.status!==Component.Ready) {actionError=true;actionNotice=component.errorString();return}
-                setsWindow=component.createObject(library,{engine:engine})
-                if(!setsWindow) {actionError=true;actionNotice=qsTr("Could not open wallpaper sets.");return}
-            }
-            setsWindow.show();setsWindow.raise();setsWindow.requestActivate();return true
-        }
+        readonly property var setsWindow:setsLoader.item
+        function openSets(){return navigate(2)}
+        function openPlayback(){return navigate(3)}
+        function openDisplays(){return navigate(4)}
         property string selected: ""
         property var related: ({kind:"",urls:[],setIds:[],name:""})
         property var centralPool:[]
@@ -417,13 +402,26 @@ Window {
             anchors.fill:parent;anchors.margins:12;spacing:8
             RowLayout {
                 Layout.fillWidth:true
-                QQC.Label {text:qsTr("Wallpaper Library");color:"#f5e8ef";font.pixelSize:22;font.bold:true}
+                QQC.Label {text:qsTr("Arcane Wallpaper");color:"#f5e8ef";font.pixelSize:22;font.bold:true}
                 Item {Layout.fillWidth:true}
-                QQC.ToolButton {visible:engine.sourceMode===0;text:qsTr("Folders");icon.name:"folder";onClicked:library.openFolders()}
-                QQC.ToolButton {visible:engine.sourceMode===0;text:qsTr("Collections");icon.name:"folder-favorites";enabled:!engine.assignmentError;onClicked:library.openCollections()}
-                QQC.ToolButton {visible:engine.sourceMode===0;text:qsTr("Sets");icon.name:"view-grid";enabled:!engine.assignmentError;onClicked:library.openSets()}
                 QQC.ToolButton {text:qsTr("Refresh");icon.name:"view-refresh";onClicked:{engine.reloadAssignments();engine.rescanLibraryFolders();engine.refreshLibraryImageIndex();library.refresh()}}
             }
+            QQC.TabBar {
+                Layout.fillWidth:true
+                currentIndex:library.pageIndex
+                onCurrentIndexChanged:if(currentIndex!==library.pageIndex)library.navigate(currentIndex)
+                QQC.TabButton {text:qsTr("Library")}
+                QQC.TabButton {text:qsTr("Collections");enabled:engine.sourceMode===0}
+                QQC.TabButton {text:qsTr("Sets");enabled:engine.sourceMode===0}
+                QQC.TabButton {text:qsTr("Playback");enabled:engine.sourceMode===0}
+                QQC.TabButton {text:qsTr("Displays");enabled:engine.sourceMode===0}
+                QQC.TabButton {text:qsTr("Rotation groups");enabled:engine.sourceMode===0}
+                QQC.TabButton {text:qsTr("Sources");enabled:engine.sourceMode===0}
+            }
+            StackLayout {
+                Layout.fillWidth:true;Layout.fillHeight:true;currentIndex:library.pageIndex
+                ColumnLayout {
+                    spacing:8
             RowLayout {
                 Layout.fillWidth:true
                 QQC.ToolButton {visible:library.navigationMode!==0;text:"☰";checkable:true;checked:library.sidebarOpen;onClicked:library.sidebarOpen=checked;QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Toggle navigation")}
@@ -675,6 +673,14 @@ Window {
                 QQC.Button { text: engine.excluded.indexOf(library.selected)>=0 ? qsTr("Include in solo rotation") : qsTr("Exclude from solo rotation"); enabled: !library.multiSelected && library.selected!=="" && engine.files().indexOf(library.selected)>=0; onClicked: engine.toggleExcluded(library.selected) }
                 QQC.Button { text: qsTr("Open image"); enabled: !library.multiSelected && library.selected!==""; onClicked: Qt.openUrlExternally(library.selected) }
                 QQC.Button { text: qsTr("Statistics"); onClicked: { engine.account(); dashboard.refresh(); dashboard.show(); dashboard.raise(); dashboard.requestActivate() } }
+            }
+                }
+                Loader {id:collectionsLoader;active:false;sourceComponent:CollectionsPage {engine:library.engine;onReturnToLibrary:library.navigate(0)}}
+                Loader {id:setsLoader;active:false;sourceComponent:WallpaperSetsPage {engine:library.engine;onReturnToLibrary:library.navigate(0)}}
+                Loader {id:playbackLoader;active:false;sourceComponent:PlaybackPage {engine:library.engine;onReturnToLibrary:library.navigate(0)}}
+                Loader {id:displaysLoader;active:false;sourceComponent:DisplayDiscoveryPage {onReturnToLibrary:library.navigate(0);onShowGroups:library.navigate(5)}}
+                Loader {id:groupsLoader;active:false;sourceComponent:RotationGroupsPage {onReturnToLibrary:library.navigate(0)}}
+                Loader {id:foldersLoader;active:false;sourceComponent:LibraryFoldersPage {engine:library.engine;onReturnToLibrary:library.navigate(0)}}
             }
         }
     }
