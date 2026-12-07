@@ -8,6 +8,7 @@
 #include "displaycontrol.h"
 #include "librarysources.h"
 #include "libraryimageinfo.h"
+#include "setupapplycontroller.h"
 
 class ArcaneContextMenuPlugin : public QQmlExtensionPlugin
 {
@@ -24,6 +25,7 @@ public:
         qmlRegisterType<DisplayControl>(uri, 1, 0, "DisplayControl");
         qmlRegisterType<LibrarySourceScanner>(uri, 1, 0, "LibrarySourceScanner");
         qmlRegisterType<LibraryImageIndex>(uri, 1, 0, "LibraryImageIndex");
+        qmlRegisterType<SetupApplyController>(uri, 1, 0, "SetupApplyController");
     }
 };
 

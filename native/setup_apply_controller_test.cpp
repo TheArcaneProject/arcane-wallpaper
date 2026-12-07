@@ -71,7 +71,34 @@ int main(int argc,char **argv){
     screens={first,second};
     auto stale=request;stale.expected.insert("displays",QVariantMap{});
     if(!fails(stale)||reads!=2)return 10;
-    const auto result=run(request);
+    // A UI review must be approved synchronously after the rescan; a
+    // delayed approval, denial, or cancellation cannot write the catalogue.
+    const QVariantMap plan{{"expected",request.expected},{"names",request.names},{"folders",request.folders},
+        {"changeFolders",request.changeFolders},{"registrations",request.registrations},
+        {"companions",request.companions},{"reviewedFiles",request.reviewedFiles}};
+    auto runReviewed=[&](int mode){
+        QVariantMap result;
+        QEventLoop loop;
+        QTimer watchdog;watchdog.setSingleShot(true);
+        QObject::connect(&watchdog,&QTimer::timeout,&loop,&QEventLoop::quit);
+        const auto done=QObject::connect(&controller,&SetupApplyController::finished,&loop,
+            [&](const QVariantMap &value){result=value;loop.quit();});
+        const auto prepared=QObject::connect(&controller,&SetupApplyController::prepared,&loop,[&]{
+            if(mode!=0)controller.approvePrepared();
+            if(mode==2)controller.cancel();
+        });
+        if(controller.approvePrepared()||!controller.prepareReview(plan)||controller.approvePrepared()){
+            QObject::disconnect(done);QObject::disconnect(prepared);return QVariantMap{};
+        }
+        watchdog.start(8000);loop.exec();QObject::disconnect(done);QObject::disconnect(prepared);
+        return result;
+    };
+    const auto denied=runReviewed(0);
+    if(!denied.contains("ok")||denied.value("ok").toBool()||bytes()!=before||reads!=2||
+        controller.approvePrepared())return 13;
+    const auto cancelled=runReviewed(2);
+    if(!cancelled.contains("ok")||cancelled.value("ok").toBool()||bytes()!=before||reads!=2)return 14;
+    const auto result=runReviewed(1);
     const auto mapped=result.value("displayIds").toMap().value("draft:DP-2").toString();
     const auto sets=result.value("setIds").toStringList();
     if(!result.value("ok").toBool()||mapped.isEmpty()||sets.size()!=1||reads!=3||!catalogue.reload())return 11;

@@ -12,7 +12,7 @@ if(NOT ARCANE_QML_INSTALL_DIR)
     message(FATAL_ERROR "Set ARCANE_QML_INSTALL_DIR to the Qt 6 QML import directory")
 endif()
 
-add_library(arcanecontextmenu MODULE plugin.cpp menubridge.h recursivescanner.h linkedplayback.h wallpapercatalogue.h displayidentity.h displaydiscovery.h displayordering.h displaycontrol.h displaysettings.h librarysources.h libraryimageinfo.h setrotation.h rotationruntime.h playbacktimer.h)
+add_library(arcanecontextmenu MODULE plugin.cpp menubridge.h recursivescanner.h linkedplayback.h wallpapercatalogue.h displayidentity.h displaydiscovery.h displayordering.h displaycontrol.h displaysettings.h librarysources.h libraryimageinfo.h setrotation.h rotationruntime.h playbacktimer.h setupapplycontroller.h)
 target_link_libraries(arcanecontextmenu PRIVATE Qt6::Core Qt6::Widgets Qt6::Qml Qt6::Quick Qt6::Concurrent)
 if(TARGET KF6::Screen)
     target_link_libraries(arcanecontextmenu PRIVATE KF6::Screen)
