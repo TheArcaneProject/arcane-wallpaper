@@ -207,7 +207,7 @@ Window {
                         Layout.fillWidth:true;Layout.fillHeight:true
                         QQC.Label {text:displayCard.modelData.label;font.bold:true;color:"#f5e8ef";Layout.fillWidth:true;elide:Text.ElideRight}
                         QQC.Label {
-                            text:!displayCard.modelData.available?qsTr("Offline or unavailable"):displayCard.modelData.linked?qsTr("Legacy duo active"):displayCard.modelData.local && displayCard.modelData.ready?qsTr("Ready"):qsTr("Local source not ready")
+                            text:!displayCard.modelData.available?qsTr("Offline or unavailable"):displayCard.modelData.group?qsTr("Named-set rotation"):displayCard.modelData.linked?qsTr("Legacy duo active"):displayCard.modelData.local && displayCard.modelData.ready?qsTr("Ready"):qsTr("Local source not ready")
                             color:displayCard.modelData.available && displayCard.modelData.local && displayCard.modelData.ready && !displayCard.modelData.linked?"#a4d8aa":"#f0cc83"
                             Layout.fillWidth:true;elide:Text.ElideRight
                         }
@@ -223,7 +223,7 @@ Window {
         }
         QQC.Label {visible:engine.assignmentError!=="";text:engine.assignmentError;color:"#ffaaaa";Layout.fillWidth:true;wrapMode:Text.WordWrap}
         QQC.Label {visible:win.notice!=="";text:win.notice;color:win.problem?"#ffaaaa":"#a4d8aa";Layout.fillWidth:true;wrapMode:Text.WordWrap}
-        QQC.Label {text:qsTr("Activation currently requires every member to be online, ready and independent. It is a one-off selection; normal rotation resumes afterwards.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+        QQC.Label {text:qsTr("An enabled matching group activates this set for all its members, including offline members when they return. Otherwise activation is a one-off selection requiring all members to be ready and independent.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
         RowLayout {
             Item {Layout.fillWidth:true}
             QQC.Button {text:qsTr("Save set");enabled:win.memberCount>=2 && win.unplacedImages.length===0 && nameField.text.trim()!=="" && !engine.assignmentError && win.dirty;onClicked:win.save()}

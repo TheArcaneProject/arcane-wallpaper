@@ -65,6 +65,32 @@ WallpaperItem {
         return store.saveLibrarySectionOptions(sections,sort,compact)?"":store.error
     }
     property string manualOverride: ""
+    property var groupState: ({})
+    readonly property bool groupActive: sourceMode===0 && !linkedRequested && !!groupState.id
+    readonly property bool effectivePaused: groupActive?!!groupState.paused:wallpaper.configuration.Paused
+    function applyGroupState(next) {
+        if(!initialized || JSON.stringify(next)===JSON.stringify(groupState))return
+        var wasActive=groupActive
+        if(wasActive!==!!next.id || effectivePaused!==!!next.paused)account()
+        groupState=next
+        if(groupActive) {
+            manualOverride=""
+            wasPaused=effectivePaused
+            if(next.url)display(next.url,false)
+            refreshLibrary()
+        } else if(wasActive) {
+            manualOverride=""
+            wasPaused=effectivePaused
+            if(missingLocalFolder)display("",false)
+            refresh.restart()
+            refreshLibrary()
+        }
+    }
+    function groupCommand(action) {
+        if(!groupActive || !displayEndpoint)return
+        var error=displayEndpoint.rotationCommand(groupState.id,action,"")
+        if(error)console.warn("Arcane group playback: "+error)
+    }
     function centralFiles() {
         if (sourceMode!==0) return files()
         if (displayEndpoint && displayEndpoint.managedLibrary) return Array.prototype.slice.call(displayEndpoint.sourceScanner.files)
@@ -114,7 +140,7 @@ WallpaperItem {
         if (!displayEndpoint || assignmentError) return assignmentError || qsTr("Local catalogue unavailable.")
         var set=savedWallpaperSets()[id]
         if (!set) return qsTr("Wallpaper set no longer exists.")
-        return displayEndpoint.activateSet(set.members,assignmentDisplays)
+        return displayEndpoint.activateNamedSet(id,set.members,assignmentDisplays)
     }
     function centralDisplays() {
         return displayEndpoint ? displayEndpoint.libraryDisplays(assignmentDisplays) : []
@@ -130,7 +156,7 @@ WallpaperItem {
         if (JSON.stringify(next)!==JSON.stringify(libraryEligibleSnapshot)) libraryEligibleSnapshot=next.slice()
     }
     function displayFromLibrary(url) {
-        if (!initialized || sourceMode!==0 || !sourceReady) return
+        if (!initialized || sourceMode!==0 || !sourceReady || groupActive) return
         if (eligible().indexOf(url)>=0) {
             manualOverride=""
             selectWallpaper(url)
@@ -223,16 +249,16 @@ WallpaperItem {
         }
     }
     PlasmaCore.Action { id: libraryAction; text: qsTr("Wallpaper Library"); icon.name: "view-grid"; onTriggered: { root.openLibrary() } }
-    PlasmaCore.Action { id: previousAction; text: qsTr("Previous Wallpaper"); icon.name: "go-previous"; enabled: root.linkedRequested ? !!root.linkedState.canPrevious : root.back.length > 0; onTriggered: root.previous() }
-    PlasmaCore.Action { id: pauseAction; text: wallpaper.configuration.Paused ? qsTr("Resume Slideshow") : qsTr("Pause Slideshow"); icon.name: wallpaper.configuration.Paused ? "media-playback-start" : "media-playback-pause"; enabled: !root.linkedRequested || !!root.linkedState.ready; onTriggered: root.togglePause() }
+    PlasmaCore.Action { id: previousAction; text: qsTr("Previous Wallpaper"); icon.name: "go-previous"; enabled: root.groupActive ? !!root.groupState.canPrevious : root.linkedRequested ? !!root.linkedState.canPrevious : root.back.length > 0; onTriggered: root.previous() }
+    PlasmaCore.Action { id: pauseAction; text: root.effectivePaused ? qsTr("Resume Slideshow") : qsTr("Pause Slideshow"); icon.name: root.effectivePaused ? "media-playback-start" : "media-playback-pause"; enabled: root.groupActive ? root.groupState.count>0 : !root.linkedRequested || !!root.linkedState.ready; onTriggered: root.togglePause() }
     PlasmaCore.Action { id: openImageAction; text: qsTr("Open Current Image"); icon.name: "image-x-generic"; enabled: root.currentImage !== ""; onTriggered: Qt.openUrlExternally(root.currentImage) }
     PlasmaCore.Action { id: favouriteAction; text: root.favourites.indexOf(root.currentImage)>=0 ? qsTr("Remove from Favourites") : qsTr("Add to Favourites"); icon.name: "rating"; enabled: root.currentImage !== ""; onTriggered: root.toggleFavourite() }
     PlasmaCore.Action { id: statisticsAction; text: qsTr("View Wallpaper Statistics"); icon.name: "view-statistics"; onTriggered: { root.account(); dashboard.refresh(); dashboard.show(); dashboard.raise(); dashboard.requestActivate() } }
-    PlasmaCore.Action { id: reshuffleAction; text: qsTr("Reshuffle Remaining Wallpapers"); icon.name: "view-refresh"; enabled: root.linkedRequested ? (root.linkedState.remaining || []).length > 1 : root.state.queue.length > 1; onTriggered: root.reshufflePlayback() }
+    PlasmaCore.Action { id: reshuffleAction; text: qsTr("Reshuffle Remaining Wallpapers"); icon.name: "view-refresh"; enabled: root.groupActive ? (root.groupState.queue || []).length>1 : root.linkedRequested ? (root.linkedState.remaining || []).length > 1 : root.state.queue.length > 1; onTriggered: root.reshufflePlayback() }
     PlasmaCore.Action { id: nextAction;
             text: qsTr("Next Wallpaper")
             icon.name: "go-next"
-            enabled: root.initialized && root.sourceReady && (root.linkedRequested ? !!root.linkedState.canNext : root.eligible().length > 1)
+            enabled: root.initialized && (root.groupActive ? !!root.groupState.canNext : root.sourceReady && (root.linkedRequested ? !!root.linkedState.canNext : root.eligible().length > 1))
             onTriggered: {
                 root.advance(true)
             }
@@ -354,6 +380,7 @@ WallpaperItem {
             currentImage || restoredDisplay);
     }
     function togglePause() {
+        if(groupActive){groupCommand("pause");return}
         if (linkedRequested) {
             if (linkBridge && linkedState.ready) linkBridge.setPaused(!linkedState.paused);
             return;
@@ -364,11 +391,12 @@ WallpaperItem {
         wallpaper.configuration.writeConfig();
     }
     function reshufflePlayback() {
+        if(groupActive){groupCommand("reshuffle");return}
         if (linkedRequested) { if (linkBridge && linkedState.ready) linkBridge.reshuffle(); return; }
         Rotation.shuffle(state.queue); save();
     }
     function isUnseen(url) {
-        return linkedRequested ? (linkedState.remaining || []).indexOf(url) >= 0 : state.queue.indexOf(url) >= 0;
+        return groupActive ? (groupState.remaining || []).indexOf(url)>=0 : linkedRequested ? (linkedState.remaining || []).indexOf(url) >= 0 : state.queue.indexOf(url) >= 0;
     }
     property int rotationMinutes: wallpaper.configuration.Minutes
     onRotationMinutesChanged: if (initialized && linkedRequested) refresh.restart()
@@ -389,7 +417,7 @@ WallpaperItem {
         recursiveError = "";
         scanKick.stop();
         if (missingLocalFolder) {
-            display("", false);
+            if(!groupActive)display("", false);
             refreshLibrary();
             return;
         }
@@ -521,7 +549,7 @@ WallpaperItem {
     property int libraryRevision: 0
     property string restoredDisplay: ""
     function localEligible() { return files().filter(function(u){return excluded.indexOf(u)<0;}); }
-    function eligible() { return linkedRequested ? (linkedState.urls || []) : localEligible(); }
+    function eligible() { return groupActive ? (groupState.urls || []) : linkedRequested ? (linkedState.urls || []) : localEligible(); }
     function toggleExcluded(url) {
         var a=excluded.slice(), i=a.indexOf(url);
         if(i>=0)a.splice(i,1); else a.push(url);
@@ -531,7 +559,7 @@ WallpaperItem {
         sync(false); refreshLibrary();
     }
     function selectWallpaper(url) {
-        if(!initialized || !sourceReady || eligible().indexOf(url)<0)return;
+        if(!initialized || groupActive || !sourceReady || eligible().indexOf(url)<0)return;
         if (linkedRequested) { if (linkBridge) linkBridge.select(url); return; }
         manualOverride="";
         if(url===currentImage)return;
@@ -555,7 +583,7 @@ WallpaperItem {
     function account() {
         var now=Date.now();
         if(lastTick && now-lastTick <= 65000) Stats.elapsed(statistics,lastTick,now,currentImage,wasPaused);
-        lastTick=now; wasPaused=wallpaper.configuration.Paused;
+        lastTick=now; wasPaused=effectivePaused;
         wallpaper.configuration.Statistics=JSON.stringify(statistics); wallpaper.configuration.writeConfig();
     }
     function display(url,returned) {
@@ -565,7 +593,9 @@ WallpaperItem {
         wallpaper.configuration.Statistics=JSON.stringify(statistics); wallpaper.configuration.writeConfig(); persistPlayback();
     }
     function advance(manual) {
-        if(!initialized || !sourceReady)return;
+        if(!initialized)return;
+        if(groupActive){if(manual)groupCommand("next");return}
+        if(!sourceReady)return;
         if (linkedRequested) {
             if (linkBridge && linkedState.canNext) {
                 if (manual && currentImage) { account(); Stats.record(statistics,Date.now(),currentImage).skips++; }
@@ -581,6 +611,7 @@ WallpaperItem {
         account(); persistPlayback(); if(rotationTimer.running)rotationTimer.restart();
     }
     function previous() {
+        if(groupActive){groupCommand("previous");return}
         manualOverride="";
         if (linkedRequested) { if (linkBridge) linkBridge.previous(); return; }
         var b=back.slice(); var available=eligible();
@@ -618,6 +649,7 @@ WallpaperItem {
     function save() { wallpaper.configuration.Rotation=JSON.stringify(state); wallpaper.configuration.writeConfig(); }
     function sync(advance) {
         if(!initialized) return;
+        if(groupActive){refreshLibrary();return}
         if (linkedRequested) {
             if (sourceReady && folderUrl) reconcileNames();
             updateLinked();
@@ -661,7 +693,7 @@ WallpaperItem {
         onDataChanged: if (!root.includeSubfolders) refresh.restart()
     }
     Timer { id: refresh; interval: 400; onTriggered: root.sync(false) }
-    Timer { id: rotationTimer; interval: Math.max(1,wallpaper.configuration.Minutes)*60000; running: root.initialized && !root.linkedRequested && root.sourceReady && !wallpaper.configuration.Paused && root.folderUrl!==""; repeat: true; onTriggered: root.advance(false) }
+    Timer { id: rotationTimer; interval: Math.max(1,wallpaper.configuration.Minutes)*60000; running: root.initialized && !root.groupActive && !root.linkedRequested && root.sourceReady && !wallpaper.configuration.Paused && root.folderUrl!==""; repeat: true; onTriggered: root.advance(false) }
     Window {
         id: dashboard; title: qsTr("Arcane Wallpaper Statistics"); width: 760; height: 650; minimumWidth: 480; minimumHeight: 400; color: root.nightshade ? "#210e15" : "#19151f"
         property var entries: []
@@ -709,7 +741,7 @@ WallpaperItem {
         radius: 10
         color: root.nightshade ? "#210e15" : "#19151f"
         border.color: root.nightshade ? "#a85b72" : "#9665c9"
-        visible: root.initialized && root.missingLocalFolder
+        visible: root.initialized && !root.groupActive && root.missingLocalFolder
         z: 3
         Column {
             id: missingFolderText

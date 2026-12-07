@@ -219,7 +219,7 @@ Window {
             return Array.prototype.slice.call(displayRows).filter(function(r){return r.current===url}).map(function(r){return r.label}).join(", ")
         }
         function canDisplay(row,url) {
-            return row.available && row.local && row.ready && (!row.linked || Array.prototype.indexOf.call(row.eligible || [],url)>=0)
+            return !row.group && row.available && row.local && row.ready && (!row.linked || Array.prototype.indexOf.call(row.eligible || [],url)>=0)
         }
         function displayOn(row,url) {
             var error=engine.requestLibraryWallpaper(row.id,url)
@@ -247,7 +247,7 @@ Window {
                 model:engine.sourceMode===0 && !library.multiSelected?library.displayRows:[]
                 delegate:QQC.MenuItem {
                     required property var modelData
-                    text:qsTr("Display on %1").arg(modelData.label)+(modelData.available ? modelData.local ? modelData.linked && !library.canDisplay(modelData,library.menuUrl) ? qsTr(" (not an eligible duo)") : "" : qsTr(" (Wallhaven)") : qsTr(" (offline or unavailable)"))
+                    text:qsTr("Display on %1").arg(modelData.label)+(modelData.available ? modelData.local ? modelData.group ? qsTr(" (set rotation)") : modelData.linked && !library.canDisplay(modelData,library.menuUrl) ? qsTr(" (not an eligible duo)") : "" : qsTr(" (Wallhaven)") : qsTr(" (offline or unavailable)"))
                     enabled:library.canDisplay(modelData,library.menuUrl)
                     onTriggered:library.displayOn(modelData,library.menuUrl)
                 }
@@ -635,7 +635,7 @@ Window {
             RowLayout {
                 Layout.fillWidth:true
                 QQC.Label {text:library.multiSelected?qsTr("%1 images selected (%2 outside this view)").arg(library.marked.length).arg(library.marked.filter(function(u){return library.entries.indexOf(u)<0}).length):library.selected?engine.filenameFor(library.selected):qsTr("Ctrl-click individual images · Shift-click a range");color:"#f5e8ef";elide:Text.ElideMiddle;Layout.fillWidth:true}
-                QQC.Label {text:engine.linkedRequested?qsTr("Duo: %1").arg(engine.linkedState.status):qsTr("%1 in this display’s rotation").arg(engine.eligible().length);color:library.muted;elide:Text.ElideRight;Layout.maximumWidth:library.width*0.4}
+                QQC.Label {text:engine.groupActive?qsTr("Group: %1").arg(engine.groupState.name):engine.linkedRequested?qsTr("Duo: %1").arg(engine.linkedState.status):qsTr("%1 in this display’s rotation").arg(engine.eligible().length);color:library.muted;elide:Text.ElideRight;Layout.maximumWidth:library.width*0.4}
             }
             Flow {
                 Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:6
@@ -653,7 +653,7 @@ Window {
                 QQC.Button {text:qsTr("Assign to displays… (%1)").arg(library.markedImages().length);visible:engine.sourceMode===0;enabled:library.markedImages().length>0 && Object.keys(engine.assignmentDisplays).length>0 && !engine.assignmentError;onClicked:library.openAssignments()}
                 QQC.Button { text: engine.sourceMode===0?qsTr("Display on…"):qsTr("Display now"); enabled: !library.multiSelected && library.selected!=="" && (engine.sourceMode===0 || engine.eligible().indexOf(library.selected)>=0); onClicked: {if(engine.sourceMode===0) library.openDisplayMenu(library.selected);else engine.selectWallpaper(library.selected)} }
                 QQC.Button { text: engine.favourites.indexOf(library.selected)>=0 ? qsTr("Remove favourite") : qsTr("Add favourite"); enabled: !library.multiSelected && library.selected!=="" && engine.files().indexOf(library.selected)>=0; onClicked: engine.toggleLibraryFavourite(library.selected) }
-                QQC.Button { text: engine.excluded.indexOf(library.selected)>=0 ? qsTr("Include in rotation") : qsTr("Exclude from rotation"); enabled: !library.multiSelected && library.selected!=="" && engine.files().indexOf(library.selected)>=0; onClicked: engine.toggleExcluded(library.selected) }
+                QQC.Button { text: engine.excluded.indexOf(library.selected)>=0 ? qsTr("Include in solo rotation") : qsTr("Exclude from solo rotation"); enabled: !library.multiSelected && library.selected!=="" && engine.files().indexOf(library.selected)>=0; onClicked: engine.toggleExcluded(library.selected) }
                 QQC.Button { text: qsTr("Open image"); enabled: !library.multiSelected && library.selected!==""; onClicked: Qt.openUrlExternally(library.selected) }
                 QQC.Button { text: qsTr("Statistics"); onClicked: { engine.account(); dashboard.refresh(); dashboard.show(); dashboard.raise(); dashboard.requestActivate() } }
             }

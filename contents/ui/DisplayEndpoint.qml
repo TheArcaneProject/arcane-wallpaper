@@ -26,6 +26,7 @@ Native.DisplayControl {
     function reloadCatalogue() {
         if (catalogue) catalogue.reload()
         publishCatalogue()
+        if(engine && engine.initialized)engine.applyGroupState(rotationState())
     }
     property Timer cataloguePoll: Timer {
         interval: 2000
@@ -36,7 +37,7 @@ Native.DisplayControl {
     Component.onCompleted: reloadCatalogue()
     onRegistryChanged: {
         publishCatalogue()
-        if (engine) engine.refreshLibrary()
+        if (engine) {engine.applyGroupState(rotationState());engine.refreshLibrary()}
     }
     libraryState: engine.initialized ? ({
         files:engine.sourceMode===0 && engine.sourceReady ? engine.allLocalFiles() : [],

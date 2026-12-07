@@ -333,7 +333,7 @@ Window {
                             }
                             RowLayout {
                                 QQC.CheckBox {
-                                    text:qsTr("Select for duo playback")
+                                    text:qsTr("Select for legacy duo playback")
                                     enabled:win.selectable(modelData)
                                     checked:win.selectedIds.indexOf(modelData.displayId)>=0
                                     onToggled:win.toggleSelection(modelData.displayId,checked)
