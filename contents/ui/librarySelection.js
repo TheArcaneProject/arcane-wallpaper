@@ -11,3 +11,19 @@ function missing(selected,members) {
     var used=Object.keys(members).map(function(id){return members[id];});
     return selected.filter(function(u){return used.indexOf(u)<0;});
 }
+
+function visibleOrder(rows) {
+    var result=[];
+    rows.forEach(function(row){if(!row.header)(row.urls||[]).forEach(function(u){result.push(u);});});
+    return result;
+}
+function range(current,order,anchor,target,add) {
+    var end=order.indexOf(target),start=order.indexOf(anchor);
+    if(end<0)return current.slice();
+    if(start<0)start=end;
+    var chosen=order.slice(Math.min(start,end),Math.max(start,end)+1);
+    if(!add)return chosen;
+    var result=current.slice();
+    chosen.forEach(function(u){if(result.indexOf(u)<0)result.push(u);});
+    return result;
+}

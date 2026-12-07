@@ -13,6 +13,17 @@ Window {
         property var dashboard
         onVisibleChanged: if (visible) {engine.reloadAssignments();loadPreferences();refresh()}
         property var entries: []
+        property string selectionAnchor:""
+        function visibleImages(){return Selection.visibleOrder(layoutRows)}
+        function selectRange(url,add) {
+            var order=visibleImages()
+            if(order.indexOf(selectionAnchor)<0)selectionAnchor=url
+            setSelection(Selection.range(marked,order,selectionAnchor,url,add),url,true)
+        }
+        function selectVisible() {
+            var order=visibleImages()
+            setSelection(order,order[0]||"")
+        }
         property var baseEntries: []
         property var navigationGroups: []
         property var navigationKey: null
@@ -149,9 +160,10 @@ Window {
         }
         property var marked: []
         readonly property bool multiSelected: marked.length>1
-        function setSelection(urls,preferred) {
+        function setSelection(urls,preferred,keepAnchor) {
             marked=urls
             selected=Selection.focus(marked,preferred)
+            if(!keepAnchor)selectionAnchor=selected
             updateRelated()
         }
         function selectTile(url,mode) {
@@ -170,7 +182,7 @@ Window {
             var same=urls.every(function(u){return Companions.directory(u)===folder})
             setsWindow.requestDraft(urls,same?folder.slice(folder.lastIndexOf("/")+1):"",true)
         }
-        property bool assignmentMode: engine && engine.sourceMode===0 && bulkSelection.checked
+        readonly property bool assignmentMode: false
         property var displayRows: []
         property string menuUrl: ""
         property string actionNotice: ""
@@ -188,7 +200,7 @@ Window {
         }
         function openDisplayMenu(url) {
             if (!url) return
-            if(engine.sourceMode===0)selectTile(url,"context")
+            if(engine.sourceMode===0 && marked.indexOf(url)<0)selectTile(url,"context")
             engine.reloadAssignments()
             displayRows=engine.centralDisplays()
             menuUrl=url
@@ -415,9 +427,8 @@ Window {
             Flow {
                 Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:6
                 QQC.CheckBox {id:thisDisplay;visible:engine.sourceMode===0;text:qsTr("This display only");onToggled:library.refresh()}
-                QQC.CheckBox {id:bulkSelection;visible:engine.sourceMode===0;text:qsTr("Bulk selection")}
-                QQC.Button {visible:library.assignmentMode;text:qsTr("Select all shown");onClicked:library.setSelection(library.entries.slice(),library.selected)}
-                QQC.Button {visible:library.assignmentMode || library.multiSelected;text:qsTr("Clear selection");onClicked:library.setSelection([],"")}
+                QQC.Button {visible:engine.sourceMode===0;text:qsTr("Select all shown");enabled:library.visibleImages().length>0;onClicked:library.selectVisible()}
+                QQC.Button {visible:library.marked.length>0;text:qsTr("Clear selection");onClicked:library.setSelection([],"")}
             }
             QQC.Label {
                 visible:engine.assignmentError!=="" || (engine.sourceMode===0 && engine.assignmentDisplayId==="") || (engine.sourceMode===0 && engine.recursiveError!=="")
@@ -468,6 +479,11 @@ Window {
                     }
             ListView {
                 id:grid;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:3
+                focus:true
+                Keys.onPressed:function(event){
+                    if(event.key===Qt.Key_Escape){library.setSelection([],"");event.accepted=true}
+                    else if(event.key===Qt.Key_A && (event.modifiers & Qt.ControlModifier) && engine.sourceMode===0){library.selectVisible();event.accepted=true}
+                }
                 model:library.layoutRows
                 QQC.ScrollBar.vertical: QQC.ScrollBar {}
                 delegate: Item {
@@ -523,13 +539,15 @@ Window {
                         onClicked:function(mouse){
                             if(engine.sourceMode===0) {
                                 if(mouse.button===Qt.RightButton){library.openDisplayMenu(tile.modelData);return}
-                                library.selectTile(tile.modelData,((mouse.modifiers & Qt.ControlModifier) || library.assignmentMode)?"toggle":"single")
+                                grid.forceActiveFocus()
+                                if(mouse.modifiers & Qt.ShiftModifier)library.selectRange(tile.modelData,!!(mouse.modifiers & Qt.ControlModifier))
+                                else library.selectTile(tile.modelData,(mouse.modifiers & Qt.ControlModifier)?"toggle":"single")
                             } else {
                                 library.setSelection([tile.modelData],tile.modelData)
                                 if(mouse.button===Qt.RightButton)library.openDisplayMenu(tile.modelData)
                             }
                         }
-                        onDoubleClicked:function(mouse){if (mouse.button===Qt.LeftButton && !library.assignmentMode && !library.multiSelected && !(mouse.modifiers & Qt.ControlModifier)) {if(engine.sourceMode===0) library.openDisplayMenu(tile.modelData);else engine.selectWallpaper(tile.modelData)}}
+                        onDoubleClicked:function(mouse){if (mouse.button===Qt.LeftButton && !library.assignmentMode && !library.multiSelected && !(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier))) {if(engine.sourceMode===0) library.openDisplayMenu(tile.modelData);else engine.selectWallpaper(tile.modelData)}}
                     }
                     QQC.CheckBox {
                         visible:library.assignmentMode
@@ -549,7 +567,7 @@ Window {
             Rectangle {Layout.fillWidth:true;height:1;color:library.panel}
             RowLayout {
                 Layout.fillWidth:true
-                QQC.Label {text:library.multiSelected?qsTr("%1 images selected (%2 outside this view)").arg(library.marked.length).arg(library.marked.filter(function(u){return library.entries.indexOf(u)<0}).length):library.selected?engine.filenameFor(library.selected):qsTr("Select an image · Ctrl-click to select multiple");color:"#f5e8ef";elide:Text.ElideMiddle;Layout.fillWidth:true}
+                QQC.Label {text:library.multiSelected?qsTr("%1 images selected (%2 outside this view)").arg(library.marked.length).arg(library.marked.filter(function(u){return library.entries.indexOf(u)<0}).length):library.selected?engine.filenameFor(library.selected):qsTr("Ctrl-click individual images · Shift-click a range");color:"#f5e8ef";elide:Text.ElideMiddle;Layout.fillWidth:true}
                 QQC.Label {text:engine.linkedRequested?qsTr("Duo: %1").arg(engine.linkedState.status):qsTr("%1 in this display’s rotation").arg(engine.eligible().length);color:library.muted;elide:Text.ElideRight;Layout.maximumWidth:library.width*0.4}
             }
             Flow {
