@@ -159,8 +159,50 @@ int main(int argc,char **argv) {
     const QVariantMap missingDraft{{"name","Missing"},{"members",QVariantMap{{d1,image},{d2,QUrl::fromLocalFile(dir.filePath("missing.png"))}}}};
     if(!a.saveCompanionBatch({missingDraft},"").isEmpty()||!a.reload()||
         a.data().value("sets").toMap().size()!=beforeBatch+2)return 81;
+    // Wizard setup edits are one transaction: failed validation never saves
+    // an earlier rename, and unrelated writes survive a successful commit.
+    if(!a.reload())return 82;
+    const auto setupSnapshot=a.data();
+    const QVariantMap setupFolders{{dir.path(),QVariantMap{{"enabled",true},{"recursive",false}}}};
+    auto catalogueBytes=[&](){
+        QFile f(path);if(!f.open(QIODevice::ReadOnly))return QByteArray{};
+        return f.readAll();
+    };
+    const auto setupBefore=catalogueBytes();
+    if(setupBefore.isEmpty()||
+        a.saveSetupEdits(setupSnapshot,{{d1,"Wizard name"}},true,
+            {{"relative",QVariantMap{{"enabled",true},{"recursive",true}}}})||
+        catalogueBytes()!=setupBefore)return 83;
+    if(a.saveSetupEdits(setupSnapshot,{{"unknown","Bad"}},true,setupFolders)||
+        catalogueBytes()!=setupBefore)return 84;
+    if(!b.saveFollowWindowDisplay(false)||
+        !a.saveSetupEdits(setupSnapshot,{{d1,"Wizard name"}},true,setupFolders)||
+        !b.reload())return 85;
+    const auto setupAfter=b.data();
+    if(setupAfter.value("displays").toMap().value(d1).toMap().value("label").toString()!="Wizard name"||
+        setupAfter.value("libraryFolders").toMap()!=setupFolders||
+        setupAfter.value("followWindowDisplay").toBool()||
+        setupAfter.value("sets")!=setupSnapshot.value("sets")||
+        setupAfter.value("assignments")!=setupSnapshot.value("assignments")||
+        setupAfter.value("collections")!=setupSnapshot.value("collections")||
+        setupAfter.value("setupCompleted")!=setupSnapshot.value("setupCompleted"))return 86;
+    const auto afterBytes=catalogueBytes();
+    if(a.saveSetupEdits(setupSnapshot,{{d1,"Stale"}},false,{})||
+        a.saveSetupEdits(setupAfter,{},false,{})||catalogueBytes()!=afterBytes)return 87;
+    // A fresh legacy catalogue must stay in legacy mode on rename-only edits;
+    // an explicit empty folder map switches to managed mode.
+    const QString legacyPath=dir.filePath("wizard-legacy.json");
+    WallpaperCatalogue legacy(legacyPath),legacyWriter(legacyPath);
+    const auto legacyId=legacy.createDisplay("Legacy","DP-1","legacy");
+    if(legacyId.isEmpty()||!legacy.saveSetupEdits(legacy.data(),{{legacyId,"Renamed"}},false,{})||
+        legacy.data().contains("libraryFolders"))return 88;
+    const auto legacySnapshot=legacy.data();
+    if(!legacyWriter.saveLibraryFolders(false,{},{})||
+        legacy.saveSetupEdits(legacySnapshot,{{legacyId,"Stale"}},false,{})||
+        !legacy.reload()||!legacy.data().contains("libraryFolders"))return 89;
     QLockFile lock(path+".lock");
-    if (!lock.tryLock() || a.setSetupCompleted(false)) return 18;
+    if (!lock.tryLock() || a.setSetupCompleted(false) ||
+        a.saveSetupEdits(a.data(),{{d1,"Locked"}},false,{})) return 18;
     lock.unlock();
     auto corrupt=[&](const QByteArray &bytes) {
         QFile f(path);

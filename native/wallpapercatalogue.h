@@ -145,6 +145,40 @@ public:
             doc.insert("libraryFolders",next);return true;
         });
     }
+    // First wizard transaction increment: a single optimistic, locked commit
+    // for explicitly edited labels and sources. Do not call from the wizard
+    // until registration, sets and final review validation are integrated.
+    // expected is the native catalogue snapshot, not the legacy source draft.
+    Q_INVOKABLE bool saveSetupEdits(const QVariantMap &expected,const QVariantMap &names,
+                                   bool changeFolders,const QVariantMap &folders) {
+        if(names.isEmpty()&&!changeFolders)return fail(tr("No setup edits to save."));
+        const auto snapshot=QJsonObject::fromVariantMap(expected);
+        return mutate([&](QJsonObject &doc,QString &message){
+            if(!valid(snapshot)||doc.value("displays")!=snapshot.value("displays")||
+                doc.value("libraryFolders")!=snapshot.value("libraryFolders")){
+                message=tr("Display or source configuration changed elsewhere. Review setup again.");return false;
+            }
+            auto displays=doc.value("displays").toObject();
+            for(auto it=names.cbegin();it!=names.cend();++it){
+                const auto label=it.value().toString().trimmed();
+                if(!displays.contains(it.key())||label.isEmpty()){
+                    message=tr("Unknown display or empty label.");return false;
+                }
+                auto record=displays.value(it.key()).toObject();
+                record.insert("label",label);
+                displays.insert(it.key(),record);
+            }
+            if(changeFolders){
+                const auto next=QJsonObject::fromVariantMap(folders);
+                if(!validFolders(next)){
+                    message=tr("Invalid local library folder configuration.");return false;
+                }
+                doc.insert("libraryFolders",next);
+            }
+            doc.insert("displays",displays);
+            return true;
+        });
+    }
     Q_INVOKABLE bool saveFollowWindowDisplay(bool enabled){
         return mutate([&](QJsonObject &doc,QString &){doc.insert("followWindowDisplay",enabled);return true;});
     }
