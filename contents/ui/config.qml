@@ -11,7 +11,8 @@ Kirigami.FormLayout {
     property alias cfg_IncludeSubfolders: includeSubfolders.checked
     property int cfg_Minutes:5
     property int cfg_RotationSeconds:0
-    function loadInterval(){if(interval)interval.load(cfg_RotationSeconds>0?cfg_RotationSeconds:Math.max(1,cfg_Minutes)*60)}
+    property bool updatingInterval:false
+    function loadInterval(){if(interval&&!updatingInterval)interval.load(cfg_RotationSeconds>0?cfg_RotationSeconds:Math.max(1,cfg_Minutes)*60)}
     onCfg_MinutesChanged:loadInterval()
     onCfg_RotationSecondsChanged:loadInterval()
     Component.onCompleted:loadInterval()
@@ -86,7 +87,11 @@ Kirigami.FormLayout {
     }
     DurationEditor {
         id:interval;Kirigami.FormData.label:qsTr("Rotation interval:")
-        onEdited:function(value){cfg_RotationSeconds=value;cfg_Minutes=Math.ceil(value/60)}
+        onEdited:function(value){
+            updatingInterval=true
+            cfg_RotationSeconds=value;cfg_Minutes=Math.ceil(value/60)
+            updatingInterval=false
+        }
     }
     QQC.CheckBox { id: pause; Kirigami.FormData.label: "Rotation:"; text: "Paused" }
     QQC.SpinBox { id: transition; Kirigami.FormData.label: "Crossfade (milliseconds):"; from: 0; to: 5000; stepSize: 100; value: 800; editable: true }

@@ -93,7 +93,10 @@ Item {
     }
     function applyInterval(){
         notice=engine.requestPlaybackInterval(selected.kind,selected.id,duration.seconds)
-        if(!notice)intervalDirty=false
+        if(!notice){
+            intervalDirty=false
+            duration.load(duration.seconds)
+        }
         refresh()
     }
     onVisibleChanged:if(visible){engine.reloadAssignments();followDisplay=engine.followWindowDisplay();refresh()}
