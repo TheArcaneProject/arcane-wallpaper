@@ -221,6 +221,10 @@ Window {
         function selectTile(url,mode) {
             setSelection(Selection.choose(marked,url,mode),url)
         }
+        function createBulkSets(){
+            var urls=markedImages()
+            if(urls.length>=2&&openSets())setsWindow.openBulk(urls)
+        }
         function createSelectedSet() {
             var urls=markedImages()
             if(urls.length<2)return
@@ -271,6 +275,12 @@ Window {
                 text:qsTr("Create set from %1 selected images…").arg(library.marked.length)
                 enabled:!engine.assignmentError && Object.keys(engine.assignmentDisplays).length>=library.marked.length
                 onTriggered:library.createSelectedSet()
+            }
+            QQC.MenuItem {
+                visible:engine.sourceMode===0&&library.multiSelected
+                text:qsTr("Discover companion sets…")
+                enabled:!engine.assignmentError&&Object.keys(engine.assignmentDisplays).length>=2
+                onTriggered:library.createBulkSets()
             }
             QQC.MenuItem {text:qsTr("Display on this desktop");visible:!library.multiSelected && (engine.sourceMode!==0 || displayRows.length===0);enabled:visible && engine.eligible().indexOf(library.menuUrl)>=0;onTriggered:engine.selectWallpaper(library.menuUrl)}
             Instantiator {
@@ -703,6 +713,7 @@ Window {
             QQC.Label {visible:library.actionNotice!=="";text:library.actionNotice;color:library.actionError?"#ffaaaa":library.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
             Flow { Layout.fillWidth: true; Layout.preferredHeight: childrenRect.height; spacing: 6
                 QQC.Button {text:qsTr("Create collection…");visible:engine.sourceMode===0 && library.multiSelected;enabled:!engine.assignmentError;onClicked:library.openCollections(library.markedImages())}
+                QQC.Button {text:qsTr("Discover sets…");visible:engine.sourceMode===0&&library.multiSelected;enabled:!engine.assignmentError&&Object.keys(engine.assignmentDisplays).length>=2;onClicked:library.createBulkSets()}
                 QQC.Button {text:qsTr("Create set…");visible:engine.sourceMode===0 && library.multiSelected && library.marked.length<=Object.keys(engine.assignmentDisplays).length;enabled:!engine.assignmentError;onClicked:library.createSelectedSet()}
                 QQC.Button {text:qsTr("Assign to displays… (%1)").arg(library.markedImages().length);visible:engine.sourceMode===0;enabled:library.markedImages().length>0 && Object.keys(engine.assignmentDisplays).length>0 && !engine.assignmentError;onClicked:library.openAssignments()}
                 QQC.Button { text: engine.sourceMode===0?qsTr("Display on…"):qsTr("Display now"); enabled: !library.multiSelected && library.selected!=="" && (engine.sourceMode===0 || engine.eligible().indexOf(library.selected)>=0); onClicked: {if(engine.sourceMode===0) library.openDisplayMenu(library.selected);else engine.selectWallpaper(library.selected)} }

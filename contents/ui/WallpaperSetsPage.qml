@@ -93,9 +93,19 @@ Item {
         if(error){announce(error,true);return}
         refreshData();load("");announce(qsTr("Set deleted. Original wallpapers are unchanged."),false)
     }
+    function openBulk(urls){bulk.openFor(urls||[])}
+    BulkCompanionDialog {
+        id:bulk;engine:win.engine;anchors.centerIn:parent
+        width:Math.min(win.width-24,1020);height:Math.min(win.height-24,760)
+        onSaved:function(count){win.refreshData();win.announce(qsTr("%1 companion sets created.").arg(count),false)}
+        onReviewRequested:function(urls,name){win.requestDraft(urls,name,false)}
+        onExistingRequested:function(id){win.requestLoad(id)}
+    }
     function chooseImage(id) {
         picker.displayId=id
-        picker.pool=engine.centralFiles().slice().sort(function(a,b){return engine.filenameFor(a).localeCompare(engine.filenameFor(b))||a.localeCompare(b)})
+        var pool=engine.centralFiles().slice()
+        suggestedUrls.forEach(function(u){if(pool.indexOf(u)<0)pool.push(u)})
+        picker.pool=pool.sort(function(a,b){return engine.filenameFor(a).localeCompare(engine.filenameFor(b))||a.localeCompare(b)})
         imageSearch.text=""
         picker.chosen=members[id] || ""
         suggestedOnly.checked=suggestedUrls.length>0
@@ -176,6 +186,7 @@ Item {
                 onActivated:{var row=win.setList[currentIndex];if(row)win.requestLoad(row.id)}
             }
             QQC.Button {text:qsTr("New set");onClicked:win.requestLoad("")}
+            QQC.Button {text:qsTr("Bulk discover…");icon.name:"view-grid";onClicked:win.openBulk([])}
             QQC.Button {text:qsTr("Reload");enabled:win.editId!=="";onClicked:{win.refreshData();win.requestLoad(win.editId)}}
             QQC.Button {text:qsTr("Delete…");enabled:win.editId!=="" && !win.dirty;onClicked:confirmDelete.open()}
         }

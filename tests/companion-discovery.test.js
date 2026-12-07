@@ -17,3 +17,19 @@ assert.deepEqual(plain(c.draftMembers([a,b,third],displays,()=>[],{},l.bestFit))
 assert.deepEqual(plain(c.draftMembers([a,b],displays,u=>u===a?["b"]:[],{},l.bestFit)),{});
 assert.deepEqual(plain(c.draftMembers(["unlabelled"],displays,()=>[],{unlabelled:{width:3440,height:1440}},l.bestFit)),{a:"unlabelled"});
 console.log("Companion discovery tests passed (11 checks)");
+
+const bulk=(urls,s={},assigned=()=>[])=>plain(c.bulkProposals(urls,displays,s,assigned,{},l.bestFit,u=>u));
+let rows=bulk([a,b,third,a,other]);
+assert.equal(rows.filter(r=>r.status==="ready").length,1);
+assert.equal(rows.filter(r=>r.status==="review").length,1);
+assert.deepEqual(rows.find(r=>r.status==="ready").members,{a,b,c:third});
+assert.equal(bulk([a,b],{saved:{name:"Existing",members:{a,b}}})[0].status,"existing");
+assert.equal(bulk([a,b],{saved:{name:"Existing",members:{b,a}}})[0].existingId,"saved");
+assert.equal(bulk([rootA,rootB,rootC]).find(r=>r.status==="ready").evidence,"stem");
+assert.equal(bulk([rootA,rootC]).every(r=>r.status==="review"),true);
+assert.equal(bulk([a,b,"file:///wall/Duo/StarWars/16x9-duplicate.png"]).every(r=>r.status==="review"),true);
+assert.equal(bulk([a,b],{},()=>["a","b"])[0].status,"review");
+assert.equal(bulk([a])[0].status,"review");
+assert.equal(bulk([a,b,rootA,rootB]).filter(r=>r.status==="ready").length,2);
+assert.equal(bulk([a,b],{},u=>u===a?["b"]:[])[0].status,"review");
+console.log("Bulk companion proposal checks passed");
