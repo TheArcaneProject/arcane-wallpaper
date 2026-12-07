@@ -137,3 +137,18 @@ assert.equal(ctx.handoffComplete({ok:true,operations:[]}),true);
 const started=ctx.attemptHandoff(sync,()=>context,()=>({ok:true,groupId:"new-group"}));
 assert.equal(started.operations[0].groupId,"new-group");
 assert.equal(ctx.handoffComplete(started),true);
+
+const changedContext={...context,endpoints:[e1,{...e2,intervalSeconds:480}]};
+const pending=ctx.attemptHandoff(handoff,()=>context,op=>op.ids[0]==="a"?{ok:true}:{ok:false,error:"fixture"});
+const renewal=ctx.renewedOperations(pending,changedContext);
+assert.equal(renewal.length,1);
+assert.equal(renewal[0].index,1);
+assert.equal(renewal[0].operation.baseline.b.intervalSeconds,480);
+assert.equal(renewal[0].previous.b.intervalSeconds,240);
+assert.equal(ctx.acceptRenewal(pending,renewal,context),null);
+assert.equal(ctx.renewedOperations(pending,{error:"catalogue-conflict"}).length,0);
+const accepted=ctx.acceptRenewal(pending,renewal,changedContext);
+assert.equal(accepted.operations[0].status,"applied");
+assert.equal(accepted.operations[1].baseline.b.intervalSeconds,480);
+assert.equal(ctx.handoffProblem(accepted.operations[1],changedContext),"");
+assert.equal(ctx.handoffProblem(accepted.operations[1],{error:"catalogue-conflict"}),"catalogue-conflict");

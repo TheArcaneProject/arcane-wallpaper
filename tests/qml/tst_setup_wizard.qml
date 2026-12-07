@@ -107,10 +107,10 @@ Item {
             engine.stored={managed:true,folders:{}}
             wizard.refreshReview()
             verify(wizard.reviewIssues.indexOf("source-conflict")<0)
+            // Navigation alone must never apply a reviewed draft.
             wizard.next()
-            compare(wizard.step,6)
-            wizard.next()
-            compare(wizard.step,6)
+            compare(wizard.step,5)
+            compare(findChild(wizard,"wizardNext").text,"Apply")
             wizard.close()
             tryCompare(wizard,"visible",false)
             tryCompare(wizard,"dirty",false)
@@ -124,6 +124,20 @@ Item {
             compare(wizard.playbackSeconds,300)
             verify(!wizard.dirty)
             compare(Object.keys(wizard.folders).length,0)
+            // Explicit no-change Apply runs through the native bridge without
+            // mutating the catalogue or invoking any playback operations.
+            while(wizard.step<5)wizard.next()
+            tryVerify(function(){return wizard.sourceReady},10000)
+            wizard.refreshReview()
+            verify(wizard.canApply)
+            mouseClick(findChild(wizard,"wizardNext"))
+            tryCompare(wizard,"step",6,10000)
+            verify(wizard.committed)
+            verify(!wizard.catalogueApplyResult.catalogueSaved)
+            verify(wizard.playbackHandoffComplete)
+            wizard.back()
+            compare(wizard.step,6)
+            compare(engine.writes,0)
             wizard.close()
         }
     }

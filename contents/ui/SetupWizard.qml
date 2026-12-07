@@ -7,28 +7,32 @@ import "libraryLayout.js" as LibraryLayout
 import "setupDraft.js" as Draft
 import "companionDiscovery.js" as Companions
 
-// Development foundation: read-only inventory and a disposable source draft.
-// No catalogue or playback mutation is permitted in this phase.
+// Drafts remain disposable until the explicit Apply action. Catalogue
+// persistence and live playback are separate operations with visible results.
 QQC.Dialog {
     id:root
     required property var engine
-    title:qsTr("Arcane Setup Wizard — development preview")
+    title:qsTr("Arcane Setup Wizard")
     modal:true
     anchors.centerIn:parent
     width:Math.min(parent?parent.width-32:900,940)
     height:Math.min(parent?parent.height-32:680,700)
-    closePolicy:QQC.Popup.CloseOnEscape
+    closePolicy:catalogueApplying||committed?QQC.Popup.NoAutoClose:QQC.Popup.CloseOnEscape
     property int step:0
     property var originalFolders:({})
     property var catalogueSnapshot:({})
     property var reviewSnapshot:null
     property var reviewIssues:[]
-    // Internal bridge only. The user-facing Apply action remains disabled
-    // until the separate playback handoff is implemented.
+    // Retain the committed result for the lifetime of this wizard. Never
+    // permit navigation back to a draft that has already been committed.
     property var pendingCataloguePlan:null
     property var catalogueApplyResult:null
     property var playbackHandoffPlan:null
     property var playbackExpected:null
+    property var renewalReview:[]
+    property string recoveryNotice:""
+    readonly property bool committed:!!catalogueApplyResult&&catalogueApplyResult.ok
+    readonly property bool canApply:step===5&&!catalogueApplying&&!committed&&reviewCurrent&&sourceReady&&reviewIssues.length===0
     readonly property bool playbackHandoffComplete:Draft.handoffComplete(playbackHandoffPlan)
     property string catalogueApplyError:""
     readonly property bool catalogueApplying:applyController.busy
@@ -98,8 +102,11 @@ QQC.Dialog {
             root.playbackHandoffPlan=Draft.playbackHandoff(plan,result)
             root.catalogueApplyError=result.ok?"":String(result.error||qsTr("Catalogue apply failed."))
             root.playbackExpected=result.ok?root.copy(result.snapshot):null
-            if(result.ok)root.attemptReviewedPlayback()
-            // Setup completion remains a separate explicit action.
+            if(result.ok){
+                root.attemptReviewedPlayback()
+                root.step=6
+            }
+            // Global first-run completion remains a separate explicit action.
         }
     }
     Native.DisplayDiscovery {id:discovery}
@@ -161,7 +168,7 @@ QQC.Dialog {
         step=0;scanStarted=false;clearCompanions();resetPlayback();inventoryError=""
         if(!catalogue.reload())inventoryError=catalogue.error
         catalogueSnapshot=copy(catalogue.data)
-        reviewSnapshot=null;reviewIssues=[];catalogueApplyResult=null;playbackHandoffPlan=null;playbackExpected=null;catalogueApplyError=""
+        reviewSnapshot=null;reviewIssues=[];catalogueApplyResult=null;playbackHandoffPlan=null;playbackExpected=null;renewalReview=[];recoveryNotice="";catalogueApplyError=""
         registered=copy(catalogueSnapshot.displays)
         var names={}
         Object.keys(registered).forEach(function(id){names[id]=registered[id].label})
@@ -220,19 +227,18 @@ QQC.Dialog {
         },copy(preflightCatalogue.data))
     }
     function beginReviewedCatalogue(){
-        // Internal transaction entry point; no UI button calls it yet.
-        if(!visible||step!==5||catalogueApplying||pendingCataloguePlan||catalogueApplyResult||!reviewSnapshot)return false
+        if(!visible||step!==5||catalogueApplying||pendingCataloguePlan||committed||!reviewSnapshot)return false
         var plan=copy(reviewSnapshot)
         reviewIssues=finalPreflight(plan)
         if(reviewIssues.length)return false
-        pendingCataloguePlan=plan;catalogueApplyError=""
+        pendingCataloguePlan=plan;catalogueApplyResult=null;playbackHandoffPlan=null;catalogueApplyError=""
         if(!applyController.prepareReview(plan)){pendingCataloguePlan=null;return false}
         return true
     }
     function attemptReviewedPlayback(){
-        // Internal entry point: no user-facing Apply or retry button yet.
-        if(!visible||step!==5||catalogueApplying||!catalogueApplyResult||!catalogueApplyResult.ok||
+        if(!visible||(step!==5&&step!==6)||catalogueApplying||!committed||
             !playbackHandoffPlan||!playbackHandoffPlan.ok)return false
+        renewalReview=[];recoveryNotice=""
         var expected=playbackExpected
         playbackHandoffPlan=Draft.attemptHandoff(playbackHandoffPlan,function(){
             if(!engine.setupPlaybackContext)return {error:"inventory"}
@@ -242,6 +248,45 @@ QQC.Dialog {
             return engine.applySetupPlayback(op,expected)
         })
         return playbackHandoffComplete
+    }
+    function recoveryContext(){
+        if(!engine.setupPlaybackContext)return {error:"inventory"}
+        return Draft.handoffContext(playbackExpected,engine.setupPlaybackContext())
+    }
+    function prepareRenewal(){
+        if(!committed||step!==6||playbackHandoffComplete)return false
+        var context=recoveryContext()
+        renewalReview=Draft.renewedOperations(playbackHandoffPlan,context)
+        recoveryNotice=renewalReview.length?qsTr("Review the current display settings below before confirming."):
+            context.error==="catalogue-conflict"?qsTr("The catalogue has changed. Close setup and review the remaining playback changes in Playback."):
+            qsTr("No remaining operation is currently eligible. Reconnect displays or use Playback to resolve conflicts.")
+        return renewalReview.length>0
+    }
+    function confirmRenewal(){
+        if(!committed||step!==6||!renewalReview.length)return false
+        var renewed=Draft.acceptRenewal(playbackHandoffPlan,renewalReview,recoveryContext())
+        renewalReview=[]
+        if(!renewed){recoveryNotice=qsTr("Playback changed again. Review the current settings before retrying.");return false}
+        playbackHandoffPlan=renewed
+        return attemptReviewedPlayback()
+    }
+    function resultLabel(id){
+        var row=playbackExpected&&playbackExpected.displays&&playbackExpected.displays[id]
+        return row?row.label:companionLabel(id)
+    }
+    function playbackResultError(code){
+        switch(code){
+        case "catalogue-conflict":return qsTr("Catalogue changed since Apply.")
+        case "inventory":return qsTr("Playback inventory unavailable.")
+        case "endpoint-unavailable":return qsTr("Display is disconnected or not ready for local rotation.")
+        case "endpoint-review-required":return qsTr("New display needs explicit playback review.")
+        case "endpoint-changed":return qsTr("Display playback settings changed since review.")
+        case "saved-group-conflict":return qsTr("Display belongs to an existing saved group.")
+        case "no-compatible-sets":return qsTr("No compatible wallpaper sets remain.")
+        case "display-mapping":return qsTr("Display registration mapping could not be resolved.")
+        case "invalid-playback":return qsTr("The reviewed playback plan is invalid.")
+        default:return code||""
+        }
     }
     function reviewIssueLabel(code){
         switch(code){
@@ -257,9 +302,9 @@ QQC.Dialog {
         default:return qsTr("Review required.")
         }
     }
-    function next(){if(catalogueApplying)return;if(step<stages.length-1)step++;if(step>=2)scanStarted=true;if(step===5)refreshReview()}
-    function back(){if(catalogueApplying)return;if(step>0)step--;if(step<5){reviewSnapshot=null;reviewIssues=[]}}
-    onClosed:{applyController.cancel();pendingCataloguePlan=null;catalogueApplyResult=null;playbackHandoffPlan=null;playbackExpected=null;catalogueApplyError="";reviewSnapshot=null;reviewIssues=[];catalogueSnapshot=({});resetPlayback();clearCompanions();scanStarted=false;savedSets=({});liveEndpoints=[];folders=({});originalFolders=({});displays=[];registered=({});displayNames=({});registrations=[];displayNotice="";step=0;inventoryError=""}
+    function next(){if(catalogueApplying||step>=5||committed)return;step++;if(step>=2)scanStarted=true;if(step===5)refreshReview()}
+    function back(){if(catalogueApplying||committed)return;if(step>0)step--;if(step<5){reviewSnapshot=null;reviewIssues=[];catalogueApplyResult=null;catalogueApplyError=""}}
+    onClosed:{applyController.cancel();pendingCataloguePlan=null;catalogueApplyResult=null;playbackHandoffPlan=null;playbackExpected=null;renewalReview=[];recoveryNotice="";catalogueApplyError="";reviewSnapshot=null;reviewIssues=[];catalogueSnapshot=({});resetPlayback();clearCompanions();scanStarted=false;savedSets=({});liveEndpoints=[];folders=({});originalFolders=({});displays=[];registered=({});displayNames=({});registrations=[];displayNotice="";step=0;inventoryError=""}
     QQC.Dialog {
         id:registrationDialog
         parent:root.contentItem
@@ -311,7 +356,7 @@ QQC.Dialog {
                     }
                 }
                 Item {Layout.fillHeight:true}
-                QQC.Label {text:qsTr("Preview only");color:"#f0cc83";font.pixelSize:11}
+                QQC.Label {text:root.committed?qsTr("Results"):qsTr("Draft");color:root.committed?"#a4d8aa":"#f0cc83";font.pixelSize:11}
             }
         }
         ColumnLayout {
@@ -326,7 +371,7 @@ QQC.Dialog {
                     QQC.Label {text:qsTr("Make your desktop yours.");font.pixelSize:20;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {text:qsTr("Arcane guides you through your displays, artwork and wallpaper rotation. Existing settings are kept unless you explicitly choose to change them.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {text:root.existingManaged?qsTr("Existing managed library detected. Your current sources have been copied into this temporary draft."):qsTr("Existing display folders, if present, have been copied into this temporary draft.");color:"#a4d8aa";Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                    QQC.Label {text:qsTr("This development preview does not save or apply any changes.");color:"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {text:qsTr("No changes are saved until you explicitly select Apply.");color:"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     Item {Layout.fillHeight:true}
                 }
                 ColumnLayout {
@@ -493,7 +538,7 @@ QQC.Dialog {
                     QQC.Label {visible:root.playbackMode==="independent";text:qsTr("Only the interval changes. Existing paused or running state is preserved.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {visible:root.playbackMode==="sync";text:qsTr("%1 compatible saved or approved sets (all collections)").arg(root.matchingSets.length);color:root.matchingSets.length?"#a4d8aa":"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {visible:!root.playbackValid;text:qsTr("Select eligible displays and, for synchronised playback, at least one exact-layout compatible set.");color:"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                    QQC.Label {text:qsTr("Nothing starts in this preview. New display endpoints will require revalidation before playback can begin.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {text:qsTr("Nothing starts until Apply. New display endpoints require explicit renewed review before playback can begin.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     Item {visible:root.playbackMode==="keep";Layout.fillHeight:true}
                 }
                 ColumnLayout {
@@ -514,22 +559,63 @@ QQC.Dialog {
                             text:root.reviewIssueLabel(modelData);color:"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap
                         }
                     }
-                    QQC.Button {objectName:"wizardRefreshReview";text:qsTr("Refresh review");onClicked:root.refreshReview()}
-                    QQC.Label {text:qsTr("Apply is deliberately unavailable until the reviewed transaction and live playback recovery are integrated and tested.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Button {objectName:"wizardRefreshReview";text:qsTr("Refresh review");enabled:!root.catalogueApplying;onClicked:root.refreshReview()}
+                    QQC.Label {visible:!!root.catalogueApplyError;text:root.catalogueApplyError;color:"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {text:root.catalogueApplying?qsTr("Checking sources and reviewed settings…"):qsTr("Apply saves the reviewed catalogue changes first, then applies the selected live playback operations. Playback failures are reported separately.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     Item {Layout.fillHeight:true}
                 }
                 ColumnLayout {
-                    QQC.Label {text:qsTr("Preview complete");font.pixelSize:20;color:root.accent}
-                    QQC.Label {text:qsTr("Your existing wallpaper configuration has not been changed. Close this preview to discard its draft.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                    Item {Layout.fillHeight:true}
+                    QQC.Label {text:root.playbackHandoffComplete?qsTr("Setup changes applied"):qsTr("Setup needs attention");font.pixelSize:20;color:root.accent}
+                    QQC.Label {text:root.catalogueApplyResult&&root.catalogueApplyResult.catalogueSaved?qsTr("Catalogue changes saved."):qsTr("No catalogue changes were required.");color:"#a4d8aa";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {visible:root.playbackHandoffComplete&&root.playbackHandoffPlan&&root.playbackHandoffPlan.operations.length===0;text:qsTr("Current playback preserved.");color:"#a4d8aa";Layout.fillWidth:true}
+                    QQC.Label {visible:!!root.playbackHandoffPlan&&!root.playbackHandoffPlan.ok;text:root.playbackResultError(root.playbackHandoffPlan?root.playbackHandoffPlan.error:"");color:"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    ListView {
+                        id:resultList
+                        Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:8
+                        model:root.playbackHandoffPlan?root.playbackHandoffPlan.operations:[]
+                        QQC.ScrollBar.vertical:QQC.ScrollBar {}
+                        delegate:ColumnLayout {
+                            required property var modelData
+                            width:Math.max(1,resultList.width-12)
+                            QQC.Label {text:modelData.ids.map(function(id){return root.resultLabel(id)}).join(" + ")+" · "+qsTr("%1 seconds").arg(modelData.seconds);font.bold:true;color:"#f5e8ef";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                            QQC.Label {text:modelData.status==="applied"?qsTr("Applied"):qsTr("Not applied: %1").arg(root.playbackResultError(modelData.error));color:modelData.status==="applied"?"#a4d8aa":"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                        }
+                    }
+                    QQC.Label {visible:!root.playbackHandoffComplete;text:qsTr("Saved catalogue changes and successful playback operations are retained. Closing does not undo them.");color:"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {visible:!!root.recoveryNotice;text:root.recoveryNotice;color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    ListView {
+                        id:renewalList
+                        visible:root.renewalReview.length>0
+                        Layout.fillWidth:true;Layout.preferredHeight:Math.min(150,contentHeight);clip:true
+                        model:root.renewalReview
+                        delegate:QQC.Label {
+                            required property var modelData
+                            width:Math.max(1,renewalList.width-12);wrapMode:Text.WordWrap;color:"#f5e8ef"
+                            text:modelData.operation.ids.map(function(id,i){
+                                var b=modelData.operation.baseline[id]
+                                return modelData.labels[i]+": "+qsTr("%1 s, %2, %3 → %4 s").arg(b.intervalSeconds).arg(b.paused?qsTr("paused"):qsTr("running")).arg(b.playbackLabel).arg(modelData.operation.seconds)
+                            }).join("; ")+(modelData.operation.kind==="sync"?qsTr(" (start synchronised rotation)"):"")
+                        }
+                    }
+                    RowLayout {
+                        visible:!!root.playbackHandoffPlan&&root.playbackHandoffPlan.ok&&!root.playbackHandoffComplete
+                        QQC.Button {objectName:"wizardRetryPlayback";text:qsTr("Retry unchanged");onClicked:root.attemptReviewedPlayback()}
+                        QQC.Button {objectName:"wizardRenewPlayback";text:qsTr("Review current displays");onClicked:root.prepareRenewal()}
+                        QQC.Button {objectName:"wizardConfirmRenewal";visible:root.renewalReview.length>0;text:qsTr("Confirm and retry");onClicked:root.confirmRenewal()}
+                    }
                 }
             }
             RowLayout {
                 Layout.fillWidth:true
-                QQC.Button {objectName:"wizardCancel";text:root.step===0?qsTr("Skip"):qsTr("Cancel");onClicked:root.close()}
+                QQC.Button {objectName:"wizardCancel";visible:!root.committed;text:root.step===0?qsTr("Skip"):qsTr("Cancel");onClicked:root.close()}
                 Item {Layout.fillWidth:true}
-                QQC.Button {objectName:"wizardBack";text:qsTr("Back");enabled:root.step>0;onClicked:root.back()}
-                QQC.Button {objectName:"wizardNext";text:root.step===root.stages.length-1?qsTr("Close preview"):qsTr("Next");enabled:root.step!==4||root.playbackValid;onClicked:if(root.step===root.stages.length-1)root.close();else root.next()}
+                QQC.Button {objectName:"wizardBack";visible:!root.committed;text:qsTr("Back");enabled:root.step>0&&!root.catalogueApplying;onClicked:root.back()}
+                QQC.Button {
+                    objectName:"wizardNext"
+                    text:root.step===6?(root.playbackHandoffComplete?qsTr("Close"):qsTr("Close with remaining changes")):root.step===5?qsTr("Apply"):qsTr("Next")
+                    enabled:root.step===5?root.canApply:!root.catalogueApplying&&(root.step!==4||root.playbackValid)
+                    onClicked:if(root.step===6)root.close();else if(root.step===5)root.beginReviewedCatalogue();else root.next()
+                }
             }
         }
     }

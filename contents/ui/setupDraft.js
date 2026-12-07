@@ -177,7 +177,7 @@ function playbackHandoff(plan,result) {
 // All operations are checked against fresh state before a write. An already
 // successful operation is terminal: retry must not overwrite later changes.
 function handoffProblem(op,context) {
-    if(context.error)return "inventory"
+    if(context.error)return context.error==="catalogue-conflict"?"catalogue-conflict":"inventory"
     for(var i=0;i<op.ids.length;i++){
         var id=op.ids[i],rows=context.endpoints.filter(function(r){return r.id===id})
         if(rows.length!==1)return "endpoint-unavailable"
@@ -221,4 +221,27 @@ function handoffContext(expected,current) {
 }
 function handoffComplete(plan) {
     return !!plan&&plan.ok&&plan.operations.every(function(op){return op.status==="applied"})
+}
+
+// Renew consent only for pending operations with eligible, unique live
+// endpoints. Never adopt a changed catalogue, or renew successful operations.
+function renewedOperations(handoff,context) {
+    if(!handoff||!handoff.ok||context.error)return []
+    var candidates=[]
+    handoff.operations.forEach(function(op,i){
+        if(op.status==="applied")return
+        var next=JSON.parse(JSON.stringify(op))
+        next.baseline=playbackBaseline(op.ids,context.endpoints||[])
+        if(!handoffProblem(next,context)){
+            candidates.push({index:i,operation:next,previous:op.baseline,
+                labels:op.ids.map(function(id){var r=context.endpoints.find(function(row){return row.id===id});return r.label||id})})
+        }
+    })
+    return candidates
+}
+function acceptRenewal(handoff,reviewed,context) {
+    if(!reviewed.length||!same(reviewed,renewedOperations(handoff,context)))return null
+    var next=JSON.parse(JSON.stringify(handoff))
+    reviewed.forEach(function(row){next.operations[row.index]=row.operation})
+    return next
 }
