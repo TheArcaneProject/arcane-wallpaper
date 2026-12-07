@@ -36,6 +36,10 @@ public:
         }
         return result;
     }
+    int remaining(const QString &id)const{
+        auto *engine=engines_.value(id,nullptr);
+        return engine?engine->remaining():-1;
+    }
     QVariantMap playbackOverview(const QString &id)const{
         auto result=state(id);
         const auto sets=catalogue_.data().value("sets").toMap();

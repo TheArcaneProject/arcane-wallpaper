@@ -17,6 +17,7 @@ class SetRotation : public QObject {
 public:
     explicit SetRotation(QObject *parent=nullptr):QObject(parent) {
         timer_.setSingleShot(true);
+        timer_.setTimerType(Qt::PreciseTimer);
         connect(&timer_,&QTimer::timeout,this,[this]{next(true);});
     }
 
@@ -80,6 +81,7 @@ public:
         if(!online_.contains(displayId))return {};
         return sets_.value(current_).value(displayId).toString();
     }
+    int remaining()const{return timer_.remainingTime();}
     QVariantMap state() const {
         QStringList online=online_.values();online.sort();
         QStringList offline;

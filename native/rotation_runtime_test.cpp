@@ -94,5 +94,6 @@ int main(int argc,char **argv){
         if(!reader.groupFor(a).isEmpty()||!reader.startSynchronised({a,b},"",7).isEmpty()||
             reader.state(group).value("paused").toBool())return 42;
     }
+    if(runtime.remaining("missing")!=-1)return 43;
     qInfo()<<"Rotation runtime checks passed";return 0;
 }

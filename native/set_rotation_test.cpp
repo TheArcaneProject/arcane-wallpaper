@@ -79,5 +79,13 @@ int main(int argc,char **argv) {
         !reconciled.value("paused").toBool())return 30;
     if(!restored.configure(members,{},5000)||!restored.restoreSession(session)||
         !restored.state().value("current").toString().isEmpty()||restored.state().value("timerRunning").toBool())return 31;
+    if(restored.remaining()!=-1)return 32;
+    if(!restored.configure(members,sets,5000))return 33;
+    restored.setPaused(false);
+    if(restored.remaining()<=0||restored.remaining()>5000)return 34;
+    restored.next();
+    if(restored.remaining()<=0||restored.remaining()>5000)return 35;
+    restored.setPaused(true);
+    if(restored.remaining()!=-1)return 36;
     qInfo()<<"Set rotation checks passed";return 0;
 }

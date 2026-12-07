@@ -3,6 +3,7 @@
 #include "displayidentity.h"
 #include "librarysources.h"
 #include "rotationruntime.h"
+#include "playbacktimer.h"
 #include <QObject>
 #include <QQuickItem>
 #include <QQuickWindow>
@@ -18,8 +19,20 @@ class DisplayControl : public QObject {
     Q_PROPERTY(QVariantMap settings READ settings WRITE setSettings NOTIFY settingsChanged)
     Q_PROPERTY(QVariantMap endpoints READ endpoints NOTIFY registryChanged)
     Q_PROPERTY(QVariantMap libraryState READ libraryState WRITE setLibraryState NOTIFY libraryStateChanged)
+    Q_PROPERTY(bool independentRunning READ independentRunning WRITE setIndependentRunning NOTIFY independentRunningChanged)
+    Q_PROPERTY(int independentInterval READ independentInterval WRITE setIndependentInterval NOTIFY independentIntervalChanged)
 public:
-    explicit DisplayControl(QObject *parent=nullptr):QObject(parent) {clients().insert(this);runtime();}
+    explicit DisplayControl(QObject *parent=nullptr):QObject(parent) {
+        clients().insert(this);runtime();
+        connect(&independentTimer_,&PlaybackTimer::runningChanged,this,&DisplayControl::independentRunningChanged);
+        connect(&independentTimer_,&PlaybackTimer::intervalChanged,this,&DisplayControl::independentIntervalChanged);
+        connect(&independentTimer_,&PlaybackTimer::timeout,this,&DisplayControl::independentTimeout);
+    }
+    bool independentRunning()const{return independentTimer_.running();}
+    int independentInterval()const{return independentTimer_.interval();}
+    void setIndependentRunning(bool running){independentTimer_.setRunning(running);}
+    void setIndependentInterval(int ms){independentTimer_.setInterval(ms);}
+    Q_INVOKABLE void restartIndependentTimer(){independentTimer_.restart();}
     ~DisplayControl() override {
         clients().remove(this);
         notifyRegistry();
@@ -159,6 +172,14 @@ public:
             result.append(row);
         }
         return result;
+    }
+    // Poll only the selected timer, not every display's queue or registry.
+    Q_INVOKABLE int playbackRemaining(const QString &kind,const QString &id,const QVariantMap &registered)const{
+        if(kind=="group")return runtime()->remaining(id);
+        if(kind!="display")return -1;
+        auto *client=libraryClient(id,registered);
+        if(!client||!groupCompatible(client)||!runtime()->groupFor(id).isEmpty())return -1;
+        return client->independentTimer_.remaining();
     }
     Q_INVOKABLE QString setPlaybackInterval(const QString &kind,const QString &id,const QVariantMap &registered,int seconds){
         if(seconds<5||seconds>86400)return tr("Interval must be between 5 seconds and 24 hours.");
@@ -369,6 +390,9 @@ public:
         return {};
     }
 signals:
+    void independentRunningChanged();
+    void independentIntervalChanged();
+    void independentTimeout();
     void targetChanged();
     void settingsChanged();
     void libraryStateChanged();
@@ -380,6 +404,7 @@ private:
     QPointer<QQuickItem> target_;
     QPointer<QQuickWindow> window_;
     QVariantMap settings_,libraryState_;
+    PlaybackTimer independentTimer_;
     bool notificationPending_=false;
     static bool groupCompatible(const DisplayControl *client){return !client->settings_.isEmpty()&&client->settings_.value("sourceMode").toInt()==0&&!client->settings_.value("linked").toBool();}
     static RotationRuntime *runtime(){

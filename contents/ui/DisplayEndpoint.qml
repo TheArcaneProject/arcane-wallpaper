@@ -5,6 +5,9 @@ Native.DisplayControl {
     id: bridge
     required property Item engine
     property string snapshotKey: ""
+    independentInterval: engine.rotationSeconds*1000
+    independentRunning: engine.sourceMode===0 && engine.rotationWanted
+    onIndependentTimeout: engine.advance(false)
     property QtObject imageIndex: Native.LibraryImageIndex {}
     readonly property bool managedLibrary: catalogue && catalogue.data.libraryFolders!==undefined
     property QtObject sourceScanner: Native.LibrarySourceScanner {
