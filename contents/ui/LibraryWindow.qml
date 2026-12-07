@@ -11,6 +11,12 @@ Window {
         SystemPalette { id: systemPalette }
         property var engine
         property var dashboard
+        function openSetupWizard(){
+            if(!wizardLoader.active){wizardLoader.setSource(Qt.resolvedUrl("SetupWizard.qml"),{engine:library.engine});wizardLoader.active=true}
+            if(wizardLoader.status!==Loader.Ready){actionNotice=qsTr("Setup Wizard could not be loaded.");actionError=true;return}
+            wizardLoader.item.openDraft()
+        }
+        Loader {id:wizardLoader;active:false;asynchronous:false}
         onVisibleChanged: if (visible) {engine.reloadAssignments();loadPreferences();refresh()}
         property var entries: []
         property string selectionAnchor:""
@@ -452,6 +458,7 @@ Window {
                 Layout.fillWidth:true
                 QQC.Label {text:qsTr("Arcane Wallpaper");color:"#f5e8ef";font.pixelSize:22;font.bold:true}
                 Item {Layout.fillWidth:true}
+                QQC.ToolButton {text:qsTr("Setup Wizard…");icon.name:"tools-wizard";enabled:engine.sourceMode===0;onClicked:library.openSetupWizard()}
                 QQC.ToolButton {text:qsTr("Refresh");icon.name:"view-refresh";onClicked:{engine.reloadAssignments();engine.rescanLibraryFolders();engine.refreshLibraryImageIndex();library.refresh();if(displaysLoader.item)displaysLoader.item.refresh()}}
             }
             QQC.TabBar {
