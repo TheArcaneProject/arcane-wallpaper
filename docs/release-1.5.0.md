@@ -1,31 +1,37 @@
-# Arcane Wallpaper Engine — proposed v1.5.0 release
+# Arcane Wallpaper Engine — v1.5.0
 
-Status: release preparation; not published. Installed metadata remains 1.4.1 until release approval.
+Release consolidation approved on 7 December 2026. Tested implementation: `9c959a8`. This release commit changes package version and documentation only.
 
-## Highlights
+## New in v1.5.0
 
-- Central wallpaper library and unified display, collection, set and playback management.
-- Registered displays, explicit monitor assignment and compatible companion sets.
-- Independent and synchronised rotation with persistent queues/history, countdown and interactive queue editing.
-- Folder-backed and hybrid collections, including recursive scanning and exclusions.
-- Bulk companion discovery from selected images or a folder. Explicit approvals, preview and manual review for ambiguous candidates; duplicate-safe batch creation and optional collection membership.
-- Unified automated native, JavaScript and isolated QML regression runner and GitHub Actions workflow.
+- Folder-backed and hybrid collections, including recursive scanning, manual membership, exclusions and unavailable-folder recovery.
+- Bulk companion-set discovery from selected images or an explicitly chosen folder. Preview and explicit approval, ambiguous-candidate review, duplicate-safe batch saves and optional collection membership.
+- Refined six-page workspace: expandable Library folder navigation, artwork-first browsing, separate current-display and selection indicators, contextual actions and consolidated view settings.
+- Collections browsing separated from editing, with cover previews and existing save/discard protection.
+- Searchable wallpaper-set gallery, coordinated previews, responsive display assignment editor and direct activation.
+- Centred playback transport, clearer independent/synchronised controls, consistent display cards and Sources summary/ratio distribution.
+- Legacy duo enablement retired from normal configuration; existing configurations are preserved with a disable-only recovery path. No automatic migration.
+- Unified native, JavaScript and isolated QML regression runner, GitHub Actions and workspace component-loading checks.
 
-## Changes since current main
+## Existing capabilities
 
-Folder-backed collections and their live playback handling, bulk companion review and transactional saving, and automated testing infrastructure. The other highlights above are cumulative project capabilities, not necessarily new relative to main.
+Central wallpaper library and registered display management, explicit assignments, independent and synchronised rotation, persistent queues/history, countdown, interactive queue editing and Wallhaven source support. Original artwork is not modified.
 
-## Evidence
+## Validation
 
-CI run [#1](https://github.com/TheArcaneProject/arcane-wallpaper/actions/runs/47901000520) passed at commit 95bc608: 11 native suites, one Qt Quick integration suite and nine JavaScript test files. Later commits through the release preparation stage change documentation only. User previously reported 99/99 cumulative manual checks before the bulk companion stage. The QML test exercises the real dialog and native storage/scanner using isolated fixtures and simulated displays; it does not replace live Plasma integration.
+- User previously reported 99/99 cumulative desktop checks through folder-backed collections.
+- User confirmed the bulk companion desktop smoke check before the interface refinement.
+- CI [#16](https://github.com/TheArcaneProject/arcane-wallpaper/actions/runs/47916261404) passed on `9c959a8`: 12 C++/QML suites, 9 JavaScript test files, no failures. Includes workspace component-loading regression coverage.
+- User accepted the six-page desktop visual review, then confirmed the final smoke checks (Library opening, Displays alignment, shared Refresh and normal wallpaper rotation) on 7 December 2026.
+- These are scoped regression and real desktop checks, not exhaustive validation of every Plasma version, physical display disconnect or legacy migration configuration.
 
-## Final desktop smoke gate
+## Installation / upgrade on the existing development machine
 
-Install the consolidated development branch once (existing development machine; commands from repository root):
+From the repository root:
 
 ```sh
 git fetch origin &&
-git switch feature/bulk-companion-sets &&
+git switch main &&
 git pull --ff-only &&
 cmake -S native -B build/native -DARCANE_QML_INSTALL_DIR=/usr/lib/qt6/qml &&
 cmake --build build/native --parallel 2 &&
@@ -34,11 +40,8 @@ kpackagetool6 --type Plasma/Wallpaper --upgrade "$PWD" &&
 systemctl --user restart plasma-plasmashell.service
 ```
 
-1. Check both live desktops retain their expected wallpapers and existing playback mode; open the Arcane menu and library.
-2. Open Sets > Bulk companion sets, select an existing Duo folder with subfolders and discover. Verify the dialog opens, actual monitor labels and previews look correct, and Cancel returns to Sets. No new sets need to be saved for this smoke test.
+If the tested native module is already installed, the release-only metadata update does not require a native rebuild. Preserve existing catalogue and Plasma configuration.
 
-Report any unexpected behaviour; otherwise record the smoke pass. Do not repeat automated checks manually. This is a limited real-desktop smoke test, not full coverage of physical disconnects or every possible Plasma interaction.
+## Release scope
 
-## Release gate
-
-After the smoke check, record the result, update release metadata to the agreed version, verify the final diff, and fast-forward main only if the tested code remains unchanged. No release tag or public release has been created. Workflow dispatch is already configured but requires the workflow to exist on the default branch before the manual Actions UI becomes available. Connector-originated updates have not reliably triggered CI; developer-authenticated push worked. See testing.md.
+Main may be fast-forwarded to this version-only consolidation commit after confirming ancestry and the final diff. Git tag/publication is a separate operation; this document does not claim a published GitHub release. Feature freeze remains in effect for v1.5.0. The next planned milestone is the optional first-run Setup Wizard (v1.6.0).

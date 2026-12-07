@@ -16,7 +16,27 @@ These results supersede the pending desktop statuses in the historical developme
 
 Current scope: independent local playback and synchronised groups have restart-safe sessions, actual-timer countdowns and editable upcoming queues. Pause/resume and restart start fresh intervals. Undo is one-step, session-only and invalidated by navigation or source/eligibility changes. History is read-only. Legacy duo and Wallhaven are outside the new queue/countdown scope. Independent state is stored in each existing Plasma wallpaper instance, not a separate global per-display store.
 
-### Next development order (current)
+## v1.5.0 release consolidation — 7 December 2026
+
+The final interface implementation at `9c959a8` passed CI #16 (21 suites/files) and the user-confirmed real Plasma smoke check. Version 1.5.0 consolidates folder-backed collections, bulk companion creation, automated testing and the approved six-page interface refinement. See [release notes](release-1.5.0.md). Earlier development-order lists below are retained as history.
+
+### Next milestone: v1.6.0 — Arcane Setup Wizard
+
+Promote the previously planned first-run wizard ahead of animated wallpapers and standalone manager development.
+
+- Optional first-run onboarding; Skip and re-open from the Arcane menu or workspace.
+- Detect/register/name displays with conservative identity matching; identify monitors without guessing.
+- Select central sources and recursive scanning, show aspect-ratio inventory, optionally discover companion sets with explicit review.
+- Choose independent or synchronised playback, appropriate collection/set membership and rotation intervals.
+- Preview a complete configuration before applying; allow cancellation without changing live settings. Design conflict handling and rollback before implementation.
+- Preserve existing catalogue, artwork and playback state; provide optional migration for existing users without forcing setup or silently replacing configurations.
+- Reuse established native APIs and include isolated QML workflow tests plus a short real Plasma check.
+
+After the wizard: investigate animated wallpapers, standalone management and broader packaging/distribution. No new features in the v1.5.0 release commit.
+
+---
+
+### Historical development order (superseded by the v1.5.0 milestone)
 
 1. Confirm main builds, installs and retains current sessions.
 2. Folder-backed collections: design live membership, explicit folder selection and recursive scan policy, deduplication, missing/unavailable source handling and safe integration with manual membership and existing playback persistence.
