@@ -252,6 +252,11 @@ public:
     // It has no display membership, timer or playback state of its own.
     Q_INVOKABLE QString saveCollection(const QString &id,const QVariantMap &expected,
             const QString &name,const QVariantList &images,const QStringList &setIds) {
+        return saveCollectionSources(id,expected,name,images,setIds,expected.value("folders").toMap(),expected.value("excludedImages").toList());
+    }
+    Q_INVOKABLE QString saveCollectionSources(const QString &id,const QVariantMap &expected,
+            const QString &name,const QVariantList &images,const QStringList &setIds,
+            const QVariantMap &folders,const QVariantList &excludedImages) {
         if(name.trimmed().isEmpty()){fail(tr("Enter a collection name."));return {};}
         const auto key=id.isEmpty()?QUuid::createUuid().toString(QUuid::WithoutBraces):id;
         const bool ok=mutate([&](QJsonObject &doc,QString &message){
@@ -270,7 +275,18 @@ public:
                 if(!sets.contains(set)){message=tr("A selected wallpaper set no longer exists.");return false;}
                 if(!refs.contains(set))refs.append(set);
             }
-            collections.insert(key,QJsonObject{{"name",name.trimmed()},{"images",urls},{"sets",refs}});
+            const auto sources=QJsonObject::fromVariantMap(folders);
+            if(!validFolders(sources)){message=tr("Invalid collection folders.");return false;}
+            QJsonArray excluded;
+            for(const auto &image:excludedImages){
+                const auto url=imageKey(image.toUrl());
+                if(url.isEmpty()){message=tr("Invalid excluded image path.");return false;}
+                if(!excluded.contains(url))excluded.append(url);
+            }
+            QJsonObject record{{"name",name.trimmed()},{"images",urls},{"sets",refs}};
+            if(!sources.isEmpty())record.insert("folders",sources);
+            if(!excluded.isEmpty())record.insert("excludedImages",excluded);
+            collections.insert(key,record);
             doc.insert("collections",collections);return true;
         });
         return ok?key:QString();
@@ -306,7 +322,8 @@ public:
             }
             if(!id.isEmpty()){
                 const auto collection=doc.value("collections").toObject().value(id).toObject();
-                if(collection.value("images").toArray().isEmpty()){
+                if(collection.isEmpty()||(collection.value("images").toArray().isEmpty()&&
+                    collection.value("folders").toObject().isEmpty())){
                     message=tr("Choose a collection containing individual wallpapers.");return false;
                 }
                 const auto groups=doc.value("rotationGroups").toObject();
@@ -321,19 +338,51 @@ public:
             doc.insert("displayCollections",bindings);return true;
         });
     }
+    Q_INVOKABLE QString canonicalImage(const QUrl &url)const{return imageKey(url);}
+    Q_INVOKABLE QVariantMap collectionMembership(const QVariantMap &record,const QStringList &scanned,
+            const QStringList &folderFiles,const QVariantMap &status)const{
+        const auto folders=record.value("folders").toMap();
+        bool ready=true;
+        QStringList unavailable,waiting;
+        for(auto it=folders.cbegin();it!=folders.cend();++it){
+            if(!it.value().toMap().value("enabled").toBool())continue;
+            const auto state=status.value(it.key()).toString();
+            if(state!="ready"){
+                ready=false;
+                if(state=="unavailable")unavailable.append(it.key());else waiting.append(it.key());
+            }
+        }
+        QHash<QString,QString> spelling;
+        for(const auto &url:scanned)spelling.insert(imageKey(QUrl(url)),url);
+        QSet<QString> excluded,seen,dynamicSeen;
+        for(const auto &v:record.value("excludedImages").toList())excluded.insert(imageKey(v.toUrl()));
+        QStringList members,urls,dynamic;
+        auto append=[&](const QString &key){
+            if(key.isEmpty()||excluded.contains(key)||seen.contains(key))return;
+            seen.insert(key);members.append(key);
+            const QUrl url(key);const QFileInfo file(url.toLocalFile());
+            if(file.isFile()&&file.isReadable())urls.append(spelling.value(key,url.toString()));
+        };
+        for(const auto &v:record.value("images").toList())append(imageKey(v.toUrl()));
+        if(!folders.isEmpty())for(const auto &v:folderFiles){
+            const auto key=imageKey(QUrl(v));
+            if(key.isEmpty()||dynamicSeen.contains(key))continue;
+            dynamicSeen.insert(key);dynamic.append(key);append(key);
+        }
+        return {{"members",members},{"urls",urls},{"dynamic",dynamic},{"ready",ready},
+            {"unavailable",unavailable},{"waiting",waiting},{"total",members.size()}};
+    }
     Q_INVOKABLE QVariantMap displayCollection(const QString &display,const QStringList &scanned) const {
+        return displayCollectionWithFolders(display,scanned,{},{});
+    }
+    Q_INVOKABLE QVariantMap displayCollectionWithFolders(const QString &display,const QStringList &scanned,
+            const QStringList &folderFiles,const QVariantMap &status)const{
         const auto id=data_.value("displayCollections").toObject().value(display).toString();
         if(id.isEmpty())return {};
         const auto record=data_.value("collections").toObject().value(id).toObject();
-        QHash<QString,QString> spelling;
-        for(const auto &url:scanned)spelling.insert(imageKey(QUrl(url)),url);
-        QStringList urls;
-        const auto images=record.value("images").toArray();
-        for(const auto &v:images){
-            const auto key=v.toString();const QUrl url(key);const QFileInfo file(url.toLocalFile());
-            if(file.isFile()&&file.isReadable())urls.append(spelling.value(key,url.toString()));
-        }
-        return {{"id",id},{"name",record.value("name").toString()},{"urls",urls},{"total",images.size()}};
+        auto result=collectionMembership(record.toVariantMap(),scanned,folderFiles,status);
+        result.insert("id",id);result.insert("name",record.value("name").toString());
+        return result;
     }
 
     // Groups reserve registered identities, never connector names. Saved
@@ -591,6 +640,16 @@ private:
                 const auto row=it.value().toObject();
                 if(!validId(it.key())||!it.value().isObject()||!row.value("name").isString()||
                     row.value("name").toString().trimmed().isEmpty()||!row.value("images").isArray()||!row.value("sets").isArray())return false;
+                if(row.contains("folders")&&(!row.value("folders").isObject()||!validFolders(row.value("folders").toObject())))return false;
+                if(row.contains("excludedImages")){
+                    if(!row.value("excludedImages").isArray())return false;
+                    QSet<QString> excluded;
+                    for(const auto &image:row.value("excludedImages").toArray()){
+                        const auto url=image.toString();
+                        if(!image.isString()||url.isEmpty()||imageKey(QUrl(url))!=url||excluded.contains(url))return false;
+                        excluded.insert(url);
+                    }
+                }
                 QSet<QString> seen,seenSets;
                 for(const auto &image:row.value("images").toArray()){
                     const auto url=image.toString();
