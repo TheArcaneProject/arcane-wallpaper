@@ -411,6 +411,11 @@ Window {
             updateRelated();
             var nextUsage=engine.centralUsage()
             if(JSON.stringify(nextUsage)!==JSON.stringify(usage)) usage=nextUsage
+            if(sourceFilter&&engine.displayEndpoint&&engine.displayEndpoint.managedLibrary){
+                var source=engine.displayEndpoint.sourceScanner.details[sourceFilter]
+                if(source)sourceFiles=Array.prototype.slice.call(source.files||[])
+                else sourceFiles=[]
+            }
             var nextEntries=pool.filter(function(u){
                 if(sourceFilter&&sourceFiles.indexOf(u)<0)return false;
                 var name=(engine.filenameFor(u) + ' ' + LibraryLayout.folder(u)).toLowerCase();
