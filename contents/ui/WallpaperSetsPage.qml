@@ -202,7 +202,7 @@ Item {
         anchors.fill:parent;anchors.margins:12;spacing:10
         RowLayout {
             Layout.fillWidth:true
-            QQC.ToolButton {visible:win.editing;text:qsTr("Back");icon.name:"go-previous";onClicked:win.backToGallery()}
+            QQC.ToolButton {objectName:"backToSets";visible:win.editing;text:qsTr("Back");icon.name:"go-previous";onClicked:win.backToGallery()}
             QQC.Label {text:win.editing?(win.editId?qsTr("Edit wallpaper set"):qsTr("New wallpaper set")):qsTr("Wallpaper sets");font.pixelSize:22;font.bold:true;color:"#f5e8ef";Layout.fillWidth:true;elide:Text.ElideRight}
             QQC.Button {objectName:"discoverSets";visible:!win.editing;text:qsTr("Discover sets…");icon.name:"view-grid";onClicked:win.openBulk([])}
             QQC.Button {objectName:"newSet";visible:!win.editing;text:qsTr("New set");icon.name:"list-add";onClicked:win.requestLoad("")}

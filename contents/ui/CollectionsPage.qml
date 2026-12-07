@@ -171,6 +171,7 @@ Item {
     }
     function requestDraft(urls){
         reload()
+        if(!started){started=true;browseFallback()}
         if(dirty){discard.pendingId="";discard.pendingImages=urls.slice();discard.createDraft=true;discard.open();return}
         draft(urls)
     }
@@ -440,7 +441,7 @@ Item {
             Layout.fillWidth:true
             QQC.Label {text:qsTr("Collections");font.pixelSize:23;font.bold:true;color:"#f5e8ef"}
             Item {Layout.fillWidth:true}
-            QQC.Button {text:qsTr("New collection");icon.name:"list-add";onClicked:win.requestLoad("",true)}
+            QQC.Button {objectName:"newCollection";text:qsTr("New collection");icon.name:"list-add";onClicked:win.requestLoad("",true)}
             QQC.ToolButton {icon.name:"view-refresh";onClicked:{win.reload();win.requestLoad(win.editId)}
                 QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Reload collection")}
         }
@@ -489,9 +490,9 @@ Item {
                 RowLayout {
                     Layout.fillWidth:true;visible:win.showingCollection
                     QQC.Label {visible:!win.editing;text:nameField.text;font.pixelSize:22;font.bold:true;color:"#f5e8ef";Layout.fillWidth:true;elide:Text.ElideRight}
-                    QQC.TextField {id:nameField;visible:win.editing;Layout.fillWidth:true;placeholderText:qsTr("Name your collection");font.pixelSize:19}
+                    QQC.TextField {id:nameField;objectName:"collectionName";visible:win.editing;Layout.fillWidth:true;placeholderText:qsTr("Name your collection");font.pixelSize:19}
                     QQC.Button {text:qsTr("Play on…");icon.name:"media-playback-start";visible:!win.editing;enabled:!!win.editId&&!win.dirty&&(win.canPlayIndependent||win.setIds.length>0);onClicked:playMenu.popup()}
-                    QQC.Button {text:qsTr("Edit");icon.name:"document-edit";visible:!win.editing&&!!win.editId;onClicked:win.beginEdit()}
+                    QQC.Button {objectName:"editCollection";text:qsTr("Edit");icon.name:"document-edit";visible:!win.editing&&!!win.editId;onClicked:win.beginEdit()}
                     QQC.ToolButton {
                         visible:!!win.editId&&!win.editing;text:"⋮";Accessible.name:qsTr("Collection actions");onClicked:collectionMenu.open()
                         QQC.Menu {id:collectionMenu
@@ -592,8 +593,8 @@ Item {
                 RowLayout {
                     Layout.fillWidth:true
                     QQC.Label {text:win.dirty?qsTr("Unsaved changes"):qsTr("%1 wallpapers · %2 sets").arg(win.effectiveImages.length).arg(win.setIds.length);color:win.dirty?"#f0cc83":"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideRight}
-                    QQC.Button {visible:win.editing;text:win.dirty?qsTr("Discard changes"):qsTr("Done");onClicked:if(win.editId)win.load(win.editId);else win.browseFallback()}
-                    QQC.Button {visible:win.editing;text:qsTr("Save collection");enabled:win.dirty&&!!nameField.text.trim();onClicked:win.save()}
+                    QQC.Button {objectName:"discardCollection";visible:win.editing;text:win.dirty?qsTr("Discard changes"):qsTr("Done");onClicked:if(win.editId)win.load(win.editId);else win.browseFallback()}
+                    QQC.Button {objectName:"saveCollection";visible:win.editing;text:qsTr("Save collection");enabled:win.dirty&&!!nameField.text.trim();onClicked:win.save()}
                 }
             }
         }
