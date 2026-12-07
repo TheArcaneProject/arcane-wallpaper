@@ -23,7 +23,7 @@ Item {
     property var original:({})
     property string notice:""
     property bool problem:false
-    readonly property bool dirty:signature(nameField.text,chosen,minutes.value,collectionId)!==signature(original.name||"",original.members||[],original.minutes||5,original.collectionId||"")
+    readonly property bool dirty:signature(nameField.text,chosen,duration.seconds,collectionId)!==signature(original.name||"",original.members||[],original.seconds||(original.minutes||5)*60,original.collectionId||"")
     readonly property int matchingSets:Object.keys(sets).filter(function(id){
         return (!collectionId || (collections[collectionId] && Array.prototype.indexOf.call(collections[collectionId].sets||[],id)>=0)) && JSON.stringify(Object.keys(sets[id].members||{}).sort())===JSON.stringify(chosen.slice().sort())
     }).length
@@ -40,7 +40,7 @@ Item {
         original=editId?JSON.parse(JSON.stringify(groups[id])):({})
         chosen=Array.prototype.slice.call(original.members||[])
         nameField.text=original.name||""
-        minutes.value=original.minutes||5
+        duration.load(original.seconds||(original.minutes||5)*60)
         collectionId=original.collectionId||""
         groupChoice.currentIndex=groupList.findIndex(function(r){return r.id===editId})
         notice="";problem=false
@@ -62,7 +62,7 @@ Item {
         else if(!value)chosen=chosen.filter(function(d){return d!==id})
     }
     function save() {
-        var id=catalogue.saveRotationGroupCollection(editId,original,nameField.text,chosen,minutes.value,collectionId)
+        var id=catalogue.saveRotationGroupDuration(editId,original,nameField.text,chosen,duration.seconds,collectionId)
         if(!id){notice=catalogue.error;problem=true;return}
         refresh();load(id);notice=qsTr("Group configuration saved.")
     }
@@ -116,8 +116,11 @@ Item {
         RowLayout {
             QQC.Label {text:qsTr("Name");color:"#f5e8ef"}
             QQC.TextField {id:nameField;Layout.fillWidth:true;placeholderText:qsTr("e.g. Main desktop")}
-            QQC.Label {text:qsTr("Minutes");color:"#f5e8ef"}
-            QQC.SpinBox {id:minutes;from:1;to:1440;value:5;editable:true}
+        }
+        RowLayout {
+            Layout.fillWidth:true
+            QQC.Label {text:qsTr("Rotation interval");color:"#f5e8ef"}
+            DurationEditor {id:duration}
         }
         RowLayout {
             Layout.fillWidth:true

@@ -13,6 +13,8 @@ Item {
     Native.WallpaperCatalogue { id: catalogue }
     Native.DisplayControl { id: control }
     property var endpoints: control.endpoints
+    readonly property var liveDisplays:{var dependency=endpoints;var data=catalogue.data;return control.libraryDisplays(data.displays||{})}
+    function period(seconds){var h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),s=seconds%60;return [h?qsTr("%1 h").arg(h):"",m?qsTr("%1 m").arg(m):"",s?qsTr("%1 s").arg(s):""].filter(function(v){return v}).join(" ")}
     property var selectedIds: []
     signal showGroups()
     function selectable(row) {
@@ -80,7 +82,7 @@ Item {
         monitorField.text=current.monitorTag || ""
         companionField.text=current.companionTag || ""
         scanField.checked=current.recursive
-        minutesField.value=current.minutes
+        durationField.load(current.seconds||(current.minutes||5)*60)
         settingsDialog.problem=""
         settingsDialog.open()
     }
@@ -100,7 +102,7 @@ Item {
                 problem=qsTr("Settings changed while this dialog was open. Reopen it before editing.");return
             }
             problem=control.edit(rows[0],{folder:folderField.text.trim(),monitorTag:monitorField.text.trim(),
-                companionTag:companionField.text.trim(),recursive:scanField.checked,minutes:minutesField.value})
+                companionTag:companionField.text.trim(),recursive:scanField.checked,seconds:durationField.seconds})
             if (!problem) {win.setNotice(qsTr("Wallpaper settings sent to %1.").arg(label),false);close()}
         }
         contentItem: ColumnLayout {
@@ -115,8 +117,8 @@ Item {
             QQC.TextField {id:monitorField;Layout.fillWidth:true;placeholderText:qsTr("e.g. 21x9")}
             QQC.Label {text:qsTr("Companion tag (optional)")}
             QQC.TextField {id:companionField;Layout.fillWidth:true;placeholderText:qsTr("Automatic for 21x9 / 16x9")}
-            QQC.Label {text:qsTr("Rotation interval (minutes)")}
-            QQC.SpinBox {id:minutesField;from:1;to:1440;editable:true}
+            QQC.Label {text:qsTr("Rotation interval")}
+            DurationEditor {id:durationField}
             QQC.Label {visible:settingsDialog.problem!=="";text:settingsDialog.problem;color:"#d54b60";wrapMode:Text.WordWrap;Layout.fillWidth:true}
             RowLayout {
                 Item {Layout.fillWidth:true}
@@ -277,6 +279,7 @@ Item {
                         required property var modelData
                         id: displayCard
                         property var endpoint: win.endpoints[modelData.connector] || ({})
+                        readonly property var playback:win.liveDisplays.find(function(r){return r.id===modelData.displayId})||({})
                         Layout.fillWidth: true; implicitHeight: liveColumn.implicitHeight+20
                         radius: 5; color: "#25202e"
                         ColumnLayout {
@@ -288,6 +291,21 @@ Item {
                                 font.bold: true; Layout.fillWidth: true
                                 enabled: modelData.uniqueConnector
                                 onClicked: win.identify(modelData)
+                            }
+                            RowLayout {
+                                Layout.fillWidth:true
+                                Image {
+                                    source:displayCard.playback.current||""
+                                    Layout.preferredWidth:180;Layout.preferredHeight:100
+                                    fillMode:Image.PreserveAspectFit;sourceSize.width:360;sourceSize.height:200;asynchronous:true
+                                    visible:!!displayCard.playback.current
+                                }
+                                ColumnLayout {
+                                    Layout.fillWidth:true
+                                    QQC.Label {text:qsTr("Now displaying");font.bold:true;color:"#f5e8ef"}
+                                    QQC.Label {text:displayCard.playback.current?decodeURIComponent(String(displayCard.playback.current).split("/").pop()):qsTr("No current wallpaper available");color:"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideMiddle}
+                                    QQC.Label {text:qsTr("%1 × %2").arg(modelData.width).arg(modelData.height);color:"#c9bfd2"}
+                                }
                             }
                             QQC.Label {
                                 text: (modelData.priorityKnown ? qsTr("KDE priority: %1").arg(modelData.priority) : qsTr("KDE priority: unknown")) +
@@ -312,7 +330,7 @@ Item {
                             QQC.Label {
                                 text: !displayCard.endpoint.available ? qsTr("No unique active Arcane wallpaper instance")
                                     : displayCard.endpoint.sourceMode!==0 ? qsTr("Wallhaven — local settings unavailable")
-                                    : qsTr("%1 · %2 min · tag: %3").arg(displayCard.endpoint.linked ? qsTr("Duo (%1)").arg(displayCard.endpoint.linkedStatus || qsTr("waiting")) : qsTr("Independent")).arg(displayCard.endpoint.minutes).arg(displayCard.endpoint.monitorTag || qsTr("none"))
+                                    : qsTr("%1 · %2 · tag: %3").arg(displayCard.endpoint.linked ? qsTr("Duo (%1)").arg(displayCard.endpoint.linkedStatus || qsTr("waiting")) : qsTr("Independent")).arg(win.period(displayCard.endpoint.seconds||(displayCard.endpoint.minutes||5)*60)).arg(displayCard.endpoint.monitorTag || qsTr("none"))
                                 color: displayCard.endpoint.linked && displayCard.endpoint.linkedStatus==="linked" ? "#a4d8aa" : "#d8c2f0"; Layout.fillWidth:true;wrapMode:Text.WordWrap
                             }
                             QQC.Label {

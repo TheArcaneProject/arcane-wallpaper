@@ -10,6 +10,10 @@ Item {
     property string targetKey:""
     property string notice:""
     property bool showHistory:false
+    property bool intervalDirty:false
+    readonly property int observedInterval:selected.interval||0
+    onObservedIntervalChanged:if(!intervalDirty&&observedInterval>0)duration.load(observedInterval/1000)
+    onTargetKeyChanged:{intervalDirty=false;duration.load(observedInterval>0?observedInterval/1000:300)}
     readonly property var selected:targets.find(function(t){return t.kind+":"+t.id===targetKey})||({})
     readonly property bool grouped:selected.kind==="group"
     readonly property var upcoming:grouped?(selected.upcomingRows||[]):(selected.upcoming||[]).map(function(u){return {name:engine.filenameFor(u),images:{"display":u}}})
@@ -28,7 +32,16 @@ Item {
         refresh()
     }
     function displayName(id){return engine.assignmentDisplays[id]?engine.assignmentDisplays[id].label:selected.label||""}
-    function period(ms){return ms?qsTr("%1 min").arg(ms/60000):""}
+    function period(ms){
+        if(!ms)return ""
+        var s=Math.round(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),r=s%60
+        return [h?qsTr("%1 h").arg(h):"",m?qsTr("%1 m").arg(m):"",r?qsTr("%1 s").arg(r):""].filter(function(v){return v}).join(" ")
+    }
+    function applyInterval(){
+        notice=engine.requestPlaybackInterval(selected.kind,selected.id,duration.seconds)
+        if(!notice)intervalDirty=false
+        refresh()
+    }
     onVisibleChanged:if(visible){engine.reloadAssignments();refresh()}
     Component.onCompleted:if(visible)refresh()
     Timer {interval:500;repeat:true;running:page.visible;onTriggered:page.refresh()}
@@ -71,6 +84,16 @@ Item {
                 }
                 QQC.Label {text:page.grouped?(page.selected.setName||""):engine.filenameFor(page.selected.current||"");color:"#f5e8ef";Layout.fillWidth:true;elide:Text.ElideMiddle}
                 QQC.Label {text:!page.selected.available?qsTr("Offline"):page.selected.paused?qsTr("Paused"):page.selected.timerRunning?qsTr("Rotating · %1 interval").arg(page.period(page.selected.interval)):qsTr("Not advancing automatically");color:"#c9bfd2"}
+                QQC.Label {text:qsTr("Rotation interval");color:"#f5e8ef";font.bold:true}
+                DurationEditor {
+                    id:duration;enabled:page.selected.available&&(page.grouped||page.selected.local&&!page.selected.legacy)
+                    onEdited:function(value){page.intervalDirty=true}
+                }
+                QQC.Button {
+                    text:qsTr("Apply interval")
+                    enabled:duration.enabled&&page.intervalDirty
+                    onClicked:page.applyInterval()
+                }
                 Flow {
                     Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:5
                     QQC.Button {text:qsTr("Previous");enabled:page.selected.available&&!!page.selected.canPrevious;onClicked:page.command("previous")}

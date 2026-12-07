@@ -9,7 +9,12 @@ Kirigami.FormLayout {
     property alias cfg_CompanionTag: companionTag.text
     property alias cfg_LinkedPlayback: linkedPlayback.checked
     property alias cfg_IncludeSubfolders: includeSubfolders.checked
-    property alias cfg_Minutes: interval.value
+    property int cfg_Minutes:5
+    property int cfg_RotationSeconds:0
+    function loadInterval(){interval.load(cfg_RotationSeconds>0?cfg_RotationSeconds:Math.max(1,cfg_Minutes)*60)}
+    onCfg_MinutesChanged:loadInterval()
+    onCfg_RotationSecondsChanged:loadInterval()
+    Component.onCompleted:loadInterval()
     property alias cfg_TransitionMs: transition.value
     property alias cfg_Paused: pause.checked
     property alias cfg_SourceMode: sourceMode.currentIndex
@@ -79,7 +84,10 @@ Kirigami.FormLayout {
         wrapMode: Text.WordWrap
         Layout.fillWidth: true
     }
-    QQC.SpinBox { id: interval; Kirigami.FormData.label: "Interval (minutes):"; from: 1; to: 1440; value: 5; editable: true }
+    DurationEditor {
+        id:interval;Kirigami.FormData.label:qsTr("Rotation interval:")
+        onEdited:function(value){cfg_RotationSeconds=value;cfg_Minutes=Math.ceil(value/60)}
+    }
     QQC.CheckBox { id: pause; Kirigami.FormData.label: "Rotation:"; text: "Paused" }
     QQC.SpinBox { id: transition; Kirigami.FormData.label: "Crossfade (milliseconds):"; from: 0; to: 5000; stepSize: 100; value: 800; editable: true }
     FolderDialog { id: picker; onAccepted: folder.text = selectedFolder.toString() }

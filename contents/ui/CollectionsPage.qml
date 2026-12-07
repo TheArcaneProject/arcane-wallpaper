@@ -23,7 +23,7 @@ Item {
         var originalGroup=groups[target.id]
         var matching=setIds.filter(function(id){return sets[id]&&JSON.stringify(Object.keys(sets[id].members||{}).sort())===JSON.stringify(Array.prototype.slice.call(originalGroup.members).sort())})
         if(!matching.length){announce(qsTr("This collection contains no sets matching the selected group."),true);return}
-        if(!catalogue.saveRotationGroupCollection(target.id,originalGroup,originalGroup.name,originalGroup.members,originalGroup.minutes,editId)){announce(catalogue.error,true);return}
+        if(!catalogue.saveRotationGroupDuration(target.id,originalGroup,originalGroup.name,originalGroup.members,originalGroup.seconds||(originalGroup.minutes||5)*60,editId)){announce(catalogue.error,true);return}
         catalogue.reload()
         if(!originalGroup.enabled){
             var error=control.enableRotationGroup(target.id,groups[target.id],true)

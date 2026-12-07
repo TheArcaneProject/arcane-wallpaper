@@ -43,6 +43,11 @@ int main(int argc,char **argv) {
     a.insert("linked",false);a.insert("sourceMode",1);
     if (DisplaySettings::validateSetMember(a,true,url).isEmpty()) return 18;
     if (DisplaySettings::validateSetMember({},true,url).isEmpty()) return 19;
+    a.insert("sourceMode",0);patch.insert("folder",dir.path());patch.remove("minutes");patch.insert("seconds",5);
+    if(!DisplaySettings::validateEdit(a,patch).isEmpty())return 20;
+    patch.insert("seconds",4);if(DisplaySettings::validateEdit(a,patch).isEmpty())return 21;
+    patch.insert("seconds",86400);if(!DisplaySettings::validateEdit(a,patch).isEmpty())return 22;
+    patch.insert("seconds",86401);if(DisplaySettings::validateEdit(a,patch).isEmpty())return 23;
     qInfo()<<"Display settings checks passed";
     return 0;
 }

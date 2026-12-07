@@ -41,7 +41,7 @@ WallpaperItem {
         var queue=linkedRequested?[]:forward.slice().reverse().concat(state.queue).filter(function(u){return available.indexOf(u)>=0})
         var history=linkedRequested?[]:back.slice().reverse().filter(function(u){return available.indexOf(u)>=0})
         var next={current:currentImage,source:collectionActive?collectionState.name:linkedRequested?qsTr("Legacy duo"):sourceMode===1?qsTr("Wallhaven"):qsTr("Folder rotation"),
-            paused:effectivePaused,interval:rotationMinutes*60000,timerRunning:rotationTimer.running,
+            paused:effectivePaused,interval:rotationSeconds*1000,timerRunning:rotationTimer.running,
             upcoming:queue,history:history,legacy:linkedRequested,local:sourceMode===0,
             canNext:!linkedRequested&&playbackReady&&available.length>1,canPrevious:!linkedRequested&&history.length>0,
             canShuffle:!linkedRequested&&state.queue.length>1}
@@ -56,6 +56,10 @@ WallpaperItem {
         updatePlaybackSnapshot()
     }
     function playbackTargets(){return displayEndpoint?displayEndpoint.playbackTargets(assignmentDisplays):[]}
+    function requestPlaybackInterval(kind,id,seconds){
+        if(!displayEndpoint)return qsTr("Display control unavailable.")
+        return displayEndpoint.setPlaybackInterval(kind,id,assignmentDisplays,seconds)
+    }
     function requestPlaybackCommand(kind,id,action){
         if(!displayEndpoint)return qsTr("Display control unavailable.")
         return kind==="group"?displayEndpoint.rotationCommand(id,action,""):displayEndpoint.displayPlaybackCommand(id,assignmentDisplays,action)
@@ -260,13 +264,17 @@ WallpaperItem {
         if (!initialized) return
         if (patch.linked!==undefined) {
             wallpaper.configuration.LinkedPlayback=patch.linked
+        } else if(patch.seconds!==undefined&&patch.folder===undefined){
+            if(sourceMode!==0||linkedRequested||groupActive)return
+            setRotationSeconds(patch.seconds)
+            return
         } else {
             if (sourceMode!==0 || linkedRequested) return
             wallpaper.configuration.Folder=patch.folder
             wallpaper.configuration.MonitorTag=patch.monitorTag
             wallpaper.configuration.CompanionTag=patch.companionTag
             wallpaper.configuration.IncludeSubfolders=patch.recursive
-            wallpaper.configuration.Minutes=patch.minutes
+            setRotationSeconds(patch.seconds!==undefined?patch.seconds:patch.minutes*60)
         }
         wallpaper.configuration.writeConfig()
         refresh.restart()
@@ -407,7 +415,7 @@ WallpaperItem {
             pairs[key] = pair.first;
         });
         linkBridge.configure(localFolderUrl, monitorTag, companionTag, pairs,
-            Math.max(1, wallpaper.configuration.Minutes)*60000, localPaused,
+            rotationSeconds*1000, localPaused,
             currentImage || restoredDisplay);
     }
     function togglePause() {
@@ -430,8 +438,20 @@ WallpaperItem {
     function isUnseen(url) {
         return groupActive ? (groupState.remaining || []).indexOf(url)>=0 : linkedRequested ? (linkedState.remaining || []).indexOf(url) >= 0 : state.queue.indexOf(url) >= 0;
     }
-    property int rotationMinutes: wallpaper.configuration.Minutes
-    onRotationMinutesChanged: if (initialized && linkedRequested) refresh.restart()
+    readonly property int rotationSeconds:Math.max(5,Math.min(86400,wallpaper.configuration.RotationSeconds>0?wallpaper.configuration.RotationSeconds:Math.max(1,wallpaper.configuration.Minutes)*60))
+    readonly property int rotationMinutes:Math.ceil(rotationSeconds/60)
+    function setRotationSeconds(seconds){
+        if(seconds<5||seconds>86400)return
+        wallpaper.configuration.RotationSeconds=seconds
+        wallpaper.configuration.Minutes=Math.ceil(seconds/60)
+        wallpaper.configuration.writeConfig()
+        updatePlaybackSnapshot()
+    }
+    onRotationSecondsChanged:if(initialized){
+        if(linkedRequested)refresh.restart()
+        else if(rotationTimer.running)rotationTimer.restart()
+        updatePlaybackSnapshot()
+    }
     property bool includeSubfolders: wallpaper.configuration.IncludeSubfolders || false
     property QtObject recursiveScanner: null
     property var recursiveEntries: []
@@ -730,7 +750,7 @@ WallpaperItem {
         onDataChanged: if (!root.includeSubfolders) refresh.restart()
     }
     Timer { id: refresh; interval: 400; onTriggered: root.sync(false) }
-    Timer { id: rotationTimer; interval: Math.max(1,wallpaper.configuration.Minutes)*60000; running: root.initialized && !root.groupActive && !root.linkedRequested && root.playbackReady && !wallpaper.configuration.Paused && root.playbackKey!=="" && (!root.collectionActive || root.libraryEligibleSnapshot.length>1); repeat: true; onRunningChanged:root.updatePlaybackSnapshot(); onTriggered: root.advance(false) }
+    Timer { id: rotationTimer; interval: root.rotationSeconds*1000; running: root.initialized && !root.groupActive && !root.linkedRequested && root.playbackReady && !wallpaper.configuration.Paused && root.playbackKey!=="" && (!root.collectionActive || root.libraryEligibleSnapshot.length>1); repeat: true; onRunningChanged:root.updatePlaybackSnapshot(); onTriggered: root.advance(false) }
     Window {
         id: dashboard; title: qsTr("Arcane Wallpaper Statistics"); width: 760; height: 650; minimumWidth: 480; minimumHeight: 400; color: root.nightshade ? "#210e15" : "#19151f"
         property var entries: []

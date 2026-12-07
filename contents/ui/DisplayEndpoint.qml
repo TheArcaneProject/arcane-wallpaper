@@ -58,7 +58,7 @@ Native.DisplayControl {
     settings: engine.initialized ? ({
         sourceMode:engine.sourceMode, folder:engine.folderPath,
         monitorTag:engine.monitorTag, companionTag:engine.configuredCompanionTag,
-        recursive:engine.includeSubfolders, minutes:engine.rotationMinutes,
+        recursive:engine.includeSubfolders, minutes:engine.rotationMinutes, seconds:engine.rotationSeconds,
         linked:engine.linkedRequested, linkedStatus:engine.linkedState.status
     }) : ({})
     onSettingsRequested: function(patch) {engine.applyDisplaySettings(patch)}
