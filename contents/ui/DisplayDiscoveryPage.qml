@@ -9,6 +9,7 @@ import "displayStatus.js" as DisplayStatus
 Item {
     id:win
     signal returnToLibrary()
+    property bool embedded:false
     Native.DisplayDiscovery { id: discovery }
     Native.WallpaperCatalogue { id: catalogue }
     Native.DisplayControl { id: control }
@@ -24,7 +25,7 @@ Item {
     function aspect(w,h){if(!w||!h)return qsTr("Unknown aspect");var a=w,b=h;while(b){var r=a%b;a=b;b=r}return (w/a)+":"+(h/a)}
     function period(seconds){var h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),s=seconds%60;return [h?qsTr("%1 h").arg(h):"",m?qsTr("%1 m").arg(m):"",s?qsTr("%1 s").arg(s):""].filter(function(v){return v}).join(" ")}
     property var selectedIds: []
-    property bool advancedVisible:false
+    readonly property var legacyRows:resolved.screens.filter(function(row){return selectable(row)&&!!endpoints[row.connector].linked})
     signal showGroups()
     function selectable(row) {
         return row.status==="matched" && endpoints[row.connector] && endpoints[row.connector].available &&
@@ -33,8 +34,21 @@ Item {
     function selectedRows() {
         return resolved.screens.filter(function(row){return selectable(row) && selectedIds.indexOf(row.displayId)>=0})
     }
-    function toggleSelection(id,checked) {
-        selectedIds=checked?selectedIds.concat([id]):selectedIds.filter(function(v){return v!==id})
+    function requestLegacyExit(){
+        if(!legacyRows.length)return
+        legacyExit.ids=legacyRows.map(function(row){return row.displayId})
+        legacyExit.open()
+    }
+    QQC.Dialog {
+        id:legacyExit;title:qsTr("Retire legacy duo playback?");modal:true;anchors.centerIn:parent
+        width:Math.min(win.width-32,480)
+        property var ids:[]
+        standardButtons:QQC.Dialog.Yes|QQC.Dialog.No
+        contentItem:QQC.Label {
+            text:qsTr("Return the connected legacy displays to independent rotation. Saved wallpapers, assignments and collections are retained. Set up coordinated rotation in Playback afterwards. If a legacy peer is offline, disable it when it returns.")
+            wrapMode:Text.WordWrap
+        }
+        onAccepted:{win.selectedIds=ids.slice();win.disableLegacy()}
     }
     property var playbackRequest: null
     readonly property string playbackResult: {
@@ -67,16 +81,17 @@ Item {
         notice=message
         noticeError=isError
     }
-    function setLinked(enabled) {
+    function disableLegacy() {
         setNotice("",false)
         catalogue.reload()
         discovery.refresh()
         if (catalogue.error) {setNotice(catalogue.error,true);return}
         var rows=selectedRows()
         if (rows.length!==selectedIds.length) {setNotice(qsTr("A selected display is unavailable. Clear the selection and try again."),true);return}
-        var error=control.setLinked(rows,enabled)
+        var error=control.setLinked(rows,false)
         if (error) {setNotice(error,true);return}
-        playbackRequest={enabled:enabled,ids:rows.map(function(r){return r.displayId})}
+        playbackRequest={enabled:false,ids:rows.map(function(r){return r.displayId})}
+        selectedIds=[]
     }
     function openSettings(row) {
         catalogue.reload();discovery.refresh()
@@ -259,12 +274,16 @@ Item {
         anchors.fill: parent; anchors.margins: 16; spacing: 10
         RowLayout {
             Layout.fillWidth:true
-            QQC.Label {text:qsTr("Displays");font.pixelSize:24;color:"#f5e8ef"}
+            QQC.Label {text:qsTr("Displays");font.pixelSize:22;font.bold:true;color:"#f5e8ef"}
             Item {Layout.fillWidth:true}
             QQC.Label {text:qsTr("%1 connected · %2 registered").arg(discovery.screens.length).arg(win.resolved.registered.length);color:"#c9bfd2"}
-            QQC.Button {text:qsTr("Refresh");icon.name:"view-refresh";onClicked:{catalogue.reload();discovery.refresh();win.refreshLiveDisplays()}}
+            QQC.ToolButton {text:qsTr("Refresh displays");icon.name:"view-refresh";onClicked:{catalogue.reload();discovery.refresh();win.refreshLiveDisplays()}}
         }
-        QQC.Label {text:qsTr("Current wallpapers and playback configuration. Use Playback to change rotation or synchronise displays.");color:"#c9bfd2";wrapMode:Text.WordWrap;Layout.fillWidth:true}
+        RowLayout {
+            Layout.fillWidth:true
+            QQC.Label {text:qsTr("Manage display identities and wallpaper settings.");color:"#c9bfd2";wrapMode:Text.WordWrap;Layout.fillWidth:true}
+            QQC.Button {text:qsTr("Playback…");icon.name:"media-playback-start";onClicked:win.showGroups()}
+        }
         QQC.Label { visible: catalogue.error !== ""; text: catalogue.error; color: "#ffaaaa"; wrapMode: Text.WordWrap; Layout.fillWidth: true }
         QQC.Label {
             visible: win.notice !== "" || win.playbackMessage !== ""
@@ -352,7 +371,7 @@ Item {
                                     color:modelData.status==="matched"?"#a4d8aa":"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap
                                 }
                                 QQC.Label {visible:displayCard.endpoint.available&&displayCard.endpoint.sourceMode===0;text:qsTr("Fallback folder: %1 · tag: %2").arg(displayCard.endpoint.folder||qsTr("None")).arg(displayCard.endpoint.monitorTag||qsTr("None"));color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                                QQC.CheckBox {visible:win.advancedVisible;text:qsTr("Select for legacy duo playback");enabled:win.selectable(modelData);checked:win.selectedIds.indexOf(modelData.displayId)>=0;onToggled:win.toggleSelection(modelData.displayId,checked)}
+
                             }
                         }
                     }
@@ -370,21 +389,20 @@ Item {
                 }
             }
         }
-        QQC.ToolButton {text:checked?qsTr("Hide legacy controls"):qsTr("Legacy playback controls");checkable:true;checked:win.advancedVisible;onToggled:{win.advancedVisible=checked;if(!checked)win.selectedIds=[]}}
-        QQC.Label {
-            visible:win.advancedVisible
-            text:qsTr("%1 selected · Legacy duo supports exactly two displays. Expand a display’s advanced details to select it.").arg(win.selectedIds.length)
-            color:"#c9bfd2";wrapMode:Text.WordWrap;Layout.fillWidth:true
-        }
-        Flow {
-            visible:win.advancedVisible;Layout.fillWidth:true;spacing:6;Layout.preferredHeight:visible?childrenRect.height:0
-            QQC.Button {text:qsTr("Enable duo");enabled:win.selectedIds.length===2 && win.selectedRows().length===2;onClicked:win.setLinked(true)}
-            QQC.Button {text:qsTr("Disable duo");enabled:win.selectedIds.length>0 && win.selectedRows().length===win.selectedIds.length;onClicked:win.setLinked(false)}
-            QQC.Button {text:qsTr("Clear selection");enabled:win.selectedIds.length>0;onClicked:win.selectedIds=[]}
+        Rectangle {
+            visible:win.legacyRows.length>0;Layout.fillWidth:true
+            implicitHeight:legacyContent.implicitHeight+20;radius:6;color:"#302733";border.color:"#927449"
+            ColumnLayout {
+                id:legacyContent;anchors.fill:parent;anchors.margins:10;spacing:6
+                QQC.Label {text:qsTr("Legacy playback detected");font.bold:true;color:"#f0cc83"}
+                QQC.Label {text:qsTr("Legacy duo is retired for new configurations. Disable it on connected displays before starting modern synchronised playback.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                QQC.Button {text:qsTr("Return legacy displays to independent playback…");objectName:"disableLegacyPlayback";onClicked:win.requestLegacyExit()}
+            }
         }
         RowLayout {
+            visible:!win.embedded
             Item { Layout.fillWidth: true }
-            QQC.Button { text: qsTr("Close"); onClicked:win.returnToLibrary() }
+            QQC.Button { visible:!win.embedded;text: qsTr("Close"); onClicked:win.returnToLibrary() }
         }
     }
 }

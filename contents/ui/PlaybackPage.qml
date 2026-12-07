@@ -233,7 +233,7 @@ Item {
             Layout.fillWidth:true
             QQC.Label {text:qsTr("Playback");font.pixelSize:22;font.bold:true;color:"#f5e8ef"}
             Item {Layout.fillWidth:true}
-            QQC.Button {text:qsTr("Advanced playback…");onClicked:advanced.open()}
+            QQC.ToolButton {text:qsTr("Advanced playback…");icon.name:"configure";onClicked:advanced.open();QQC.ToolTip.visible:hovered;QQC.ToolTip.text:text}
         }
         RowLayout {
             Layout.fillWidth:true;spacing:8
@@ -285,7 +285,7 @@ Item {
             }
         }
         QQC.Label {
-            visible:page.hasLegacy;text:qsTr("Legacy duo playback is configured separately in Displays.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap
+            visible:page.hasLegacy;text:qsTr("Legacy duo is active. Open Displays to return legacy peers to independent playback, then start a synchronised arrangement here.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap
         }
         RowLayout {
             Layout.fillWidth:true

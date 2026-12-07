@@ -75,13 +75,14 @@ Kirigami.FormLayout {
     }
     QQC.CheckBox {
         id: linkedPlayback
-        Kirigami.FormData.label: qsTr("Duo playback:")
-        visible: sourceMode.currentIndex === 0
-        text: qsTr("Synchronise paired wallpapers")
+        Kirigami.FormData.label: qsTr("Legacy duo:")
+        // Keep the existing config binding, but never offer legacy duo to new users.
+        visible: sourceMode.currentIndex === 0 && checked
+        text: qsTr("Keep existing legacy duo playback")
     }
     QQC.Label {
         visible: sourceMode.currentIndex === 0 && linkedPlayback.checked
-        text: qsTr("Enable on both monitors with the same folder and complementary tags. Only complete pairs rotate. The 21x9 monitor controls the interval; for custom tags, the alphabetically first tag controls it.")
+        text: qsTr("Legacy duo is retained for compatibility. Uncheck to return this display to independent rotation, or use Displays to disable connected legacy peers together. Configure new synchronised arrangements in Playback.")
         wrapMode: Text.WordWrap
         Layout.fillWidth: true
     }

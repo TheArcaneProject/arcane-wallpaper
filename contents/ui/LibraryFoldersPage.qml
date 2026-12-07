@@ -33,15 +33,17 @@ Item {
     }
     function scanTime(ms){return ms?Qt.formatDateTime(new Date(Number(ms)),"dd MMM yyyy · HH:mm:ss"):qsTr("Not scanned")}
     function unchanged(path){return !!committed[path]&&JSON.stringify(committed[path])===JSON.stringify(folders[path])}
-    function ratioSummary(row){
-        var counts={},unknown=0
+    function ratioCounts(row){
+        var counts=Object.create(null)
         Array.prototype.forEach.call(row.files||[],function(u){
             var m=metadata.details[u]||{},key=LibraryLayout.ratioCategory(m.width,m.height)
-            if(key==="Unknown")unknown++;else counts[key]=(counts[key]||0)+1
+            counts[key]=(counts[key]||0)+1
         })
-        var labels=Object.keys(counts).sort().map(function(k){return k+": "+counts[k]})
-        if(unknown)labels.push(qsTr("%1 unknown").arg(unknown))
-        return labels.join(" · ")
+        return Object.keys(counts).sort().map(function(k){return {label:k,count:counts[k]}})
+    }
+    function ratioColour(label){
+        var colours={"16:9":"#9665c9","21:9":"#557ca6","32:9":"#b96d91","16:10":"#76a78a","4:3":"#ceab70","3:2":"#8a86c1","1:1":"#b2b778","9:16":"#5eaca9","Other ultrawide":"#a9668b","Other landscape":"#7f93a4","Other portrait":"#b48a6f","Unknown":"#696571"}
+        return colours[label]||"#696571"
     }
     property string notice:""
     property bool problem:false
@@ -96,9 +98,22 @@ Item {
             }
             QQC.BusyIndicator {running:win.scanning;visible:running;Layout.preferredWidth:28;Layout.preferredHeight:28}
         }
-        QQC.Label {
-            text:qsTr("%1 saved sources · %2 unique wallpapers · %3").arg(Object.keys(win.committed).length).arg(win.scanner?win.scanner.files.length:0).arg(win.sizeText(win.scanner?win.scanner.uniqueBytes:0))
-            color:"#b486e6";font.bold:true;Layout.fillWidth:true;wrapMode:Text.WordWrap
+        RowLayout {
+            Layout.fillWidth:true;spacing:8
+            Repeater {
+                model:[{label:qsTr("Saved sources"),value:String(Object.keys(win.committed).length)},
+                    {label:qsTr("Unique wallpapers"),value:String(win.scanner?win.scanner.files.length:0)},
+                    {label:qsTr("Total size"),value:win.sizeText(win.scanner?win.scanner.uniqueBytes:0)}]
+                delegate:Rectangle {
+                    required property var modelData
+                    Layout.fillWidth:true;Layout.preferredWidth:1;implicitHeight:68;radius:6;color:"#25202e"
+                    ColumnLayout {
+                        anchors.fill:parent;anchors.margins:10;spacing:2
+                        QQC.Label {text:modelData.label;color:"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideRight}
+                        QQC.Label {text:modelData.value;color:"#f5e8ef";font.pixelSize:20;font.bold:true;Layout.fillWidth:true;elide:Text.ElideRight}
+                    }
+                }
+            }
         }
         QQC.Label {
             text:win.managed?qsTr("Choose which folders appear in the central library."):qsTr("Existing folders from active local displays are listed below. Apply to adopt them as central sources; add any missing offline display folders first.")
@@ -112,6 +127,8 @@ Item {
                 id:folderRow
                 required property string modelData
                 readonly property var info:win.unchanged(modelData)?win.details[modelData]||({}):({})
+                readonly property var ratioRows:win.ratioCounts(info)
+                readonly property int ratioTotal:ratioRows.reduce(function(n,r){return n+r.count},0)
                 width:Math.max(1,list.width-12);height:sourceColumn.implicitHeight+20;radius:5;color:"#25202e"
                 ColumnLayout {
                     id:sourceColumn;anchors.fill:parent;anchors.margins:10;spacing:5
@@ -140,9 +157,31 @@ Item {
                         Item {Layout.fillWidth:true}
                         QQC.Label {visible:folderRow.info.count!==undefined;text:win.scanTime(folderRow.info.scannedAt);color:"#c9bfd2"}
                     }
-                    QQC.Label {
-                        visible:!!folderRow.info.count;text:win.ratioSummary(folderRow.info)
-                        color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap
+                    Rectangle {
+                        visible:folderRow.ratioTotal>0;Layout.fillWidth:true;Layout.preferredHeight:8;radius:3;color:"#44394f";clip:true
+                        Row {
+                            anchors.fill:parent
+                            Repeater {
+                                model:folderRow.ratioRows
+                                delegate:Rectangle {
+                                    required property var modelData
+                                    width:parent.width*modelData.count/Math.max(1,folderRow.ratioTotal);height:parent.height
+                                    color:win.ratioColour(modelData.label)
+                                }
+                            }
+                        }
+                    }
+                    Flow {
+                        visible:folderRow.ratioTotal>0;Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:9
+                        Repeater {
+                            model:folderRow.ratioRows
+                            delegate:Row {
+                                required property var modelData
+                                spacing:4
+                                Rectangle {width:8;height:8;radius:2;color:win.ratioColour(modelData.label);anchors.verticalCenter:parent.verticalCenter}
+                                QQC.Label {text:(modelData.label==="Unknown"?qsTr("Unknown"):modelData.label)+" · "+modelData.count;color:"#c9bfd2";font.pixelSize:11}
+                            }
+                        }
                     }
                     RowLayout {
                         QQC.CheckBox {text:qsTr("Enabled");checked:!!win.folders[folderRow.modelData].enabled;onToggled:win.edit(folderRow.modelData,"enabled",checked)}

@@ -161,7 +161,7 @@ Window {
             var loader=[null,collectionsLoader,setsLoader,playbackLoader,displaysLoader,foldersLoader][index]
             if(loader&&!loader.active){
                 var files=["","CollectionsPage.qml","WallpaperSetsPage.qml","PlaybackPage.qml","DisplayDiscoveryPage.qml","LibraryFoldersPage.qml"]
-                loader.setSource(Qt.resolvedUrl(files[index]),index===4?({}):(index===2||index===5)?({engine:library.engine,embedded:true}):({engine:library.engine}))
+                loader.setSource(Qt.resolvedUrl(files[index]),index===4?({embedded:true}):(index===2||index===5)?({engine:library.engine,embedded:true}):({engine:library.engine}))
                 loader.active=true
             }
             if(loader&&loader.status!==Loader.Ready){
