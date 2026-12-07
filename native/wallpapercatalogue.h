@@ -258,11 +258,22 @@ public:
                 ids.append(member);
             }
             auto record=groups.value(key).toObject();
+            if(record.value("enabled").toBool() && record.value("members").toArray()!=ids){message=tr("Disable group playback before changing membership.");return false;}
             record.insert("name",name.trimmed());record.insert("members",ids);record.insert("minutes",minutes);
             if(!record.contains("enabled"))record.insert("enabled",false);
             groups.insert(key,record);doc.insert("rotationGroups",groups);return true;
         });
         return ok?key:QString();
+    }
+    Q_INVOKABLE bool setRotationGroupEnabled(const QString &id,const QVariantMap &expected,bool enabled) {
+        return mutate([&](QJsonObject &doc,QString &message){
+            auto groups=doc.value("rotationGroups").toObject();
+            auto record=groups.value(id).toObject();
+            if(!groups.contains(id)||record!=QJsonObject::fromVariantMap(expected)){
+                message=tr("Group changed elsewhere. Reload before changing playback.");return false;
+            }
+            record.insert("enabled",enabled);groups.insert(id,record);doc.insert("rotationGroups",groups);return true;
+        });
     }
     Q_INVOKABLE bool removeRotationGroup(const QString &id,const QVariantMap &expected) {
         return mutate([&](QJsonObject &doc,QString &message){

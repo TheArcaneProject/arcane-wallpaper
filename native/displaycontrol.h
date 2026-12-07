@@ -2,6 +2,7 @@
 #include "displaysettings.h"
 #include "displayidentity.h"
 #include "librarysources.h"
+#include "rotationruntime.h"
 #include <QObject>
 #include <QQuickItem>
 #include <QQuickWindow>
@@ -18,7 +19,7 @@ class DisplayControl : public QObject {
     Q_PROPERTY(QVariantMap endpoints READ endpoints NOTIFY registryChanged)
     Q_PROPERTY(QVariantMap libraryState READ libraryState WRITE setLibraryState NOTIFY libraryStateChanged)
 public:
-    explicit DisplayControl(QObject *parent=nullptr):QObject(parent) {clients().insert(this);}
+    explicit DisplayControl(QObject *parent=nullptr):QObject(parent) {clients().insert(this);runtime();}
     ~DisplayControl() override {
         clients().remove(this);
         notifyRegistry();
@@ -44,6 +45,55 @@ public:
     void setLibraryState(const QVariantMap &state) {
         if (libraryState_==state) return;
         libraryState_=state;emit libraryStateChanged();notifyRegistry();
+    }
+    Q_INVOKABLE QVariantMap rotationState() const {
+        const auto registered=runtime()->registered();
+        const auto id=registeredDisplayId(registered);
+        if(id.isEmpty()||libraryClient(id,registered)!=this||!groupCompatible(this))return {};
+        const auto group=runtime()->groupFor(id);
+        return group.isEmpty()?QVariantMap{}:runtime()->state(group,id);
+    }
+    Q_INVOKABLE QVariantMap rotationGroupState(const QString &id) const {
+        auto state=runtime()->state(id);
+        if(state.isEmpty())return state;
+        QStringList online,offline,blocked;
+        const auto registered=runtime()->registered();
+        for(const auto &member:state.value("members").toStringList()){
+            auto *client=libraryClient(member,registered);
+            if(!client)offline.append(member);
+            else if(!groupCompatible(client))blocked.append(member);
+            else online.append(member);
+        }
+        state.insert("online",online);state.insert("offline",offline);state.insert("blocked",blocked);
+        return state;
+    }
+    Q_INVOKABLE QString enableRotationGroup(const QString &id,const QVariantMap &expected,bool enabled) {
+        runtime()->refresh();
+        if(enabled){
+            const auto registered=runtime()->registered();
+            for(const auto &member:expected.value("members").toStringList()){
+                auto *client=libraryClient(member,registered);
+                if(client&&!groupCompatible(client))
+                    return tr("Switch group members to local independent playback before enabling the group.");
+            }
+        }
+        return runtime()->setEnabled(id,expected,enabled);
+    }
+    Q_INVOKABLE QString rotationCommand(const QString &id,const QString &action,const QString &argument) {
+        return runtime()->command(id,action,argument);
+    }
+    Q_INVOKABLE QString activateNamedSet(const QString &id,const QVariantMap &members,const QVariantMap &registered) {
+        runtime()->refresh();
+        if(!runtime()->error().isEmpty())return runtime()->error();
+        QString group;
+        for(const auto &member:members.keys()){
+            const auto owner=runtime()->groupFor(member);
+            if(owner.isEmpty())continue;
+            if(!group.isEmpty()&&owner!=group)return tr("This set crosses enabled rotation groups.");
+            group=owner;
+        }
+        if(!group.isEmpty())return runtime()->command(group,"select",id);
+        return activateSet(members,registered);
     }
     Q_INVOKABLE QVariantMap legacyFolders() const {
         QVariantMap result;
@@ -93,6 +143,7 @@ public:
         for (auto it=registered.cbegin();it!=registered.cend();++it) {
             auto *client=libraryClient(it.key(),registered);
             QVariantMap row{{"id",it.key()},{"label",it.value().toMap().value("label")},{"available",false}};
+            row.insert("group",runtime()->groupFor(it.key()));
             if (client) {
                 row.insert("available",true);
                 row.insert("local",client->settings_.value("sourceMode").toInt()==0);
@@ -140,6 +191,7 @@ public:
         return {};
     }
     Q_INVOKABLE QString requestWallpaper(const QString &id,const QVariantMap &registered,const QString &url) {
+        if(!runtime()->groupFor(id).isEmpty())return tr("Select a complete wallpaper set or disable group playback first.");
         auto *client=libraryClient(id,registered);
         if (!client || client->settings_.value("sourceMode").toInt()!=0 ||
             !client->libraryState_.value("ready").toBool())
@@ -213,6 +265,7 @@ public:
             seen.insert(client);selected.append(client);
         }
         if (enabled) {
+            for(const auto &row:displays)if(!runtime()->groupFor(row.toMap().value("displayId").toString()).isEmpty())return tr("Disable named-set rotation before enabling legacy duo playback.");
             const auto a=selected[0]->settings_, b=selected[1]->settings_;
             const auto error=DisplaySettings::validatePair(a,b);
             if (!error.isEmpty()) return error;
@@ -239,6 +292,12 @@ private:
     QPointer<QQuickWindow> window_;
     QVariantMap settings_,libraryState_;
     bool notificationPending_=false;
+    static bool groupCompatible(const DisplayControl *client){return !client->settings_.isEmpty()&&client->settings_.value("sourceMode").toInt()==0&&!client->settings_.value("linked").toBool();}
+    static RotationRuntime *runtime(){
+        static QPointer<RotationRuntime> instance;
+        if(!instance){instance=new RotationRuntime(QCoreApplication::instance());QObject::connect(instance.data(),&RotationRuntime::changed,instance.data(),[]{notifyRegistry();});}
+        return instance.data();
+    }
     static QSet<DisplayControl *> &clients() {static QSet<DisplayControl *> set;return set;}
     static void notifyRegistry() {
         // Coalesce changes; avoid rebuilding QML delegates during a settings signal.
