@@ -383,7 +383,6 @@ Item {
             QQC.Button {text:qsTr("Clear selection");enabled:win.selectedIds.length>0;onClicked:win.selectedIds=[]}
         }
         RowLayout {
-            QQC.Button {text:qsTr("Playback…");onClicked:win.showGroups()}
             Item { Layout.fillWidth: true }
             QQC.Button { text: qsTr("Close"); onClicked:win.returnToLibrary() }
         }

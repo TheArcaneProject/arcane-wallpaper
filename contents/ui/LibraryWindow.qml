@@ -82,6 +82,23 @@ Window {
         }
         property var usage: ({})
         property var collapsed: []
+        property string sourceFilter:""
+        property var sourceFiles:[]
+        function browseSource(path,urls){
+            navigate(0)
+            sourceFilter=path
+            sourceFiles=Array.prototype.slice.call(urls||[])
+            navigationKey=null;collapsed=[]
+            search.text="";filter.currentIndex=0;thisDisplay.checked=false
+            refresh();grid.positionViewAtBeginning()
+        }
+        function clearSourceFilter(){sourceFilter="";sourceFiles=[];refresh()}
+        function collapseAll(){
+            var keys=navigationGroups.map(function(g){return g.key})
+            collapsed=collapsed.concat(keys.filter(function(k){return collapsed.indexOf(k)<0}))
+            rebuildRows()
+        }
+        function expandAll(){collapsed=[];rebuildRows()}
         property bool loadingPreferences: false
         readonly property var thumbnailMetrics: LibraryLayout.thumbnailMetrics(Math.max(1,grid.width-12),thumbnail.value)
         property int columns: thumbnailMetrics.columns
@@ -395,6 +412,7 @@ Window {
             var nextUsage=engine.centralUsage()
             if(JSON.stringify(nextUsage)!==JSON.stringify(usage)) usage=nextUsage
             var nextEntries=pool.filter(function(u){
+                if(sourceFilter&&sourceFiles.indexOf(u)<0)return false;
                 var name=(engine.filenameFor(u) + ' ' + LibraryLayout.folder(u)).toLowerCase();
                 var ex=engine.excluded.indexOf(u)>=0;
                 return name.indexOf(query)>=0 && (assignmentMode || mode===0 || (mode===1 && usage[u] && usage[u].favourite) || (mode===2 && !ex && engine.isUnseen(u)) || (mode===3 && ex) || (mode===4 && engine.companionFor(u)!==""));
@@ -451,6 +469,8 @@ Window {
                     QQC.ComboBox {id:sorting;model:[qsTr("Filename"),qsTr("Most used (views)"),qsTr("Least used (views)"),qsTr("Display time")];onActivated:library.preferencesChanged()}
                 }
                 QQC.CheckBox {id:sections;visible:library.navigationMode!==0;enabled:library.navigationKey===null;text:qsTr("Sections");onToggled:library.sectionPreferencesChanged()}
+                QQC.ToolButton {visible:sections.visible&&sections.checked;text:qsTr("Expand all");icon.name:"go-down";enabled:sections.enabled&&library.collapsed.length>0;onClicked:library.expandAll();QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Expand all wallpaper sections")}
+                QQC.ToolButton {visible:sections.visible&&sections.checked;text:qsTr("Collapse all");icon.name:"go-up";enabled:sections.enabled&&library.navigationGroups.some(function(g){return library.collapsed.indexOf(g.key)<0});onClicked:library.collapseAll();QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Collapse all wallpaper sections")}
                 Row {
                     visible:sections.checked && library.navigationMode!==0 && library.navigationKey===null;spacing:5
                     QQC.Label {text:qsTr("Section order");anchors.verticalCenter:parent.verticalCenter}
@@ -487,6 +507,7 @@ Window {
             Flow {
                 Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:6
                 QQC.CheckBox {id:thisDisplay;visible:engine.sourceMode===0;text:qsTr("This display only");onToggled:library.refresh()}
+                QQC.Button {visible:!!library.sourceFilter;text:qsTr("Clear source filter");onClicked:library.clearSourceFilter();QQC.ToolTip.visible:hovered;QQC.ToolTip.text:library.sourceFilter}
                 QQC.Button {visible:engine.sourceMode===0;text:qsTr("Select all shown");enabled:library.visibleImages().length>0;onClicked:library.selectVisible()}
                 QQC.Button {visible:library.marked.length>0;text:qsTr("Clear selection");onClicked:library.setSelection([],"")}
             }
@@ -698,7 +719,8 @@ Window {
                         function onShowGroups(){library.navigate(3)}}
                 }
                 Loader {id:foldersLoader;active:false;asynchronous:false
-                    Connections {target:foldersLoader.item;function onReturnToLibrary(){library.navigate(0)}}
+                    Connections {target:foldersLoader.item;function onReturnToLibrary(){library.navigate(0)}
+                        function onBrowseSource(path,urls){library.browseSource(path,urls)}}
                 }
             }
         }
