@@ -582,12 +582,29 @@ public:
     // Direct synchronised playback: find an existing exact member layout or create
     // an internal record. Validate the complete pool before committing anything.
     Q_INVOKABLE QString startSynchronisedPlayback(QStringList members,const QString &collectionId,int seconds){
+        return startSynchronisedImpl(members,collectionId,seconds,nullptr);
+    }
+    // Wizard calls must create a new arrangement, not overwrite even a
+    // disabled saved group. The optimistic check runs inside the same lock.
+    QString startSetupSynchronisedPlayback(const QStringList &members,int seconds,const QVariantMap &expected){
+        return startSynchronisedImpl(members,{},seconds,&expected);
+    }
+    static bool setupPlaybackSnapshotMatches(const QVariantMap &expected,const QVariantMap &latest){
+        const auto a=QJsonObject::fromVariantMap(expected),b=QJsonObject::fromVariantMap(latest);
+        for(const auto &key:{"displays","libraryFolders","sets","assignments","rotationGroups","displayCollections","collections"})
+            if(a.value(key)!=b.value(key))return false;
+        return true;
+    }
+    QString startSynchronisedImpl(QStringList members,const QString &collectionId,int seconds,const QVariantMap *expected){
         const int count=members.size();members.removeDuplicates();members.sort();
         if(count<2||members.size()!=count||seconds<5||seconds>86400){
             fail(tr("Choose at least two distinct displays and a valid interval."));return {};
         }
         QString key;
         const bool ok=mutate([&](QJsonObject &doc,QString &message){
+            if(expected&&!setupPlaybackSnapshotMatches(*expected,doc.toVariantMap())){
+                message=tr("Playback configuration changed since setup review.");return false;
+            }
             const auto displays=doc.value("displays").toObject();
             const auto collections=doc.value("collections").toObject();
             QJsonArray ids;
@@ -619,7 +636,7 @@ public:
                 const auto old=it.value().toObject().value("members").toArray();
                 auto oldIds=old.toVariantList();
                 QStringList sorted;for(const auto &v:oldIds)sorted.append(v.toString());sorted.sort();
-                if(sorted==members){key=it.key();continue;}
+                if(sorted==members&&!expected){key=it.key();continue;}
                 for(const auto &id:members)if(old.contains(id)){
                     message=tr("A display belongs to another saved synchronised arrangement. Edit or remove that arrangement in Advanced playback first.");return false;
                 }

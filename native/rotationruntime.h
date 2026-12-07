@@ -12,6 +12,7 @@ class RotationRuntime : public QObject {
 public:
     explicit RotationRuntime(QObject *parent=nullptr):QObject(parent),catalogue_(this){start();}
     explicit RotationRuntime(const QString &path,QObject *parent=nullptr):QObject(parent),catalogue_(path,this){start();}
+    QVariantMap setupSnapshot()const{return catalogue_.data();}
     QVariantMap registered()const{return catalogue_.data().value("displays").toMap();}
     QVariantMap records()const{return catalogue_.data().value("rotationGroups").toMap();}
     QString error()const{return catalogue_.error();}
@@ -62,6 +63,12 @@ public:
     QString startSynchronised(const QStringList &members,const QString &collectionId,int seconds){
         if(catalogue_.startSynchronisedPlayback(members,collectionId,seconds).isEmpty())return catalogue_.error();
         refresh();return {};
+    }
+    QVariantMap startSetupSynchronised(const QStringList &members,int seconds,const QVariantMap &expected){
+        const auto id=catalogue_.startSetupSynchronisedPlayback(members,seconds,expected);
+        if(id.isEmpty())return {{"ok",false},{"error",catalogue_.error()}};
+        refresh();
+        return {{"ok",true},{"groupId",id}};
     }
     QString setInterval(const QString &id,int seconds){
         refresh();

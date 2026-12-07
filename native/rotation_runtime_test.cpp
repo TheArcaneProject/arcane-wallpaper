@@ -105,5 +105,27 @@ int main(int argc,char **argv){
         if(!editor.editQueue(group,"undo","","",{},state.value("current").toString()).isEmpty()||
            editor.state(group).value("upcoming").toStringList()!=upcoming)return 46;
     }
+    // The wizard cannot reuse a saved arrangement, even when disabled.
+    {
+        RotationRuntime wizard(path);
+        const auto expected=wizard.setupSnapshot();
+        const auto before=wizard.records();
+        if(wizard.startSetupSynchronised({a,b},12,expected).value("ok").toBool()||
+            wizard.records()!=before)return 47;
+        if(!wizard.setEnabled(group,wizard.records().value(group).toMap(),false).isEmpty())return 48;
+        const auto disabled=wizard.setupSnapshot();
+        if(wizard.startSetupSynchronised({a,b},12,disabled).value("ok").toBool()||
+            wizard.records().value(group).toMap().value("enabled").toBool())return 49;
+        if(!catalogue.reload()||!catalogue.removeRotationGroup(group,catalogue.data().value("rotationGroups").toMap().value(group).toMap()))return 50;
+        wizard.refresh();
+        const auto fresh=wizard.setupSnapshot();
+        if(wizard.startSetupSynchronised({a,b},12,disabled).value("ok").toBool()||!wizard.records().isEmpty())return 51;
+        const auto created=wizard.startSetupSynchronised({a,b},12,fresh);
+        const auto id=created.value("groupId").toString();
+        if(!created.value("ok").toBool()||id.isEmpty()||id==group||
+            wizard.groupFor(a)!=id||wizard.state(id).value("interval").toInt()!=12000)return 52;
+        if(wizard.startSetupSynchronised({a,b},15,fresh).value("ok").toBool()||
+            wizard.state(id).value("interval").toInt()!=12000)return 53;
+    }
     qInfo()<<"Rotation runtime checks passed";return 0;
 }

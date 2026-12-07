@@ -75,6 +75,19 @@ WallpaperItem {
         var store=displayEndpoint.catalogue
         return store.saveFollowWindowDisplay(enabled)?"":store.error
     }
+    // Setup-only bridge; the draft and normal playback UI never call this.
+    function setupPlaybackContext(){
+        return displayEndpoint?displayEndpoint.setupPlaybackContext():{error:qsTr("Display control unavailable.")}
+    }
+    function applySetupPlayback(operation,expected){
+        return displayEndpoint?displayEndpoint.applySetupPlayback(operation,expected):{ok:false,error:qsTr("Display control unavailable.")}
+    }
+    function applySetupInterval(seconds){
+        if(!initialized||sourceMode!==0||linkedRequested||groupActive||!playbackReady||
+            !Number.isInteger(seconds)||seconds<5||seconds>86400)return false
+        setRotationSeconds(seconds)
+        return rotationSeconds===seconds
+    }
     function requestPlaybackInterval(kind,id,seconds){
         if(!displayEndpoint)return qsTr("Display control unavailable.")
         return displayEndpoint.setPlaybackInterval(kind,id,assignmentDisplays,seconds)

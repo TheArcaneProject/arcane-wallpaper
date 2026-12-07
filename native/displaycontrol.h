@@ -181,6 +181,51 @@ public:
         if(!client||!groupCompatible(client)||!runtime()->groupFor(id).isEmpty())return -1;
         return client->independentTimer_.remaining();
     }
+    // Dedicated setup adapter. Do not route the wizard through the normal
+    // start/reuse group action or a fire-and-forget interval signal.
+    Q_INVOKABLE QVariantMap setupPlaybackContext(){
+        runtime()->refresh();
+        const auto snapshot=runtime()->setupSnapshot();
+        return {{"error",runtime()->error()},{"snapshot",snapshot},
+            {"endpoints",libraryDisplays(runtime()->registered())},
+            {"groups",snapshot.value("rotationGroups").toMap()},{"sets",snapshot.value("sets").toMap()}};
+    }
+    Q_INVOKABLE QVariantMap applySetupPlayback(const QVariantMap &operation,const QVariantMap &expected){
+        auto failure=[](const QString &message){return QVariantMap{{"ok",false},{"error",message}};};
+        const auto kind=operation.value("kind").toString();
+        auto ids=operation.value("ids").toStringList();
+        const auto seconds=operation.value("seconds").toInt();
+        const auto baseline=operation.value("baseline").toMap();
+        if(seconds<5||seconds>86400||
+            (kind!="independent"&&kind!="sync")||(kind=="independent"&&ids.size()!=1)||
+            (kind=="sync"&&ids.size()<2))return failure(tr("Invalid reviewed playback operation."));
+        const auto count=ids.size();ids.removeDuplicates();
+        if(ids.size()!=count)return failure(tr("Duplicate playback display."));
+        const auto context=setupPlaybackContext();
+        if(!context.value("error").toString().isEmpty())return failure(context.value("error").toString());
+        if(!WallpaperCatalogue::setupPlaybackSnapshotMatches(expected,context.value("snapshot").toMap()))
+            return failure(tr("Playback configuration changed since setup review."));
+        const auto registered=runtime()->registered();
+        for(const auto &id:ids){
+            auto *client=libraryClient(id,registered);
+            if(!client||!client->target_||!groupCompatible(client)||!runtime()->groupFor(id).isEmpty()||
+                !client->libraryState_.value("ready").toBool())
+                return failure(tr("A reviewed local playback endpoint is unavailable."));
+            const auto playback=client->libraryState_.value("playback").toMap();
+            const QVariantMap actual{{"intervalSeconds",playback.value("interval").toInt()/1000},
+                {"paused",playback.value("paused").toBool()},{"playbackLabel",playback.value("source").toString()},
+                {"monitorTag",client->settings_.value("monitorTag").toString()}};
+            if(!baseline.contains(id)||QJsonObject::fromVariantMap(baseline.value(id).toMap())!=QJsonObject::fromVariantMap(actual))
+                return failure(tr("A reviewed playback endpoint changed."));
+        }
+        if(kind=="sync")return runtime()->startSetupSynchronised(ids,seconds,expected);
+        auto *client=libraryClient(ids.first(),registered);
+        QVariant result;
+        if(!client||!client->target_||!QMetaObject::invokeMethod(client->target_.data(),"applySetupInterval",Qt::DirectConnection,
+            Q_RETURN_ARG(QVariant,result),Q_ARG(QVariant,QVariant(seconds)))||!result.toBool())
+            return failure(tr("Independent rotation did not accept the reviewed interval."));
+        return {{"ok",true}};
+    }
     Q_INVOKABLE QString setPlaybackInterval(const QString &kind,const QString &id,const QVariantMap &registered,int seconds){
         if(seconds<5||seconds>86400)return tr("Interval must be between 5 seconds and 24 hours.");
         if(kind=="group")return runtime()->setInterval(id,seconds);

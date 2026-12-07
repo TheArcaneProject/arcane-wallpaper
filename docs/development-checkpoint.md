@@ -4,10 +4,10 @@ Update this file at each verified development checkpoint. Read it first when res
 
 - Active branch: `feature/setup-wizard`.
 - Stable main baseline: `a83bf07` (v1.5.0 preparation; release/tag outstanding).
-- Last verified commit: `c0e071c`; [CI #33 passed](https://github.com/TheArcaneProject/arcane-wallpaper/actions/runs/47940743183).
-- Current increment: separate playback handoff plan, permanent ID mapping, stable endpoint baseline and retry state machine; CI pending. No live playback writes.
+- Last verified commit: `92eb535`; [CI #34 passed](https://github.com/TheArcaneProject/arcane-wallpaper/actions/runs/47944206021).
+- Current increment: guarded native setup playback adapter and new-group-only locked transaction; CI pending. Not called by wizard yet.
 - Wizard draft stages: Welcome, Displays, Sources, Companion sets, Playback, Review and preview completion. All are non-persisting.
-- Next: guarded native playback mutation adapters, no-catalogue-edit flow, renewed endpoint review and recovery/result UI; enable Apply only after validation.
+- Next: verify post-commit snapshot, no-catalogue-edit flow, wire playback handoff and explicit renewed endpoint consent/recovery UI; enable Apply after validation.
 - Later: first-run/skip/completion integration, accessibility and desktop smoke test; no version bump or merge until verified.
 - Development rule: preserve existing settings and IDs, make explicit choices, do not dismantle existing playback groups, and test before merge. Keep unrelated Arcane changes out of scope.
 
