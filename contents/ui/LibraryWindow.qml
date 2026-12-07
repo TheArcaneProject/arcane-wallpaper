@@ -5,6 +5,7 @@ import QtQuick.Window
 import "wallpaperAssignments.js" as Assignments
 import "libraryLayout.js" as LibraryLayout
 import "companionDiscovery.js" as Companions
+import "librarySelection.js" as Selection
 Window {
         id: library; title: qsTr("Arcane Wallpaper Library"); width: 1000; height: 720; minimumWidth: 480; minimumHeight: 400; color: (engine && engine.nightshade ? "#210e15" : "#19151f")
         SystemPalette { id: systemPalette }
@@ -47,7 +48,7 @@ Window {
             if(!engine || !grouping)return
             var next=LibraryLayout.navigationFilter(baseEntries,navigationMode,navigationKey,usage,function(u){return engine.assignmentLabel(u)},function(u){return library.ratioFor(u)})
             if(JSON.stringify(entries)!==JSON.stringify(next))entries=next
-            if(selected && entries.indexOf(selected)<0)selected=""
+            // Preserve explicit selection across categories.
             rebuildRows()
         }
         property var usage: ({})
@@ -118,7 +119,7 @@ Window {
         property var knownSets:({})
         property string relatedSignature:""
         function updateRelated() {
-            if(!engine || engine.sourceMode!==0 || !selected) {
+            if(!engine || engine.sourceMode!==0 || !selected || marked.length>1) {
                 related={kind:"",urls:[],setIds:[],name:""};relatedSignature="";return
             }
             var signature=JSON.stringify([selected,centralPool,knownSets,displayRows.map(function(d){return [d.id,d.monitorTag]})])
@@ -147,6 +148,28 @@ Window {
             else setsWindow.requestDraft([selected].concat(related.urls),related.name)
         }
         property var marked: []
+        readonly property bool multiSelected: marked.length>1
+        function setSelection(urls,preferred) {
+            marked=urls
+            selected=Selection.focus(marked,preferred)
+            updateRelated()
+        }
+        function selectTile(url,mode) {
+            setSelection(Selection.choose(marked,url,mode),url)
+        }
+        function createSelectedSet() {
+            var urls=markedImages()
+            if(urls.length<2)return
+            engine.reloadAssignments()
+            if(engine.assignmentError){actionError=true;actionNotice=engine.assignmentError;return}
+            if(urls.length>Object.keys(engine.assignmentDisplays).length) {
+                actionError=true;actionNotice=qsTr("Select no more than one image per registered display.");return
+            }
+            if(!openSets())return
+            var folder=Companions.directory(urls[0])
+            var same=urls.every(function(u){return Companions.directory(u)===folder})
+            setsWindow.requestDraft(urls,same?folder.slice(folder.lastIndexOf("/")+1):"",true)
+        }
         property bool assignmentMode: engine && engine.sourceMode===0 && bulkSelection.checked
         property var displayRows: []
         property string menuUrl: ""
@@ -165,6 +188,7 @@ Window {
         }
         function openDisplayMenu(url) {
             if (!url) return
+            if(engine.sourceMode===0)selectTile(url,"context")
             engine.reloadAssignments()
             displayRows=engine.centralDisplays()
             menuUrl=url
@@ -172,9 +196,15 @@ Window {
         }
         QQC.Menu {
             id:imageMenu
-            QQC.MenuItem {text:qsTr("Display on this desktop");visible:engine.sourceMode!==0 || displayRows.length===0;enabled:visible && engine.eligible().indexOf(library.menuUrl)>=0;onTriggered:engine.selectWallpaper(library.menuUrl)}
+            QQC.MenuItem {
+                visible:engine.sourceMode===0 && library.multiSelected
+                text:qsTr("Create set from %1 selected images…").arg(library.marked.length)
+                enabled:!engine.assignmentError && Object.keys(engine.assignmentDisplays).length>=2
+                onTriggered:library.createSelectedSet()
+            }
+            QQC.MenuItem {text:qsTr("Display on this desktop");visible:!library.multiSelected && (engine.sourceMode!==0 || displayRows.length===0);enabled:visible && engine.eligible().indexOf(library.menuUrl)>=0;onTriggered:engine.selectWallpaper(library.menuUrl)}
             Instantiator {
-                model:engine.sourceMode===0?library.displayRows:[]
+                model:engine.sourceMode===0 && !library.multiSelected?library.displayRows:[]
                 delegate:QQC.MenuItem {
                     required property var modelData
                     text:qsTr("Display on %1").arg(modelData.label)+(modelData.available ? modelData.local ? modelData.linked && !library.canDisplay(modelData,library.menuUrl) ? qsTr(" (not an eligible duo)") : "" : qsTr(" (Wallhaven)") : qsTr(" (offline or unavailable)"))
@@ -188,23 +218,22 @@ Window {
             QQC.MenuItem {
                 text:qsTr("Assign to displays…");visible:engine.sourceMode===0
                 enabled:visible && Object.keys(engine.assignmentDisplays).length>0 && !engine.assignmentError
-                onTriggered:library.openAssignments([library.menuUrl])
+                onTriggered:library.openAssignments(library.markedImages())
             }
             QQC.MenuItem {
-                visible:engine.sourceMode===0
+                visible:engine.sourceMode===0 && !library.multiSelected
                 text:library.related.setIds.length===1?qsTr("Open saved set…"):qsTr("Create set from related images…")
                 enabled:visible && Object.keys(engine.assignmentDisplays).length>=2 && !engine.assignmentError && (library.related.urls.length>0 || library.related.setIds.length>0)
                 onTriggered:library.createRelatedSet()
             }
-            QQC.MenuItem {text:qsTr("Open image");onTriggered:Qt.openUrlExternally(library.menuUrl)}
+            QQC.MenuItem {text:qsTr("Open image");visible:!library.multiSelected;onTriggered:Qt.openUrlExternally(library.menuUrl)}
         }
-        onAssignmentModeChanged: {marked=[];selected="";if (visible) refresh()}
+        onAssignmentModeChanged: if (visible) refresh()
         function markedImages() {
-            return assignmentMode ? marked.slice() : selected ? [selected] : []
+            return marked.length ? marked.slice() : selected ? [selected] : []
         }
         function toggleMarked(url,checked) {
-            if (checked && marked.indexOf(url)<0) marked=marked.concat([url])
-            else if (!checked) marked=marked.filter(function(u){return u!==url})
+            if(checked !== (marked.indexOf(url)>=0))selectTile(url,"toggle")
         }
         function openAssignments(explicitImages) {
             engine.reloadAssignments()
@@ -235,7 +264,7 @@ Window {
                 var current=JSON.stringify(images.map(function(u){return Array.prototype.slice.call(engine.assignmentIds(u)).sort()}))
                 if (current!==original) {problem=qsTr("Assignments changed. Close this dialog and reopen it.");return}
                 problem=engine.saveAssignments(images,ids)
-                if (!problem) {library.marked=[];close();library.refresh()}
+                if (!problem) {close();library.refresh()}
             }
             contentItem: ColumnLayout {
                 spacing: 8
@@ -322,8 +351,9 @@ Window {
             var groups=LibraryLayout.navigationGroups(baseEntries,navigationMode,usage,function(u){return engine.assignmentLabel(u)},function(u){return library.ratioFor(u)})
             if(JSON.stringify(navigationGroups)!==JSON.stringify(groups))navigationGroups=groups
             applyNavigation();
-            if(pool.indexOf(selected)<0)selected="";
-            marked=marked.filter(function(u){return pool.indexOf(u)>=0;});
+            var retained=Selection.keep(marked,engine.sourceMode===0?centralPool.concat(pool):pool)
+            if(JSON.stringify(retained)!==JSON.stringify(marked))setSelection(retained,selected)
+            else if(selected && !marked.length && pool.indexOf(selected)<0)selected="";
         }
         ColumnLayout {
             anchors.fill:parent;anchors.margins:12;spacing:8
@@ -386,8 +416,8 @@ Window {
                 Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:6
                 QQC.CheckBox {id:thisDisplay;visible:engine.sourceMode===0;text:qsTr("This display only");onToggled:library.refresh()}
                 QQC.CheckBox {id:bulkSelection;visible:engine.sourceMode===0;text:qsTr("Bulk selection")}
-                QQC.Button {visible:library.assignmentMode;text:qsTr("Select all shown");onClicked:library.marked=library.entries.slice()}
-                QQC.Button {visible:library.assignmentMode;text:qsTr("Clear selection");onClicked:{library.marked=[];library.selected=""}}
+                QQC.Button {visible:library.assignmentMode;text:qsTr("Select all shown");onClicked:library.setSelection(library.entries.slice(),library.selected)}
+                QQC.Button {visible:library.assignmentMode || library.multiSelected;text:qsTr("Clear selection");onClicked:library.setSelection([],"")}
             }
             QQC.Label {
                 visible:engine.assignmentError!=="" || (engine.sourceMode===0 && engine.assignmentDisplayId==="") || (engine.sourceMode===0 && engine.recursiveError!=="")
@@ -491,11 +521,15 @@ Window {
                         QQC.ToolTip.text:library.imageTooltip(tile.modelData)
                         acceptedButtons:Qt.LeftButton | Qt.RightButton
                         onClicked:function(mouse){
-                            library.selected=tile.modelData
-                            if (mouse.button===Qt.RightButton) {library.openDisplayMenu(tile.modelData);return}
-                            if (library.assignmentMode) library.toggleMarked(tile.modelData,library.marked.indexOf(tile.modelData)<0)
+                            if(engine.sourceMode===0) {
+                                if(mouse.button===Qt.RightButton){library.openDisplayMenu(tile.modelData);return}
+                                library.selectTile(tile.modelData,((mouse.modifiers & Qt.ControlModifier) || library.assignmentMode)?"toggle":"single")
+                            } else {
+                                library.setSelection([tile.modelData],tile.modelData)
+                                if(mouse.button===Qt.RightButton)library.openDisplayMenu(tile.modelData)
+                            }
                         }
-                        onDoubleClicked:function(mouse){if (mouse.button===Qt.LeftButton && !library.assignmentMode) {if(engine.sourceMode===0) library.openDisplayMenu(tile.modelData);else engine.selectWallpaper(tile.modelData)}}
+                        onDoubleClicked:function(mouse){if (mouse.button===Qt.LeftButton && !library.assignmentMode && !library.multiSelected && !(mouse.modifiers & Qt.ControlModifier)) {if(engine.sourceMode===0) library.openDisplayMenu(tile.modelData);else engine.selectWallpaper(tile.modelData)}}
                     }
                     QQC.CheckBox {
                         visible:library.assignmentMode
@@ -515,12 +549,12 @@ Window {
             Rectangle {Layout.fillWidth:true;height:1;color:library.panel}
             RowLayout {
                 Layout.fillWidth:true
-                QQC.Label {text:library.selected?engine.filenameFor(library.selected):qsTr("Select an image · right-click to display on a monitor");color:"#f5e8ef";elide:Text.ElideMiddle;Layout.fillWidth:true}
+                QQC.Label {text:library.multiSelected?qsTr("%1 images selected (%2 outside this view)").arg(library.marked.length).arg(library.marked.filter(function(u){return library.entries.indexOf(u)<0}).length):library.selected?engine.filenameFor(library.selected):qsTr("Select an image · Ctrl-click to select multiple");color:"#f5e8ef";elide:Text.ElideMiddle;Layout.fillWidth:true}
                 QQC.Label {text:engine.linkedRequested?qsTr("Duo: %1").arg(engine.linkedState.status):qsTr("%1 in this display’s rotation").arg(engine.eligible().length);color:library.muted;elide:Text.ElideRight;Layout.maximumWidth:library.width*0.4}
             }
             Flow {
                 Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:6
-                visible:library.selected!=="" && (library.related.urls.length>0 || library.related.setIds.length>0)
+                visible:!library.multiSelected && library.selected!=="" && (library.related.urls.length>0 || library.related.setIds.length>0)
                 QQC.Label {
                     text:library.related.kind==="saved"?qsTr("%1 available companions in saved set(s)").arg(library.related.urls.length):qsTr("%1 %2").arg(library.related.urls.length).arg(library.related.kind==="detected"?qsTr("detected companions"):qsTr("same-folder suggestions"))
                     color:library.relationColour(library.related.kind);padding:6
@@ -530,11 +564,12 @@ Window {
             }
             QQC.Label {visible:library.actionNotice!=="";text:library.actionNotice;color:library.actionError?"#ffaaaa":library.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
             Flow { Layout.fillWidth: true; Layout.preferredHeight: childrenRect.height; spacing: 6
+                QQC.Button {text:qsTr("Create set…");visible:engine.sourceMode===0 && library.multiSelected;enabled:!engine.assignmentError && Object.keys(engine.assignmentDisplays).length>=2;onClicked:library.createSelectedSet()}
                 QQC.Button {text:qsTr("Assign to displays… (%1)").arg(library.markedImages().length);visible:engine.sourceMode===0;enabled:library.markedImages().length>0 && Object.keys(engine.assignmentDisplays).length>0 && !engine.assignmentError;onClicked:library.openAssignments()}
-                QQC.Button { text: engine.sourceMode===0?qsTr("Display on…"):qsTr("Display now"); enabled: library.selected!=="" && (engine.sourceMode===0 || engine.eligible().indexOf(library.selected)>=0); onClicked: {if(engine.sourceMode===0) library.openDisplayMenu(library.selected);else engine.selectWallpaper(library.selected)} }
-                QQC.Button { text: engine.favourites.indexOf(library.selected)>=0 ? qsTr("Remove favourite") : qsTr("Add favourite"); enabled: library.selected!=="" && engine.files().indexOf(library.selected)>=0; onClicked: engine.toggleLibraryFavourite(library.selected) }
-                QQC.Button { text: engine.excluded.indexOf(library.selected)>=0 ? qsTr("Include in rotation") : qsTr("Exclude from rotation"); enabled: library.selected!=="" && engine.files().indexOf(library.selected)>=0; onClicked: engine.toggleExcluded(library.selected) }
-                QQC.Button { text: qsTr("Open image"); enabled: library.selected!==""; onClicked: Qt.openUrlExternally(library.selected) }
+                QQC.Button { text: engine.sourceMode===0?qsTr("Display on…"):qsTr("Display now"); enabled: !library.multiSelected && library.selected!=="" && (engine.sourceMode===0 || engine.eligible().indexOf(library.selected)>=0); onClicked: {if(engine.sourceMode===0) library.openDisplayMenu(library.selected);else engine.selectWallpaper(library.selected)} }
+                QQC.Button { text: engine.favourites.indexOf(library.selected)>=0 ? qsTr("Remove favourite") : qsTr("Add favourite"); enabled: !library.multiSelected && library.selected!=="" && engine.files().indexOf(library.selected)>=0; onClicked: engine.toggleLibraryFavourite(library.selected) }
+                QQC.Button { text: engine.excluded.indexOf(library.selected)>=0 ? qsTr("Include in rotation") : qsTr("Exclude from rotation"); enabled: !library.multiSelected && library.selected!=="" && engine.files().indexOf(library.selected)>=0; onClicked: engine.toggleExcluded(library.selected) }
+                QQC.Button { text: qsTr("Open image"); enabled: !library.multiSelected && library.selected!==""; onClicked: Qt.openUrlExternally(library.selected) }
                 QQC.Button { text: qsTr("Statistics"); onClicked: { engine.account(); dashboard.refresh(); dashboard.show(); dashboard.raise(); dashboard.requestActivate() } }
             }
         }

@@ -15,8 +15,9 @@ WallpaperItem {
     property bool nativeMenuReady: false
     property QtObject nativeMenuBridge: null
     // Keep the same action objects in the native menu and the fallback.
-    readonly property var wallpaperActions: [nextAction, previousAction, pauseAction, reshuffleAction, openImageAction, openFolderAction, favouriteAction, libraryAction, displaysAction, statisticsAction]
-    readonly property var groupedWallpaperActions: [nextAction, previousAction, pauseAction, reshuffleAction, playbackSeparator, openImageAction, openFolderAction, favouriteAction, imageSeparator, libraryAction, displaysAction, statisticsAction]
+    readonly property var wallpaperActions: [libraryAction, nextAction, previousAction, pauseAction, reshuffleAction, openImageAction, openFolderAction, favouriteAction, displaysAction, statisticsAction]
+    readonly property var groupedWallpaperActions: [libraryAction, librarySeparator, nextAction, previousAction, pauseAction, reshuffleAction, playbackSeparator, openImageAction, openFolderAction, favouriteAction, imageSeparator, displaysAction, statisticsAction]
+    PlasmaCore.Action { id: librarySeparator; isSeparator: true }
     PlasmaCore.Action { id: playbackSeparator; isSeparator: true }
     PlasmaCore.Action { id: imageSeparator; isSeparator: true }
     contextualActions: nativeMenuReady ? [arcaneMenuAction] : wallpaperActions

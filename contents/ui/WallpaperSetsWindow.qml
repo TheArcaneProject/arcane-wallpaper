@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import QtQuick.Window
 import "companionDiscovery.js" as Companions
 import "libraryLayout.js" as LibraryLayout
+import "librarySelection.js" as Selection
 
 Window {
     id: win
@@ -15,6 +16,8 @@ Window {
     property var displays: []
     property var members: ({})
     property var suggestedUrls: []
+    property bool explicitSelection: false
+    readonly property var unplacedImages: explicitSelection?Selection.missing(suggestedUrls,members):[]
     property string editId: ""
     property string original: ""
     property string notice: ""
@@ -39,6 +42,7 @@ Window {
         var record=sets[id]
         editId=record?id:""
         suggestedUrls=[]
+        explicitSelection=false
         nameField.text=record?record.name:""
         members=record?Object.assign({},record.members):({})
         original=signature({name:nameField.text,members:members})
@@ -47,20 +51,21 @@ Window {
         savedChoice.currentIndex=index
     }
     function requestLoad(id) {
-        if(dirty) {discard.pendingId=id;discard.draftUrls=[];discard.open();return}
+        if(dirty) {discard.pendingId=id;discard.draftUrls=[];discard.explicitDraft=false;discard.open();return}
         load(id)
     }
-    function requestDraft(urls,name) {
+    function requestDraft(urls,name,explicit) {
         refreshData()
-        if(dirty) {discard.pendingId="";discard.draftUrls=urls;discard.draftName=name;discard.open();return}
-        loadDraft(urls,name)
+        if(dirty) {discard.pendingId="";discard.draftUrls=urls;discard.draftName=name;discard.explicitDraft=!!explicit;discard.open();return}
+        loadDraft(urls,name,!!explicit)
     }
-    function loadDraft(urls,name) {
+    function loadDraft(urls,name,explicit) {
         load("")
         suggestedUrls=urls.slice()
+        explicitSelection=!!explicit
         nameField.text=name||""
         members=Companions.draftMembers(suggestedUrls,displays,function(u){return engine.assignmentIds(u)},engine.libraryImageMetadata,LibraryLayout.bestFit)
-        announce(qsTr("Review the suggested display assignments. Choose any missing images, then save the set."),false)
+        announce(explicitSelection?qsTr("Assign every selected image to a display, then save."):qsTr("Review the suggested display assignments. Choose any missing images, then save the set."),false)
     }
     function setImage(id,url) {
         var next=Object.assign({},members)
@@ -71,6 +76,7 @@ Window {
         refreshData()
         if(engine.assignmentError){announce(engine.assignmentError,true);return}
         if(editId && signature(sets[editId])!==original){announce(qsTr("This set changed elsewhere. Reload it before saving."),true);return}
+        if(unplacedImages.length){announce(qsTr("Assign every selected image before saving."),true);return}
         if(memberCount<2 || !nameField.text.trim()){announce(qsTr("Enter a name and choose images for at least two displays."),true);return}
         var result=engine.saveWallpaperSet(editId,nameField.text.trim(),members)
         if(result.error){announce(result.error,true);return}
@@ -107,8 +113,9 @@ Window {
         property string pendingId:""
         property var draftUrls:[]
         property string draftName:""
+        property bool explicitDraft:false
         standardButtons:QQC.Dialog.Yes|QQC.Dialog.No
-        onAccepted:{if(draftUrls.length)win.loadDraft(draftUrls,draftName);else win.load(pendingId);draftUrls=[]}
+        onAccepted:{if(draftUrls.length)win.loadDraft(draftUrls,draftName,explicitDraft);else win.load(pendingId);draftUrls=[]}
         onRejected:savedChoice.currentIndex=win.setList.findIndex(function(s){return s.id===win.editId})
         QQC.Label {text:qsTr("Your unsaved set edits will be lost.")}
     }
@@ -125,12 +132,12 @@ Window {
         property var pool:[]
         property string chosen:""
         property var filtered:pool.filter(function(u){
-            return (!suggestedOnly.checked || win.suggestedUrls.indexOf(u)>=0) && (engine.filenameFor(u)+" "+u).toLowerCase().indexOf(imageSearch.text.toLowerCase())>=0
+            return (!(win.explicitSelection || suggestedOnly.checked) || win.suggestedUrls.indexOf(u)>=0) && (engine.filenameFor(u)+" "+u).toLowerCase().indexOf(imageSearch.text.toLowerCase())>=0
         })
         contentItem:ColumnLayout {
             spacing:8
             QQC.TextField {id:imageSearch;Layout.fillWidth:true;placeholderText:qsTr("Search the central library…")}
-            QQC.CheckBox {id:suggestedOnly;visible:win.suggestedUrls.length>0;text:qsTr("Suggested images only")}
+            QQC.CheckBox {id:suggestedOnly;visible:win.suggestedUrls.length>0 && !win.explicitSelection;text:qsTr("Suggested images only")}
             QQC.Label {text:qsTr("%1 images").arg(picker.filtered.length)}
             GridView {
                 id:imageGrid;Layout.fillWidth:true;Layout.fillHeight:true;clip:true
@@ -179,6 +186,7 @@ Window {
             QQC.TextField {id:nameField;Layout.fillWidth:true;placeholderText:qsTr("e.g. Star Wars")}
         }
         QQC.Label {text:qsTr("%1 displays selected · at least 2 required").arg(win.memberCount);color:"#c9bfd2"}
+        QQC.Label {visible:win.explicitSelection;text:qsTr("%1 of %2 selected images assigned").arg(win.suggestedUrls.length-win.unplacedImages.length).arg(win.suggestedUrls.length);color:win.unplacedImages.length?"#f0cc83":"#a4d8aa"}
         ListView {
             id:displayList;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:8
             model:win.displays
@@ -218,7 +226,7 @@ Window {
         QQC.Label {text:qsTr("Activation currently requires every member to be online, ready and independent. It is a one-off selection; normal rotation resumes afterwards.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
         RowLayout {
             Item {Layout.fillWidth:true}
-            QQC.Button {text:qsTr("Save set");enabled:win.memberCount>=2 && nameField.text.trim()!=="" && !engine.assignmentError && win.dirty;onClicked:win.save()}
+            QQC.Button {text:qsTr("Save set");enabled:win.memberCount>=2 && win.unplacedImages.length===0 && nameField.text.trim()!=="" && !engine.assignmentError && win.dirty;onClicked:win.save()}
             QQC.Button {text:qsTr("Activate set");enabled:win.editId!=="" && !win.dirty && !engine.assignmentError;onClicked:win.activate()}
             QQC.Button {text:qsTr("Close");onClicked:win.close()}
         }

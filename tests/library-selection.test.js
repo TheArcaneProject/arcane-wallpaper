@@ -1,0 +1,17 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),path=require("node:path");
+const c=vm.createContext({});
+vm.runInContext(fs.readFileSync(path.join(__dirname,"../contents/ui/librarySelection.js"),"utf8").replace(/^\.pragma library\s*/m,""),c);
+const plain=x=>JSON.parse(JSON.stringify(x));
+assert.deepEqual(plain(c.choose([],"a","single")),["a"]);
+assert.deepEqual(plain(c.choose(["a"],"b","toggle")),["a","b"]);
+assert.deepEqual(plain(c.choose(["a","b"],"a","toggle")),["b"]);
+assert.deepEqual(plain(c.choose(["a","b"],"b","context")),["a","b"]);
+assert.deepEqual(plain(c.choose(["a","b"],"c","context")),["c"]);
+assert.deepEqual(plain(c.choose(["a","b"],"c","single")),["c"]);
+assert.deepEqual(plain(c.keep(["a","b"],["b","c"])),["b"]);
+assert.equal(c.focus(["a","b"],"a"),"a");
+assert.equal(c.focus(["a","b"],"c"),"b");
+assert.equal(c.focus([],"a"),"");
+assert.deepEqual(plain(c.missing(["a","b"],{left:"a",right:"a"})),["b"]);
+assert.deepEqual(plain(c.missing(["a","b"],{left:"a",right:"b"})),[]);
+console.log("Library selection tests passed (12 checks)");
