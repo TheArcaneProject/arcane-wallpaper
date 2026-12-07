@@ -5,6 +5,7 @@ import QtQuick.Dialogs as Dialogs
 import Arcane.Wallpaper.Native 1.0 as Native
 import "libraryLayout.js" as LibraryLayout
 import "setupDraft.js" as Draft
+import "companionDiscovery.js" as Companions
 
 // Development foundation: read-only inventory and a disposable source draft.
 // No catalogue or playback mutation is permitted in this phase.
@@ -30,11 +31,23 @@ QQC.Dialog {
     property string displayNotice:""
     readonly property bool displayDirty:Object.keys(displayNames).some(function(id){return registered[id]&&displayNames[id]!==registered[id].label})
     property int savedSetCount:0
+    property var savedSets:({})
+    property var liveEndpoints:[]
+    property var proposals:[]
+    property var approved: []
+    property string analysedSignature:""
+    property bool scanStarted:false
+    readonly property var companionDisplays:Draft.companionDisplays(liveEndpoints,displayNames,registrations,displays,LibraryLayout.ratioCategory)
+    readonly property string companionSignature:JSON.stringify([folders,companionDisplays,Array.prototype.slice.call(scanner.files).sort()])
+    readonly property bool analysed:!!analysedSignature&&analysedSignature===companionSignature
+    readonly property var chosenSets:analysed?Draft.chosen(proposals,approved):[]
+    onCompanionSignatureChanged:if(analysedSignature&&analysedSignature!==companionSignature)clearCompanions()
+    onSourceReadyChanged:if(!sourceReady&&sourceIssues.length)clearCompanions()
     property bool existingManaged:false
     property string inventoryError:""
     readonly property color accent:engine&&engine.nightshade?"#d45b73":"#b486e6"
     readonly property var stages:[qsTr("Welcome"),qsTr("Displays"),qsTr("Sources"),qsTr("Companion sets"),qsTr("Playback"),qsTr("Review"),qsTr("Complete")]
-    readonly property bool dirty:displayDirty||registrations.length>0||JSON.stringify(folders)!==JSON.stringify(originalFolders)
+    readonly property bool dirty:displayDirty||registrations.length>0||chosenSets.length>0||JSON.stringify(folders)!==JSON.stringify(originalFolders)
     readonly property var ratios: {
         var counts=Object.create(null),details=index.details
         Array.prototype.forEach.call(scanner.files,function(url){
@@ -45,13 +58,14 @@ QQC.Dialog {
     }
     Native.WallpaperCatalogue {id:catalogue}
     Native.DisplayDiscovery {id:discovery}
-    Native.LibrarySourceScanner {id:scanner;folders:root.visible&&root.step>=2&&root.step<6?root.folders:({})}
+    Native.LibrarySourceScanner {id:scanner;folders:root.visible&&root.scanStarted?root.folders:({})}
     Native.LibraryImageIndex {id:index}
-    Connections {target:scanner;function onChanged(){if(root.visible&&root.step>=2&&root.step<6)index.request(scanner.files)}}
+    Connections {target:scanner;function onChanged(){if(root.visible&&root.scanStarted)index.request(scanner.files)}}
     function copy(value){return JSON.parse(JSON.stringify(value||{}))}
     Connections {target:discovery;function onChanged(){if(root.visible)root.refreshDisplays()}}
     function refreshDisplays(){
         displays=Array.prototype.slice.call(discovery.resolve(registered).screens||[])
+        liveEndpoints=Array.prototype.slice.call(engine.centralDisplays?engine.centralDisplays():[])
     }
     function renameDraft(id,label){
         if(!registered[id]||!displays.some(function(row){return row.status==="matched"&&row.displayId===id}))return false
@@ -75,8 +89,19 @@ QQC.Dialog {
         if(!row.uniqueConnector||!discovery.identify(row.connector,displayNames[row.displayId]||row.label||row.connector))displayNotice=qsTr("This display could not be identified safely.")
         else displayNotice=""
     }
+    function clearCompanions(){analysedSignature="";proposals=[];approved=[]}
+    function analyseCompanions(){
+        clearCompanions()
+        if(!sourceReady||companionDisplays.length<2||scanner.files.length<2||inventoryError)return false
+        proposals=Companions.bulkProposals(Array.prototype.slice.call(scanner.files),companionDisplays,savedSets,
+            function(u){return catalogue.assignmentIds(u)},index.details,LibraryLayout.bestFit,function(u){return catalogue.canonicalImage(u)})
+        analysedSignature=companionSignature
+        return true
+    }
+    function approveCompanion(id,checked){if(analysed)approved=Draft.approval(proposals,approved,id,checked)}
+    function companionLabel(id){var row=companionDisplays.find(function(d){return d.id===id});return row?row.label:id}
     function openDraft(){
-        step=0;inventoryError=""
+        step=0;scanStarted=false;clearCompanions();inventoryError=""
         if(!catalogue.reload())inventoryError=catalogue.error
         registered=copy(catalogue.data.displays)
         var names={}
@@ -90,7 +115,8 @@ QQC.Dialog {
         existingManaged=!!config.managed
         originalFolders=copy(config.folders)
         folders=copy(originalFolders)
-        savedSetCount=Object.keys(catalogue.data.sets||{}).length
+        savedSets=copy(catalogue.data.sets)
+        savedSetCount=Object.keys(savedSets).length
         open()
     }
     function addFolder(url){
@@ -103,9 +129,9 @@ QQC.Dialog {
         var next=copy(folders);next[path][key]=!!value;folders=next
     }
     function removeFolder(path){var next=copy(folders);delete next[path];folders=next}
-    function next(){if(step<stages.length-1)step++}
+    function next(){if(step<stages.length-1)step++;if(step>=2)scanStarted=true}
     function back(){if(step>0)step--}
-    onClosed:{folders=({});originalFolders=({});displays=[];registered=({});displayNames=({});registrations=[];displayNotice="";step=0;inventoryError=""}
+    onClosed:{clearCompanions();scanStarted=false;savedSets=({});liveEndpoints=[];folders=({});originalFolders=({});displays=[];registered=({});displayNames=({});registrations=[];displayNotice="";step=0;inventoryError=""}
     QQC.Dialog {
         id:registrationDialog
         parent:root.contentItem
@@ -266,9 +292,50 @@ QQC.Dialog {
                     QQC.Label {text:qsTr("Draft sources do not change the live library or any display’s current rotation.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                 }
                 ColumnLayout {
-                    QQC.Label {text:qsTr("%1 saved wallpaper sets").arg(root.savedSetCount);font.pixelSize:18;color:root.accent}
-                    QQC.Label {text:qsTr("Companion discovery and explicit candidate approval will use the existing conservative pairing rules. Nothing is generated or saved in this preview.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                    Item {Layout.fillHeight:true}
+                    QQC.Label {text:qsTr("Discover companion sets from your draft sources. Only reliable filename or folder evidence can produce a ready proposal; nothing is saved.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    RowLayout {
+                        Layout.fillWidth:true
+                        QQC.Label {text:qsTr("%1 images · %2 eligible displays").arg(scanner.files.length).arg(root.companionDisplays.length);Layout.fillWidth:true;color:"#c9bfd2";elide:Text.ElideRight}
+                        QQC.Button {text:qsTr("Discover companions");enabled:root.sourceReady&&root.companionDisplays.length>=2&&scanner.files.length>=2&&!root.inventoryError;onClicked:root.analyseCompanions()}
+                    }
+                    QQC.Label {visible:root.analysed;text:qsTr("%1 approved · %2 need review · %3 already saved").arg(root.chosenSets.length).arg(root.proposals.filter(function(p){return p.status==="review"}).length).arg(root.proposals.filter(function(p){return p.status==="existing"}).length);Layout.fillWidth:true;color:root.accent;wrapMode:Text.WordWrap}
+                    ListView {
+                        id:companionList;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:8
+                        model:root.analysed?root.proposals:[]
+                        QQC.ScrollBar.vertical:QQC.ScrollBar {}
+                        delegate:Rectangle {
+                            id:proposalCard
+                            required property var modelData
+                            width:Math.max(1,companionList.width-12);height:proposalDetails.implicitHeight+16;radius:6;color:"#25202e"
+                            ColumnLayout {
+                                id:proposalDetails;anchors.fill:parent;anchors.margins:8;spacing:5
+                                RowLayout {
+                                    Layout.fillWidth:true
+                                    QQC.CheckBox {visible:proposalCard.modelData.status==="ready";checked:root.approved.indexOf(proposalCard.modelData.id)>=0;onToggled:root.approveCompanion(proposalCard.modelData.id,checked)}
+                                    QQC.Label {text:proposalCard.modelData.name;Layout.fillWidth:true;color:"#f5e8ef";font.bold:true;elide:Text.ElideRight}
+                                    QQC.Label {text:proposalCard.modelData.status==="ready"?qsTr("Ready"):proposalCard.modelData.status==="existing"?qsTr("Saved"):qsTr("Needs review");color:proposalCard.modelData.status==="review"?"#f0cc83":"#a4d8aa"}
+                                }
+                                QQC.Label {text:proposalCard.modelData.folder;color:"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideMiddle}
+                                GridLayout {
+                                    Layout.fillWidth:true;columns:Math.max(1,Math.min(3,proposalCard.modelData.urls.length))
+                                    Repeater {
+                                        model:proposalCard.modelData.urls.slice(0,6)
+                                        delegate:ColumnLayout {
+                                            required property string modelData
+                                            Layout.fillWidth:true;Layout.preferredWidth:1
+                                            Image {source:modelData;Layout.fillWidth:true;Layout.preferredHeight:84;fillMode:Image.PreserveAspectFit;asynchronous:true;sourceSize.width:240;sourceSize.height:160}
+                                            QQC.Label {
+                                                readonly property var target:Object.keys(proposalCard.modelData.members).find(function(id){return proposalCard.modelData.members[id]===modelData})
+                                                text:target?root.companionLabel(target):qsTr("Unassigned");color:"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideRight
+                                            }
+                                        }
+                                    }
+                                }
+                                QQC.Label {visible:proposalCard.modelData.urls.length>6;text:qsTr("Showing 6 of %1 candidates").arg(proposalCard.modelData.urls.length);color:"#c9bfd2"}
+                            }
+                        }
+                    }
+                    QQC.Label {text:root.analysed?qsTr("Only ticked ready sets enter your draft. Ambiguous candidates can be reviewed later in Sets."):qsTr("Discovery is optional. Continue without creating sets, or scan ready sources with at least two eligible displays.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                 }
                 ColumnLayout {
                     QQC.Label {text:qsTr("Independent or synchronised");font.pixelSize:18;color:root.accent}
@@ -282,6 +349,7 @@ QQC.Dialog {
                     QQC.Label {text:JSON.stringify(root.folders)!==JSON.stringify(root.originalFolders)?qsTr("Source draft differs from your current settings."):qsTr("No source changes proposed.");color:root.dirty?"#f0cc83":"#a4d8aa";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {text:root.displayDirty?qsTr("Draft display names: %1").arg(Object.keys(root.displayNames).filter(function(id){return root.displayNames[id]!==root.registered[id].label}).map(function(id){return root.registered[id].label+" → "+(root.displayNames[id]||qsTr("(empty)"))}).join("; ")):qsTr("No display names changed.");color:root.displayDirty?"#f0cc83":"#a4d8aa";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {text:qsTr("%1 new registrations in draft; %2 need renewed identity review.").arg(root.registrations.length).arg(root.staleRegistrations.length);color:root.staleRegistrations.length?"#f0cc83":"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {text:qsTr("%1 explicitly approved new companion sets").arg(root.chosenSets.length);color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {text:root.sourceReady?qsTr("Source scan complete."):qsTr("Sources are not fully ready; review the Sources page.");color:root.sourceReady?"#a4d8aa":"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {text:qsTr("Apply is deliberately unavailable until catalogue conflict handling and live playback recovery are implemented and tested.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     Item {Layout.fillHeight:true}

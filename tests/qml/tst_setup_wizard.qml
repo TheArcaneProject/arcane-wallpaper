@@ -10,6 +10,7 @@ Item {
         property bool nightshade:false
         property var stored:({managed:true,folders:{}})
         property int writes:0
+        function centralDisplays(){return [{id:"fixture-wide",label:"Wide",monitorTag:"21x9",width:3440,height:1440,available:true,local:true},{id:"fixture-normal",label:"Normal",monitorTag:"16x9",width:2560,height:1440,available:true,local:true}]}
         function libraryFolderSettings(){return stored}
         function saveLibraryFolders(){writes++;return "unexpected write"}
     }
@@ -40,9 +41,24 @@ Item {
             wizard.changeFolder(missingPath,"enabled",false)
             tryVerify(function(){return wizard.sourceIssues.length===0},10000)
             wizard.removeFolder(missingPath)
+            tryVerify(function(){return wizard.sourceReady&&wizard.ratios.some(function(r){return r.label==="21:9"&&r.count===3})},10000)
+            wizard.next()
+            compare(wizard.step,3)
+            verify(wizard.analyseCompanions())
+            compare(wizard.proposals.filter(function(p){return p.status==="ready"}).length,2)
+            compare(wizard.chosenSets.length,0)
+            var ready=wizard.proposals.find(function(p){return p.status==="ready"})
+            var uncertain=wizard.proposals.find(function(p){return p.status==="review"})
+            verify(!!uncertain)
+            wizard.approveCompanion(uncertain.id,true)
+            compare(wizard.chosenSets.length,0)
+            wizard.approveCompanion(ready.id,true)
+            compare(wizard.chosenSets.length,1)
+            wizard.back()
             var path=Object.keys(wizard.folders)[0]
             wizard.changeFolder(path,"recursive",false)
             compare(wizard.folders[path].recursive,false)
+            compare(wizard.chosenSets.length,0)
             wizard.back()
             wizard.next()
             compare(wizard.folders[path].recursive,false)
