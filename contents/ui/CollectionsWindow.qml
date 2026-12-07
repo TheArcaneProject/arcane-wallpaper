@@ -1,0 +1,213 @@
+import QtQuick
+import QtQuick.Controls as QQC
+import QtQuick.Layouts
+import QtQuick.Window
+import Arcane.Wallpaper.Native 1.0 as Native
+import "companionDiscovery.js" as Companions
+
+Window {
+    id:win
+    required property var engine
+    title:qsTr("Arcane Collections")
+    width:840;height:640;minimumWidth:520;minimumHeight:440
+    color:engine.nightshade?"#210e15":"#19151f"
+    Native.WallpaperCatalogue {id:catalogue}
+    readonly property var collections:catalogue.data.collections||({})
+    readonly property var sets:catalogue.data.sets||({})
+    readonly property var collectionList:Object.keys(collections).map(function(id){return {id:id,label:collections[id].name}}).sort(function(a,b){return a.label.localeCompare(b.label)||a.id.localeCompare(b.id)})
+    readonly property var setList:Object.keys(sets).map(function(id){return {id:id,label:sets[id].name}}).sort(function(a,b){return a.label.localeCompare(b.label)||a.id.localeCompare(b.id)})
+    property string editId:""
+    property var original:({})
+    property var images:[]
+    property var setIds:[]
+    property var pool:[]
+    property bool started:false
+    property string notice:""
+    property bool problem:false
+    readonly property bool dirty:signature(nameField.text,images,setIds)!==signature(original.name||"",original.images||[],original.sets||[])
+    function signature(name,urls,refs){return JSON.stringify([name.trim(),Array.prototype.slice.call(urls),Array.prototype.slice.call(refs)])}
+    function reload(){
+        catalogue.reload()
+        var next=engine.centralFiles()
+        if(JSON.stringify(next)!==JSON.stringify(pool))pool=next
+    }
+    function load(id){
+        editId=collections[id]?id:""
+        original=editId?JSON.parse(JSON.stringify(collections[id])):({})
+        images=Array.prototype.slice.call(original.images||[])
+        setIds=Array.prototype.slice.call(original.sets||[])
+        nameField.text=original.name||""
+        savedChoice.currentIndex=collectionList.findIndex(function(r){return r.id===editId})
+        notice="";problem=false
+    }
+    function uniqueImages(urls){
+        var keys={},result=[]
+        urls.forEach(function(url){var key=Companions.key(url);if(!keys[key]){keys[key]=true;result.push(url)}})
+        return result
+    }
+    function draft(urls){
+        load("")
+        images=uniqueImages(urls)
+        var folder=urls.length?Companions.directory(urls[0]):""
+        if(folder && urls.every(function(u){return Companions.directory(u)===folder}))nameField.text=folder.slice(folder.lastIndexOf("/")+1)
+    }
+    function requestDraft(urls){
+        reload()
+        if(dirty){discard.pendingId="";discard.pendingImages=urls.slice();discard.open();return}
+        draft(urls)
+    }
+    function requestLoad(id){
+        if(dirty){discard.pendingId=id;discard.pendingImages=[];discard.open();return}
+        load(id)
+    }
+    function announce(message,error){notice=message;problem=error}
+    function save(){
+        var id=catalogue.saveCollection(editId,original,nameField.text,images,setIds)
+        if(!id){announce(catalogue.error,true);return}
+        reload();load(id);announce(qsTr("Collection saved. Playback is unchanged in this development stage."),false)
+    }
+    function remove(){
+        if(!catalogue.removeCollection(editId,original)){announce(catalogue.error,true);return}
+        reload();load("");announce(qsTr("Collection removed. Original images and saved sets are unchanged."),false)
+    }
+    function toggleSet(id,checked){
+        if(checked && setIds.indexOf(id)<0)setIds=setIds.concat([id])
+        else if(!checked)setIds=setIds.filter(function(s){return s!==id})
+    }
+    onVisibleChanged:if(visible){reload();if(!started){started=true;load("")}}
+    Timer {interval:2000;repeat:true;running:win.visible;onTriggered:win.reload()}
+    QQC.Dialog {
+        id:discard;title:qsTr("Discard unsaved changes?");modal:true;anchors.centerIn:parent
+        property string pendingId:""
+        property var pendingImages:[]
+        standardButtons:QQC.Dialog.Yes|QQC.Dialog.No
+        onAccepted:{if(pendingImages.length)win.draft(pendingImages);else win.load(pendingId);pendingImages=[]}
+        onRejected:savedChoice.currentIndex=win.collectionList.findIndex(function(r){return r.id===win.editId})
+        QQC.Label {text:qsTr("Your unsaved collection edits will be lost.")}
+    }
+    QQC.Dialog {
+        id:confirmDelete;title:qsTr("Remove collection?");modal:true;anchors.centerIn:parent
+        standardButtons:QQC.Dialog.Yes|QQC.Dialog.No
+        onAccepted:win.remove()
+        QQC.Label {text:qsTr("Only the collection is removed, not wallpapers or sets.")}
+    }
+    QQC.Dialog {
+        id:picker;title:qsTr("Add wallpapers");modal:true;anchors.centerIn:parent
+        width:Math.min(win.width-24,720);height:Math.min(win.height-24,520)
+        property var chosen:[]
+        readonly property var candidates:win.pool.filter(function(u){return (engine.filenameFor(u)+" "+u).toLowerCase().indexOf(pickerSearch.text.toLowerCase())>=0})
+        function toggle(url){chosen=chosen.indexOf(url)>=0?chosen.filter(function(u){return u!==url}):chosen.concat([url])}
+        onOpened:{chosen=[];pickerSearch.text="";win.reload()}
+        contentItem:ColumnLayout {
+            QQC.TextField {id:pickerSearch;Layout.fillWidth:true;placeholderText:qsTr("Search library…")}
+            RowLayout {
+                Layout.fillWidth:true
+                QQC.Label {text:qsTr("%1 selected").arg(picker.chosen.length)}
+                Item {Layout.fillWidth:true}
+                QQC.Button {text:qsTr("Select all shown");onClicked:picker.chosen=win.uniqueImages(picker.chosen.concat(picker.candidates))}
+                QQC.Button {text:qsTr("Clear");onClicked:picker.chosen=[]}
+            }
+            GridView {
+                id:pickerGrid;Layout.fillWidth:true;Layout.fillHeight:true;clip:true
+                cellWidth:width/Math.max(1,Math.floor(width/145));cellHeight:116
+                model:picker.candidates
+                QQC.ScrollBar.vertical:QQC.ScrollBar {}
+                delegate:Item {
+                    id:tile;required property string modelData
+                    width:pickerGrid.cellWidth;height:pickerGrid.cellHeight
+                    Rectangle {anchors.fill:parent;anchors.margins:3;radius:5;color:picker.chosen.indexOf(tile.modelData)>=0?"#503366":"#25202e";border.color:picker.chosen.indexOf(tile.modelData)>=0?"#b486e6":"transparent"}
+                    ColumnLayout {
+                        anchors.fill:parent;anchors.margins:7;spacing:3
+                        Image {source:tile.modelData;Layout.fillWidth:true;Layout.fillHeight:true;fillMode:Image.PreserveAspectFit;sourceSize.width:220;sourceSize.height:130;asynchronous:true}
+                        QQC.Label {text:engine.filenameFor(tile.modelData);Layout.fillWidth:true;elide:Text.ElideMiddle;font.pixelSize:11;color:"#f5e8ef"}
+                    }
+                    MouseArea {anchors.fill:parent;onClicked:picker.toggle(tile.modelData)}
+                }
+            }
+            RowLayout {
+                Item {Layout.fillWidth:true}
+                QQC.Button {text:qsTr("Cancel");onClicked:picker.close()}
+                QQC.Button {text:qsTr("Add selected");enabled:picker.chosen.length>0;onClicked:{win.images=win.uniqueImages(win.images.concat(picker.chosen));picker.close()}}
+            }
+        }
+    }
+    ColumnLayout {
+        anchors.fill:parent;anchors.margins:16;spacing:10
+        QQC.Label {text:qsTr("Wallpaper collections");font.pixelSize:22;font.bold:true;color:"#f5e8ef"}
+        QQC.Label {text:qsTr("Collections are named pools of wallpapers and saved sets. They do not change playback until assigned to a display or rotation group.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+        RowLayout {
+            Layout.fillWidth:true
+            QQC.ComboBox {
+                id:savedChoice;Layout.fillWidth:true;model:win.collectionList;textRole:"label";currentIndex:-1
+                displayText:currentIndex>=0?currentText:qsTr("Choose a collection")
+                onActivated:{var row=win.collectionList[currentIndex];if(row)win.requestLoad(row.id)}
+            }
+            QQC.Button {text:qsTr("New");onClicked:win.requestLoad("")}
+            QQC.Button {text:qsTr("Reload");onClicked:{win.reload();win.requestLoad(win.editId)}}
+            QQC.Button {text:qsTr("Remove…");enabled:!!win.editId&&!win.dirty;onClicked:confirmDelete.open()}
+        }
+        RowLayout {
+            Layout.fillWidth:true
+            QQC.Label {text:qsTr("Name");color:"#f5e8ef"}
+            QQC.TextField {id:nameField;Layout.fillWidth:true;placeholderText:qsTr("e.g. World of Warcraft")}
+        }
+        QQC.TabBar {
+            id:tabs;Layout.fillWidth:true
+            QQC.TabButton {text:qsTr("Wallpapers (%1)").arg(win.images.length)}
+            QQC.TabButton {text:qsTr("Sets (%1)").arg(win.setIds.length)}
+        }
+        StackLayout {
+            Layout.fillWidth:true;Layout.fillHeight:true;currentIndex:tabs.currentIndex
+            ColumnLayout {
+                RowLayout {
+                    Layout.fillWidth:true
+                    QQC.Label {text:qsTr("%1 individual wallpapers").arg(win.images.length);color:"#c9bfd2"}
+                    Item {Layout.fillWidth:true}
+                    QQC.Button {text:qsTr("Add wallpapers…");onClicked:picker.open()}
+                }
+                ListView {
+                    id:imagesList;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:4
+                    model:win.images
+                    QQC.ScrollBar.vertical:QQC.ScrollBar {}
+                    delegate:Rectangle {
+                        id:entry;required property string modelData;required property int index
+                        width:Math.max(1,imagesList.width-16);height:68;radius:5;color:"#25202e"
+                        RowLayout {
+                            anchors.fill:parent;anchors.margins:6;spacing:8
+                            Image {source:entry.modelData;Layout.preferredWidth:100;Layout.fillHeight:true;fillMode:Image.PreserveAspectFit;sourceSize.width:160;sourceSize.height:90;asynchronous:true}
+                            ColumnLayout {
+                                Layout.fillWidth:true;spacing:2
+                                QQC.Label {text:engine.filenameFor(entry.modelData);color:"#f5e8ef";Layout.fillWidth:true;elide:Text.ElideMiddle}
+                                QQC.Label {text:Companions.directory(entry.modelData);color:"#c9bfd2";font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideMiddle}
+                            }
+                            QQC.ToolButton {text:qsTr("Remove");onClicked:win.images=win.images.filter(function(u,i){return i!==entry.index})}
+                        }
+                    }
+                }
+            }
+            ColumnLayout {
+                QQC.Label {text:qsTr("Choose saved sets to include in this collection.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                ListView {
+                    id:setsList;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:4
+                    model:win.setList
+                    QQC.ScrollBar.vertical:QQC.ScrollBar {}
+                    delegate:QQC.CheckBox {
+                        required property var modelData
+                        width:Math.max(1,setsList.width-16)
+                        text:modelData.label
+                        checked:win.setIds.indexOf(modelData.id)>=0
+                        onToggled:win.toggleSet(modelData.id,checked)
+                    }
+                }
+            }
+        }
+        QQC.Label {visible:!!win.notice||!!catalogue.error;text:win.notice||catalogue.error;color:win.problem||catalogue.error?"#ffaaaa":"#a4d8aa";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+        RowLayout {
+            Layout.fillWidth:true
+            QQC.Label {text:qsTr("%1 wallpapers · %2 sets").arg(win.images.length).arg(win.setIds.length);color:"#c9bfd2"}
+            Item {Layout.fillWidth:true}
+            QQC.Button {text:qsTr("Save collection");enabled:win.dirty&&!!nameField.text.trim();onClicked:win.save()}
+            QQC.Button {text:qsTr("Close");onClicked:win.close()}
+        }
+    }
+}

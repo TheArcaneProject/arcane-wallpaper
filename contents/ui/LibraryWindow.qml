@@ -142,6 +142,17 @@ Window {
             }
             foldersWindow.show();foldersWindow.raise();foldersWindow.requestActivate()
         }
+        property QtObject collectionsWindow:null
+        function openCollections(urls) {
+            if(!collectionsWindow){
+                var component=Qt.createComponent("CollectionsWindow.qml")
+                if(component.status!==Component.Ready){actionError=true;actionNotice=component.errorString();return}
+                collectionsWindow=component.createObject(library,{engine:engine})
+                if(!collectionsWindow){actionError=true;actionNotice=qsTr("Could not open collections.");return}
+            }
+            collectionsWindow.show();collectionsWindow.raise();collectionsWindow.requestActivate()
+            if(urls && urls.length)collectionsWindow.requestDraft(urls)
+        }
         property QtObject setsWindow: null
         function openSets() {
             if (!setsWindow) {
@@ -237,9 +248,15 @@ Window {
         QQC.Menu {
             id:imageMenu
             QQC.MenuItem {
+                visible:engine.sourceMode===0 && library.markedImages().length>0
+                text:qsTr("Create collection…")
+                enabled:!engine.assignmentError
+                onTriggered:library.openCollections(library.markedImages())
+            }
+            QQC.MenuItem {
                 visible:engine.sourceMode===0 && library.multiSelected
                 text:qsTr("Create set from %1 selected images…").arg(library.marked.length)
-                enabled:!engine.assignmentError && Object.keys(engine.assignmentDisplays).length>=2
+                enabled:!engine.assignmentError && Object.keys(engine.assignmentDisplays).length>=library.marked.length
                 onTriggered:library.createSelectedSet()
             }
             QQC.MenuItem {text:qsTr("Display on this desktop");visible:!library.multiSelected && (engine.sourceMode!==0 || displayRows.length===0);enabled:visible && engine.eligible().indexOf(library.menuUrl)>=0;onTriggered:engine.selectWallpaper(library.menuUrl)}
@@ -403,6 +420,7 @@ Window {
                 QQC.Label {text:qsTr("Wallpaper Library");color:"#f5e8ef";font.pixelSize:22;font.bold:true}
                 Item {Layout.fillWidth:true}
                 QQC.ToolButton {visible:engine.sourceMode===0;text:qsTr("Folders");icon.name:"folder";onClicked:library.openFolders()}
+                QQC.ToolButton {visible:engine.sourceMode===0;text:qsTr("Collections");icon.name:"folder-favorites";enabled:!engine.assignmentError;onClicked:library.openCollections()}
                 QQC.ToolButton {visible:engine.sourceMode===0;text:qsTr("Sets");icon.name:"view-grid";enabled:!engine.assignmentError;onClicked:library.openSets()}
                 QQC.ToolButton {text:qsTr("Refresh");icon.name:"view-refresh";onClicked:{engine.reloadAssignments();engine.rescanLibraryFolders();engine.refreshLibraryImageIndex();library.refresh()}}
             }
@@ -649,7 +667,8 @@ Window {
             }
             QQC.Label {visible:library.actionNotice!=="";text:library.actionNotice;color:library.actionError?"#ffaaaa":library.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
             Flow { Layout.fillWidth: true; Layout.preferredHeight: childrenRect.height; spacing: 6
-                QQC.Button {text:qsTr("Create set…");visible:engine.sourceMode===0 && library.multiSelected;enabled:!engine.assignmentError && Object.keys(engine.assignmentDisplays).length>=2;onClicked:library.createSelectedSet()}
+                QQC.Button {text:qsTr("Create collection…");visible:engine.sourceMode===0 && library.multiSelected;enabled:!engine.assignmentError;onClicked:library.openCollections(library.markedImages())}
+                QQC.Button {text:qsTr("Create set…");visible:engine.sourceMode===0 && library.multiSelected && library.marked.length<=Object.keys(engine.assignmentDisplays).length;enabled:!engine.assignmentError;onClicked:library.createSelectedSet()}
                 QQC.Button {text:qsTr("Assign to displays… (%1)").arg(library.markedImages().length);visible:engine.sourceMode===0;enabled:library.markedImages().length>0 && Object.keys(engine.assignmentDisplays).length>0 && !engine.assignmentError;onClicked:library.openAssignments()}
                 QQC.Button { text: engine.sourceMode===0?qsTr("Display on…"):qsTr("Display now"); enabled: !library.multiSelected && library.selected!=="" && (engine.sourceMode===0 || engine.eligible().indexOf(library.selected)>=0); onClicked: {if(engine.sourceMode===0) library.openDisplayMenu(library.selected);else engine.selectWallpaper(library.selected)} }
                 QQC.Button { text: engine.favourites.indexOf(library.selected)>=0 ? qsTr("Remove favourite") : qsTr("Add favourite"); enabled: !library.multiSelected && library.selected!=="" && engine.files().indexOf(library.selected)>=0; onClicked: engine.toggleLibraryFavourite(library.selected) }
