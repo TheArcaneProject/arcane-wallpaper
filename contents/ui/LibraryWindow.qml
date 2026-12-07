@@ -653,7 +653,7 @@ Window {
             RowLayout {
                 Layout.fillWidth:true
                 QQC.Label {text:library.multiSelected?qsTr("%1 images selected (%2 outside this view)").arg(library.marked.length).arg(library.marked.filter(function(u){return library.entries.indexOf(u)<0}).length):library.selected?engine.filenameFor(library.selected):qsTr("Ctrl-click individual images · Shift-click a range");color:"#f5e8ef";elide:Text.ElideMiddle;Layout.fillWidth:true}
-                QQC.Label {text:engine.groupActive?qsTr("Group: %1").arg(engine.groupState.name):engine.linkedRequested?qsTr("Duo: %1").arg(engine.linkedState.status):qsTr("%1 in this display’s rotation").arg(engine.eligible().length);color:library.muted;elide:Text.ElideRight;Layout.maximumWidth:library.width*0.4}
+                QQC.Label {text:engine.groupActive?qsTr("Group: %1").arg(engine.groupState.name):engine.collectionActive?qsTr("%1 · %2 eligible").arg(engine.collectionState.name).arg(engine.eligible().length):engine.linkedRequested?qsTr("Duo: %1").arg(engine.linkedState.status):qsTr("%1 in this display’s rotation").arg(engine.eligible().length);color:library.muted;elide:Text.ElideRight;Layout.maximumWidth:library.width*0.4}
             }
             Flow {
                 Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:6

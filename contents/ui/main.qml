@@ -66,6 +66,22 @@ WallpaperItem {
     }
     property string manualOverride: ""
     property var groupState: ({})
+    property var collectionState: ({})
+    readonly property bool collectionActive: sourceMode===0 && !linkedRequested && !groupActive && !!collectionState.id
+    readonly property bool playbackReady: collectionActive || sourceReady
+    readonly property string playbackKey: collectionActive?"collection:"+collectionState.id:folderUrl
+    function applyCollectionState(next){
+        if(!initialized || JSON.stringify(next)===JSON.stringify(collectionState))return
+        collectionState=next
+        refresh.restart()
+        refreshLibrary()
+    }
+    onPlaybackKeyChanged: if(initialized) {
+        manualOverride=""
+        if(rotationTimer.running)rotationTimer.restart()
+        refresh.restart()
+    }
+
     readonly property bool groupActive: sourceMode===0 && !linkedRequested && !!groupState.id
     readonly property bool effectivePaused: groupActive?!!groupState.paused:wallpaper.configuration.Paused
     function applyGroupState(next) {
@@ -156,7 +172,7 @@ WallpaperItem {
         if (JSON.stringify(next)!==JSON.stringify(libraryEligibleSnapshot)) libraryEligibleSnapshot=next.slice()
     }
     function displayFromLibrary(url) {
-        if (!initialized || sourceMode!==0 || !sourceReady || groupActive) return
+        if (!initialized || sourceMode!==0 || !playbackReady || groupActive) return
         if (eligible().indexOf(url)>=0) {
             manualOverride=""
             selectWallpaper(url)
@@ -258,7 +274,7 @@ WallpaperItem {
     PlasmaCore.Action { id: nextAction;
             text: qsTr("Next Wallpaper")
             icon.name: "go-next"
-            enabled: root.initialized && (root.groupActive ? !!root.groupState.canNext : root.sourceReady && (root.linkedRequested ? !!root.linkedState.canNext : root.eligible().length > 1))
+            enabled: root.initialized && (root.groupActive ? !!root.groupState.canNext : root.playbackReady && (root.linkedRequested ? !!root.linkedState.canNext : root.eligible().length > 1))
             onTriggered: {
                 root.advance(true)
             }
@@ -417,7 +433,7 @@ WallpaperItem {
         recursiveError = "";
         scanKick.stop();
         if (missingLocalFolder) {
-            if(!groupActive)display("", false);
+            if(!groupActive && !collectionActive)display("", false);
             refreshLibrary();
             return;
         }
@@ -559,7 +575,7 @@ WallpaperItem {
         sync(false); refreshLibrary();
     }
     function selectWallpaper(url) {
-        if(!initialized || groupActive || !sourceReady || eligible().indexOf(url)<0)return;
+        if(!initialized || groupActive || !playbackReady || eligible().indexOf(url)<0)return;
         if (linkedRequested) { if (linkBridge) linkBridge.select(url); return; }
         manualOverride="";
         if(url===currentImage)return;
@@ -595,7 +611,7 @@ WallpaperItem {
     function advance(manual) {
         if(!initialized)return;
         if(groupActive){if(manual)groupCommand("next");return}
-        if(!sourceReady)return;
+        if(!playbackReady)return;
         if (linkedRequested) {
             if (linkBridge && linkedState.canNext) {
                 if (manual && currentImage) { account(); Stats.record(statistics,Date.now(),currentImage).skips++; }
@@ -638,6 +654,7 @@ WallpaperItem {
     }
     function files() {
         if(sourceMode===1)return remoteImages.slice();
+        if(collectionActive)return Array.prototype.slice.call(collectionState.urls||[]);
         var urls=allLocalFiles();
         // Existing tag-paired groups are deliberately unchanged in this stage.
         if (linkedRequested || !displayEndpoint)
@@ -655,10 +672,10 @@ WallpaperItem {
             updateLinked();
             return;
         }
-        if(!sourceReady || !folderUrl) return;
-        if(sourceMode===0)reconcileNames();
+        if(!playbackReady || !playbackKey) {if(!groupActive&&!collectionActive&&missingLocalFolder)display("",false);return;}
+        if(sourceMode===0&&!collectionActive)reconcileNames();
         var a=eligible();
-        if(state.folder!==folderUrl) { state={folder:folderUrl,current:"",seen:[],queue:[]}; back=[]; forward=[]; }
+        if(state.folder!==playbackKey) { state={folder:playbackKey,current:"",seen:[],queue:[]}; back=[]; forward=[]; }
         Rotation.reconcile(state,a);
         if (sourceMode === 0) {
             back = back.filter(function(u) { return a.indexOf(u) >= 0; });
@@ -693,7 +710,7 @@ WallpaperItem {
         onDataChanged: if (!root.includeSubfolders) refresh.restart()
     }
     Timer { id: refresh; interval: 400; onTriggered: root.sync(false) }
-    Timer { id: rotationTimer; interval: Math.max(1,wallpaper.configuration.Minutes)*60000; running: root.initialized && !root.groupActive && !root.linkedRequested && root.sourceReady && !wallpaper.configuration.Paused && root.folderUrl!==""; repeat: true; onTriggered: root.advance(false) }
+    Timer { id: rotationTimer; interval: Math.max(1,wallpaper.configuration.Minutes)*60000; running: root.initialized && !root.groupActive && !root.linkedRequested && root.playbackReady && !wallpaper.configuration.Paused && root.playbackKey!=="" && (!root.collectionActive || (root.collectionState.urls||[]).length>1); repeat: true; onTriggered: root.advance(false) }
     Window {
         id: dashboard; title: qsTr("Arcane Wallpaper Statistics"); width: 760; height: 650; minimumWidth: 480; minimumHeight: 400; color: root.nightshade ? "#210e15" : "#19151f"
         property var entries: []
@@ -741,7 +758,7 @@ WallpaperItem {
         radius: 10
         color: root.nightshade ? "#210e15" : "#19151f"
         border.color: root.nightshade ? "#a85b72" : "#9665c9"
-        visible: root.initialized && !root.groupActive && root.missingLocalFolder
+        visible: root.initialized && !root.groupActive && !root.collectionActive && root.missingLocalFolder
         z: 3
         Column {
             id: missingFolderText

@@ -23,10 +23,17 @@ Native.DisplayControl {
         snapshotKey=key
         engine.updateAssignmentContext(id,data.displays || {},catalogue.error)
     }
+    function publishCollection(){
+        if(!engine||!engine.initialized||!catalogue||catalogue.error)return
+        var data=catalogue.data,registered=data.displays||({})
+        var id=registeredDisplayId(registered)
+        var next=uniqueRegisteredEndpoint(id,registered)?catalogue.displayCollection(id,engine.centralFiles()):({})
+        engine.applyCollectionState(next)
+    }
     function reloadCatalogue() {
         if (catalogue) catalogue.reload()
         publishCatalogue()
-        if(engine && engine.initialized)engine.applyGroupState(rotationState())
+        if(engine && engine.initialized){engine.applyGroupState(rotationState());publishCollection()}
     }
     property Timer cataloguePoll: Timer {
         interval: 2000
@@ -37,12 +44,12 @@ Native.DisplayControl {
     Component.onCompleted: reloadCatalogue()
     onRegistryChanged: {
         publishCatalogue()
-        if (engine) {engine.applyGroupState(rotationState());engine.refreshLibrary()}
+        if (engine) {engine.applyGroupState(rotationState());publishCollection();engine.refreshLibrary()}
     }
     libraryState: engine.initialized ? ({
         files:engine.sourceMode===0 && engine.sourceReady ? engine.allLocalFiles() : [],
         eligible:engine.libraryEligibleSnapshot,
-        current:engine.currentImage,ready:engine.sourceReady,usage:engine.libraryUsageSnapshot,
+        current:engine.currentImage,ready:engine.playbackReady,usage:engine.libraryUsageSnapshot,
         managed:bridge.managedLibrary,managedFiles:bridge.sourceScanner.files
     }) : ({})
     onWallpaperRequested: function(url) {engine.displayFromLibrary(url)}
