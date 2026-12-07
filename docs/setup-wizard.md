@@ -25,3 +25,7 @@ The wizard is optional and re-openable; existing setups are never silently repla
 5. First-run/skip/reopen, visual polish, accessibility, full QML integration tests and a consolidated real Plasma smoke test.
 
 No version bump, no main merge, and no changes to existing playback semantics in phase 1.
+
+## Phase 2 increment
+
+CI #20 compiled all seven workspace components but failed the new wizard test at its folder-add assertion: the native scanner accepts a local file URL, whereas the fixture passed an absolute filesystem path. The test now exercises both rejection of the plain path and acceptance of the FolderDialog-style URL, waits for all 14 fixture wallpapers and checks indexed ratios. The workspace creates the popup with an explicit content-item parent. Existing matched displays support a temporary name draft, fresh discovery and explicit Identify requests; registration and ambiguous identity handling remain deferred. No catalogue mutation or automatic first-run launch is enabled. New CI results pending.

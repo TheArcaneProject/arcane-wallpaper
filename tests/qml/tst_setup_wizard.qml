@@ -13,7 +13,7 @@ Item {
         function libraryFolderSettings(){return stored}
         function saveLibraryFolders(){writes++;return "unexpected write"}
     }
-    UI.SetupWizard {id:wizard;engine:engine;anchors.centerIn:parent}
+    UI.SetupWizard {id:wizard;engine:engine;parent:host;anchors.centerIn:parent}
     TestCase {
         name:"SetupWizardDraft"
         when:windowShown
@@ -24,9 +24,15 @@ Item {
             verify(!wizard.dirty)
             wizard.next();wizard.next()
             compare(wizard.step,2)
-            verify(wizard.addFolder(testFixture.folder))
+            verify(!wizard.renameDraft("unknown","Not a real display"))
+            // FolderDialog.selectedFolder is a local file URL, not a plain path.
+            var folderUrl="file://"+testFixture.folder
+            verify(!wizard.addFolder(testFixture.folder),"Plain paths must not be accepted as file URLs")
+            verify(wizard.addFolder(folderUrl),"The real fixture folder URL must be accepted")
             verify(wizard.dirty)
-            verify(!wizard.addFolder(testFixture.folder))
+            verify(!wizard.addFolder(folderUrl))
+            tryVerify(function(){return wizard.ratios.reduce(function(n,r){return n+r.count},0)===14},10000)
+            tryVerify(function(){return wizard.ratios.some(function(r){return r.label==="21:9"&&r.count===3})},10000)
             var path=Object.keys(wizard.folders)[0]
             wizard.changeFolder(path,"recursive",false)
             compare(wizard.folders[path].recursive,false)
@@ -39,6 +45,7 @@ Item {
             compare(wizard.step,6)
             wizard.close()
             tryCompare(wizard,"visible",false)
+            tryCompare(wizard,"dirty",false)
             compare(engine.writes,0)
             compare(Object.keys(engine.stored.folders).length,0)
             wizard.openDraft()

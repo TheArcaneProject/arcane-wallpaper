@@ -20,12 +20,16 @@ QQC.Dialog {
     property var originalFolders:({})
     property var folders:({})
     property var displays:[]
+    property var registered:({})
+    property var displayNames:({})
+    property string displayNotice:""
+    readonly property bool displayDirty:Object.keys(displayNames).some(function(id){return registered[id]&&displayNames[id]!==registered[id].label})
     property int savedSetCount:0
     property bool existingManaged:false
     property string inventoryError:""
     readonly property color accent:engine&&engine.nightshade?"#d45b73":"#b486e6"
     readonly property var stages:[qsTr("Welcome"),qsTr("Displays"),qsTr("Sources"),qsTr("Companion sets"),qsTr("Playback"),qsTr("Review"),qsTr("Complete")]
-    readonly property bool dirty:JSON.stringify(folders)!==JSON.stringify(originalFolders)
+    readonly property bool dirty:displayDirty||JSON.stringify(folders)!==JSON.stringify(originalFolders)
     readonly property var ratios: {
         var counts=Object.create(null),details=index.details
         Array.prototype.forEach.call(scanner.files,function(url){
@@ -40,11 +44,28 @@ QQC.Dialog {
     Native.LibraryImageIndex {id:index}
     Connections {target:scanner;function onChanged(){if(root.visible&&root.step>=2&&root.step<6)index.request(scanner.files)}}
     function copy(value){return JSON.parse(JSON.stringify(value||{}))}
+    Connections {target:discovery;function onChanged(){if(root.visible)root.refreshDisplays()}}
+    function refreshDisplays(){
+        displays=Array.prototype.slice.call(discovery.resolve(registered).screens||[])
+    }
+    function renameDraft(id,label){
+        if(!registered[id]||!displays.some(function(row){return row.status==="matched"&&row.displayId===id}))return false
+        var next=copy(displayNames);next[id]=String(label).trim();displayNames=next;return true
+    }
+    function identifyDisplay(row){
+        if(!row.uniqueConnector||!discovery.identify(row.connector,displayNames[row.displayId]||row.label||row.connector))displayNotice=qsTr("This display could not be identified safely.")
+        else displayNotice=""
+    }
     function openDraft(){
         step=0;inventoryError=""
         if(!catalogue.reload())inventoryError=catalogue.error
+        registered=copy(catalogue.data.displays)
+        var names={}
+        Object.keys(registered).forEach(function(id){names[id]=registered[id].label})
+        displayNames=names
+        displayNotice=""
         discovery.refresh()
-        displays=Array.prototype.slice.call(discovery.resolve(catalogue.data.displays||{}).screens||[])
+        refreshDisplays()
         var config=engine.libraryFolderSettings()
         existingManaged=!!config.managed
         originalFolders=copy(config.folders)
@@ -64,7 +85,7 @@ QQC.Dialog {
     function removeFolder(path){var next=copy(folders);delete next[path];folders=next}
     function next(){if(step<stages.length-1)step++}
     function back(){if(step>0)step--}
-    onClosed:{folders=({});originalFolders=({});displays=[];step=0;inventoryError=""}
+    onClosed:{folders=({});originalFolders=({});displays=[];registered=({});displayNames=({});displayNotice="";step=0;inventoryError=""}
     Dialogs.FolderDialog {id:folderPicker;title:qsTr("Choose a wallpaper source");onAccepted:root.addFolder(selectedFolder)}
     contentItem:RowLayout {
         spacing:16
@@ -107,22 +128,40 @@ QQC.Dialog {
                     Item {Layout.fillHeight:true}
                 }
                 ColumnLayout {
-                    QQC.Label {text:qsTr("Detected displays · %1").arg(root.displays.length);color:"#c9bfd2";Layout.fillWidth:true}
+                    RowLayout {
+                        Layout.fillWidth:true
+                        QQC.Label {text:qsTr("Detected displays · %1").arg(root.displays.length);color:"#c9bfd2";Layout.fillWidth:true}
+                        QQC.ToolButton {text:qsTr("Refresh");icon.name:"view-refresh";onClicked:{discovery.refresh();root.refreshDisplays()}}
+                    }
                     ListView {
                         id:displayList;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:6;model:root.displays
                         QQC.ScrollBar.vertical:QQC.ScrollBar {}
                         delegate:Rectangle {
                             required property var modelData
-                            width:Math.max(1,displayList.width-12);height:84;radius:6;color:"#25202e"
+                            id:displayCard
+                            width:Math.max(1,displayList.width-12);height:displayFields.implicitHeight+20;radius:6;color:"#25202e"
                             ColumnLayout {
+                                id:displayFields
                                 anchors.fill:parent;anchors.margins:10;spacing:4
-                                QQC.Label {text:modelData.label||modelData.connector||qsTr("Unknown display");font.bold:true;color:"#f5e8ef";Layout.fillWidth:true;elide:Text.ElideRight}
+                                RowLayout {
+                                    Layout.fillWidth:true
+                                    QQC.Label {text:modelData.connector||qsTr("Unknown display");font.bold:true;color:"#f5e8ef";Layout.fillWidth:true;elide:Text.ElideRight}
+                                    QQC.Button {text:qsTr("Identify");enabled:!!modelData.uniqueConnector;onClicked:root.identifyDisplay(displayCard.modelData)}
+                                }
                                 QQC.Label {text:modelData.width+" × "+modelData.height+" · "+LibraryLayout.exactRatio(modelData.width,modelData.height);color:"#c9bfd2"}
                                 QQC.Label {text:modelData.status==="matched"?qsTr("Registered"):qsTr("Needs registration or confirmation");color:modelData.status==="matched"?"#a4d8aa":"#f0cc83"}
+                                QQC.TextField {
+                                    visible:displayCard.modelData.status==="matched"
+                                    Layout.fillWidth:true
+                                    placeholderText:qsTr("Display name")
+                                    text:root.displayNames[displayCard.modelData.displayId]||""
+                                    onEditingFinished:root.renameDraft(displayCard.modelData.displayId,text)
+                                }
                             }
                         }
                     }
-                    QQC.Label {text:qsTr("Naming, identification and registration editing will be added in the next implementation phase.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {visible:!!root.displayNotice;text:root.displayNotice;color:"#ffaaaa";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {text:qsTr("Identify a connected screen or draft a new name for an existing registration. Offline registrations are preserved. New registrations and ambiguous matches require a later explicit review.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                 }
                 ColumnLayout {
                     RowLayout {
@@ -167,7 +206,8 @@ QQC.Dialog {
                 ColumnLayout {
                     QQC.Label {text:qsTr("Review your temporary draft");font.pixelSize:18;color:root.accent}
                     QQC.Label {text:qsTr("%1 detected displays · %2 draft sources · %3 existing sets").arg(root.displays.length).arg(Object.keys(root.folders).length).arg(root.savedSetCount);color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                    QQC.Label {text:root.dirty?qsTr("Source draft differs from your current settings."):qsTr("No source changes proposed.");color:root.dirty?"#f0cc83":"#a4d8aa";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {text:JSON.stringify(root.folders)!==JSON.stringify(root.originalFolders)?qsTr("Source draft differs from your current settings."):qsTr("No source changes proposed.");color:root.dirty?"#f0cc83":"#a4d8aa";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {text:root.displayDirty?qsTr("Draft display names: %1").arg(Object.keys(root.displayNames).filter(function(id){return root.displayNames[id]!==root.registered[id].label}).map(function(id){return root.registered[id].label+" → "+(root.displayNames[id]||qsTr("(empty)"))}).join("; ")):qsTr("No display names changed.");color:root.displayDirty?"#f0cc83":"#a4d8aa";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {text:qsTr("Apply is deliberately unavailable until catalogue conflict handling and live playback recovery are implemented and tested.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     Item {Layout.fillHeight:true}
                 }

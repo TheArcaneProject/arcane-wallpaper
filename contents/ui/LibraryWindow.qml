@@ -11,12 +11,16 @@ Window {
         SystemPalette { id: systemPalette }
         property var engine
         property var dashboard
+        property var setupWizard:null
         function openSetupWizard(){
-            if(!wizardLoader.active){wizardLoader.setSource(Qt.resolvedUrl("SetupWizard.qml"),{engine:library.engine});wizardLoader.active=true}
-            if(wizardLoader.status!==Loader.Ready){actionNotice=qsTr("Setup Wizard could not be loaded.");actionError=true;return}
-            wizardLoader.item.openDraft()
+            if(!setupWizard){
+                var component=Qt.createComponent(Qt.resolvedUrl("SetupWizard.qml"),Component.PreferSynchronous)
+                if(component.status===Component.Ready)setupWizard=component.createObject(library.contentItem,{engine:library.engine,parent:library.contentItem})
+                if(!setupWizard){actionNotice=qsTr("Setup Wizard could not be loaded.");actionError=true;console.warn("Arcane setup: "+component.errorString());component.destroy();return}
+                component.destroy()
+            }
+            setupWizard.openDraft()
         }
-        Loader {id:wizardLoader;active:false;asynchronous:false}
         onVisibleChanged: if (visible) {engine.reloadAssignments();loadPreferences();refresh()}
         property var entries: []
         property string selectionAnchor:""
