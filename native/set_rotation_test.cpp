@@ -59,5 +59,25 @@ int main(int argc,char **argv) {
         group.state().value("queue")!=beforeDuration.value("queue")||
         group.state().value("history")!=beforeDuration.value("history"))return 25;
     if(!group.configure(members,sets,86400000)||group.state().value("interval").toInt()!=86400000)return 26;
+    SetRotation restored;
+    group.setPaused(true);
+    group.next();group.next();group.previous();
+    const auto session=group.session(),snapshot=group.state();
+    if(!restored.configure(members,sets,5000)||!restored.restoreSession(session)||
+        restored.session()!=session||restored.state().value("upcoming")!=snapshot.value("upcoming")||
+        restored.state().value("timerRunning").toBool())return 27;
+    group.next();restored.next();
+    if(group.state().value("current")!=restored.state().value("current"))return 28;
+    auto changedSets=sets;const auto removed=restored.state().value("current").toString();
+    changedSets.remove(removed);changedSets.insert("new",row("new"));
+    if(!restored.configure(members,changedSets,5000)||!restored.restoreSession(group.session()))return 29;
+    const auto reconciled=restored.session();
+    if(reconciled.value("current").toString()==removed||
+        reconciled.value("queue").toStringList().contains(removed)||
+        reconciled.value("back").toStringList().contains(removed)||
+        reconciled.value("forward").toStringList().contains(removed)||
+        !reconciled.value("paused").toBool())return 30;
+    if(!restored.configure(members,{},5000)||!restored.restoreSession(session)||
+        !restored.state().value("current").toString().isEmpty()||restored.state().value("timerRunning").toBool())return 31;
     qInfo()<<"Set rotation checks passed";return 0;
 }

@@ -3,6 +3,7 @@
 #include "wallpapercatalogue.h"
 #include <QHash>
 #include <QPointer>
+#include <QDebug>
 
 // Process-wide runtime, owned by the application rather than any wallpaper.
 // A disconnected endpoint cannot destroy or restart a group's timer.
@@ -106,9 +107,10 @@ public:
     void refresh(){
         if(!catalogue_.reload()){emit changed();return;}
         const auto rows=records(),sets=catalogue_.data().value("sets").toMap(),collections=catalogue_.data().value("collections").toMap();
-        bool structural=false;
+        bool structural=false,removedSession=false;
         for(auto it=engines_.begin();it!=engines_.end();){
             if(!rows.value(it.key()).toMap().value("enabled").toBool()){
+                if(sessions_.contains(it.key())){sessions_.remove(it.key());removedSession=true;}
                 delete it.value();accepted_.remove(it.key());it=engines_.erase(it);structural=true;
             }else ++it;
         }
@@ -116,13 +118,24 @@ public:
             const auto record=it.value().toMap();
             if(!record.value("enabled").toBool())continue;
             auto *engine=engines_.value(it.key(),nullptr);
-            if(!engine){
-                engine=new SetRotation(this);engines_.insert(it.key(),engine);
-                connect(engine,&SetRotation::changed,this,&RotationRuntime::changed);structural=true;
+            const bool fresh=!engine;
+            if(fresh){
+                engine=new SetRotation(this);engines_.insert(it.key(),engine);structural=true;
             }
             auto next=eligible(record,sets,collections);accepted_.insert(it.key(),next);
             engine->configure(record.value("members").toStringList(),next,durationSeconds(record)*1000);
+            if(fresh){
+                if(restoring_)restore(it.key(),record,engine);
+                const auto id=it.key();
+                connect(engine,&SetRotation::changed,this,[this,id]{saveSession(id);emit changed();});
+            }
+            saveSession(it.key());
         }
+        // Do not resurrect a deliberately stopped or removed arrangement.
+        for(const auto &id:sessions_.keys()){
+            if(!rows.value(id).toMap().value("enabled").toBool()){sessions_.remove(id);removedSession=true;}
+        }
+        if(removedSession)writeSessions();
         const auto snapshot=QVariantList{rows,sets,collections,registered()};
         if(structural||snapshot!=snapshot_){snapshot_=snapshot;emit changed();}
     }
@@ -155,5 +168,58 @@ private:
     QHash<QString,SetRotation*> engines_;
     QHash<QString,QVariantMap> accepted_;
     QVariantList snapshot_;
-    void start(){poll_.setInterval(2000);connect(&poll_,&QTimer::timeout,this,&RotationRuntime::refresh);refresh();poll_.start();}
+    QJsonObject sessions_;
+    bool sessionWritable_=true;
+    bool restoring_=true;
+    QString sessionPath()const{return catalogue_.filePath()+".playback.json";}
+    void loadSessions(){
+        QFile f(sessionPath());
+        if(!f.exists())return;
+        if(!f.open(QIODevice::ReadOnly)){sessionWritable_=false;qWarning()<<"Arcane: cannot read playback sessions";return;}
+        QJsonParseError error;
+        const auto doc=QJsonDocument::fromJson(f.readAll(),&error);
+        if(error.error!=QJsonParseError::NoError||!doc.isObject()||doc.object().value("schemaVersion")!=QJsonValue(1)||!doc.object().value("groups").isObject()){
+            sessionWritable_=false;qWarning()<<"Arcane: invalid playback session file; preserving original"<<sessionPath();return;
+        }
+        sessions_=doc.object().value("groups").toObject();
+    }
+    void writeSessions(){
+        if(!sessionWritable_||restoring_)return;
+        if(!QDir().mkpath(QFileInfo(sessionPath()).absolutePath())){qWarning()<<"Arcane: cannot create playback session directory";return;}
+        QSaveFile f(sessionPath());
+        const auto bytes=QJsonDocument(QJsonObject{{"schemaVersion",1},{"groups",sessions_}}).toJson(QJsonDocument::Compact);
+        if(!f.open(QIODevice::WriteOnly)||f.write(bytes)!=bytes.size()||!f.commit())qWarning()<<"Arcane: cannot save playback sessions"<<sessionPath();
+    }
+    QJsonObject sessionRecord(const QVariantMap &record,SetRotation *engine)const{
+        auto members=record.value("members").toStringList();members.sort();
+        return {{"members",QJsonArray::fromStringList(members)},{"collectionId",record.value("collectionId").toString()},
+            {"state",QJsonObject::fromVariantMap(engine->session())}};
+    }
+    void saveSession(const QString &id){
+        auto *engine=engines_.value(id,nullptr);
+        const auto record=records().value(id).toMap();
+        if(!engine||!record.value("enabled").toBool())return;
+        const auto next=sessionRecord(record,engine);
+        if(sessions_.value(id)==next)return;
+        sessions_.insert(id,next);writeSessions();
+    }
+    void restore(const QString &id,const QVariantMap &record,SetRotation *engine){
+        const auto saved=sessions_.value(id).toObject();
+        auto members=record.value("members").toStringList();members.sort();
+        if(saved.value("members")!=QJsonArray::fromStringList(members)||saved.value("collectionId").toString()!=record.value("collectionId").toString())return;
+        const auto state=saved.value("state").toObject();
+        if(!state.value("current").isString()||!state.value("paused").isBool())return;
+        for(const auto &key:{"queue","seen","back","forward"}){
+            if(!state.value(key).isArray())return;
+            for(const auto &entry:state.value(key).toArray())if(!entry.isString())return;
+        }
+        engine->restoreSession(state.toVariantMap());
+    }
+    void start(){
+        loadSessions();
+        poll_.setInterval(2000);connect(&poll_,&QTimer::timeout,this,&RotationRuntime::refresh);
+        refresh();restoring_=false;
+        if(error().isEmpty())writeSessions();
+        poll_.start();
+    }
 };

@@ -66,5 +66,33 @@ int main(int argc,char **argv){
     if(runtime.state(group).value("count").toInt()!=0||runtime.state(group).value("timerRunning").toBool())return 12;
     if(!runtime.setEnabled(group,record(),false).isEmpty()||!runtime.groupFor(a).isEmpty())return 13;
     if(runtime.setEnabled(group,record(),true).isEmpty())return 14;
+    // Exercise actual disk restoration across runtime lifetimes.
+    if(!f.open(QIODevice::WriteOnly)||f.write("fixture")<0)return 35;
+    f.close();
+    QVariantMap saved;
+    {
+        RotationRuntime writer(path);
+        if(!writer.startSynchronised({a,b},"",7).isEmpty()||
+           !writer.command(group,"next").isEmpty()||
+           !writer.command(group,"previous").isEmpty()||
+           !writer.command(group,"pause").isEmpty())return 36;
+        saved=writer.state(group);
+        if(!saved.value("paused").toBool()||saved.value("upcoming").toStringList().isEmpty())return 37;
+    }
+    {
+        RotationRuntime reader(path);
+        const auto restoredState=reader.state(group);
+        for(const auto &key:{"current","queue","history","upcoming","paused","interval"})
+            if(saved.value(key)!=restoredState.value(key))return 38;
+        if(restoredState.value("timerRunning").toBool())return 39;
+        if(!reader.command(group,"next").isEmpty()||
+           reader.state(group).value("current").toString()!=saved.value("upcoming").toStringList().first())return 40;
+        if(!reader.setEnabled(group,reader.records().value(group).toMap(),false).isEmpty())return 41;
+    }
+    {
+        RotationRuntime reader(path);
+        if(!reader.groupFor(a).isEmpty()||!reader.startSynchronised({a,b},"",7).isEmpty()||
+            reader.state(group).value("paused").toBool())return 42;
+    }
     qInfo()<<"Rotation runtime checks passed";return 0;
 }

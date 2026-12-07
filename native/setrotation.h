@@ -94,6 +94,43 @@ public:
                 {"interval",interval_},{"timerRunning",timer_.isActive()},
                 {"canNext",sets_.size()>1},{"canPrevious",!back_.isEmpty()}};
     }
+    // Serializable session data, deliberately excluding connectivity and timer deadlines.
+    QVariantMap session() const {
+        auto seen=seen_.values();seen.sort();
+        return {{"current",current_},{"queue",queue_},{"seen",seen},{"back",back_},{"forward",forward_},{"paused",paused_}};
+    }
+    // Configure against the current catalogue first. Restore only eligible IDs and
+    // preserve the saved order; newly available sets are appended in shuffled order.
+    bool restoreSession(const QVariantMap &saved) {
+        if(!saved.contains("current")||!saved.contains("queue")||!saved.contains("seen")||
+           !saved.contains("back")||!saved.contains("forward")||!saved.contains("paused"))return false;
+        const auto oldCurrent=saved.value("current").toString();
+        const auto savedQueue=saved.value("queue").toStringList();
+        const auto savedSeen=saved.value("seen").toStringList();
+        queue_=savedQueue;prune(queue_);queue_.removeDuplicates();
+        seen_.clear();
+        for(const auto &id:savedSeen)if(sets_.contains(id))seen_.insert(id);
+        back_=saved.value("back").toStringList();prune(back_);
+        forward_=saved.value("forward").toStringList();prune(forward_);
+        while(back_.size()>200)back_.removeFirst();
+        while(forward_.size()>200)forward_.removeFirst();
+        current_=sets_.contains(oldCurrent)?oldCurrent:QString();
+        if(!current_.isEmpty()){seen_.insert(current_);queue_.removeAll(current_);}
+        for(auto it=queue_.begin();it!=queue_.end();) {
+            if(seen_.contains(*it))it=queue_.erase(it);else ++it;
+        }
+        QStringList added;
+        for(const auto &id:sets_.keys())if(id!=current_&&!seen_.contains(id)&&!queue_.contains(id))added.append(id);
+        shuffle(added);queue_.append(added);
+        if(current_.isEmpty()){
+            // Current set disappeared; choose the next surviving queued set,
+            // otherwise start a fresh cycle. Stale forward history is discarded.
+            forward_.clear();fillQueue();
+            if(!queue_.isEmpty())setCurrent(queue_.takeFirst());
+        }
+        paused_=saved.value("paused").toBool();
+        restart();emit changed();return true;
+    }
     void next(bool automatic=false) {
         if((automatic && paused_) || sets_.size()<2)return;
         QString target;
