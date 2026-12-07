@@ -643,9 +643,22 @@ Window {
                                 required property string modelData
                                 width:library.tileWidth;height:library.tileHeight
                                 readonly property string relation:library.relationFor(modelData)
-                    Rectangle { anchors.fill: parent; anchors.margins: 4; radius: 5; color: (library.selected===tile.modelData || library.marked.indexOf(tile.modelData)>=0) ? (engine && engine.nightshade ? "#681b2e" : "#503366") : tileMouse.containsMouse ? (engine.nightshade?"#40202b":"#33283f") : library.panel; border.color: library.selected===tile.modelData || library.marked.indexOf(tile.modelData)>=0 ? library.accent : tile.relation ? library.relationColour(tile.relation) : engine.currentImage===tile.modelData ? library.accent : "transparent"; border.width: library.selected===tile.modelData || library.marked.indexOf(tile.modelData)>=0 || tile.relation || engine.currentImage===tile.modelData ? 2 : 0 }
+                                readonly property bool selectedTile:library.selected===modelData||library.marked.indexOf(modelData)>=0
+                                readonly property string displayingOn:library.displayNames(modelData)
+                                readonly property bool currentTile:displayingOn!==""||engine.currentImage===modelData
+                    Rectangle { anchors.fill: parent; anchors.margins: 4; radius: 5; color: tile.selectedTile ? (engine && engine.nightshade ? "#681b2e" : "#503366") : tileMouse.containsMouse ? (engine.nightshade?"#40202b":"#33283f") : library.panel; border.color: tile.selectedTile ? library.accent : tile.relation ? library.relationColour(tile.relation) : "transparent"; border.width: tile.selectedTile || tile.relation ? 2 : 0 }
                     ColumnLayout { anchors.fill: parent; anchors.margins: library.compactTiles?6:8; spacing: library.compactTiles?1:3
-                        Image { source: tile.modelData; Layout.fillWidth: true; Layout.fillHeight: true; fillMode: Image.PreserveAspectFit; sourceSize.width: Math.ceil(library.tileWidth*1.5); sourceSize.height: Math.ceil(library.tileWidth*0.9); asynchronous: true }
+                        Item {
+                            Layout.fillWidth:true;Layout.fillHeight:true
+                            Image { anchors.fill:parent;source:tile.modelData;fillMode:Image.PreserveAspectFit;sourceSize.width:Math.ceil(library.tileWidth*1.5);sourceSize.height:Math.ceil(library.tileWidth*0.9);asynchronous:true }
+                            LibraryTileIndicators {
+                                anchors.fill:parent
+                                selected:tile.selectedTile&&!library.assignmentMode
+                                current:tile.currentTile
+                                displays:tile.displayingOn
+                                accent:library.accent
+                            }
+                        }
                         QQC.Label { text: engine.filenameFor(tile.modelData); font.pixelSize:library.compactTiles?10:12; Layout.fillWidth: true; elide: Text.ElideMiddle; color: library.selected===tile.modelData ? "#ffffff" : (engine && engine.nightshade ? "#f5e0e6" : "#e8e0ef") }
                         QQC.Label { visible: engine.sourceMode === 0 && !library.compactTiles && !library.mediumTiles && library.navigationKey===null; text: library.folderLabel(LibraryLayout.folder(tile.modelData)); Layout.fillWidth: true; elide: Text.ElideMiddle; color: "#c9bfd2"; font.pixelSize: 11 }
                         QQC.Label { visible: !library.compactTiles && !library.mediumTiles && engine.companionFor(tile.modelData)!==""; text: qsTr("Companion: %1").arg(engine.filenameFor(engine.companionFor(tile.modelData))); Layout.fillWidth: true; elide: Text.ElideMiddle; color: engine.nightshade ? "#e5bdca" : "#d8c2f0"; font.pixelSize: 11 }
@@ -654,9 +667,8 @@ Window {
                             text:engine.assignmentLabel(tile.modelData) ? qsTr("Assigned: %1").arg(engine.assignmentLabel(tile.modelData)) : qsTr("Automatic filename rules")
                             color:"#d8c2f0";font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideRight
                         }
-                        QQC.Label {visible:!library.compactTiles && library.displayNames(tile.modelData)!=="";text:qsTr("Showing on: %1").arg(library.displayNames(tile.modelData));color:"#a4d8aa";font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideRight}
                         QQC.Label { visible:!library.compactTiles; text: qsTr("%1 views · %2 min").arg(Math.floor((library.usage[tile.modelData]||{}).views||0)).arg(Math.floor(((library.usage[tile.modelData]||{}).seconds||0)/60));color:"#c9bfd2";font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideRight }
-                        QQC.Label { visible:!library.compactTiles && !library.mediumTiles; Layout.fillWidth:true;elide:Text.ElideRight; text: (engine.currentImage===tile.modelData ? "Current · " : "")+(engine.favourites.indexOf(tile.modelData)>=0 ? "★ · " : "")+(engine.excluded.indexOf(tile.modelData)>=0 ? "Excluded" : engine.eligible().indexOf(tile.modelData)<0 ? qsTr("Not in this display’s rotation") : qsTr("In this display’s rotation")); color: library.selected===tile.modelData ? "#ffffff" : (engine && engine.nightshade ? "#f5e0e6" : "#e8e0ef") }
+                        QQC.Label { visible:!library.compactTiles && !library.mediumTiles; Layout.fillWidth:true;elide:Text.ElideRight; text: (engine.favourites.indexOf(tile.modelData)>=0 ? "★ · " : "")+(engine.excluded.indexOf(tile.modelData)>=0 ? "Excluded" : engine.eligible().indexOf(tile.modelData)<0 ? qsTr("Not in this display’s rotation") : qsTr("In this display’s rotation")); color: library.selected===tile.modelData ? "#ffffff" : (engine && engine.nightshade ? "#f5e0e6" : "#e8e0ef") }
                     }
                     MouseArea {
                         id:tileMouse

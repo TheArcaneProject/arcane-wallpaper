@@ -1,0 +1,14 @@
+# Interface refinement before v1.5.0
+
+Approved design direction: artwork first; browsing before editing; preserve tested engine and catalogue behaviour. User confirmed the final bulk companion desktop smoke check passed on 7 December 2026, then requested a pre-release UI review. Release held until interface refinements are validated.
+
+## Planned stages
+
+1. Playback: centred consistent media transport, explicit independent/synchronised explanations, interval controls grouped separately, preserve queue and countdown. Library: separate active display status from selection. First implementation includes reusable presentation components and focused Qt Quick tests.
+2. Library: consolidate view controls; hierarchical folder navigation without changing filtering semantics; contextual actions; optional statistics; retain keyboard and multi-selection behaviour.
+3. Collections: browsing-first, visual sidebar, explicit editing transaction; remember last valid selection; preserve manual/derived/hybrid members.
+4. Sets: visual gallery, display-aspect previews, editor with save/discard, retain bulk discovery and manual review routing; keep compatibility with standalone windows.
+5. Displays: remove legacy enablement from normal interface only after a safe exit/migration path exists; retain ability to disable active legacy configurations. No removal of engine until migration is proven.
+6. Sources and shared polish: distinct source scope, clearer cards, consolidated refresh where equivalent, grouped Apply/Discard, no redundant Close in embedded pages; preserve standalone navigation and unsaved edits.
+
+Review each stage against CI. Tests of presentation components are not full live Plasma tests. Avoid repetitive manual checklists; one consolidated smoke test at the end. No version bump or main merge during this branch.

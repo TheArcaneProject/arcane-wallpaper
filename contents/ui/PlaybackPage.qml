@@ -244,7 +244,8 @@ Item {
                 border.color:page.independentTargets.length?"#9665c9":"#44394f"
                 ColumnLayout {
                     id:independentCard;anchors.fill:parent;anchors.margins:7;spacing:3
-                    QQC.Label {text:qsTr("Independent");font.bold:true;color:"#f5e8ef"}
+                    QQC.Label {text:qsTr("Independent playback");font.bold:true;color:"#f5e8ef"}
+                    QQC.Label {text:qsTr("Each display rotates its own wallpapers, collection and interval.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {
                         text:page.independentTargets.length?qsTr("%1 display(s) configured independently").arg(page.independentTargets.length):qsTr("No independent displays")
                         color:page.independentTargets.length?"#a4d8aa":"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap
@@ -252,6 +253,7 @@ Item {
                     Item {Layout.fillHeight:true}
                     QQC.Button {
                         text:qsTr("Return to independent")
+                        visible:page.activeGroups.length>0
                         icon.name:"video-display"
                         enabled:page.activeGroups.length>0&&!page.intervalDirty
                         onClicked:page.chooseArrangement("stop")
@@ -267,7 +269,8 @@ Item {
                 border.color:page.activeGroups.length?"#9665c9":"#44394f"
                 ColumnLayout {
                     id:syncCard;anchors.fill:parent;anchors.margins:7;spacing:3
-                    QQC.Label {text:qsTr("Synchronised");font.bold:true;color:"#f5e8ef"}
+                    QQC.Label {text:qsTr("Synchronised playback");font.bold:true;color:"#f5e8ef"}
+                    QQC.Label {text:qsTr("Displays rotate together through coordinated wallpaper sets.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {
                         text:page.activeGroups.length===1?page.groupMembers(page.activeGroups[0]):page.activeGroups.length?qsTr("%1 active arrangements").arg(page.activeGroups.length):qsTr("Not active")
                         color:page.activeGroups.length?"#a4d8aa":"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap
@@ -286,7 +289,7 @@ Item {
         }
         RowLayout {
             Layout.fillWidth:true
-            QQC.Label {text:qsTr("Inspect playback");color:"#c9bfd2"}
+            QQC.Label {text:qsTr("Display or arrangement");color:"#c9bfd2"}
             QQC.ComboBox {
                 id:choice;Layout.fillWidth:true
                 model:page.targets.map(function(t){return {key:t.kind+":"+t.id,label:t.label+(t.kind==="group"?qsTr(" (synchronised)"):!t.available?qsTr(" (offline)"):"")}})
@@ -339,9 +342,18 @@ Item {
                     Layout.fillWidth:true;Layout.preferredHeight:6;radius:3;color:"#44394f"
                     Rectangle {height:parent.height;width:parent.width*page.rotationProgress;radius:3;color:"#9665c9"}
                 }
+                PlaybackTransport {
+                    Layout.fillWidth:true
+                    paused:!!page.selected.paused
+                    canPrevious:page.selected.available&&!!page.selected.canPrevious
+                    canPause:page.selected.available&&(page.grouped?page.selected.count>0:page.selected.local&&!page.selected.legacy)
+                    canNext:page.selected.available&&!!page.selected.canNext
+                    onCommand:function(action){page.command(action)}
+                }
+                Rectangle {Layout.fillWidth:true;Layout.preferredHeight:1;color:"#44394f"}
                 Flow {
                     Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:6
-                    QQC.Label {text:qsTr("Interval");color:"#f5e8ef";font.bold:true}
+                    QQC.Label {text:qsTr("Rotation interval");color:"#f5e8ef";font.bold:true}
                     DurationEditor {
                         id:duration;enabled:page.selected.available&&(page.grouped||page.selected.local&&!page.selected.legacy)
                         onEdited:function(value){page.intervalDirty=true}
@@ -353,35 +365,6 @@ Item {
                         QQC.ToolTip.visible:hovered
                         QQC.ToolTip.text:qsTr("Apply rotation interval")
                     }
-                }
-                RowLayout {
-                    Layout.fillWidth:true;spacing:6
-                    RowLayout {
-                        spacing:2
-                        QQC.ToolButton {
-                            icon.name:"media-skip-backward"
-                            enabled:page.selected.available&&!!page.selected.canPrevious
-                            onClicked:page.command("previous")
-                            QQC.ToolTip.visible:hovered
-                            QQC.ToolTip.text:qsTr("Previous wallpaper")
-                            Accessible.name:qsTr("Previous wallpaper")
-                        }
-                        QQC.Button {
-                            icon.name:page.selected.paused?"media-playback-start":"media-playback-pause"
-                            text:page.selected.paused?qsTr("Resume"):qsTr("Pause")
-                            enabled:page.selected.available&&(page.grouped?page.selected.count>0:page.selected.local&&!page.selected.legacy)
-                            onClicked:page.command("pause")
-                        }
-                        QQC.ToolButton {
-                            icon.name:"media-skip-forward"
-                            enabled:page.selected.available&&!!page.selected.canNext
-                            onClicked:page.command("next")
-                            QQC.ToolTip.visible:hovered
-                            QQC.ToolTip.text:qsTr("Next wallpaper")
-                            Accessible.name:qsTr("Next wallpaper")
-                        }
-                    }
-                    Item {Layout.fillWidth:true}
                     QQC.Button {
                         text:qsTr("Reshuffle");icon.name:"media-playlist-shuffle"
                         enabled:page.selected.available&&(page.grouped?(page.selected.queue||[]).length>1:!!page.selected.canShuffle)
