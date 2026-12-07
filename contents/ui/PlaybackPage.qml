@@ -19,7 +19,7 @@ Item {
     readonly property bool queueEditable:!!selected.id&&selected.available&&!selected.legacy&&(grouped||selected.local)
     function syncQueueRows(){
         if(queueDragging||(queueMenu&&queueMenu.visible))return
-        var rows=showHistory?previous:upcoming
+        var rows=(showHistory?previous:upcoming)||[]
         if(JSON.stringify(rows)!==JSON.stringify(renderedQueue))renderedQueue=rows
     }
     function queueContext(item){
