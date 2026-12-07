@@ -30,3 +30,5 @@ Named sets stage: editor, image selection and per-display previews, persistent n
 Central library sources stage: persistent multiple folders, explicit migration from active display roots, independent enabled/recursive options, background scans and safe removal. Existing individual rotation roots unchanged until the shared playback migration. Companion discovery and shared rotation remain next stages.
 
 Companion discovery and aspect-ratio navigation: image header metadata, ratio categories, monitor-fit suggestions, saved membership and tagged companion highlighting, conservative same-folder suggestions, and assisted draft set creation. Existing saved preferences are respected. Continuous set rotation remains outstanding.
+
+Continuous rotation foundation: isolated native SetRotation engine and tests for arbitrary group membership, shared queue/history/timer, pause and independent group state. Connectivity is separate from membership; offline catch-up is modelled. Desktop integration and persistent group configuration remain outstanding.

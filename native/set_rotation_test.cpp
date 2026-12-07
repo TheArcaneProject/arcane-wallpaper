@@ -1,0 +1,52 @@
+#include "setrotation.h"
+#include <QCoreApplication>
+#include <QDebug>
+
+static QVariantMap row(const QString &id) {
+    return {{"a",id+"-a"},{"b",id+"-b"},{"c",id+"-c"}};
+}
+int main(int argc,char **argv) {
+    QCoreApplication app(argc,argv);
+    SetRotation group,other;
+    const QStringList members{"c","a","b"};
+    const QVariantMap sets{{"one",row("one")},{"two",row("two")},{"three",row("three")},
+        {"partial",QVariantMap{{"a","x"},{"b","y"}}},
+        {"foreign",QVariantMap{{"a","x"},{"b","y"},{"d","z"}}}};
+    auto current=[&]{return group.state().value("current").toString();};
+    auto running=[&]{return group.state().value("timerRunning").toBool();};
+    if(group.configure({"a","a"},sets,60000)||group.configure(members,sets,0))return 1;
+    if(!group.configure(members,sets,60000)||group.state().value("count").toInt()!=3||!running())return 2;
+    group.setOnline({"a","b","foreign"});
+    const auto first=current();
+    if(first.isEmpty()||group.imageFor("a")!=first+"-a"||!group.imageFor("c").isEmpty())return 3;
+    group.next();const auto second=current();
+    group.next();const auto third=current();
+    if(QSet<QString>{first,second,third}.size()!=3)return 4;
+    group.next();if(current()==third)return 5;
+    group.previous();if(current()!=third)return 6;
+    group.setPaused(true);if(running())return 7;
+    group.next(true);if(current()!=third)return 8;
+    group.next();if(current()==third)return 9;
+    group.setOnline({"a"});
+    const auto before=current();
+    group.next();if(current()==before||!group.imageFor("b").isEmpty())return 10;
+    const auto offlineCurrent=current();
+    group.setOnline({"a","b","c"});
+    if(current()!=offlineCurrent||group.imageFor("b")!=offlineCurrent+"-b"||group.imageFor("c")!=offlineCurrent+"-c")return 11;
+    group.setPaused(false);if(!running())return 12;
+    if(!group.select("one")||current()!="one"||group.select("partial"))return 13;
+    group.reshuffle();if(current()!="one")return 14;
+    if(!other.configure({"d","e"},{{"soloGroup",QVariantMap{{"d","x"},{"e","y"}}}},60000))return 15;
+    other.setOnline({"d","e"});
+    group.next();if(other.imageFor("d")!="x"||other.state().value("current").toString()!="soloGroup")return 16;
+    auto reduced=sets;reduced.remove(current());
+    if(!group.configure(members,reduced,60000)||!reduced.contains(current()))return 17;
+    if(!group.configure(members,{},60000)||!current().isEmpty()||running())return 18;
+    if(!group.configure(members,{{"one",row("one")}},60000)||current()!="one"||running())return 19;
+    group.setOnline({});group.configure(members,sets,60000);
+    if(!running())return 20;
+    const auto allOffline=current();group.next(true);
+    if(current()==allOffline)return 21;
+    group.setOnline({"c"});if(group.imageFor("c")!=current()+"-c")return 22;
+    qInfo()<<"Set rotation checks passed";return 0;
+}
