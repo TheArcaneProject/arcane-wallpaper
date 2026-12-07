@@ -8,6 +8,7 @@ import Qt.labs.folderlistmodel
 import org.kde.plasma.plasmoid
 import "rotation.js" as Rotation
 import "independentPlayback.js" as Independent
+import "queueEditing.js" as QueueEditing
 import "monitorTags.js" as MonitorTags
 import "wallpaperPairs.js" as Pairs
 import "wallpaperAssignments.js" as Assignments
@@ -39,13 +40,13 @@ WallpaperItem {
     function updatePlaybackSnapshot(){
         if(!initialized)return
         var available=eligible()
-        var queue=linkedRequested?[]:forward.slice().reverse().concat(state.queue).filter(function(u){return available.indexOf(u)>=0})
+        var queue=linkedRequested?[]:QueueEditing.order(state,forward,currentImage,available)
         var history=linkedRequested?[]:back.slice().reverse().filter(function(u){return available.indexOf(u)>=0})
         var next={current:currentImage,source:collectionActive?collectionState.name:linkedRequested?qsTr("Legacy duo"):sourceMode===1?qsTr("Wallhaven"):qsTr("Folder rotation"),
             paused:effectivePaused,interval:rotationSeconds*1000,timerRunning:rotationRunning,
             upcoming:queue,history:history,legacy:linkedRequested,local:sourceMode===0,
             canNext:!linkedRequested&&playbackReady&&available.length>1,canPrevious:!linkedRequested&&history.length>0,
-            canShuffle:!linkedRequested&&state.queue.length>1}
+            canShuffle:!linkedRequested&&state.queue.length>1,canUndoQueue:canUndoIndependentQueue(available)}
         if(JSON.stringify(next)!==JSON.stringify(playbackSnapshot))playbackSnapshot=next
     }
     function independentPlaybackCommand(action){
@@ -76,6 +77,10 @@ WallpaperItem {
     function requestPlaybackInterval(kind,id,seconds){
         if(!displayEndpoint)return qsTr("Display control unavailable.")
         return displayEndpoint.setPlaybackInterval(kind,id,assignmentDisplays,seconds)
+    }
+    function requestQueueEdit(kind,id,action,item,relative,expected,current){
+        if(!displayEndpoint)return qsTr("Display control unavailable.")
+        return displayEndpoint.editPlaybackQueue(kind,id,assignmentDisplays,action,item,relative,expected,current)
     }
     function requestPlaybackCommand(kind,id,action){
         if(!displayEndpoint)return qsTr("Display control unavailable.")
@@ -223,6 +228,7 @@ WallpaperItem {
     }
     function displayFromLibrary(url) {
         if (!initialized || sourceMode!==0 || !playbackReady || groupActive) return
+        clearIndependentQueueUndo()
         if (eligible().indexOf(url)>=0) {
             manualOverride=""
             selectWallpaper(url)
@@ -456,7 +462,10 @@ WallpaperItem {
         if(groupActive){groupCommand("reshuffle");return}
         if (linkedRequested) { if (linkBridge && linkedState.ready) linkBridge.reshuffle(); return; }
         if(sourceMode===0&&independentKey!==playbackKey)return
-        Rotation.shuffle(state.queue); save(); persistPlayback();
+        var before=QueueEditing.snapshot(state,forward)
+        Rotation.shuffle(state.queue)
+        if(sourceMode===0&&JSON.stringify(before.queue)!==JSON.stringify(state.queue))rememberQueueEdit(before,eligible())
+        save(); persistPlayback();
     }
     function isUnseen(url) {
         return groupActive ? (groupState.remaining || []).indexOf(url)>=0 : linkedRequested ? (linkedState.remaining || []).indexOf(url) >= 0 : state.queue.indexOf(url) >= 0;
@@ -630,6 +639,40 @@ WallpaperItem {
     property string independentKey: ""
     property bool restoringIndependent: false
     property bool independentWritable: true
+    property var independentQueueUndo: null
+    function clearIndependentQueueUndo(){independentQueueUndo=null}
+    function canUndoIndependentQueue(available){
+        return !!independentQueueUndo&&sourceMode===0&&!groupActive&&!linkedRequested&&
+            independentKey===playbackKey&&independentQueueUndo.after===QueueEditing.fingerprint(state,forward,currentImage,available)
+    }
+    function rememberQueueEdit(before,available){
+        independentQueueUndo={before:before,after:QueueEditing.fingerprint(state,forward,currentImage,available)}
+    }
+    function editIndependentQueue(action,item,relative,expected,current){
+        if(!initialized||sourceMode!==0||groupActive||linkedRequested||!playbackReady||
+            !independentKey||independentKey!==playbackKey)return qsTr("Independent local playback is unavailable.")
+        var available=eligible(),order=QueueEditing.order(state,forward,currentImage,available)
+        var expectedOrder=Array.prototype.slice.call(expected||[])
+        if(current!==currentImage||JSON.stringify(expectedOrder)!==JSON.stringify(order))
+            return qsTr("Playback changed. Try the queue action again.")
+        if(action==="undo"){
+            if(!canUndoIndependentQueue(available))return qsTr("No queue edit to undo.")
+            var old=independentQueueUndo.before
+            state={folder:state.folder,current:old.current,queue:old.queue.slice(),seen:old.seen.slice()}
+            forward=old.forward.slice()
+            clearIndependentQueueUndo()
+        }else{
+            var result=QueueEditing.edit(state,forward,currentImage,available,action,item,relative,expectedOrder,current)
+            if(result.error)return qsTr("The queue changed or the selected item is no longer available.")
+            if(result.unchanged)return ""
+            var before=QueueEditing.snapshot(state,forward)
+            state=result.rotation;forward=result.forward
+            rememberQueueEdit(before,available)
+            if(result.playNow){advance(true);return ""}
+        }
+        save();persistPlayback();libraryRevision++;refreshLibrary()
+        return ""
+    }
     function rememberIndependent(){
         if(!independentKey||restoringIndependent||state.folder!==independentKey)return
         // An out-of-pool one-off override is not a persistent rotation member.
@@ -649,6 +692,7 @@ WallpaperItem {
             rememberIndependent()
     }
     function suspendIndependent(){
+        clearIndependentQueueUndo()
         if(!independentKey)return
         rememberIndependent()
         independentKey=""
@@ -669,6 +713,7 @@ WallpaperItem {
     function localEligible() { return files().filter(function(u){return excluded.indexOf(u)<0;}); }
     function eligible() { return groupActive ? (groupState.urls || []) : linkedRequested ? (linkedState.urls || []) : localEligible(); }
     function toggleExcluded(url) {
+        clearIndependentQueueUndo()
         var a=excluded.slice(), i=a.indexOf(url);
         if(i>=0)a.splice(i,1); else a.push(url);
         excluded=a; wallpaper.configuration.Excluded=JSON.stringify(a); wallpaper.configuration.writeConfig();
@@ -682,6 +727,7 @@ WallpaperItem {
         if(sourceMode===0&&independentKey!==playbackKey){sync(false);if(independentKey!==playbackKey)return}
         manualOverride="";
         if(url===currentImage)return;
+        clearIndependentQueueUndo()
         Rotation.reconcile(state,eligible());
         state.queue=state.queue.filter(function(u){return u!==url;});
         if(state.seen.indexOf(url)<0)state.seen.push(url);
@@ -723,6 +769,7 @@ WallpaperItem {
             }
             return;
         }
+        clearIndependentQueueUndo()
         manualOverride="";
         account(); var old=currentImage;
         if(manual && old) Stats.record(statistics,Date.now(),old).skips++;
@@ -735,6 +782,7 @@ WallpaperItem {
         manualOverride="";
         if (linkedRequested) { if (linkBridge) linkBridge.previous(); return; }
         if(sourceMode===0&&independentKey!==playbackKey){sync(false);return}
+        clearIndependentQueueUndo()
         var b=back.slice(); var available=eligible();
         while(b.length) { var target=b.pop(); if(available.indexOf(target)>=0 && target!==currentImage) { if(currentImage)forward=forward.concat([currentImage]); back=b; display(target,true); if(rotationRunning)restartRotationTimer(); return; } }
         back=b; persistPlayback();
@@ -792,6 +840,7 @@ WallpaperItem {
         }
         var switching=sourceMode===0&&independentKey!==playbackKey
         if(switching){
+            clearIndependentQueueUndo()
             restoringIndependent=true
             restoreIndependent(playbackKey)
         }
@@ -816,6 +865,7 @@ WallpaperItem {
             restoringIndependent=false
             if(rotationRunning)restartRotationTimer()
         }
+        if(independentQueueUndo&&!canUndoIndependentQueue(a))clearIndependentQueueUndo()
         save(); persistPlayback(); libraryRevision++; refreshLibrary();
     }
     Component.onCompleted: {

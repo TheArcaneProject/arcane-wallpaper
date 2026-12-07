@@ -223,7 +223,10 @@ private:
     bool paused_=false;
     QVariantMap queueUndo_;
     void clearQueueUndo(){queueUndo_.clear();}
-    QVariantMap queueSnapshot()const{return {{"queue",queue_},{"forward",forward_},{"seen",seen_.values()}};}
+    QVariantMap queueSnapshot()const{
+        QStringList seen=seen_.values();seen.sort();
+        return {{"queue",queue_},{"forward",forward_},{"seen",seen}};
+    }
     void restart() {
         timer_.stop();
         if(!paused_ && sets_.size()>1 && !current_.isEmpty())timer_.start(interval_);

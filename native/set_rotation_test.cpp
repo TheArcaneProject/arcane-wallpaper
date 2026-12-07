@@ -92,7 +92,8 @@ int main(int argc,char **argv) {
     if(!editable.configure(members,many,60000))return 37;
     editable.setPaused(true);
     editable.next();editable.previous();
-    const auto original=editable.session(),order=editable.upcomingOrder();
+    const auto original=editable.session();
+    const auto order=editable.upcomingOrder();
     const auto currentId=editable.state().value("current").toString();
     if(order.size()<3)return 38;
     const auto item=order.last();
