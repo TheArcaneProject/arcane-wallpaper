@@ -95,5 +95,15 @@ int main(int argc,char **argv){
             reader.state(group).value("paused").toBool())return 42;
     }
     if(runtime.remaining("missing")!=-1)return 43;
+    {
+        RotationRuntime editor(path);
+        const auto state=editor.state(group);
+        const auto upcoming=state.value("upcoming").toStringList();
+        if(upcoming.isEmpty())return 44;
+        if(!editor.editQueue(group,"skip",upcoming.first(),"",upcoming,state.value("current").toString()).isEmpty()||
+           !editor.state(group).value("upcoming").toStringList().isEmpty())return 45;
+        if(!editor.editQueue(group,"undo","","",{},state.value("current").toString()).isEmpty()||
+           editor.state(group).value("upcoming").toStringList()!=upcoming)return 46;
+    }
     qInfo()<<"Rotation runtime checks passed";return 0;
 }

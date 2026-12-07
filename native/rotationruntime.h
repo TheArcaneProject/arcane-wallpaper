@@ -151,6 +151,14 @@ public:
         if(!catalogue_.setRotationGroupEnabled(id,expected,enabled))return catalogue_.error();
         refresh();return {};
     }
+    QString editQueue(const QString &id,const QString &action,const QString &item,const QString &relative,
+                      const QStringList &expected,const QString &current){
+        refresh();
+        if(!error().isEmpty())return error();
+        auto *engine=engines_.value(id,nullptr);
+        if(!engine)return tr("Rotation group is not enabled.");
+        return engine->editQueue(action,item,relative,expected,current);
+    }
     QString command(const QString &id,const QString &action,const QString &argument={}){
         refresh();
         if(!error().isEmpty())return error();

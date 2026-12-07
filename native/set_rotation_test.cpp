@@ -87,5 +87,30 @@ int main(int argc,char **argv) {
     if(restored.remaining()<=0||restored.remaining()>5000)return 35;
     restored.setPaused(true);
     if(restored.remaining()!=-1)return 36;
+    SetRotation editable;
+    QVariantMap many{{"one",row("one")},{"two",row("two")},{"three",row("three")},{"four",row("four")},{"five",row("five")}};
+    if(!editable.configure(members,many,60000))return 37;
+    editable.setPaused(true);
+    editable.next();editable.previous();
+    const auto original=editable.session(),order=editable.upcomingOrder();
+    const auto currentId=editable.state().value("current").toString();
+    if(order.size()<3)return 38;
+    const auto item=order.last();
+    if(!editable.editQueue("playNext",item,"",order,currentId).isEmpty()||editable.upcomingOrder().first()!=item||
+        !editable.state().value("canUndoQueue").toBool())return 39;
+    if(editable.editQueue("skip",item,"",order,currentId).isEmpty())return 40;
+    if(!editable.editQueue("undo","","",editable.upcomingOrder(),currentId).isEmpty()||editable.session()!=original)return 41;
+    if(!editable.editQueue("moveBefore",item,order.first(),order,currentId).isEmpty()||editable.upcomingOrder().first()!=item)return 42;
+    auto reordered=editable.upcomingOrder();
+    if(!editable.editQueue("moveAfter",item,reordered.last(),reordered,currentId).isEmpty()||editable.upcomingOrder().last()!=item)return 43;
+    if(!editable.editQueue("skip",item,"",editable.upcomingOrder(),currentId).isEmpty()||
+        editable.upcomingOrder().contains(item)||!editable.session().value("seen").toStringList().contains(item))return 44;
+    SetRotation editedRestored;
+    if(!editedRestored.configure(members,many,60000)||!editedRestored.restoreSession(editable.session())||
+        editedRestored.upcomingOrder()!=editable.upcomingOrder()||editedRestored.state().value("canUndoQueue").toBool())return 45;
+    auto nextOrder=editable.upcomingOrder();
+    if(!editable.editQueue("playNow",nextOrder.last(),"",nextOrder,currentId).isEmpty()||
+        editable.state().value("current").toString()!=nextOrder.last()||editable.state().value("canUndoQueue").toBool()||
+        !editable.state().value("paused").toBool())return 46;
     qInfo()<<"Set rotation checks passed";return 0;
 }

@@ -192,6 +192,23 @@ public:
         emit client->settingsRequested(QVariantMap{{"seconds",seconds}});
         return {};
     }
+    Q_INVOKABLE QString editPlaybackQueue(const QString &kind,const QString &id,const QVariantMap &registered,
+                                          const QString &action,const QString &item,const QString &relative,
+                                          const QStringList &expected,const QString &current){
+        if(kind=="group")return runtime()->editQueue(id,action,item,relative,expected,current);
+        runtime()->refresh();
+        if(!runtime()->error().isEmpty())return runtime()->error();
+        auto *client=libraryClient(id,registered);
+        if(kind!="display"||!client||!client->target_||!groupCompatible(client)||!runtime()->groupFor(id).isEmpty())
+            return tr("Independent local display is unavailable.");
+        QVariant result;
+        // QML's untyped function parameters and return value are QVariant.
+        const bool invoked=QMetaObject::invokeMethod(client->target_.data(),"editIndependentQueue",Qt::DirectConnection,
+            Q_RETURN_ARG(QVariant,result),Q_ARG(QVariant,QVariant(action)),Q_ARG(QVariant,QVariant(item)),
+            Q_ARG(QVariant,QVariant(relative)),Q_ARG(QVariant,QVariant(expected)),Q_ARG(QVariant,QVariant(current)));
+        if(!invoked||!result.isValid())return tr("Independent queue editor unavailable.");
+        return result.toString();
+    }
     Q_INVOKABLE QString displayPlaybackCommand(const QString &id,const QVariantMap &registered,const QString &action){
         runtime()->refresh();
         if(!runtime()->error().isEmpty())return runtime()->error();

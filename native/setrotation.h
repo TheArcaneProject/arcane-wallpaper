@@ -42,6 +42,7 @@ public:
         const bool periodChanged=intervalMs!=interval_;
         const bool catalogueChanged=accepted!=sets_;
         if(!membershipChanged && !periodChanged && !catalogueChanged)return true;
+        if(membershipChanged||catalogueChanged)clearQueueUndo();
         const auto oldCurrent=current_;
         const auto oldImages=sets_.value(current_);
         if(membershipChanged) {
@@ -86,11 +87,7 @@ public:
         QStringList online=online_.values();online.sort();
         QStringList offline;
         for(const auto &id:members_)if(!online_.contains(id))offline.append(id);
-        QStringList upcoming;
-        for(auto it=forward_.crbegin();it!=forward_.crend();++it)
-            if(*it!=current_&&sets_.contains(*it)&&!upcoming.contains(*it))upcoming.append(*it);
-        for(const auto &id:queue_)if(id!=current_&&!upcoming.contains(id))upcoming.append(id);
-        return {{"upcoming",upcoming},{"history",back_},{"members",members_},{"online",online},{"offline",offline},
+        return {{"upcoming",upcomingOrder()},{"canUndoQueue",!queueUndo_.isEmpty()},{"history",back_},{"members",members_},{"online",online},{"offline",offline},
                 {"current",current_},{"images",sets_.value(current_)},
                 {"count",sets_.size()},{"queue",queue_},{"paused",paused_},
                 {"interval",interval_},{"timerRunning",timer_.isActive()},
@@ -106,6 +103,7 @@ public:
     bool restoreSession(const QVariantMap &saved) {
         if(!saved.contains("current")||!saved.contains("queue")||!saved.contains("seen")||
            !saved.contains("back")||!saved.contains("forward")||!saved.contains("paused"))return false;
+        clearQueueUndo();
         const auto oldCurrent=saved.value("current").toString();
         const auto savedQueue=saved.value("queue").toStringList();
         const auto savedSeen=saved.value("seen").toStringList();
@@ -148,9 +146,10 @@ public:
             }
         }
         if(target.isEmpty()){restart();return;}
-        pushBack();setCurrent(target);restart();emit changed();
+        clearQueueUndo();pushBack();setCurrent(target);restart();emit changed();
     }
     void previous() {
+        clearQueueUndo();
         while(!back_.isEmpty()) {
             const auto target=back_.takeLast();
             if(target==current_ || !sets_.contains(target))continue;
@@ -162,13 +161,56 @@ public:
     bool select(const QString &id) {
         if(!sets_.contains(id))return false;
         if(id==current_)return true;
-        pushBack();forward_.clear();setCurrent(id);restart();emit changed();return true;
+        clearQueueUndo();pushBack();forward_.clear();setCurrent(id);restart();emit changed();return true;
     }
     void setPaused(bool paused) {
         if(paused_==paused)return;
         paused_=paused;restart();emit changed();
     }
-    void reshuffle() {shuffle(queue_);emit changed();}
+    void reshuffle() {
+        auto next=queue_;shuffle(next);
+        if(next!=queue_){queueUndo_=queueSnapshot();queue_=next;}
+        emit changed();
+    }
+    QStringList upcomingOrder()const{
+        QStringList result;
+        for(auto it=forward_.crbegin();it!=forward_.crend();++it)
+            if(*it!=current_&&sets_.contains(*it)&&!result.contains(*it))result.append(*it);
+        for(const auto &id:queue_)if(id!=current_&&sets_.contains(id)&&!result.contains(id))result.append(id);
+        return result;
+    }
+    // Arguments use stable set IDs and an optimistic snapshot of the displayed order.
+    // Editing consolidates forward history and the remaining shuffle into one queue.
+    QString editQueue(const QString &action,const QString &id,const QString &relative,
+                      const QStringList &expected,const QString &expectedCurrent){
+        const auto order=upcomingOrder();
+        if(expected!=order||expectedCurrent!=current_)return tr("Playback changed. Try the queue action again.");
+        if(action=="undo"){
+            if(queueUndo_.isEmpty())return tr("No queue edit to undo.");
+            queue_=queueUndo_.value("queue").toStringList();
+            forward_=queueUndo_.value("forward").toStringList();
+            const auto seen=queueUndo_.value("seen").toStringList();
+            seen_=QSet<QString>(seen.cbegin(),seen.cend());
+            clearQueueUndo();emit changed();return {};
+        }
+        if(!order.contains(id))return tr("This set is no longer upcoming.");
+        auto next=order;
+        next.removeAll(id);
+        if(action=="playNext"||action=="playNow")next.prepend(id);
+        else if(action=="moveBefore"||action=="moveAfter"){
+            if(id==relative)return {};
+            if(!next.contains(relative))return tr("Destination is no longer upcoming.");
+            next.insert(next.indexOf(relative)+(action=="moveAfter"?1:0),id);
+        }else if(action!="skip")return tr("Unknown queue action.");
+        if(next==order&&action!="playNow")return {};
+        queueUndo_=queueSnapshot();
+        forward_.clear();queue_=next;
+        for(const auto &item:queue_)seen_.remove(item);
+        if(action=="skip")seen_.insert(id);
+        if(!current_.isEmpty())seen_.insert(current_);
+        if(action=="playNow"){this->next();return {};}
+        emit changed();return {};
+    }
 signals:
     void changed();
 private:
@@ -179,6 +221,9 @@ private:
     QTimer timer_;
     int interval_=300000;
     bool paused_=false;
+    QVariantMap queueUndo_;
+    void clearQueueUndo(){queueUndo_.clear();}
+    QVariantMap queueSnapshot()const{return {{"queue",queue_},{"forward",forward_},{"seen",seen_.values()}};}
     void restart() {
         timer_.stop();
         if(!paused_ && sets_.size()>1 && !current_.isEmpty())timer_.start(interval_);
