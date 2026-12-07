@@ -33,6 +33,13 @@ Item {
             verify(!wizard.addFolder(folderUrl))
             tryVerify(function(){return wizard.ratios.reduce(function(n,r){return n+r.count},0)===14},10000)
             tryVerify(function(){return wizard.ratios.some(function(r){return r.label==="21:9"&&r.count===3})},10000)
+            var missing=folderUrl+"/missing-folder"
+            verify(wizard.addFolder(missing))
+            tryVerify(function(){return wizard.sourceIssues.some(function(r){return r.status==="unavailable"})},10000)
+            var missingPath=Object.keys(wizard.folders).find(function(p){return p.endsWith("/missing-folder")})
+            wizard.changeFolder(missingPath,"enabled",false)
+            tryVerify(function(){return wizard.sourceIssues.length===0},10000)
+            wizard.removeFolder(missingPath)
             var path=Object.keys(wizard.folders)[0]
             wizard.changeFolder(path,"recursive",false)
             compare(wizard.folders[path].recursive,false)

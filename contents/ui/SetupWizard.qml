@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import QtQuick.Dialogs as Dialogs
 import Arcane.Wallpaper.Native 1.0 as Native
 import "libraryLayout.js" as LibraryLayout
+import "setupDraft.js" as Draft
 
 // Development foundation: read-only inventory and a disposable source draft.
 // No catalogue or playback mutation is permitted in this phase.
@@ -22,6 +23,10 @@ QQC.Dialog {
     property var displays:[]
     property var registered:({})
     property var displayNames:({})
+    property var registrations:[]
+    readonly property var staleRegistrations:registrations.filter(function(row){return !Draft.current(row,displays)})
+    readonly property var sourceIssues:Draft.issues(folders,scanner.status)
+    readonly property bool sourceReady:!scanner.scanning&&sourceIssues.length===0&&!index.indexing
     property string displayNotice:""
     readonly property bool displayDirty:Object.keys(displayNames).some(function(id){return registered[id]&&displayNames[id]!==registered[id].label})
     property int savedSetCount:0
@@ -29,7 +34,7 @@ QQC.Dialog {
     property string inventoryError:""
     readonly property color accent:engine&&engine.nightshade?"#d45b73":"#b486e6"
     readonly property var stages:[qsTr("Welcome"),qsTr("Displays"),qsTr("Sources"),qsTr("Companion sets"),qsTr("Playback"),qsTr("Review"),qsTr("Complete")]
-    readonly property bool dirty:displayDirty||JSON.stringify(folders)!==JSON.stringify(originalFolders)
+    readonly property bool dirty:displayDirty||registrations.length>0||JSON.stringify(folders)!==JSON.stringify(originalFolders)
     readonly property var ratios: {
         var counts=Object.create(null),details=index.details
         Array.prototype.forEach.call(scanner.files,function(url){
@@ -52,6 +57,20 @@ QQC.Dialog {
         if(!registered[id]||!displays.some(function(row){return row.status==="matched"&&row.displayId===id}))return false
         var next=copy(displayNames);next[id]=String(label).trim();displayNames=next;return true
     }
+    function stageRegistration(row,label,consent){
+        var draft=Draft.registration(row,label,consent)
+        if(!draft||!Draft.current(draft,displays))return false
+        registrations=registrations.filter(function(r){return r.connector!==draft.connector}).concat([draft])
+        return true
+    }
+    function removeRegistration(connector){registrations=registrations.filter(function(r){return r.connector!==connector})}
+    function requestRegistration(row){
+        registrationDialog.targetRow=copy(row)
+        var prior=registrations.find(function(r){return r.connector===row.connector})
+        registrationName.text=prior?prior.label:(row.model||row.connector)
+        portConsent.checked=!!prior&&prior.bindToPort
+        registrationDialog.open()
+    }
     function identifyDisplay(row){
         if(!row.uniqueConnector||!discovery.identify(row.connector,displayNames[row.displayId]||row.label||row.connector))displayNotice=qsTr("This display could not be identified safely.")
         else displayNotice=""
@@ -63,6 +82,7 @@ QQC.Dialog {
         var names={}
         Object.keys(registered).forEach(function(id){names[id]=registered[id].label})
         displayNames=names
+        registrations=[]
         displayNotice=""
         discovery.refresh()
         refreshDisplays()
@@ -85,7 +105,35 @@ QQC.Dialog {
     function removeFolder(path){var next=copy(folders);delete next[path];folders=next}
     function next(){if(step<stages.length-1)step++}
     function back(){if(step>0)step--}
-    onClosed:{folders=({});originalFolders=({});displays=[];registered=({});displayNames=({});displayNotice="";step=0;inventoryError=""}
+    onClosed:{folders=({});originalFolders=({});displays=[];registered=({});displayNames=({});registrations=[];displayNotice="";step=0;inventoryError=""}
+    QQC.Dialog {
+        id:registrationDialog
+        parent:root.contentItem
+        anchors.centerIn:parent
+        modal:true
+        width:Math.min(root.width-48,470)
+        title:qsTr("Draft a display registration")
+        property var targetRow:({})
+        readonly property bool serial:!!targetRow.uniqueHardware&&!!targetRow.hardwareKey
+        contentItem:ColumnLayout {
+            QQC.Label {text:registrationDialog.targetRow.connector||"";font.bold:true}
+            QQC.TextField {id:registrationName;Layout.fillWidth:true;placeholderText:qsTr("Display name")}
+            QQC.Label {text:registrationDialog.serial?qsTr("Use the unique hardware identity for this display."):qsTr("A unique hardware identity is unavailable. A port binding identifies the connection, not necessarily the physical monitor.");Layout.fillWidth:true;wrapMode:Text.WordWrap}
+            QQC.CheckBox {id:portConsent;visible:!registrationDialog.serial;text:qsTr("I explicitly approve this port binding")}
+            RowLayout {
+                Item {Layout.fillWidth:true}
+                QQC.Button {text:qsTr("Cancel");onClicked:registrationDialog.close()}
+                QQC.Button {
+                    text:qsTr("Add to draft")
+                    enabled:!!Draft.registration(registrationDialog.targetRow,registrationName.text,portConsent.checked)
+                    onClicked:{
+                        if(root.stageRegistration(registrationDialog.targetRow,registrationName.text,portConsent.checked))registrationDialog.close()
+                        else {root.displayNotice=qsTr("The display changed. Refresh and review its identity.");registrationDialog.close()}
+                    }
+                }
+            }
+        }
+    }
     Dialogs.FolderDialog {id:folderPicker;title:qsTr("Choose a wallpaper source");onAccepted:root.addFolder(selectedFolder)}
     contentItem:RowLayout {
         spacing:16
@@ -150,6 +198,20 @@ QQC.Dialog {
                                 }
                                 QQC.Label {text:modelData.width+" × "+modelData.height+" · "+LibraryLayout.exactRatio(modelData.width,modelData.height);color:"#c9bfd2"}
                                 QQC.Label {text:modelData.status==="matched"?qsTr("Registered"):qsTr("Needs registration or confirmation");color:modelData.status==="matched"?"#a4d8aa":"#f0cc83"}
+                                RowLayout {
+                                    visible:displayCard.modelData.status!=="matched"
+                                    Layout.fillWidth:true
+                                    QQC.Button {
+                                        text:qsTr("Register in draft…")
+                                        enabled:!!Draft.registration(displayCard.modelData,"preview",true)
+                                        onClicked:root.requestRegistration(displayCard.modelData)
+                                    }
+                                    QQC.ToolButton {
+                                        text:qsTr("Remove draft")
+                                        visible:root.registrations.some(function(r){return r.connector===displayCard.modelData.connector})
+                                        onClicked:root.removeRegistration(displayCard.modelData.connector)
+                                    }
+                                }
                                 QQC.TextField {
                                     visible:displayCard.modelData.status==="matched"
                                     Layout.fillWidth:true
@@ -160,8 +222,10 @@ QQC.Dialog {
                             }
                         }
                     }
+                    QQC.Label {visible:root.registrations.length>0;text:qsTr("Draft registrations: %1").arg(root.registrations.map(function(r){return r.label+" ("+r.connector+")"}).join(", "));color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {visible:root.staleRegistrations.length>0;text:qsTr("Some proposed registrations no longer match connected displays. Refresh and review them.");color:"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {visible:!!root.displayNotice;text:root.displayNotice;color:"#ffaaaa";Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                    QQC.Label {text:qsTr("Identify a connected screen or draft a new name for an existing registration. Offline registrations are preserved. New registrations and ambiguous matches require a later explicit review.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {text:qsTr("Identify screens, rename existing registrations or draft new ones. Ambiguous existing identities must be resolved in Displays; no existing registration is replaced here.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                 }
                 ColumnLayout {
                     RowLayout {
@@ -174,10 +238,17 @@ QQC.Dialog {
                         QQC.ScrollBar.vertical:QQC.ScrollBar {}
                         delegate:Rectangle {
                             required property string modelData
-                            width:Math.max(1,sourceList.width-12);height:90;radius:6;color:"#25202e"
+                            width:Math.max(1,sourceList.width-12);height:sourceFields.implicitHeight+16;radius:6;color:"#25202e"
                             ColumnLayout {
+                                id:sourceFields
                                 anchors.fill:parent;anchors.margins:8;spacing:3
                                 QQC.Label {text:modelData;color:"#f5e8ef";Layout.fillWidth:true;elide:Text.ElideMiddle}
+                                QQC.Label {
+                                    readonly property string state:scanner.status[modelData]||"pending"
+                                    text:state==="ready"?qsTr("%1 images").arg((scanner.details[modelData]||{}).count||0):state==="unavailable"?qsTr("Unavailable or unreadable"):state==="disabled"?qsTr("Disabled"):qsTr("Awaiting scan")
+                                    color:state==="unavailable"?"#f0cc83":"#c9bfd2"
+                                    Layout.fillWidth:true
+                                }
                                 RowLayout {
                                     Layout.fillWidth:true
                                     QQC.CheckBox {text:qsTr("Enabled");checked:root.folders[modelData].enabled;onToggled:root.changeFolder(modelData,"enabled",checked)}
@@ -189,6 +260,8 @@ QQC.Dialog {
                         }
                     }
                     QQC.Label {text:scanner.scanning?qsTr("Scanning draft folders…"):qsTr("%1 unique wallpapers found").arg(scanner.files.length);color:"#a4d8aa";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {visible:root.sourceIssues.length>0;text:qsTr("%1 enabled source(s) not ready. Missing folders are retained unless you explicitly remove or disable them.").arg(root.sourceIssues.length);color:"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {visible:index.indexing;text:qsTr("Reading image dimensions…");color:"#c9bfd2";Layout.fillWidth:true}
                     QQC.Label {text:root.ratios.map(function(r){return r.label+" · "+r.count}).join("   |   ");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {text:qsTr("Draft sources do not change the live library or any display’s current rotation.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                 }
@@ -208,6 +281,8 @@ QQC.Dialog {
                     QQC.Label {text:qsTr("%1 detected displays · %2 draft sources · %3 existing sets").arg(root.displays.length).arg(Object.keys(root.folders).length).arg(root.savedSetCount);color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {text:JSON.stringify(root.folders)!==JSON.stringify(root.originalFolders)?qsTr("Source draft differs from your current settings."):qsTr("No source changes proposed.");color:root.dirty?"#f0cc83":"#a4d8aa";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {text:root.displayDirty?qsTr("Draft display names: %1").arg(Object.keys(root.displayNames).filter(function(id){return root.displayNames[id]!==root.registered[id].label}).map(function(id){return root.registered[id].label+" → "+(root.displayNames[id]||qsTr("(empty)"))}).join("; ")):qsTr("No display names changed.");color:root.displayDirty?"#f0cc83":"#a4d8aa";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {text:qsTr("%1 new registrations in draft; %2 need renewed identity review.").arg(root.registrations.length).arg(root.staleRegistrations.length);color:root.staleRegistrations.length?"#f0cc83":"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {text:root.sourceReady?qsTr("Source scan complete."):qsTr("Sources are not fully ready; review the Sources page.");color:root.sourceReady?"#a4d8aa":"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {text:qsTr("Apply is deliberately unavailable until catalogue conflict handling and live playback recovery are implemented and tested.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     Item {Layout.fillHeight:true}
                 }
