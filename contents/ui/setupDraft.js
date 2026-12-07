@@ -205,6 +205,20 @@ function attemptHandoff(handoff,read,write) {
         var result=write(op)
         op.status=result&&result.ok?"applied":"failed"
         op.error=op.status==="applied"?"":String(result&&result.error||"playback-failed")
+        if(op.status==="applied"&&result.groupId)op.groupId=result.groupId
     })
     return next
+}
+
+// Only the snapshot returned by the verified native operation is eligible
+// for handoff. Never silently adopt an externally changed catalogue.
+function handoffContext(expected,current) {
+    if(!current||current.error)return {error:current&&current.error||"inventory"}
+    if(!expected||!current.snapshot)return {error:"catalogue-conflict"}
+    var fields=["displays","libraryFolders","sets","assignments","rotationGroups","displayCollections","collections"]
+    if(fields.some(function(k){return !same(expected[k],current.snapshot[k])}))return {error:"catalogue-conflict"}
+    return current
+}
+function handoffComplete(plan) {
+    return !!plan&&plan.ok&&plan.operations.every(function(op){return op.status==="applied"})
 }

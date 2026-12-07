@@ -14,7 +14,7 @@ class SetupApplyController : public QObject {
 public:
     struct Request {
         QVariantMap expected, names, folders;
-        bool changeFolders=false;
+        bool changeFolders=false,guardPlayback=false;
         QVariantList registrations, companions;
         QStringList reviewedFiles;
     };
@@ -38,6 +38,8 @@ public:
         request.registrations=plan.value("registrations").toList();
         request.companions=plan.value("companions").toList();
         request.reviewedFiles=plan.value("reviewedFiles").toStringList();
+        const auto mode=plan.value("playback").toMap().value("mode").toString();
+        request.guardPlayback=mode=="independent"||mode=="sync";
         return begin(request,true);
     }
     Q_INVOKABLE bool approvePrepared() {
@@ -122,8 +124,19 @@ private:
             if(matches.value(it.key())!=1)
                 return failure(tr("A renamed display is no longer uniquely connected. Review setup again."));
         }
+        // Playback-only and unchanged drafts still undergo the source scan
+        // and synchronous final review guard, but never rewrite the catalogue.
+        if(requireApproval_&&request.names.isEmpty()&&!request.changeFolders&&
+            request.registrations.isEmpty()&&request.companions.isEmpty()){
+            if(!catalogue_.reload())return failure(catalogue_.error());
+            const auto latest=catalogue_.data();
+            if(!WallpaperCatalogue::setupPlaybackSnapshotMatches(request.expected,latest))
+                return failure(tr("Catalogue changed elsewhere. Review setup again."));
+            return {{"ok",true},{"catalogueSaved",false},{"displayIds",QVariantMap{}},
+                {"setIds",QStringList{}},{"snapshot",latest}};
+        }
         return catalogue_.saveSetupTransaction(request.expected,request.names,request.changeFolders,
-            request.folders,request.registrations,live,request.companions);
+            request.folders,request.registrations,live,request.companions,request.guardPlayback);
     }
     void connectWatcher(){
         connect(&watcher_,&QFutureWatcher<QVariantMap>::finished,this,[this]{

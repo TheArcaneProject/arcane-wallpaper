@@ -157,7 +157,7 @@ public:
     QVariantMap saveSetupTransaction(const QVariantMap &expected,const QVariantMap &names,
                                      bool changeFolders,const QVariantMap &folders,
                                      const QVariantList &registrations,const QVariantList &liveScreens,
-                                     const QVariantList &companionDrafts = {}) {
+                                     const QVariantList &companionDrafts = {},bool guardPlayback=false) {
         if(names.isEmpty()&&!changeFolders&&registrations.isEmpty()&&companionDrafts.isEmpty()){
             fail(tr("No setup edits to save."));
             return {{"ok",false},{"error",error_}};
@@ -169,6 +169,9 @@ public:
             if(!valid(snapshot)||doc.value("displays")!=snapshot.value("displays")||
                 doc.value("libraryFolders")!=snapshot.value("libraryFolders")){
                 message=tr("Display or source configuration changed elsewhere. Review setup again.");return false;
+            }
+            if(guardPlayback&&!setupPlaybackSnapshotMatches(expected,doc.toVariantMap())){
+                message=tr("Playback configuration changed elsewhere. Review setup again.");return false;
             }
             if(!companionDrafts.isEmpty()&&(doc.value("sets")!=snapshot.value("sets")||
                 doc.value("assignments")!=snapshot.value("assignments"))){
@@ -257,7 +260,7 @@ public:
             return true;
         });
         if(!ok)return {{"ok",false},{"error",error_}};
-        return {{"ok",true},{"displayIds",ids},{"setIds",created}};
+        return {{"ok",true},{"displayIds",ids},{"setIds",created},{"catalogueSaved",true},{"snapshot",data()}};
     }
     Q_INVOKABLE bool saveFollowWindowDisplay(bool enabled){
         return mutate([&](QJsonObject &doc,QString &){doc.insert("followWindowDisplay",enabled);return true;});

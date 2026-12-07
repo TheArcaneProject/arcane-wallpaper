@@ -28,6 +28,8 @@ QQC.Dialog {
     property var pendingCataloguePlan:null
     property var catalogueApplyResult:null
     property var playbackHandoffPlan:null
+    property var playbackExpected:null
+    readonly property bool playbackHandoffComplete:Draft.handoffComplete(playbackHandoffPlan)
     property string catalogueApplyError:""
     readonly property bool catalogueApplying:applyController.busy
     readonly property bool reviewCurrent:!!reviewSnapshot&&Draft.same(reviewSnapshot,currentReviewPlan())
@@ -95,8 +97,9 @@ QQC.Dialog {
             root.catalogueApplyResult=root.copy(result)
             root.playbackHandoffPlan=Draft.playbackHandoff(plan,result)
             root.catalogueApplyError=result.ok?"":String(result.error||qsTr("Catalogue apply failed."))
-            // Do not restart playback, mark setup complete, or retry a save
-            // here. The next phase consumes this result exactly once.
+            root.playbackExpected=result.ok?root.copy(result.snapshot):null
+            if(result.ok)root.attemptReviewedPlayback()
+            // Setup completion remains a separate explicit action.
         }
     }
     Native.DisplayDiscovery {id:discovery}
@@ -158,7 +161,7 @@ QQC.Dialog {
         step=0;scanStarted=false;clearCompanions();resetPlayback();inventoryError=""
         if(!catalogue.reload())inventoryError=catalogue.error
         catalogueSnapshot=copy(catalogue.data)
-        reviewSnapshot=null;reviewIssues=[];catalogueApplyResult=null;playbackHandoffPlan=null;catalogueApplyError=""
+        reviewSnapshot=null;reviewIssues=[];catalogueApplyResult=null;playbackHandoffPlan=null;playbackExpected=null;catalogueApplyError=""
         registered=copy(catalogueSnapshot.displays)
         var names={}
         Object.keys(registered).forEach(function(id){names[id]=registered[id].label})
@@ -221,10 +224,24 @@ QQC.Dialog {
         if(!visible||step!==5||catalogueApplying||pendingCataloguePlan||catalogueApplyResult||!reviewSnapshot)return false
         var plan=copy(reviewSnapshot)
         reviewIssues=finalPreflight(plan)
-        if(reviewIssues.length||!Draft.catalogueEdits(plan))return false
+        if(reviewIssues.length)return false
         pendingCataloguePlan=plan;catalogueApplyError=""
         if(!applyController.prepareReview(plan)){pendingCataloguePlan=null;return false}
         return true
+    }
+    function attemptReviewedPlayback(){
+        // Internal entry point: no user-facing Apply or retry button yet.
+        if(!visible||step!==5||catalogueApplying||!catalogueApplyResult||!catalogueApplyResult.ok||
+            !playbackHandoffPlan||!playbackHandoffPlan.ok)return false
+        var expected=playbackExpected
+        playbackHandoffPlan=Draft.attemptHandoff(playbackHandoffPlan,function(){
+            if(!engine.setupPlaybackContext)return {error:"inventory"}
+            return Draft.handoffContext(expected,engine.setupPlaybackContext())
+        },function(op){
+            if(!engine.applySetupPlayback)return {ok:false,error:qsTr("Playback control unavailable.")}
+            return engine.applySetupPlayback(op,expected)
+        })
+        return playbackHandoffComplete
     }
     function reviewIssueLabel(code){
         switch(code){
@@ -242,7 +259,7 @@ QQC.Dialog {
     }
     function next(){if(catalogueApplying)return;if(step<stages.length-1)step++;if(step>=2)scanStarted=true;if(step===5)refreshReview()}
     function back(){if(catalogueApplying)return;if(step>0)step--;if(step<5){reviewSnapshot=null;reviewIssues=[]}}
-    onClosed:{applyController.cancel();pendingCataloguePlan=null;catalogueApplyResult=null;playbackHandoffPlan=null;catalogueApplyError="";reviewSnapshot=null;reviewIssues=[];catalogueSnapshot=({});resetPlayback();clearCompanions();scanStarted=false;savedSets=({});liveEndpoints=[];folders=({});originalFolders=({});displays=[];registered=({});displayNames=({});registrations=[];displayNotice="";step=0;inventoryError=""}
+    onClosed:{applyController.cancel();pendingCataloguePlan=null;catalogueApplyResult=null;playbackHandoffPlan=null;playbackExpected=null;catalogueApplyError="";reviewSnapshot=null;reviewIssues=[];catalogueSnapshot=({});resetPlayback();clearCompanions();scanStarted=false;savedSets=({});liveEndpoints=[];folders=({});originalFolders=({});displays=[];registered=({});displayNames=({});registrations=[];displayNotice="";step=0;inventoryError=""}
     QQC.Dialog {
         id:registrationDialog
         parent:root.contentItem

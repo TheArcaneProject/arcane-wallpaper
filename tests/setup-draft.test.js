@@ -124,3 +124,16 @@ assert.deepEqual(plain(attempted.operations.map(o=>o.status)),["applied","applie
 calls=[];
 ctx.attemptHandoff(attempted,()=>context,()=>{calls.push("unexpected");return {ok:true}});
 assert.deepEqual(calls,[]);
+
+const expectedPlayback={displays:{a:{label:"A"}},sets:{},rotationGroups:{}};
+const currentPlayback={snapshot:{...expectedPlayback,followWindowDisplay:false},endpoints:[e1],groups:{},sets:{}};
+assert.equal(ctx.handoffContext(expectedPlayback,currentPlayback),currentPlayback);
+assert.equal(ctx.handoffContext(expectedPlayback,{...currentPlayback,snapshot:{...expectedPlayback,sets:{other:{}}}}).error,"catalogue-conflict");
+assert.equal(ctx.handoffContext(null,currentPlayback).error,"catalogue-conflict");
+assert.equal(ctx.handoffComplete(null),false);
+assert.equal(ctx.handoffComplete(handoff),false);
+assert.equal(ctx.handoffComplete(attempted),true);
+assert.equal(ctx.handoffComplete({ok:true,operations:[]}),true);
+const started=ctx.attemptHandoff(sync,()=>context,()=>({ok:true,groupId:"new-group"}));
+assert.equal(started.operations[0].groupId,"new-group");
+assert.equal(ctx.handoffComplete(started),true);

@@ -76,7 +76,7 @@ int main(int argc,char **argv){
     const QVariantMap plan{{"expected",request.expected},{"names",request.names},{"folders",request.folders},
         {"changeFolders",request.changeFolders},{"registrations",request.registrations},
         {"companions",request.companions},{"reviewedFiles",request.reviewedFiles}};
-    auto runReviewed=[&](int mode){
+    auto runReviewed=[&](int mode,const QVariantMap &review){
         QVariantMap result;
         QEventLoop loop;
         QTimer watchdog;watchdog.setSingleShot(true);
@@ -87,18 +87,18 @@ int main(int argc,char **argv){
             if(mode!=0)controller.approvePrepared();
             if(mode==2)controller.cancel();
         });
-        if(controller.approvePrepared()||!controller.prepareReview(plan)||controller.approvePrepared()){
+        if(controller.approvePrepared()||!controller.prepareReview(review)||controller.approvePrepared()){
             QObject::disconnect(done);QObject::disconnect(prepared);return QVariantMap{};
         }
         watchdog.start(8000);loop.exec();QObject::disconnect(done);QObject::disconnect(prepared);
         return result;
     };
-    const auto denied=runReviewed(0);
+    const auto denied=runReviewed(0,plan);
     if(!denied.contains("ok")||denied.value("ok").toBool()||bytes()!=before||reads!=2||
         controller.approvePrepared())return 13;
-    const auto cancelled=runReviewed(2);
+    const auto cancelled=runReviewed(2,plan);
     if(!cancelled.contains("ok")||cancelled.value("ok").toBool()||bytes()!=before||reads!=2)return 14;
-    const auto result=runReviewed(1);
+    const auto result=runReviewed(1,plan);
     const auto mapped=result.value("displayIds").toMap().value("draft:DP-2").toString();
     const auto sets=result.value("setIds").toStringList();
     if(!result.value("ok").toBool()||mapped.isEmpty()||sets.size()!=1||reads!=3||!catalogue.reload())return 11;
@@ -106,6 +106,18 @@ int main(int argc,char **argv){
     if(saved.value("setupCompleted").toBool()||saved.value("libraryFolders").toMap()!=request.folders||
         saved.value("displays").toMap().value(id).toMap().value("label").toString()!="Renamed"||
         saved.value("sets").toMap().value(sets.first()).toMap().value("members").toMap().value(mapped).toString()!=other.toString(QUrl::FullyEncoded))return 12;
+    if(!result.value("catalogueSaved").toBool()||result.value("snapshot").toMap()!=saved)return 15;
+    auto noEdits=plan;
+    noEdits.insert("expected",saved);noEdits.insert("names",QVariantMap{});
+    noEdits.insert("changeFolders",false);noEdits.insert("registrations",QVariantList{});
+    noEdits.insert("companions",QVariantList{});
+    noEdits.insert("playback",QVariantMap{{"mode","independent"}});
+    const auto committed=bytes();
+    const auto noWrite=runReviewed(1,noEdits);
+    if(!noWrite.value("ok").toBool()||noWrite.value("catalogueSaved").toBool()||
+        noWrite.value("snapshot").toMap()!=saved||bytes()!=committed)return 16;
+    auto oldNoEdits=noEdits;oldNoEdits.insert("expected",request.expected);
+    if(runReviewed(1,oldNoEdits).value("ok").toBool()||bytes()!=committed)return 17;
     qInfo()<<"Setup Apply controller checks passed";
     return 0;
 }
