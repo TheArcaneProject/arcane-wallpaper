@@ -229,6 +229,51 @@ public:
         return ok ? key : QString();
     }
 
+    // One locked, atomic catalogue mutation for the entire approved batch.
+    // Compare canonical display->image membership, not names or filenames.
+    Q_INVOKABLE QStringList saveCompanionBatch(const QVariantList &drafts,const QString &collectionId) {
+        if(drafts.isEmpty()){fail(tr("Approve at least one companion set."));return {};}
+        QStringList created;
+        const bool ok=mutate([&](QJsonObject &doc,QString &message){
+            auto sets=doc.value("sets").toObject();
+            auto collections=doc.value("collections").toObject();
+            if(!collectionId.isEmpty()&&!collections.contains(collectionId)){
+                message=tr("Destination collection no longer exists.");return false;
+            }
+            const auto displays=doc.value("displays").toObject();
+            for(const auto &draft:drafts){
+                const auto row=draft.toMap();
+                const auto name=row.value("name").toString().trimmed();
+                const auto members=row.value("members").toMap();
+                if(name.isEmpty()||members.size()<2){message=tr("Each set needs a name and at least two displays.");return false;}
+                QJsonObject map;
+                QSet<QString> used;
+                for(auto it=members.cbegin();it!=members.cend();++it){
+                    const auto key=imageKey(it.value().toUrl());
+                    const QFileInfo file(QUrl(key).toLocalFile());
+                    if(!displays.contains(it.key())||key.isEmpty()||used.contains(key)||!file.isFile()||!file.isReadable()){
+                        message=tr("A proposed set contains an unavailable display, duplicate image or unreadable file.");return false;
+                    }
+                    used.insert(key);map.insert(it.key(),key);
+                }
+                for(const auto &existing:sets)if(existing.toObject().value("members").toObject()==map){
+                    message=tr("A matching set already exists. Refresh the proposals before saving.");return false;
+                }
+                const auto id=QUuid::createUuid().toString(QUuid::WithoutBraces);
+                sets.insert(id,QJsonObject{{"name",name},{"members",map}});
+                created.append(id);
+            }
+            if(!collectionId.isEmpty()){
+                auto record=collections.value(collectionId).toObject();
+                auto refs=record.value("sets").toArray();
+                for(const auto &id:created)refs.append(id);
+                record.insert("sets",refs);collections.insert(collectionId,record);
+                doc.insert("collections",collections);
+            }
+            doc.insert("sets",sets);return true;
+        });
+        return ok?created:QStringList{};
+    }
     Q_INVOKABLE bool removeSet(const QString &id) {
         return mutate([&](QJsonObject &doc, QString &message) {
             auto sets = doc.value("sets").toObject();

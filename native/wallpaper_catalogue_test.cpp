@@ -142,6 +142,23 @@ int main(int argc,char **argv) {
     if(found.value("members").toStringList()!=QStringList{key}||found.value("urls").toStringList()!=QStringList{key})return 73;
     if(!a.saveCollectionSources("",{},"Bad",{}, {},{{"relative",QVariantMap{{"enabled",true},{"recursive",false}}}},{}).isEmpty())return 74;
     if(!a.saveCollectionSources("",{},"Bad exclusion",{}, {},folders,{QUrl("https://example.org/image.png")}).isEmpty())return 75;
+    QFile secondFixture(other.toLocalFile());
+    if(!secondFixture.open(QIODevice::WriteOnly)||secondFixture.write("fixture")<0)return 76;
+    secondFixture.close();
+    const QVariantMap firstDraft{{"name","Batch one"},{"members",QVariantMap{{d1,image},{d2,other}}}};
+    const QVariantMap secondDraft{{"name","Batch two"},{"members",QVariantMap{{d1,other},{d2,image}}}};
+    const auto beforeBatch=a.data().value("sets").toMap().size();
+    if(!a.saveCompanionBatch({firstDraft,firstDraft},dynamic).isEmpty()||!a.reload()||
+        a.data().value("sets").toMap().size()!=beforeBatch)return 77;
+    const auto created=a.saveCompanionBatch({firstDraft,secondDraft},dynamic);
+    if(created.size()!=2||!b.reload()||b.data().value("sets").toMap().size()!=beforeBatch+2)return 78;
+    const auto destination=b.data().value("collections").toMap().value(dynamic).toMap();
+    if(destination.value("sets").toStringList()!=created||destination.value("folders").toMap()!=folders)return 79;
+    if(!a.saveCompanionBatch({firstDraft},"").isEmpty()||
+        !a.saveCompanionBatch({secondDraft},"missing").isEmpty())return 80;
+    const QVariantMap missingDraft{{"name","Missing"},{"members",QVariantMap{{d1,image},{d2,QUrl::fromLocalFile(dir.filePath("missing.png"))}}}};
+    if(!a.saveCompanionBatch({missingDraft},"").isEmpty()||!a.reload()||
+        a.data().value("sets").toMap().size()!=beforeBatch+2)return 81;
     QLockFile lock(path+".lock");
     if (!lock.tryLock() || a.setSetupCompleted(false)) return 18;
     lock.unlock();

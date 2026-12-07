@@ -32,3 +32,50 @@ function draftMembers(urls,displays,assignments,metadata,bestFit){
     });
     Object.keys(proposals).forEach(function(id){if(proposals[id].length===1)out[id]=proposals[id][0];});return out;
 }
+
+// Bulk proposals are deliberately limited to the explicitly selected scope.
+// Never use aspect ratio alone as evidence that images belong together.
+function bulkProposals(urls,displays,sets,assignments,metadata,bestFit,canonical){
+    var byFolder=Object.create(null),seen=Object.create(null),rows=[],known=knownTags(displays)
+    function identity(u){return canonical?canonical(u):key(u)}
+    function title(s){return s.replace(/[_-]+/g," ").trim()}
+    function signature(m){return JSON.stringify(Object.keys(m).sort().map(function(d){return [d,identity(m[d])] }))}
+    var existing=Object.create(null)
+    Object.keys(sets||{}).sort().forEach(function(id){existing[signature(sets[id].members||{})]=id})
+    urls.forEach(function(u){
+        var k=identity(u);if(!k||seen[k])return
+        seen[k]=true;var folder=directory(u)
+        ;(byFolder[folder]||(byFolder[folder]=[])).push(String(u))
+    })
+    function proposal(list,folder,name,evidence,forceReview){
+        var m=draftMembers(list,displays,assignments,metadata,bestFit)
+        var complete=Object.keys(m).length===list.length&&list.length>=2
+        var existingId=complete?existing[signature(m)]||"":""
+        rows.push({id:JSON.stringify(list.map(identity).sort()),name:name||"Wallpaper set",folder:folder,urls:list,
+            members:m,evidence:evidence,status:existingId?"existing":complete&&!forceReview?"ready":"review",existingId:existingId})
+    }
+    Object.keys(byFolder).sort().forEach(function(folder){
+        var list=byFolder[folder].sort(),groups=Object.create(null),used=Object.create(null)
+        var explicit=folder.split("/").some(function(p){return /^(duo|sets?)$/i.test(p)})
+        var folderName=folder.slice(folder.lastIndexOf("/")+1)
+        list.forEach(function(u){var t=tagged(u,known);if(t)(groups[t.stem]||(groups[t.stem]=[])).push(u)})
+        Object.keys(groups).sort().forEach(function(stem){
+            var g=groups[stem];if(g.length<2)return
+            var tags=g.map(function(u){return tagged(u,known).tag})
+            var duplicate=tags.some(function(t,i){return tags.indexOf(t)!==i})
+            g.forEach(function(u){used[identity(u)]=true})
+            proposal(g,folder,title(stem)||folderName,"stem",duplicate)
+        })
+        var remaining=list.filter(function(u){return !used[identity(u)]})
+        // Only use the explicit folder convention if the entire folder is a
+        // single unambiguous tagged group; never pair leftovers by convenience.
+        if(remaining.length===list.length&&remaining.length>1&&explicit){
+            var tags=remaining.map(function(u){var t=tagged(u,known);return t?t.tag:""})
+            var unique=tags.every(function(t,i){return !!t&&tags.indexOf(t)===i})
+            proposal(remaining,folder,folderName,"folder",!unique)
+        }else if(remaining.length){
+            proposal(remaining,folder,folderName,"unmatched",true)
+        }
+    })
+    return rows
+}
