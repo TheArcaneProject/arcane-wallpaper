@@ -104,6 +104,19 @@ int main(int argc,char **argv) {
     if(!b.removeCollection(collection,cleaned)||!a.reload()||
         a.data().value("collections").toMap().contains(collection)||
         a.data().value("collections").toMap().size()!=1)return 53;
+    const auto localCollection=a.saveCollection("",{},"Playback",{image,other},{});
+    if(localCollection.isEmpty()||!a.setDisplayCollection(d1,"",localCollection)||!b.reload())return 54;
+    if(b.displayCollection(d1,{}).value("id").toString()!=localCollection||
+        !b.displayCollection(d1,{}).value("urls").toStringList().isEmpty())return 55;
+    QFile fixture(image.toLocalFile());
+    if(!fixture.open(QIODevice::WriteOnly)||fixture.write("fixture")<0)return 56;
+    fixture.close();
+    if(b.displayCollection(d1,{key}).value("urls").toStringList()!=QStringList{key})return 57;
+    if(a.setDisplayCollection(d1,"",localCollection)||a.setDisplayCollection("unknown","",localCollection)||
+        a.setDisplayCollection(d2,"","unknown"))return 58;
+    if(!a.setDisplayCollection(d2,"",localCollection)||!a.setDisplayCollection(d1,localCollection,""))return 59;
+    const auto playbackRecord=a.data().value("collections").toMap().value(localCollection).toMap();
+    if(!a.removeCollection(localCollection,playbackRecord)||!b.reload()||!b.displayCollection(d2,{}).isEmpty())return 60;
     QLockFile lock(path+".lock");
     if (!lock.tryLock() || a.setSetupCompleted(false)) return 18;
     lock.unlock();

@@ -46,6 +46,9 @@ public:
         if (libraryState_==state) return;
         libraryState_=state;emit libraryStateChanged();notifyRegistry();
     }
+    Q_INVOKABLE bool uniqueRegisteredEndpoint(const QString &id,const QVariantMap &registered) const {
+        return !id.isEmpty()&&libraryClient(id,registered)==this;
+    }
     Q_INVOKABLE QVariantMap rotationState() const {
         const auto registered=runtime()->registered();
         const auto id=registeredDisplayId(registered);

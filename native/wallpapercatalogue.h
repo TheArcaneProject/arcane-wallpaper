@@ -9,6 +9,7 @@
 #include <QLockFile>
 #include <QSaveFile>
 #include <QSet>
+#include <QHash>
 #include <QStandardPaths>
 #include <QUrl>
 #include <QVariant>
@@ -276,8 +277,55 @@ public:
             if(!collections.contains(id)||collections.value(id).toObject()!=QJsonObject::fromVariantMap(expected)){
                 message=tr("Collection changed elsewhere. Reload before deleting.");return false;
             }
-            collections.remove(id);doc.insert("collections",collections);return true;
+            collections.remove(id);doc.insert("collections",collections);
+            if(doc.contains("displayCollections")){
+                auto bindings=doc.value("displayCollections").toObject();
+                for(const auto &display:bindings.keys())if(bindings.value(display).toString()==id)bindings.remove(display);
+                doc.insert("displayCollections",bindings);
+            }
+            return true;
         });
+    }
+
+    Q_INVOKABLE bool setDisplayCollection(const QString &display,const QString &expected,const QString &id){
+        return mutate([&](QJsonObject &doc,QString &message){
+            auto bindings=doc.value("displayCollections").toObject();
+            if(!doc.value("displays").toObject().contains(display)){
+                message=tr("Unknown registered display.");return false;
+            }
+            if(bindings.value(display).toString()!=expected){
+                message=tr("Display collection changed elsewhere. Reload before applying.");return false;
+            }
+            if(!id.isEmpty()){
+                const auto collection=doc.value("collections").toObject().value(id).toObject();
+                if(collection.value("images").toArray().isEmpty()){
+                    message=tr("Choose a collection containing individual wallpapers.");return false;
+                }
+                const auto groups=doc.value("rotationGroups").toObject();
+                for(const auto &v:groups){
+                    const auto group=v.toObject();
+                    if(group.value("enabled").toBool()&&group.value("members").toArray().contains(display)){
+                        message=tr("Disable synchronised playback before changing this display's independent collection.");return false;
+                    }
+                }
+                bindings.insert(display,id);
+            }else bindings.remove(display);
+            doc.insert("displayCollections",bindings);return true;
+        });
+    }
+    Q_INVOKABLE QVariantMap displayCollection(const QString &display,const QStringList &scanned) const {
+        const auto id=data_.value("displayCollections").toObject().value(display).toString();
+        if(id.isEmpty())return {};
+        const auto record=data_.value("collections").toObject().value(id).toObject();
+        QHash<QString,QString> spelling;
+        for(const auto &url:scanned)spelling.insert(imageKey(QUrl(url)),url);
+        QStringList urls;
+        const auto images=record.value("images").toArray();
+        for(const auto &v:images){
+            const auto key=v.toString();const QUrl url(key);const QFileInfo file(url.toLocalFile());
+            if(file.isFile()&&file.isReadable())urls.append(spelling.value(key,url.toString()));
+        }
+        return {{"id",id},{"name",record.value("name").toString()},{"urls",urls},{"total",images.size()}};
     }
 
     // Groups reserve registered identities, never connector names. Saved
@@ -466,6 +514,12 @@ private:
                     seenSets.insert(id);
                 }
             }
+        }
+        if(doc.contains("displayCollections")){
+            if(!doc.value("displayCollections").isObject())return false;
+            const auto bindings=doc.value("displayCollections").toObject(),collections=doc.value("collections").toObject();
+            for(auto it=bindings.begin();it!=bindings.end();++it)
+                if(!displays.contains(it.key())||!it.value().isString()||!collections.contains(it.value().toString()))return false;
         }
         return true;
     }
