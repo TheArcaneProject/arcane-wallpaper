@@ -25,6 +25,7 @@ QQC.Dialog {
     property string notice:""
     property bool problem:false
     property bool analysed:false
+    property string scopeSignature:""
     readonly property var collections:catalogue.data.collections||({})
     readonly property var destinations:[{id:"",label:qsTr("Do not add to a collection")}].concat(Object.keys(collections).map(function(id){return {id:id,label:collections[id].name}}).sort(function(a,b){return a.label.localeCompare(b.label)}))
     readonly property int readyCount:proposals.filter(function(p){return p.status==="ready"}).length
@@ -48,11 +49,16 @@ QQC.Dialog {
     }
     onFolderPathChanged:resetResults()
     onRecursiveChanged:resetResults()
-    onScopeChanged:if(visible){
-        resetResults()
-        metadata.request(scope)
+    function updateScope(){
+        var signature=JSON.stringify(scope.slice().sort())
+        if(scopeSignature!==signature){
+            scopeSignature=signature
+            resetResults()
+            metadata.request(scope)
+        }
     }
-    onOpened:metadata.request(scope)
+    onScopeChanged:if(visible)updateScope()
+    onOpened:{scopeSignature="";updateScope()}
     function analyse(){
         resetResults()
         engine.reloadAssignments()
@@ -166,11 +172,16 @@ QQC.Dialog {
                         text:(row.modelData.evidence==="stem"?qsTr("Matching filename stem"):row.modelData.evidence==="folder"?qsTr("Explicit companion folder"):qsTr("No reliable match"))+" · "+row.modelData.folder
                         color:"#c9bfd2";font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideMiddle
                     }
+                    QQC.Label {
+                        visible:row.modelData.status==="review"&&row.modelData.urls.length>8
+                        text:qsTr("Showing 8 of %1 candidates; open manual review for the full selection.").arg(row.modelData.urls.length)
+                        color:"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap
+                    }
                     GridLayout {
                         Layout.fillWidth:true
                         columns:Math.max(1,Math.min(4,row.modelData.urls.length))
                         Repeater {
-                            model:row.modelData.urls
+                            model:row.modelData.status==="review"?row.modelData.urls.slice(0,8):row.modelData.urls
                             delegate:ColumnLayout {
                                 required property string modelData
                                 readonly property string mapped:Object.keys(row.modelData.members).find(function(id){return row.modelData.members[id]===modelData})||""
