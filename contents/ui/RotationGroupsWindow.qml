@@ -16,6 +16,7 @@ Window {
     readonly property var sets:catalogue.data.sets||({})
     readonly property var groupList:Object.keys(groups).map(function(id){return {id:id,label:groups[id].name}}).sort(function(a,b){return a.label.localeCompare(b.label)||a.id.localeCompare(b.id)})
     property var live:[]
+    property var runtimeState:({})
     property var chosen:[]
     property string editId:""
     property var original:({})
@@ -30,6 +31,8 @@ Window {
         catalogue.reload()
         var next=control.libraryDisplays(registered)
         if(JSON.stringify(next)!==JSON.stringify(live))live=next
+        var state=editId?control.rotationGroupState(editId):({})
+        if(JSON.stringify(state)!==JSON.stringify(runtimeState))runtimeState=state
     }
     function load(id) {
         editId=groups[id]?id:""
@@ -39,6 +42,7 @@ Window {
         minutes.value=original.minutes||5
         groupChoice.currentIndex=groupList.findIndex(function(r){return r.id===editId})
         notice="";problem=false
+        runtimeState=editId?control.rotationGroupState(editId):({})
     }
     function requestLoad(id) {
         if(dirty){discard.pendingId=id;discard.open();return}
@@ -49,7 +53,7 @@ Window {
     }
     function displayStatus(id) {
         var row=live.find(function(d){return d.id===id})
-        return row && row.available?qsTr("Available"):qsTr("Offline / unavailable")
+        return row && row.available?(!row.local||row.linked?qsTr("Incompatible playback mode"):qsTr("Available")):qsTr("Offline / unavailable")
     }
     function toggle(id,value) {
         if(value && chosen.indexOf(id)<0)chosen=chosen.concat([id])
@@ -58,7 +62,19 @@ Window {
     function save() {
         var id=catalogue.saveRotationGroup(editId,original,nameField.text,chosen,minutes.value)
         if(!id){notice=catalogue.error;problem=true;return}
-        refresh();load(id);notice=qsTr("Group configuration saved. Playback is unchanged in this development stage.")
+        refresh();load(id);notice=qsTr("Group configuration saved.")
+    }
+    function setEnabled(value) {
+        var error=control.enableRotationGroup(editId,original,value)
+        if(error){notice=error;problem=true;return}
+        refresh();load(editId)
+        notice=value?qsTr("Group enabled."):qsTr("Independent playback restored.")
+    }
+    function command(action) {
+        var error=control.rotationCommand(editId,action,"")
+        if(error){notice=error;problem=true}
+        else {notice="";problem=false}
+        refresh()
     }
     function remove() {
         if(!catalogue.removeRotationGroup(editId,original)){notice=catalogue.error;problem=true;return}
@@ -83,7 +99,7 @@ Window {
     ColumnLayout {
         anchors.fill:parent;anchors.margins:16;spacing:10
         QQC.Label {text:qsTr("Rotation groups");font.pixelSize:22;font.bold:true;color:"#f5e8ef"}
-        QQC.Label {text:qsTr("Configure which displays rotate together. Playback integration is not active yet.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+        QQC.Label {text:qsTr("Configure and control saved wallpaper sets that rotate together.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
         RowLayout {
             Layout.fillWidth:true
             QQC.ComboBox {
@@ -114,7 +130,7 @@ Window {
                     anchors.fill:parent;anchors.margins:8
                     QQC.CheckBox {
                         checked:win.chosen.indexOf(member.modelData)>=0
-                        enabled:!member.reservedBy
+                        enabled:!member.reservedBy && !win.original.enabled
                         onToggled:win.toggle(member.modelData,checked)
                     }
                     ColumnLayout {
@@ -127,6 +143,29 @@ Window {
         }
         QQC.Label {text:qsTr("%1 displays · %2 matching saved sets").arg(win.chosen.length).arg(win.matchingSets);color:win.matchingSets?"#a4d8aa":"#f0cc83"}
         QQC.Label {text:qsTr("Only saved sets with exactly these members qualify. Offline displays retain their membership.");color:"#c9bfd2";wrapMode:Text.WordWrap;Layout.fillWidth:true}
+        Rectangle {
+            visible:win.editId!==""
+            Layout.fillWidth:true;Layout.preferredHeight:playbackInfo.implicitHeight+20
+            radius:6;color:"#25202e"
+            ColumnLayout {
+                id:playbackInfo
+                anchors.fill:parent;anchors.margins:10;spacing:5
+                QQC.Label {
+                    text:!win.runtimeState.enabled?qsTr("Disabled — independent playback"):!win.runtimeState.count?qsTr("Enabled — no readable complete sets"):win.runtimeState.paused?qsTr("Paused"):qsTr("Rotating saved sets")
+                    color:!win.runtimeState.enabled?"#c9bfd2":!win.runtimeState.count?"#f0cc83":"#a4d8aa";font.bold:true;Layout.fillWidth:true;wrapMode:Text.WordWrap
+                }
+                QQC.Label {visible:!!win.runtimeState.enabled;text:qsTr("Current: %1 · %2 eligible sets").arg(win.runtimeState.setName||qsTr("None")).arg(win.runtimeState.count||0);color:"#f5e8ef";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                QQC.Label {visible:!!win.runtimeState.enabled;text:qsTr("%1 available · %2 offline · %3 incompatible").arg((win.runtimeState.online||[]).length).arg((win.runtimeState.offline||[]).length).arg((win.runtimeState.blocked||[]).length);color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                Flow {
+                    Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:5
+                    QQC.Button {text:win.runtimeState.enabled?qsTr("Disable playback"):qsTr("Enable playback");enabled:!win.dirty&&(!!win.runtimeState.enabled||win.matchingSets>0);onClicked:win.setEnabled(!win.runtimeState.enabled)}
+                    QQC.Button {text:qsTr("Previous");visible:!!win.runtimeState.enabled;enabled:!!win.runtimeState.canPrevious;onClicked:win.command("previous")}
+                    QQC.Button {text:win.runtimeState.paused?qsTr("Resume"):qsTr("Pause");visible:!!win.runtimeState.enabled;enabled:win.runtimeState.count>0;onClicked:win.command("pause")}
+                    QQC.Button {text:qsTr("Next");visible:!!win.runtimeState.enabled;enabled:!!win.runtimeState.canNext;onClicked:win.command("next")}
+                    QQC.Button {text:qsTr("Reshuffle");visible:!!win.runtimeState.enabled;enabled:(win.runtimeState.queue||[]).length>1;onClicked:win.command("reshuffle")}
+                }
+            }
+        }
         QQC.Label {visible:catalogue.error!==""||win.notice!=="";text:win.notice||catalogue.error;color:win.problem||catalogue.error?"#ffaaaa":"#a4d8aa";wrapMode:Text.WordWrap;Layout.fillWidth:true}
         RowLayout {
             Item {Layout.fillWidth:true}
