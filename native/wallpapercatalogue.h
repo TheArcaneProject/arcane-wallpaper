@@ -211,6 +211,48 @@ public:
         });
     }
 
+    // Groups reserve registered identities, never connector names. Saved
+    // configuration is inert until the playback integration is enabled.
+    Q_INVOKABLE QString saveRotationGroup(const QString &id,const QVariantMap &expected,
+            const QString &name,QStringList members,int minutes) {
+        if(name.trimmed().isEmpty() || members.size()<2 || minutes<1 || minutes>1440) {
+            fail(tr("Enter a name, at least two displays and a valid interval."));return {};
+        }
+        const int count=members.size();members.removeDuplicates();members.sort();
+        if(members.size()!=count){fail(tr("Duplicate group member."));return {};}
+        const QString key=id.isEmpty()?QUuid::createUuid().toString(QUuid::WithoutBraces):id;
+        const bool ok=mutate([&](QJsonObject &doc,QString &message){
+            auto groups=doc.value("rotationGroups").toObject();
+            if(!id.isEmpty() && (!groups.contains(id) || groups.value(id).toObject()!=QJsonObject::fromVariantMap(expected))) {
+                message=tr("Group changed elsewhere. Reload before saving.");return false;
+            }
+            const auto displays=doc.value("displays").toObject();
+            QJsonArray ids;
+            for(const auto &member:members) {
+                if(!displays.contains(member)){message=tr("Unknown registered display.");return false;}
+                for(auto it=groups.begin();it!=groups.end();++it)
+                    if(it.key()!=key && it.value().toObject().value("members").toArray().contains(member)){
+                        message=tr("A display already belongs to another rotation group.");return false;
+                    }
+                ids.append(member);
+            }
+            auto record=groups.value(key).toObject();
+            record.insert("name",name.trimmed());record.insert("members",ids);record.insert("minutes",minutes);
+            if(!record.contains("enabled"))record.insert("enabled",false);
+            groups.insert(key,record);doc.insert("rotationGroups",groups);return true;
+        });
+        return ok?key:QString();
+    }
+    Q_INVOKABLE bool removeRotationGroup(const QString &id,const QVariantMap &expected) {
+        return mutate([&](QJsonObject &doc,QString &message){
+            auto groups=doc.value("rotationGroups").toObject();
+            if(!groups.contains(id)||groups.value(id).toObject()!=QJsonObject::fromVariantMap(expected)){
+                message=tr("Group changed elsewhere. Reload before deleting.");return false;
+            }
+            groups.remove(id);doc.insert("rotationGroups",groups);return true;
+        });
+    }
+
     // Wizard state is global and is only written when explicitly completed or skipped.
     Q_INVOKABLE bool setSetupCompleted(bool completed) {
         return mutate([&](QJsonObject &doc, QString &) { doc.insert("setupCompleted",completed); return true; });
@@ -279,6 +321,26 @@ private:
                     pk!=DisplayIdentity::portKey(v.value("connector").toString(),
                         v.value("manufacturer").toString(),v.value("model").toString())) return false;
                 portKeys.insert(pk);
+            }
+        }
+        if(doc.contains("rotationGroups")) {
+            if(!doc.value("rotationGroups").isObject())return false;
+            const auto groups=doc.value("rotationGroups").toObject();
+            QSet<QString> reserved;
+            for(auto it=groups.begin();it!=groups.end();++it) {
+                const auto row=it.value().toObject();
+                const auto members=row.value("members").toArray();
+                const auto period=row.value("minutes");
+                const int minutes=period.toInt(-1);
+                if(!validId(it.key())||!it.value().isObject()||!row.value("name").isString()||
+                    row.value("name").toString().trimmed().isEmpty()||!row.value("members").isArray()||
+                    members.size()<2||!period.isDouble()||period.toDouble()!=minutes||minutes<1||minutes>1440||
+                    !row.value("enabled").isBool())return false;
+                for(const auto &member:members) {
+                    const auto id=member.toString();
+                    if(!member.isString()||!displays.contains(id)||reserved.contains(id))return false;
+                    reserved.insert(id);
+                }
             }
         }
         const auto assignments=doc.value("assignments").toObject();

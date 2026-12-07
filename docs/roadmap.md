@@ -32,3 +32,5 @@ Central library sources stage: persistent multiple folders, explicit migration f
 Companion discovery and aspect-ratio navigation: image header metadata, ratio categories, monitor-fit suggestions, saved membership and tagged companion highlighting, conservative same-folder suggestions, and assisted draft set creation. Existing saved preferences are respected. Continuous set rotation remains outstanding.
 
 Continuous rotation foundation: isolated native SetRotation engine and tests for arbitrary group membership, shared queue/history/timer, pause and independent group state. Connectivity is separate from membership; offline catch-up is modelled. Desktop integration and persistent group configuration remain outstanding.
+
+Rotation groups configuration: optional schema-v1 rotationGroups records with UUID membership, disjoint groups, interval, disabled default, atomic conflict-checked updates and central editor. Existing saved sets are matched by exact membership. No live playback changes until routing is integrated.

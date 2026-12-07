@@ -1,0 +1,137 @@
+import QtQuick
+import QtQuick.Controls as QQC
+import QtQuick.Layouts
+import QtQuick.Window
+import Arcane.Wallpaper.Native 1.0 as Native
+
+Window {
+    id:win
+    title:qsTr("Arcane Rotation Groups")
+    width:780;height:560;minimumWidth:480;minimumHeight:440
+    color:"#19151f"
+    Native.WallpaperCatalogue {id:catalogue}
+    Native.DisplayControl {id:control}
+    readonly property var groups:catalogue.data.rotationGroups||({})
+    readonly property var registered:catalogue.data.displays||({})
+    readonly property var sets:catalogue.data.sets||({})
+    readonly property var groupList:Object.keys(groups).map(function(id){return {id:id,label:groups[id].name}}).sort(function(a,b){return a.label.localeCompare(b.label)||a.id.localeCompare(b.id)})
+    property var live:[]
+    property var chosen:[]
+    property string editId:""
+    property var original:({})
+    property string notice:""
+    property bool problem:false
+    readonly property bool dirty:signature(nameField.text,chosen,minutes.value)!==signature(original.name||"",original.members||[],original.minutes||5)
+    readonly property int matchingSets:Object.keys(sets).filter(function(id){
+        return JSON.stringify(Object.keys(sets[id].members||{}).sort())===JSON.stringify(chosen.slice().sort())
+    }).length
+    function signature(name,ids,period){return JSON.stringify([name.trim(),Array.prototype.slice.call(ids).sort(),period])}
+    function refresh() {
+        catalogue.reload()
+        var next=control.libraryDisplays(registered)
+        if(JSON.stringify(next)!==JSON.stringify(live))live=next
+    }
+    function load(id) {
+        editId=groups[id]?id:""
+        original=editId?JSON.parse(JSON.stringify(groups[id])):({})
+        chosen=Array.prototype.slice.call(original.members||[])
+        nameField.text=original.name||""
+        minutes.value=original.minutes||5
+        groupChoice.currentIndex=groupList.findIndex(function(r){return r.id===editId})
+        notice="";problem=false
+    }
+    function requestLoad(id) {
+        if(dirty){discard.pendingId=id;discard.open();return}
+        load(id)
+    }
+    function owner(id) {
+        return Object.keys(groups).find(function(g){return g!==editId && Array.prototype.indexOf.call(groups[g].members,id)>=0})||""
+    }
+    function displayStatus(id) {
+        var row=live.find(function(d){return d.id===id})
+        return row && row.available?qsTr("Available"):qsTr("Offline / unavailable")
+    }
+    function toggle(id,value) {
+        if(value && chosen.indexOf(id)<0)chosen=chosen.concat([id])
+        else if(!value)chosen=chosen.filter(function(d){return d!==id})
+    }
+    function save() {
+        var id=catalogue.saveRotationGroup(editId,original,nameField.text,chosen,minutes.value)
+        if(!id){notice=catalogue.error;problem=true;return}
+        refresh();load(id);notice=qsTr("Group configuration saved. Playback is unchanged in this development stage.")
+    }
+    function remove() {
+        if(!catalogue.removeRotationGroup(editId,original)){notice=catalogue.error;problem=true;return}
+        refresh();load("");notice=qsTr("Group removed. Wallpaper sets and display registrations are unchanged.")
+    }
+    onVisibleChanged:if(visible)refresh()
+    Timer {interval:2000;repeat:true;running:win.visible;onTriggered:win.refresh()}
+    QQC.Dialog {
+        id:discard;title:qsTr("Discard unsaved changes?");modal:true;anchors.centerIn:parent
+        property string pendingId:""
+        standardButtons:QQC.Dialog.Yes|QQC.Dialog.No
+        onAccepted:win.load(pendingId)
+        onRejected:groupChoice.currentIndex=win.groupList.findIndex(function(r){return r.id===win.editId})
+        QQC.Label {text:qsTr("Unsaved group edits will be lost.")}
+    }
+    QQC.Dialog {
+        id:confirmDelete;title:qsTr("Remove rotation group?");modal:true;anchors.centerIn:parent
+        standardButtons:QQC.Dialog.Yes|QQC.Dialog.No
+        onAccepted:win.remove()
+        QQC.Label {text:qsTr("Only the group configuration will be removed.")}
+    }
+    ColumnLayout {
+        anchors.fill:parent;anchors.margins:16;spacing:10
+        QQC.Label {text:qsTr("Rotation groups");font.pixelSize:22;font.bold:true;color:"#f5e8ef"}
+        QQC.Label {text:qsTr("Configure which displays rotate together. Playback integration is not active yet.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+        RowLayout {
+            Layout.fillWidth:true
+            QQC.ComboBox {
+                id:groupChoice;Layout.fillWidth:true;model:win.groupList;textRole:"label"
+                currentIndex:-1;displayText:currentIndex>=0?currentText:qsTr("Choose a saved group")
+                onActivated:{var row=win.groupList[currentIndex];if(row)win.requestLoad(row.id)}
+            }
+            QQC.Button {text:qsTr("New");onClicked:win.requestLoad("")}
+            QQC.Button {text:qsTr("Reload");onClicked:{win.refresh();win.requestLoad(win.editId)}}
+            QQC.Button {text:qsTr("Remove…");enabled:win.editId!==""&&!win.dirty;onClicked:confirmDelete.open()}
+        }
+        RowLayout {
+            QQC.Label {text:qsTr("Name");color:"#f5e8ef"}
+            QQC.TextField {id:nameField;Layout.fillWidth:true;placeholderText:qsTr("e.g. Main desktop")}
+            QQC.Label {text:qsTr("Minutes");color:"#f5e8ef"}
+            QQC.SpinBox {id:minutes;from:1;to:1440;value:5;editable:true}
+        }
+        QQC.Label {text:qsTr("Group members");font.bold:true;color:"#f5e8ef"}
+        ListView {
+            id:displayList;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:4
+            model:Object.keys(win.registered).sort(function(a,b){return win.registered[a].label.localeCompare(win.registered[b].label)})
+            QQC.ScrollBar.vertical:QQC.ScrollBar {}
+            delegate:Rectangle {
+                id:member;required property string modelData
+                readonly property string reservedBy:win.owner(modelData)
+                width:Math.max(1,displayList.width-12);height:52;radius:5;color:"#25202e"
+                RowLayout {
+                    anchors.fill:parent;anchors.margins:8
+                    QQC.CheckBox {
+                        checked:win.chosen.indexOf(member.modelData)>=0
+                        enabled:!member.reservedBy
+                        onToggled:win.toggle(member.modelData,checked)
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth:true;spacing:0
+                        QQC.Label {text:win.registered[member.modelData]?win.registered[member.modelData].label:"";color:"#f5e8ef";Layout.fillWidth:true;elide:Text.ElideRight}
+                        QQC.Label {text:member.reservedBy&&win.groups[member.reservedBy]?qsTr("In group: %1").arg(win.groups[member.reservedBy].name):win.displayStatus(member.modelData);color:"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideRight;font.pixelSize:11}
+                    }
+                }
+            }
+        }
+        QQC.Label {text:qsTr("%1 displays · %2 matching saved sets").arg(win.chosen.length).arg(win.matchingSets);color:win.matchingSets?"#a4d8aa":"#f0cc83"}
+        QQC.Label {text:qsTr("Only saved sets with exactly these members qualify. Offline displays retain their membership.");color:"#c9bfd2";wrapMode:Text.WordWrap;Layout.fillWidth:true}
+        QQC.Label {visible:catalogue.error!==""||win.notice!=="";text:win.notice||catalogue.error;color:win.problem||catalogue.error?"#ffaaaa":"#a4d8aa";wrapMode:Text.WordWrap;Layout.fillWidth:true}
+        RowLayout {
+            Item {Layout.fillWidth:true}
+            QQC.Button {text:qsTr("Save group");enabled:win.dirty&&win.chosen.length>=2&&nameField.text.trim()!=="";onClicked:win.save()}
+            QQC.Button {text:qsTr("Close");onClicked:win.close()}
+        }
+    }
+}

@@ -63,6 +63,26 @@ int main(int argc,char **argv) {
     if (!b.saveLibraryFolders(true,folders,{}) || !a.reload() ||
         !a.data().contains("libraryFolders") || !a.data().value("libraryFolders").toMap().isEmpty()) return 33;
     if (a.saveLibraryFolders(true,{},QVariantMap{{"relative",QVariantMap{{"enabled",true},{"recursive",true}}}})) return 34;
+    const auto g=a.saveRotationGroup("",{},"Main group",{d2,d1},5);
+    if(g.isEmpty()||!b.reload())return 35;
+    const auto original=b.data().value("rotationGroups").toMap().value(g).toMap();
+    if(original.value("name").toString()!="Main group"||original.value("minutes").toInt()!=5||
+        original.value("enabled").toBool()||original.value("members").toList().size()!=2)return 36;
+    if(!a.saveRotationGroup("",{},"Overlap",{d1,d3},5).isEmpty()||
+        !a.saveRotationGroup("",{},"Duplicate",{d3,d3},5).isEmpty()||
+        !a.saveRotationGroup("",{},"Unknown",{d3,"unknown"},5).isEmpty()||
+        !a.saveRotationGroup("",{},"Invalid interval",{d3,d4},0).isEmpty())return 37;
+    const auto second=a.saveRotationGroup("",{},"Separate",{d3,d4},10);
+    if(second.isEmpty())return 38;
+    if(a.saveRotationGroup(g,original,"Renamed",{d1,d2},15)!=g)return 39;
+    if(!b.saveRotationGroup(g,original,"Stale",{d1,d2},20).isEmpty()||b.removeRotationGroup(g,original))return 40;
+    WallpaperCatalogue groupsRestored(path);
+    const auto groupMap=groupsRestored.data().value("rotationGroups").toMap();
+    if(!groupsRestored.error().isEmpty()||groupMap.size()!=2||
+        groupMap.value(g).toMap().value("minutes").toInt()!=15)return 41;
+    if(!groupsRestored.removeRotationGroup(g,groupMap.value(g).toMap())||
+        !a.reload()||a.data().value("rotationGroups").toMap().contains(g)||
+        !a.data().value("displays").toMap().contains(d1))return 42;
     QLockFile lock(path+".lock");
     if (!lock.tryLock() || a.setSetupCompleted(false)) return 18;
     lock.unlock();

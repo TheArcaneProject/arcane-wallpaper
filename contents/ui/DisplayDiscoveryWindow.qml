@@ -16,6 +16,16 @@ Window {
     Native.DisplayControl { id: control }
     property var endpoints: control.endpoints
     property var selectedIds: []
+    property QtObject groupsWindow:null
+    function openGroups() {
+        if(!groupsWindow) {
+            var component=Qt.createComponent("RotationGroupsWindow.qml")
+            if(component.status!==Component.Ready){setNotice(component.errorString(),true);return}
+            groupsWindow=component.createObject(win)
+            if(!groupsWindow){setNotice(qsTr("Could not open rotation groups."),true);return}
+        }
+        groupsWindow.show();groupsWindow.raise();groupsWindow.requestActivate()
+    }
     function selectable(row) {
         return row.status==="matched" && endpoints[row.connector] && endpoints[row.connector].available &&
             endpoints[row.connector].sourceMode===0
@@ -367,6 +377,7 @@ Window {
             QQC.Button {text:qsTr("Clear selection");enabled:win.selectedIds.length>0;onClicked:win.selectedIds=[]}
         }
         RowLayout {
+            QQC.Button {text:qsTr("Rotation groups…");onClicked:win.openGroups()}
             QQC.Button { text: qsTr("Refresh"); onClicked: {catalogue.reload(); discovery.refresh()} }
             Item { Layout.fillWidth: true }
             QQC.Button { text: qsTr("Close"); onClicked: win.close() }
