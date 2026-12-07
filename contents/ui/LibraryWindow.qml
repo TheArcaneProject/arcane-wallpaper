@@ -39,6 +39,9 @@ Window {
         }
         property var baseEntries: []
         property var navigationGroups: []
+        property var closedFolderBranches:[]
+        readonly property var sidebarGroups:navigationMode===1?LibraryLayout.folderTreeRows(navigationGroups,sourceRoots,closedFolderBranches):navigationGroups
+        function toggleFolderBranch(key){closedFolderBranches=closedFolderBranches.indexOf(key)>=0?closedFolderBranches.filter(function(k){return k!==key}):closedFolderBranches.concat([key])}
         property var navigationKey: null
         readonly property var imageMetadata: engine ? engine.libraryImageMetadata : ({})
         onImageMetadataChanged: if(visible)refresh()
@@ -555,20 +558,28 @@ Window {
                         }
                         ListView {
                             id:nav;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:2
-                            model:library.navigationGroups
+                            model:library.sidebarGroups
                             QQC.ScrollBar.vertical:QQC.ScrollBar {id:navScroll}
                             delegate:QQC.ItemDelegate {
                                 id:navItem
                                 required property var modelData
                                 width:Math.max(1,nav.width-Math.max(14,navScroll.implicitWidth+4));highlighted:library.navigationKey===modelData.key
                                 contentItem:RowLayout {
-                                    spacing:5
-                                    QQC.Label {text:library.navigationMode===1?"▸":"·";color:library.accent}
-                                    QQC.Label {text:library.groupLabel(navItem.modelData.key);color:"#eee7f2";elide:Text.ElideMiddle;Layout.fillWidth:true}
-                                    QQC.Label {text:String(navItem.modelData.count);color:library.muted}
+                                    spacing:4
+                                    Item {visible:library.navigationMode===1;Layout.preferredWidth:Math.min(6,navItem.modelData.depth||0)*12}
+                                    QQC.ToolButton {
+                                        visible:library.navigationMode===1&&!!navItem.modelData.branch
+                                        text:navItem.modelData.expanded?"▾":"▸"
+                                        Layout.preferredWidth:22;Layout.preferredHeight:24
+                                        Accessible.name:navItem.modelData.expanded?qsTr("Collapse folder"):qsTr("Expand folder")
+                                        onClicked:library.toggleFolderBranch(navItem.modelData.key)
+                                    }
+                                    QQC.Label {visible:library.navigationMode!==1||!navItem.modelData.branch;text:library.navigationMode===1?"·":"·";color:library.accent;Layout.preferredWidth:library.navigationMode===1?22:8;horizontalAlignment:Text.AlignHCenter}
+                                    QQC.Label {text:library.navigationMode===1?navItem.modelData.label:library.groupLabel(navItem.modelData.key);color:"#eee7f2";elide:Text.ElideRight;Layout.fillWidth:true}
+                                    QQC.Label {text:String(navItem.modelData.count||navItem.modelData.total||0);color:library.muted}
                                 }
                                 background:Rectangle {radius:4;color:navItem.highlighted?(engine.nightshade?"#552535":"#473057"):navItem.hovered?(engine.nightshade?"#39202a":"#30263b"):"transparent"}
-                                onClicked:library.chooseGroup(modelData.key)
+                                onClicked:if(library.navigationMode===1&&!modelData.count){if(modelData.branch)library.toggleFolderBranch(modelData.key)}else library.chooseGroup(modelData.key)
                                 QQC.ToolTip.visible:hovered
                                 QQC.ToolTip.text:library.navigationMode===1?modelData.key:library.groupLabel(modelData.key)
                             }

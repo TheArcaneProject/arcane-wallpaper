@@ -113,3 +113,44 @@ function relativeFolder(path,roots) {
 function escapeHtml(text) {
     return String(text).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 }
+
+// Folder navigation has structural parents, but selecting a folder retains the
+// existing exact-folder filter. A parent without direct images only expands.
+function folderTreeRows(groups,roots,closed) {
+    roots=Array.prototype.slice.call(roots||[]);
+    closed=closed||[];
+    var top=Object.create(null);
+    function add(children,key,label) {
+        if(!children[key])children[key]={key:key,label:label,count:0,children:Object.create(null)};
+        return children[key];
+    }
+    groups.forEach(function(group){
+        var path=group.key;
+        var root=roots.filter(function(r){return path===r||path.indexOf(r==="/"?"/":r+"/")===0;}).sort(function(a,b){return b.length-a.length;})[0];
+        if(!root){add(top,path,path||"/").count=group.count;return;}
+        var rel=relativeFolder(path,[root]),children=top,node=null,full=root;
+        if(roots.length>1||rel==="."){
+            node=add(children,root,root.split("/").pop()||"/");
+            children=node.children;
+        }
+        if(rel!==".")rel.split("/").filter(Boolean).forEach(function(part){
+            full=(full==="/"?"/":full+"/")+part;
+            node=add(children,full,part);
+            children=node.children;
+        });
+        if(node)node.count=group.count;
+    });
+    // With one source and direct root images, keep the root entry separate;
+    // other groups still appear at the top level instead of duplicating root.
+    var rows=[];
+    function total(node){return node.count+Object.keys(node.children).reduce(function(n,k){return n+total(node.children[k]);},0);}
+    function walk(children,depth){
+        Object.keys(children).sort(function(a,b){return children[a].label.localeCompare(children[b].label)||a.localeCompare(b);}).forEach(function(k){
+            var node=children[k],branch=Object.keys(node.children).length>0,expanded=closed.indexOf(k)<0;
+            rows.push({key:k,label:node.label,count:node.count,total:total(node),depth:depth,branch:branch,expanded:expanded});
+            if(branch&&expanded)walk(node.children,depth+1);
+        });
+    }
+    walk(top,0);
+    return rows;
+}
