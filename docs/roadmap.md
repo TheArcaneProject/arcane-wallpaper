@@ -1,5 +1,25 @@
 # Arcane Wallpaper roadmap
 
+## Consolidated baseline — 7 December 2026
+
+The tested workspace-polish branch has been fast-forwarded into main (45 development commits, no divergence; tested code commit `8349b6e`). Earlier stage notes below describe historical implementation status and are superseded by this milestone where applicable.
+
+- User reported all native tests passing on workspace-polish and the Collections QML loading fix working. The eight desktop playback regression checks passed: independent rotation, five-second intervals, queue order, playback commands, synchronised rotation, restoration of independent collections, monitor reconnection and restart persistence of collection/mode/interval.
+- Central Library, Collections, Sets, Playback, Displays and Sources form the primary workspace. Original artwork, catalogue records and legacy fallback remain intact.
+- Current queue/history/pause persistence is not established by these checks. The legacy duo queue is not exposed; countdown and direct queue editing remain unimplemented.
+- Confirm a clean installation from main before changing playback internals. Existing feature branches remain available for history.
+
+### Next development order
+
+1. Persistent playback state: independent and synchronised current item, queue, forward/back history and pause state; validate restored entries against current eligible sources, tolerate missing artwork and old catalogue/config records, and avoid replaying elapsed rotations on restart unless explicitly designed. Define migration and tests before implementation.
+2. Live countdown for actual running timers, including pause and interval changes.
+3. Interactive queue management (play next, skip and reorder).
+4. Improve visibility of Independent / Synchronised playback mode and the route back to independent playback; user found the existing target-dependent action convoluted.
+5. Folder-backed collections and conservative bulk companion set creation.
+6. Animated wallpaper support investigation, onboarding, packaging and standalone management application feasibility.
+
+Keep Arcane Core optional. Defer taskbar/window icon branding until the standalone application architecture is decided.
+
 Standalone KDE Plasma wallpaper manager. No mandatory Arcane Core dependency. Preserve original artwork and existing settings, make basic workflows accessible without documentation, and support arbitrary display configurations.
 
 ## Current development
