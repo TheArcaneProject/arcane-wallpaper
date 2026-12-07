@@ -50,9 +50,10 @@ Native.DisplayControl {
         files:engine.sourceMode===0 && engine.sourceReady ? engine.allLocalFiles() : [],
         eligible:engine.libraryEligibleSnapshot,
         current:engine.currentImage,ready:engine.playbackReady,usage:engine.libraryUsageSnapshot,
-        managed:bridge.managedLibrary,managedFiles:bridge.sourceScanner.files
+        managed:bridge.managedLibrary,managedFiles:bridge.sourceScanner.files,playback:engine.playbackSnapshot
     }) : ({})
     onWallpaperRequested: function(url) {engine.displayFromLibrary(url)}
+    onPlaybackRequested:function(action){engine.independentPlaybackCommand(action)}
     target: engine
     settings: engine.initialized ? ({
         sourceMode:engine.sourceMode, folder:engine.folderPath,

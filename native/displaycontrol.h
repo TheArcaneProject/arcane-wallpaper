@@ -141,6 +141,36 @@ public:
         }
         return result;
     }
+    Q_INVOKABLE QVariantList playbackTargets(const QVariantMap &registered) const {
+        QVariantList result;
+        const auto groups=runtime()->records();
+        for(auto it=groups.cbegin();it!=groups.cend();++it){
+            if(!it.value().toMap().value("enabled").toBool())continue;
+            auto row=runtime()->playbackOverview(it.key());
+            row.insert("kind","group");row.insert("label",row.value("name"));row.insert("available",true);
+            result.append(row);
+        }
+        for(auto it=registered.cbegin();it!=registered.cend();++it){
+            auto *client=libraryClient(it.key(),registered);
+            if(!runtime()->groupFor(it.key()).isEmpty()&&(!client||groupCompatible(client)))continue;
+            auto row=client?client->libraryState_.value("playback").toMap():QVariantMap{};
+            row.insert("id",it.key());row.insert("kind","display");
+            row.insert("label",it.value().toMap().value("label"));row.insert("available",client!=nullptr);
+            result.append(row);
+        }
+        return result;
+    }
+    Q_INVOKABLE QString displayPlaybackCommand(const QString &id,const QVariantMap &registered,const QString &action){
+        runtime()->refresh();
+        if(!runtime()->error().isEmpty())return runtime()->error();
+        auto *client=libraryClient(id,registered);
+        if(!client||!groupCompatible(client)||!runtime()->groupFor(id).isEmpty())
+            return tr("Independent local display is unavailable.");
+        if(action!="next"&&action!="previous"&&action!="pause"&&action!="reshuffle")
+            return tr("Unknown playback command.");
+        emit client->playbackRequested(action);
+        return {};
+    }
     Q_INVOKABLE QVariantList libraryDisplays(const QVariantMap &registered) const {
         QVariantList result;
         for (auto it=registered.cbegin();it!=registered.cend();++it) {
@@ -288,6 +318,7 @@ signals:
     void settingsChanged();
     void libraryStateChanged();
     void wallpaperRequested(const QString &url);
+    void playbackRequested(const QString &action);
     void registryChanged();
     void settingsRequested(const QVariantMap &patch);
 private:

@@ -6,11 +6,113 @@ Item {
     id:page
     required property var engine
     signal returnToLibrary()
+    property var targets:[]
+    property string targetKey:""
+    property string notice:""
+    property bool showHistory:false
+    readonly property var selected:targets.find(function(t){return t.kind+":"+t.id===targetKey})||({})
+    readonly property bool grouped:selected.kind==="group"
+    readonly property var upcoming:grouped?(selected.upcomingRows||[]):(selected.upcoming||[]).map(function(u){return {name:engine.filenameFor(u),images:{"display":u}}})
+    readonly property var previous:grouped?(selected.historyRows||[]):(selected.history||[]).map(function(u){return {name:engine.filenameFor(u),images:{"display":u}}})
+    readonly property var currentImages:grouped?(selected.images||{}):(selected.current?{"display":selected.current}:({}))
+    function refresh(){
+        var rows=engine.playbackTargets()
+        if(JSON.stringify(rows)!==JSON.stringify(targets))targets=rows
+        if(!targets.some(function(t){return t.kind+":"+t.id===targetKey})){
+            var preferred=targets.find(function(t){return t.id===engine.assignmentDisplayId})||targets[0]
+            targetKey=preferred?preferred.kind+":"+preferred.id:""
+        }
+    }
+    function command(action){
+        notice=engine.requestPlaybackCommand(selected.kind,selected.id,action)
+        refresh()
+    }
+    function displayName(id){return engine.assignmentDisplays[id]?engine.assignmentDisplays[id].label:selected.label||""}
+    function period(ms){return ms?qsTr("%1 min").arg(ms/60000):""}
+    onVisibleChanged:if(visible){engine.reloadAssignments();refresh()}
+    Component.onCompleted:if(visible)refresh()
+    Timer {interval:500;repeat:true;running:page.visible;onTriggered:page.refresh()}
     ColumnLayout {
-        anchors.fill:parent;anchors.margins:16
-        QQC.Label {text:qsTr("Playback");font.pixelSize:22;font.bold:true}
-        QQC.Label {text:qsTr("Playback overview will be connected to live display state in the next commit.");wrapMode:Text.WordWrap;Layout.fillWidth:true}
-        Item {Layout.fillHeight:true}
+        anchors.fill:parent;anchors.margins:16;spacing:10
+        QQC.Label {text:qsTr("Playback");font.pixelSize:22;font.bold:true;color:"#f5e8ef"}
+        RowLayout {
+            Layout.fillWidth:true
+            QQC.Label {text:qsTr("Display or rotation group");color:"#c9bfd2"}
+            QQC.ComboBox {
+                id:choice;Layout.fillWidth:true
+                model:page.targets.map(function(t){return {key:t.kind+":"+t.id,label:t.label+(t.kind==="group"?qsTr(" (group)"):!t.available?qsTr(" (offline)"):"")}})
+                textRole:"label"
+                currentIndex:page.targets.findIndex(function(t){return t.kind+":"+t.id===page.targetKey})
+                onActivated:{var row=page.targets[currentIndex];if(row){page.targetKey=row.kind+":"+row.id;page.notice="";page.showHistory=false}}
+            }
+        }
+        QQC.Label {visible:!page.targets.length;text:qsTr("Register a display to inspect its playback.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+        RowLayout {
+            Layout.fillWidth:true;Layout.fillHeight:true;spacing:12;visible:!!page.selected.id
+            ColumnLayout {
+                Layout.fillWidth:true;Layout.fillHeight:true;Layout.preferredWidth:1
+                QQC.Label {text:qsTr("Now displaying");font.bold:true;color:"#f5e8ef"}
+                QQC.Label {text:page.grouped?(page.selected.collectionName||qsTr("All compatible sets")):(page.selected.source||qsTr("Unavailable"));color:"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideRight}
+                Rectangle {
+                    Layout.fillWidth:true;Layout.fillHeight:true;radius:6;color:"#25202e"
+                    GridLayout {
+                        anchors.fill:parent;anchors.margins:8;columns:Math.max(1,Math.min(2,Object.keys(page.currentImages).length))
+                        Repeater {
+                            model:Object.keys(page.currentImages)
+                            delegate:ColumnLayout {
+                                required property string modelData
+                                Layout.fillWidth:true;Layout.fillHeight:true
+                                Image {source:page.currentImages[modelData]||"";Layout.fillWidth:true;Layout.fillHeight:true;fillMode:Image.PreserveAspectFit;sourceSize.width:900;sourceSize.height:500;asynchronous:true}
+                                QQC.Label {text:page.displayName(modelData);color:"#c9bfd2";Layout.alignment:Qt.AlignHCenter}
+                            }
+                        }
+                    }
+                    QQC.Label {anchors.centerIn:parent;visible:!Object.keys(page.currentImages).length;text:qsTr("No current wallpaper available");color:"#c9bfd2"}
+                }
+                QQC.Label {text:page.grouped?(page.selected.setName||""):engine.filenameFor(page.selected.current||"");color:"#f5e8ef";Layout.fillWidth:true;elide:Text.ElideMiddle}
+                QQC.Label {text:!page.selected.available?qsTr("Offline"):page.selected.paused?qsTr("Paused"):page.selected.timerRunning?qsTr("Rotating · %1 interval").arg(page.period(page.selected.interval)):qsTr("Not advancing automatically");color:"#c9bfd2"}
+                Flow {
+                    Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:5
+                    QQC.Button {text:qsTr("Previous");enabled:page.selected.available&&!!page.selected.canPrevious;onClicked:page.command("previous")}
+                    QQC.Button {text:page.selected.paused?qsTr("Resume"):qsTr("Pause");enabled:page.selected.available&&(page.grouped?page.selected.count>0:page.selected.local&&!page.selected.legacy);onClicked:page.command("pause")}
+                    QQC.Button {text:qsTr("Next");enabled:page.selected.available&&!!page.selected.canNext;onClicked:page.command("next")}
+                    QQC.Button {text:qsTr("Reshuffle");enabled:page.selected.available&&(page.grouped?(page.selected.queue||[]).length>1:!!page.selected.canShuffle);onClicked:page.command("reshuffle")}
+                }
+            }
+            ColumnLayout {
+                Layout.fillWidth:true;Layout.fillHeight:true;Layout.preferredWidth:1
+                RowLayout {
+                    QQC.Button {text:qsTr("Up next (%1)").arg(page.upcoming.length);checkable:true;checked:!page.showHistory;onClicked:page.showHistory=false}
+                    QQC.Button {text:qsTr("History (%1)").arg(page.previous.length);checkable:true;checked:page.showHistory;onClicked:page.showHistory=true}
+                }
+                ListView {
+                    id:queueList;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:5
+                    model:page.showHistory?page.previous:page.upcoming
+                    QQC.ScrollBar.vertical:QQC.ScrollBar {}
+                    delegate:Rectangle {
+                        id:queueRow;required property var modelData;required property int index
+                        width:Math.max(1,queueList.width-16);height:100;radius:5;color:"#25202e"
+                        RowLayout {
+                            anchors.fill:parent;anchors.margins:6;spacing:6
+                            QQC.Label {text:queueRow.index+1;color:"#c9bfd2"}
+                            Repeater {
+                                model:Object.keys(queueRow.modelData.images||{})
+                                delegate:Image {
+                                    required property string modelData
+                                    source:queueRow.modelData.images[modelData];Layout.preferredWidth:Math.min(120,queueRow.width/Math.max(3,Object.keys(queueRow.modelData.images).length+2));Layout.fillHeight:true;fillMode:Image.PreserveAspectFit;sourceSize.width:180;sourceSize.height:100;asynchronous:true
+                                }
+                            }
+                            QQC.Label {text:queueRow.modelData.name||"";color:"#f5e8ef";Layout.fillWidth:true;wrapMode:Text.WordWrap;maximumLineCount:3;elide:Text.ElideRight}
+                        }
+                    }
+                }
+                QQC.Label {
+                    visible:queueList.count===0;Layout.fillWidth:true;wrapMode:Text.WordWrap;color:"#c9bfd2"
+                    text:page.selected.legacy?qsTr("Legacy duo queue is not exposed. Use the desktop controls."):page.showHistory?qsTr("No recorded history yet."):qsTr("No remaining items in this cycle. A new shuffled queue is generated when the next cycle starts.")
+                }
+            }
+        }
+        QQC.Label {visible:!!page.notice;text:page.notice;color:"#ffaaaa";Layout.fillWidth:true;wrapMode:Text.WordWrap}
         QQC.Button {text:qsTr("Back to library");onClicked:page.returnToLibrary()}
     }
 }

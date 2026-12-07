@@ -84,7 +84,11 @@ public:
         QStringList online=online_.values();online.sort();
         QStringList offline;
         for(const auto &id:members_)if(!online_.contains(id))offline.append(id);
-        return {{"members",members_},{"online",online},{"offline",offline},
+        QStringList upcoming;
+        for(auto it=forward_.crbegin();it!=forward_.crend();++it)
+            if(*it!=current_&&sets_.contains(*it)&&!upcoming.contains(*it))upcoming.append(*it);
+        for(const auto &id:queue_)if(id!=current_&&!upcoming.contains(id))upcoming.append(id);
+        return {{"upcoming",upcoming},{"history",back_},{"members",members_},{"online",online},{"offline",offline},
                 {"current",current_},{"images",sets_.value(current_)},
                 {"count",sets_.size()},{"queue",queue_},{"paused",paused_},
                 {"interval",interval_},{"timerRunning",timer_.isActive()},

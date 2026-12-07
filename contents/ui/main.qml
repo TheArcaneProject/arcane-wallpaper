@@ -34,6 +34,32 @@ WallpaperItem {
     property int assignmentRevision: 0
     property var libraryEligibleSnapshot: []
     property var libraryUsageSnapshot: ({})
+    property var playbackSnapshot:({})
+    function updatePlaybackSnapshot(){
+        if(!initialized)return
+        var available=eligible()
+        var queue=linkedRequested?[]:forward.slice().reverse().concat(state.queue).filter(function(u){return available.indexOf(u)>=0})
+        var history=linkedRequested?[]:back.slice().reverse().filter(function(u){return available.indexOf(u)>=0})
+        var next={current:currentImage,source:collectionActive?collectionState.name:linkedRequested?qsTr("Legacy duo"):sourceMode===1?qsTr("Wallhaven"):qsTr("Folder rotation"),
+            paused:effectivePaused,interval:rotationMinutes*60000,timerRunning:rotationTimer.running,
+            upcoming:queue,history:history,legacy:linkedRequested,local:sourceMode===0,
+            canNext:!linkedRequested&&playbackReady&&available.length>1,canPrevious:!linkedRequested&&history.length>0,
+            canShuffle:!linkedRequested&&state.queue.length>1}
+        if(JSON.stringify(next)!==JSON.stringify(playbackSnapshot))playbackSnapshot=next
+    }
+    function independentPlaybackCommand(action){
+        if(groupActive||linkedRequested||sourceMode!==0)return
+        if(action==="next")advance(true)
+        else if(action==="previous")previous()
+        else if(action==="pause")togglePause()
+        else if(action==="reshuffle")reshufflePlayback()
+        updatePlaybackSnapshot()
+    }
+    function playbackTargets(){return displayEndpoint?displayEndpoint.playbackTargets(assignmentDisplays):[]}
+    function requestPlaybackCommand(kind,id,action){
+        if(!displayEndpoint)return qsTr("Display control unavailable.")
+        return kind==="group"?displayEndpoint.rotationCommand(id,action,""):displayEndpoint.displayPlaybackCommand(id,assignmentDisplays,action)
+    }
     function updateLibraryUsage() {
         var next={}
         Stats.rows(statistics,"all").forEach(function(r){next[r.url]={views:r.views||0,seconds:r.seconds||0,favourite:false}})
@@ -168,6 +194,7 @@ WallpaperItem {
     }
     function updateLibrarySnapshot() {
         updateLibraryUsage()
+        updatePlaybackSnapshot()
         var next=eligible()
         if (JSON.stringify(next)!==JSON.stringify(libraryEligibleSnapshot)) libraryEligibleSnapshot=next.slice()
     }
@@ -392,11 +419,12 @@ WallpaperItem {
         wallpaper.configuration.Paused = !wallpaper.configuration.Paused;
         wasPaused = wallpaper.configuration.Paused;
         wallpaper.configuration.writeConfig();
+        updatePlaybackSnapshot();
     }
     function reshufflePlayback() {
         if(groupActive){groupCommand("reshuffle");return}
         if (linkedRequested) { if (linkBridge && linkedState.ready) linkBridge.reshuffle(); return; }
-        Rotation.shuffle(state.queue); save();
+        Rotation.shuffle(state.queue); save(); updatePlaybackSnapshot();
     }
     function isUnseen(url) {
         return groupActive ? (groupState.remaining || []).indexOf(url)>=0 : linkedRequested ? (linkedState.remaining || []).indexOf(url) >= 0 : state.queue.indexOf(url) >= 0;
@@ -582,7 +610,7 @@ WallpaperItem {
     }
     property double lastTick: 0
     property bool wasPaused: false
-    function persistPlayback() { wallpaper.configuration.Playback=JSON.stringify({back:back,forward:forward,favourites:favourites,display:currentImage}); wallpaper.configuration.writeConfig(); }
+    function persistPlayback() { wallpaper.configuration.Playback=JSON.stringify({back:back,forward:forward,favourites:favourites,display:currentImage}); wallpaper.configuration.writeConfig(); updatePlaybackSnapshot(); }
     function account() {
         var now=Date.now();
         if(lastTick && now-lastTick <= 65000) Stats.elapsed(statistics,lastTick,now,currentImage,wasPaused);
@@ -701,7 +729,7 @@ WallpaperItem {
         onDataChanged: if (!root.includeSubfolders) refresh.restart()
     }
     Timer { id: refresh; interval: 400; onTriggered: root.sync(false) }
-    Timer { id: rotationTimer; interval: Math.max(1,wallpaper.configuration.Minutes)*60000; running: root.initialized && !root.groupActive && !root.linkedRequested && root.playbackReady && !wallpaper.configuration.Paused && root.playbackKey!=="" && (!root.collectionActive || root.libraryEligibleSnapshot.length>1); repeat: true; onTriggered: root.advance(false) }
+    Timer { id: rotationTimer; interval: Math.max(1,wallpaper.configuration.Minutes)*60000; running: root.initialized && !root.groupActive && !root.linkedRequested && root.playbackReady && !wallpaper.configuration.Paused && root.playbackKey!=="" && (!root.collectionActive || root.libraryEligibleSnapshot.length>1); repeat: true; onRunningChanged:root.updatePlaybackSnapshot(); onTriggered: root.advance(false) }
     Window {
         id: dashboard; title: qsTr("Arcane Wallpaper Statistics"); width: 760; height: 650; minimumWidth: 480; minimumHeight: 400; color: root.nightshade ? "#210e15" : "#19151f"
         property var entries: []

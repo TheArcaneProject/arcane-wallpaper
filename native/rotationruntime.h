@@ -35,6 +35,22 @@ public:
         }
         return result;
     }
+    QVariantMap playbackOverview(const QString &id)const{
+        auto result=state(id);
+        const auto sets=catalogue_.data().value("sets").toMap();
+        QVariantList queue,history;
+        auto rows=[&](const QStringList &ids,QVariantList &out){
+            for(const auto &key:ids){
+                const auto record=sets.value(key).toMap();
+                if(record.isEmpty())continue;
+                out.append(QVariantMap{{"id",key},{"name",record.value("name")},{"images",record.value("members")}});
+            }
+        };
+        rows(result.value("upcoming").toStringList(),queue);
+        auto previous=result.value("history").toStringList();std::reverse(previous.begin(),previous.end());rows(previous,history);
+        result.insert("upcomingRows",queue);result.insert("historyRows",history);
+        return result;
+    }
     QString groupFor(const QString &display)const{
         if(display.isEmpty())return {};
         const auto rows=records();
