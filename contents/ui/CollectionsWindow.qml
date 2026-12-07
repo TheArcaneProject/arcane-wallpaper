@@ -12,6 +12,9 @@ Window {
     width:840;height:640;minimumWidth:520;minimumHeight:440
     color:engine.nightshade?"#210e15":"#19151f"
     Native.WallpaperCatalogue {id:catalogue}
+    Native.DisplayControl {id:control}
+    property var displays:[]
+    readonly property var bindings:catalogue.data.displayCollections||({})
     readonly property var collections:catalogue.data.collections||({})
     readonly property var sets:catalogue.data.sets||({})
     readonly property var collectionList:Object.keys(collections).map(function(id){return {id:id,label:collections[id].name}}).sort(function(a,b){return a.label.localeCompare(b.label)||a.id.localeCompare(b.id)})
@@ -28,6 +31,8 @@ Window {
     function signature(name,urls,refs){return JSON.stringify([name.trim(),Array.prototype.slice.call(urls),Array.prototype.slice.call(refs)])}
     function reload(){
         catalogue.reload()
+        var live=control.libraryDisplays(catalogue.data.displays||({}))
+        if(JSON.stringify(live)!==JSON.stringify(displays))displays=live
         var next=engine.centralFiles()
         if(JSON.stringify(next)!==JSON.stringify(pool))pool=next
     }
@@ -64,11 +69,24 @@ Window {
     function save(){
         var id=catalogue.saveCollection(editId,original,nameField.text,images,setIds)
         if(!id){announce(catalogue.error,true);return}
-        reload();load(id);announce(qsTr("Collection saved. Playback is unchanged in this development stage."),false)
+        reload();load(id);announce(qsTr("Collection saved."),false)
     }
     function remove(){
         if(!catalogue.removeCollection(editId,original)){announce(catalogue.error,true);return}
         reload();load("");announce(qsTr("Collection removed. Original images and saved sets are unchanged."),false)
+    }
+    function setDisplay(id,collection){
+        var expected=bindings[id]||""
+        if(!catalogue.reload()){announce(catalogue.error,true);return}
+        var row=control.libraryDisplays(catalogue.data.displays||({})).find(function(d){return d.id===id})
+        if(collection && row && row.available && (!row.local||row.linked)){
+            announce(qsTr("Switch this display to local independent playback first."),true);return
+        }
+        if(!catalogue.setDisplayCollection(id,expected,collection)){
+            announce(catalogue.error,true);return
+        }
+        reload();engine.reloadAssignments()
+        announce(collection?qsTr("Collection selected. Resume the display slideshow if paused."):qsTr("Collection cleared; previous folder settings retained."),false)
     }
     function toggleSet(id,checked){
         if(checked && setIds.indexOf(id)<0)setIds=setIds.concat([id])
@@ -90,6 +108,37 @@ Window {
         standardButtons:QQC.Dialog.Yes|QQC.Dialog.No
         onAccepted:win.remove()
         QQC.Label {text:qsTr("Only the collection is removed, not wallpapers or sets.")}
+    }
+    QQC.Dialog {
+        id:displayDialog;title:qsTr("Independent display playback");modal:true;anchors.centerIn:parent
+        width:Math.min(win.width-24,620);height:Math.min(win.height-24,410)
+        onOpened:win.reload()
+        contentItem:ColumnLayout {
+            QQC.Label {text:qsTr("Use this collection on a display, or clear its active collection to restore folder rotation. Enabled rotation groups take precedence.");Layout.fillWidth:true;wrapMode:Text.WordWrap}
+            ListView {
+                id:displayList;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:6
+                model:win.displays
+                QQC.ScrollBar.vertical:QQC.ScrollBar {}
+                delegate:Rectangle {
+                    id:displayRow;required property var modelData
+                    readonly property string currentId:win.bindings[modelData.id]||""
+                    width:Math.max(1,displayList.width-16);height:76;radius:5;color:"#25202e"
+                    RowLayout {
+                        anchors.fill:parent;anchors.margins:8
+                        ColumnLayout {
+                            Layout.fillWidth:true
+                            QQC.Label {text:displayRow.modelData.label;color:"#f5e8ef";font.bold:true;Layout.fillWidth:true;elide:Text.ElideRight}
+                            QQC.Label {text:displayRow.modelData.group?qsTr("Synchronised group active"):displayRow.currentId && win.collections[displayRow.currentId]?win.collections[displayRow.currentId].name:qsTr("Folder rotation");color:"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideRight}
+                            QQC.Label {visible:!displayRow.modelData.available;text:qsTr("Offline — applies when available");color:"#f0cc83";font.pixelSize:11}
+                        }
+                        QQC.Button {text:displayRow.currentId===win.editId?qsTr("Selected"):qsTr("Use collection");enabled:win.images.length>0&&displayRow.currentId!==win.editId&&!displayRow.modelData.group&&(!displayRow.modelData.available||(displayRow.modelData.local&&!displayRow.modelData.linked));onClicked:win.setDisplay(displayRow.modelData.id,win.editId)}
+                        QQC.Button {text:qsTr("Clear");enabled:!!displayRow.currentId&&!displayRow.modelData.group;onClicked:win.setDisplay(displayRow.modelData.id,"")}
+                    }
+                }
+            }
+            QQC.Label {visible:!!win.notice;text:win.notice;color:win.problem?"#ffaaaa":"#a4d8aa";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+            QQC.Button {text:qsTr("Done");Layout.alignment:Qt.AlignRight;onClicked:displayDialog.close()}
+        }
     }
     QQC.Dialog {
         id:picker;title:qsTr("Add wallpapers");modal:true;anchors.centerIn:parent
@@ -134,7 +183,7 @@ Window {
     ColumnLayout {
         anchors.fill:parent;anchors.margins:16;spacing:10
         QQC.Label {text:qsTr("Wallpaper collections");font.pixelSize:22;font.bold:true;color:"#f5e8ef"}
-        QQC.Label {text:qsTr("Collections are named pools of wallpapers and saved sets. They do not change playback until assigned to a display or rotation group.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+        QQC.Label {text:qsTr("Collections are named pools of wallpapers and saved sets. Individual wallpapers can now rotate on independent displays.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
         RowLayout {
             Layout.fillWidth:true
             QQC.ComboBox {
@@ -200,6 +249,11 @@ Window {
                     }
                 }
             }
+        }
+        RowLayout {
+            Layout.fillWidth:true
+            QQC.Button {text:qsTr("Display playback…");enabled:!!win.editId&&!win.dirty;onClicked:displayDialog.open()}
+            QQC.Label {text:qsTr("Choose which independent displays use this collection.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
         }
         QQC.Label {visible:!!win.notice||!!catalogue.error;text:win.notice||catalogue.error;color:win.problem||catalogue.error?"#ffaaaa":"#a4d8aa";Layout.fillWidth:true;wrapMode:Text.WordWrap}
         RowLayout {

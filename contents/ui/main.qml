@@ -675,6 +675,10 @@ WallpaperItem {
         if(!playbackReady || !playbackKey) {if(!groupActive&&!collectionActive&&missingLocalFolder)display("",false);return;}
         if(sourceMode===0&&!collectionActive)reconcileNames();
         var a=eligible();
+        if(collectionActive && !a.length) {
+            manualOverride=""
+            display("",false)
+        }
         if(state.folder!==playbackKey) { state={folder:playbackKey,current:"",seen:[],queue:[]}; back=[]; forward=[]; }
         Rotation.reconcile(state,a);
         if (sourceMode === 0) {
@@ -710,7 +714,7 @@ WallpaperItem {
         onDataChanged: if (!root.includeSubfolders) refresh.restart()
     }
     Timer { id: refresh; interval: 400; onTriggered: root.sync(false) }
-    Timer { id: rotationTimer; interval: Math.max(1,wallpaper.configuration.Minutes)*60000; running: root.initialized && !root.groupActive && !root.linkedRequested && root.playbackReady && !wallpaper.configuration.Paused && root.playbackKey!=="" && (!root.collectionActive || (root.collectionState.urls||[]).length>1); repeat: true; onTriggered: root.advance(false) }
+    Timer { id: rotationTimer; interval: Math.max(1,wallpaper.configuration.Minutes)*60000; running: root.initialized && !root.groupActive && !root.linkedRequested && root.playbackReady && !wallpaper.configuration.Paused && root.playbackKey!=="" && (!root.collectionActive || root.libraryEligibleSnapshot.length>1); repeat: true; onTriggered: root.advance(false) }
     Window {
         id: dashboard; title: qsTr("Arcane Wallpaper Statistics"); width: 760; height: 650; minimumWidth: 480; minimumHeight: 400; color: root.nightshade ? "#210e15" : "#19151f"
         property var entries: []
@@ -751,6 +755,19 @@ WallpaperItem {
     }
     function refreshLibrary() { updateLibrarySnapshot(); if (library && library.visible) library.refresh(); }
     Rectangle { anchors.fill: parent; color: "black" }
+    Rectangle {
+        anchors.centerIn:parent
+        width:Math.min(440,Math.max(0,root.width-48))
+        height:emptyCollectionText.implicitHeight+32
+        radius:10;color:root.nightshade?"#210e15":"#19151f";z:3
+        visible:root.initialized&&root.collectionActive&&root.libraryEligibleSnapshot.length===0
+        Text {
+            id:emptyCollectionText
+            anchors.left:parent.left;anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter;anchors.margins:16
+            wrapMode:Text.WordWrap;horizontalAlignment:Text.AlignHCenter;color:"#f5e8ef"
+            text:qsTr("No eligible wallpapers in %1. Check collection membership, file availability and solo exclusions.").arg(root.collectionState.name||"")
+        }
+    }
     Rectangle {
         anchors.centerIn: parent
         width: Math.min(440, Math.max(0, root.width - 48))

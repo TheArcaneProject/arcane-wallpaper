@@ -49,3 +49,5 @@ Native and desktop live-set playback checks passed (user reported). Adopt [termi
 4. Folder-backed collections and conservative bulk import of discovered companions as sets.
 5. Persistent playback state, duration controls (5 seconds to 24 hours), thumbnail status/selection distinction, unified Display Manager and group controls.
 6. Group exclusions/favourites, remaining library usability, performance, first-run and release regression checks.
+
+Independent collection playback: persistent per-display active collection UUID, manual readable local image pool, existing per-display interval/pause/history and rotation engine, group/legacy duo precedence, folder fallback when cleared, collection deletion clears bindings atomically. Collection selection from Collections → Display playback. Collections override legacy tags and explicit image assignments for that display; solo exclusions still apply. Queue/history are reset when switching sources; per-collection queue persistence, group collection filtering and folder-backed collections remain pending. An empty/unreadable collection does not silently fall back to an unrelated folder.
