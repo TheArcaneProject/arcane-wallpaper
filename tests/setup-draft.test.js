@@ -81,3 +81,12 @@ const withCompanion={...review,companions:[{name:"Pair",members:{a:"one",b:"two"
 assert.deepEqual(plain(ctx.reviewProblems(withCompanion,reviewContext)),["companion"]);
 assert.equal(ctx.same({b:1,a:2},{a:2,b:1}),true);
 assert.equal(ctx.same([1,2],[2,1]),false);
+
+const guardedReview={...review,expected:{displays:{a:{label:"Old"}},sets:{},assignments:{}}};
+assert.equal(ctx.catalogueEdits(guardedReview),true);
+assert.equal(ctx.catalogueEdits({...guardedReview,names:{}}),false);
+assert.deepEqual(plain(ctx.catalogueConflicts(guardedReview,{...guardedReview.expected,followWindowDisplay:false})),[]);
+assert.deepEqual(plain(ctx.catalogueConflicts(guardedReview,{...guardedReview.expected,libraryFolders:{}})),["libraryFolders"]);
+assert.deepEqual(plain(ctx.catalogueConflicts({...guardedReview,playback:{mode:"sync"}},{...guardedReview.expected,rotationGroups:{}})),["rotationGroups"]);
+assert.deepEqual(plain(ctx.finalReviewProblems(guardedReview,guardedReview,reviewContext,guardedReview.expected)),[]);
+assert.deepEqual(plain(ctx.finalReviewProblems(guardedReview,{...guardedReview,names:{}},reviewContext,guardedReview.expected)),["review-changed"]);

@@ -94,11 +94,16 @@ Item {
             var reviewed=wizard.reviewSnapshot
             wizard.changeFolder(path,"recursive",true)
             verify(!wizard.reviewCurrent)
+            verify(!wizard.beginReviewedCatalogue())
+            verify(wizard.reviewIssues.indexOf("review-changed")>=0)
+            verify(!wizard.catalogueApplying)
             compare(reviewed.folders[path].recursive,false)
             tryVerify(function(){return wizard.sourceReady},10000)
             engine.stored={managed:false,folders:{}}
             wizard.refreshReview()
             verify(wizard.reviewIssues.indexOf("source-conflict")>=0)
+            verify(!wizard.beginReviewedCatalogue())
+            verify(!wizard.catalogueApplying)
             engine.stored={managed:true,folders:{}}
             wizard.refreshReview()
             verify(wizard.reviewIssues.indexOf("source-conflict")<0)

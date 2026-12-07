@@ -23,6 +23,12 @@ QQC.Dialog {
     property var catalogueSnapshot:({})
     property var reviewSnapshot:null
     property var reviewIssues:[]
+    // Internal bridge only. The user-facing Apply action remains disabled
+    // until the separate playback handoff is implemented.
+    property var pendingCataloguePlan:null
+    property var catalogueApplyResult:null
+    property string catalogueApplyError:""
+    readonly property bool catalogueApplying:applyController.busy
     readonly property bool reviewCurrent:!!reviewSnapshot&&Draft.same(reviewSnapshot,currentReviewPlan())
     property var folders:({})
     property var displays:[]
@@ -72,6 +78,25 @@ QQC.Dialog {
         return Object.keys(counts).sort().map(function(label){return {label:label,count:counts[label]}})
     }
     Native.WallpaperCatalogue {id:catalogue}
+    Native.WallpaperCatalogue {id:preflightCatalogue}
+    Native.SetupApplyController {
+        id:applyController
+        onPrepared:{
+            if(!root.pendingCataloguePlan||!root.visible||root.step!==5)return
+            var problems=root.finalPreflight(root.pendingCataloguePlan)
+            root.reviewIssues=problems
+            if(!problems.length)approvePrepared()
+        }
+        onFinished:function(result){
+            var plan=root.pendingCataloguePlan
+            root.pendingCataloguePlan=null
+            if(!plan||!root.visible)return
+            root.catalogueApplyResult=root.copy(result)
+            root.catalogueApplyError=result.ok?"":String(result.error||qsTr("Catalogue apply failed."))
+            // Do not restart playback, mark setup complete, or retry a save
+            // here. The next phase consumes this result exactly once.
+        }
+    }
     Native.DisplayDiscovery {id:discovery}
     Native.LibrarySourceScanner {id:scanner;folders:root.visible&&root.scanStarted?root.folders:({})}
     Native.LibraryImageIndex {id:index}
@@ -127,10 +152,11 @@ QQC.Dialog {
     }
     function resetPlayback(){playbackMode="keep";playbackIds=[];playbackSeconds=300;duration.load(300)}
     function openDraft(){
+        if(catalogueApplying)return
         step=0;scanStarted=false;clearCompanions();resetPlayback();inventoryError=""
         if(!catalogue.reload())inventoryError=catalogue.error
         catalogueSnapshot=copy(catalogue.data)
-        reviewSnapshot=null;reviewIssues=[]
+        reviewSnapshot=null;reviewIssues=[];catalogueApplyResult=null;catalogueApplyError=""
         registered=copy(catalogueSnapshot.displays)
         var names={}
         Object.keys(registered).forEach(function(id){names[id]=registered[id].label})
@@ -174,8 +200,34 @@ QQC.Dialog {
             liveSources:copy(liveSources),screens:displays,companionDisplays:companionDisplays,
             liveEndpoints:liveEndpoints,savedSets:savedSets})
     }
+    function finalPreflight(plan){
+        // Read fresh engine endpoint/source state and a separate native
+        // snapshot. Preserve the original review and optimistic baseline.
+        discovery.refresh()
+        refreshDisplays()
+        var loaded=preflightCatalogue.reload()
+        var liveSources=engine.libraryFolderSettings()
+        return Draft.finalReviewProblems(plan,currentReviewPlan(),{
+            inventoryError:!loaded?(preflightCatalogue.error||"unavailable"):inventoryError,
+            sourceReady:sourceReady,liveSources:copy(liveSources),screens:displays,
+            companionDisplays:companionDisplays,liveEndpoints:liveEndpoints,
+            savedSets:copy(preflightCatalogue.data.sets)
+        },copy(preflightCatalogue.data))
+    }
+    function beginReviewedCatalogue(){
+        // Internal transaction entry point; no UI button calls it yet.
+        if(!visible||step!==5||catalogueApplying||pendingCataloguePlan||catalogueApplyResult||!reviewSnapshot)return false
+        var plan=copy(reviewSnapshot)
+        reviewIssues=finalPreflight(plan)
+        if(reviewIssues.length||!Draft.catalogueEdits(plan))return false
+        pendingCataloguePlan=plan;catalogueApplyError=""
+        if(!applyController.prepareReview(plan)){pendingCataloguePlan=null;return false}
+        return true
+    }
     function reviewIssueLabel(code){
         switch(code){
+        case "review-changed":return qsTr("The draft changed after review. Refresh the review.")
+        case "catalogue-conflict":return qsTr("The catalogue changed elsewhere. Reopen setup to review it.")
         case "inventory":return qsTr("Catalogue inventory is unavailable.")
         case "sources":return qsTr("Wallpaper sources are not fully scanned or available.")
         case "source-conflict":return qsTr("Live source settings changed elsewhere. Reopen setup to review them.")
@@ -186,9 +238,9 @@ QQC.Dialog {
         default:return qsTr("Review required.")
         }
     }
-    function next(){if(step<stages.length-1)step++;if(step>=2)scanStarted=true;if(step===5)refreshReview()}
-    function back(){if(step>0)step--;if(step<5){reviewSnapshot=null;reviewIssues=[]}}
-    onClosed:{reviewSnapshot=null;reviewIssues=[];catalogueSnapshot=({});resetPlayback();clearCompanions();scanStarted=false;savedSets=({});liveEndpoints=[];folders=({});originalFolders=({});displays=[];registered=({});displayNames=({});registrations=[];displayNotice="";step=0;inventoryError=""}
+    function next(){if(catalogueApplying)return;if(step<stages.length-1)step++;if(step>=2)scanStarted=true;if(step===5)refreshReview()}
+    function back(){if(catalogueApplying)return;if(step>0)step--;if(step<5){reviewSnapshot=null;reviewIssues=[]}}
+    onClosed:{applyController.cancel();pendingCataloguePlan=null;catalogueApplyResult=null;catalogueApplyError="";reviewSnapshot=null;reviewIssues=[];catalogueSnapshot=({});resetPlayback();clearCompanions();scanStarted=false;savedSets=({});liveEndpoints=[];folders=({});originalFolders=({});displays=[];registered=({});displayNames=({});registrations=[];displayNotice="";step=0;inventoryError=""}
     QQC.Dialog {
         id:registrationDialog
         parent:root.contentItem

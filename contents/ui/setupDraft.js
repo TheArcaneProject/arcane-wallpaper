@@ -113,3 +113,22 @@ function reviewProblems(plan,context) {
         playbackTargets(companions,context.liveEndpoints),context.savedSets,plan.companions))problems.push("playback")
     return problems
 }
+
+// Check fields whose reviewed meaning depends on the catalogue. Do not
+// reject unrelated preference/statistics edits. The native transaction
+// repeats its own checks under the lock; this check also covers playback.
+function catalogueConflicts(plan,latest) {
+    var expected=plan.expected||{},fields=["displays","libraryFolders"]
+    if(plan.companions.length||plan.playback.mode!=="keep")fields.push("sets","assignments")
+    if(plan.playback.mode!=="keep")fields.push("rotationGroups","displayCollections","collections")
+    return fields.filter(function(key){return !same(expected[key],latest[key])})
+}
+function catalogueEdits(plan) {
+    return Object.keys(plan.names).length>0||plan.changeFolders||plan.registrations.length>0||plan.companions.length>0
+}
+function finalReviewProblems(plan,current,context,latest) {
+    var problems=reviewProblems(plan,context)
+    if(!same(plan,current))problems.push("review-changed")
+    if(catalogueConflicts(plan,latest).length)problems.push("catalogue-conflict")
+    return problems
+}
