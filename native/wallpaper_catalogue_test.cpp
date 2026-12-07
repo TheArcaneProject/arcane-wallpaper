@@ -83,6 +83,7 @@ int main(int argc,char **argv) {
     if(!groupsRestored.removeRotationGroup(g,groupMap.value(g).toMap())||
         !a.reload()||a.data().value("rotationGroups").toMap().contains(g)||
         !a.data().value("displays").toMap().contains(d1))return 42;
+    if(!a.saveLibrarySidebarWidth(340)||a.saveLibrarySidebarWidth(100)||!a.saveLibraryPreferences(4,0,196)||!b.reload()||b.data().value("libraryPreferences").toMap().value("sidebarWidth").toInt()!=340)return 43;
     QLockFile lock(path+".lock");
     if (!lock.tryLock() || a.setSetupCompleted(false)) return 18;
     lock.unlock();

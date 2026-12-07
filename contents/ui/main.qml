@@ -54,6 +54,11 @@ WallpaperItem {
         var store=displayEndpoint.catalogue
         return store.saveLibraryPreferences(group,sort,size) ? "" : store.error
     }
+    function saveLibrarySidebarWidth(width) {
+        if(!displayEndpoint || !displayEndpoint.catalogue)return qsTr("Library catalogue unavailable.")
+        var store=displayEndpoint.catalogue
+        return store.saveLibrarySidebarWidth(width)?"":store.error
+    }
     property string manualOverride: ""
     function centralFiles() {
         if (sourceMode!==0) return files()

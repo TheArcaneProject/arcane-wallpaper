@@ -148,8 +148,19 @@ public:
         if (grouping<0 || grouping>4 || sorting<0 || sorting>3 || (thumbnail<80 || thumbnail>400))
             return fail(tr("Invalid library preferences."));
         return mutate([&](QJsonObject &doc,QString &) {
-            doc.insert("libraryPreferences",QJsonObject{{"grouping",grouping},{"sorting",sorting},{"thumbnail",thumbnail}});
+            auto preferences=doc.value("libraryPreferences").toObject();
+            preferences.insert("grouping",grouping);preferences.insert("sorting",sorting);preferences.insert("thumbnail",thumbnail);
+            doc.insert("libraryPreferences",preferences);
             return true;
+        });
+    }
+
+    Q_INVOKABLE bool saveLibrarySidebarWidth(int width) {
+        if(width<140||width>640)return fail(tr("Invalid sidebar width."));
+        return mutate([&](QJsonObject &doc,QString &){
+            auto p=doc.value("libraryPreferences").toObject();
+            if(p.isEmpty())p=QJsonObject{{"grouping",4},{"sorting",0},{"thumbnail",240}};
+            p.insert("sidebarWidth",width);doc.insert("libraryPreferences",p);return true;
         });
     }
 
@@ -292,6 +303,7 @@ private:
         if (doc.contains("libraryPreferences")) {
             if (!doc.value("libraryPreferences").isObject()) return false;
             const auto p=doc.value("libraryPreferences").toObject();
+            if(p.contains("sidebarWidth")){const auto w=p.value("sidebarWidth");const int n=w.toInt(-1);if(!w.isDouble()||w.toDouble()!=n||n<140||n>640)return false;}
             for (const auto &key:{QString("grouping"),QString("sorting"),QString("thumbnail")}) {
                 const auto v=p.value(key);
                 const int n=v.toInt(-1);

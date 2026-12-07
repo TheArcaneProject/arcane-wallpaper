@@ -34,3 +34,5 @@ Companion discovery and aspect-ratio navigation: image header metadata, ratio ca
 Continuous rotation foundation: isolated native SetRotation engine and tests for arbitrary group membership, shared queue/history/timer, pause and independent group state. Connectivity is separate from membership; offline catch-up is modelled. Desktop integration and persistent group configuration remain outstanding.
 
 Rotation groups configuration: optional schema-v1 rotationGroups records with UUID membership, disjoint groups, interval, disabled default, atomic conflict-checked updates and central editor. Existing saved sets are matched by exact membership. No live playback changes until routing is integrated.
+
+Library usability pass 1: visible-order Shift ranges, additive Ctrl+Shift selection, gallery keyboard shortcuts, structured escaped metadata tooltips, source-relative folder labels, sidebar scrollbar gutter and persistent adjustable width. Grouped section packing and additional convenience features follow separately; playback integration remains untouched.

@@ -88,3 +88,13 @@ function bestFit(w,h,displays){
     var best=scores.filter(function(d){return d.score-scores[0].score<0.015;});
     return {names:best.map(function(d){return d.name;}),ids:best.map(function(d){return d.id;}),close:scores[0].score<0.05};
 }
+
+function relativeFolder(path,roots) {
+    var matching=roots.filter(function(root){return path===root || path.indexOf(root==="/"?"/":root+"/")===0;}).sort(function(a,b){return b.length-a.length;});
+    if(!matching.length)return path;
+    var root=matching[0];
+    return path===root?".":path.slice(root==="/"?1:root.length+1);
+}
+function escapeHtml(text) {
+    return String(text).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
