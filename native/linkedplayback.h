@@ -59,7 +59,7 @@ public:
             group = groups().value(key);
             group->members.append(this);
         }
-        images = catalog; period = qBound(60000, milliseconds, 86400000);
+        images = catalog; period = qBound(5000, milliseconds, 86400000);
         initialPause = initiallyPaused; resume = resumeUrl;
         group->reconcile();
     }

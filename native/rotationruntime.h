@@ -51,6 +51,18 @@ public:
         result.insert("upcomingRows",queue);result.insert("historyRows",history);
         return result;
     }
+    static int durationSeconds(const QVariantMap &record){
+        return record.value("seconds",record.value("minutes",5).toInt()*60).toInt();
+    }
+    QString setInterval(const QString &id,int seconds){
+        refresh();
+        if(!error().isEmpty())return error();
+        const auto record=records().value(id).toMap();
+        if(record.isEmpty()||!record.value("enabled").toBool())return tr("Rotation group is not enabled.");
+        if(catalogue_.saveRotationGroupDuration(id,record,record.value("name").toString(),
+            record.value("members").toStringList(),seconds,record.value("collectionId").toString()).isEmpty())return catalogue_.error();
+        refresh();return {};
+    }
     QString groupFor(const QString &display)const{
         if(display.isEmpty())return {};
         const auto rows=records();
@@ -64,6 +76,7 @@ public:
         auto *engine=engines_.value(id,nullptr);
         auto result=engine?engine->state():QVariantMap{};
         result.insert("id",id);result.insert("name",record.value("name"));result.insert("enabled",record.value("enabled"));
+        result.insert("interval",durationSeconds(record)*1000);
         result.insert("members",record.value("members"));result.insert("error",error());
         const auto collectionId=record.value("collectionId").toString();
         result.insert("collectionId",collectionId);
@@ -104,7 +117,7 @@ public:
                 connect(engine,&SetRotation::changed,this,&RotationRuntime::changed);structural=true;
             }
             auto next=eligible(record,sets,collections);accepted_.insert(it.key(),next);
-            engine->configure(record.value("members").toStringList(),next,record.value("minutes").toInt()*60000);
+            engine->configure(record.value("members").toStringList(),next,durationSeconds(record)*1000);
         }
         const auto snapshot=QVariantList{rows,sets,collections,registered()};
         if(structural||snapshot!=snapshot_){snapshot_=snapshot;emit changed();}

@@ -340,7 +340,14 @@ public:
     }
     Q_INVOKABLE QString saveRotationGroupCollection(const QString &id,const QVariantMap &expected,
             const QString &name,QStringList members,int minutes,const QString &collectionId) {
-        if(name.trimmed().isEmpty() || members.size()<2 || minutes<1 || minutes>1440) {
+        if(minutes<1||minutes>1440){fail(tr("Invalid interval."));return {};}
+        const int seconds=expected.contains("seconds")&&expected.value("minutes").toInt()==minutes?
+            expected.value("seconds").toInt():minutes*60;
+        return saveRotationGroupDuration(id,expected,name,members,seconds,collectionId);
+    }
+    Q_INVOKABLE QString saveRotationGroupDuration(const QString &id,const QVariantMap &expected,
+            const QString &name,QStringList members,int seconds,const QString &collectionId) {
+        if(name.trimmed().isEmpty() || members.size()<2 || seconds<5 || seconds>86400) {
             fail(tr("Enter a name, at least two displays and a valid interval."));return {};
         }
         const int count=members.size();members.removeDuplicates();members.sort();
@@ -367,7 +374,9 @@ public:
             auto record=groups.value(key).toObject();
             if(collectionId.isEmpty())record.remove("collectionId");else record.insert("collectionId",collectionId);
             if(record.value("enabled").toBool() && record.value("members").toArray()!=ids){message=tr("Disable group playback before changing membership.");return false;}
-            record.insert("name",name.trimmed());record.insert("members",ids);record.insert("minutes",minutes);
+            record.insert("name",name.trimmed());record.insert("members",ids);
+            // Keep legacy minutes as a rounded-up fallback for older versions.
+            record.insert("minutes",(seconds+59)/60);record.insert("seconds",seconds);
             if(!record.contains("enabled"))record.insert("enabled",false);
             groups.insert(key,record);doc.insert("rotationGroups",groups);return true;
         });
@@ -480,6 +489,11 @@ private:
                     row.value("name").toString().trimmed().isEmpty()||!row.value("members").isArray()||
                     members.size()<2||!period.isDouble()||period.toDouble()!=minutes||minutes<1||minutes>1440||
                     !row.value("enabled").isBool())return false;
+                if(row.contains("seconds")){
+                    const auto duration=row.value("seconds");const int seconds=duration.toInt(-1);
+                    if(!duration.isDouble()||duration.toDouble()!=seconds||seconds<5||seconds>86400||
+                        minutes!=(seconds+59)/60)return false;
+                }
                 if(row.contains("collectionId")&&(!row.value("collectionId").isString()||
                     !doc.value("collections").toObject().contains(row.value("collectionId").toString())))return false;
                 for(const auto &member:members) {

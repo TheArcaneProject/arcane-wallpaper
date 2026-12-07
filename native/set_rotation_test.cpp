@@ -52,5 +52,12 @@ int main(int argc,char **argv) {
     const auto allOffline=current();group.next(true);
     if(current()==allOffline)return 21;
     group.setOnline({"c"});if(group.imageFor("c")!=current()+"-c")return 22;
+    const auto beforeDuration=group.state();
+    if(group.configure(members,sets,4999)||group.configure(members,sets,86400001))return 24;
+    if(!group.configure(members,sets,5000)||group.state().value("interval").toInt()!=5000||
+        group.state().value("current")!=beforeDuration.value("current")||
+        group.state().value("queue")!=beforeDuration.value("queue")||
+        group.state().value("history")!=beforeDuration.value("history"))return 25;
+    if(!group.configure(members,sets,86400000)||group.state().value("interval").toInt()!=86400000)return 26;
     qInfo()<<"Set rotation checks passed";return 0;
 }

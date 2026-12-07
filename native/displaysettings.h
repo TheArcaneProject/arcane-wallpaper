@@ -52,12 +52,16 @@ inline QString validateEdit(const QVariantMap &old,const QVariantMap &patch) {
     if (old.value("sourceMode").toInt()!=0) return QObject::tr("Only local folder settings can be edited here.");
     if (old.value("linked").toBool()) return QObject::tr("Disable linked playback before changing individual settings.");
     if (patch.size()!=5 || !patch.contains("folder") || !patch.contains("monitorTag") ||
-        !patch.contains("companionTag") || !patch.contains("recursive") || !patch.contains("minutes"))
+        !patch.contains("companionTag") || !patch.contains("recursive") ||
+        (!patch.contains("minutes")&&!patch.contains("seconds")))
         return QObject::tr("Invalid settings request.");
     if (canonicalFolder(patch.value("folder").toString()).isEmpty())
         return QObject::tr("Choose an existing readable local wallpaper folder.");
-    bool ok=false; const int minutes=patch.value("minutes").toInt(&ok);
-    if (!ok || minutes<1 || minutes>1440) return QObject::tr("Interval must be between 1 and 1440 minutes.");
+    bool ok=false;
+    const bool seconds=patch.contains("seconds");
+    const int period=patch.value(seconds?"seconds":"minutes").toInt(&ok);
+    if(!ok||(seconds?(period<5||period>86400):(period<1||period>1440)))
+        return QObject::tr("Interval must be between 5 seconds and 24 hours.");
     return {};
 }
 }

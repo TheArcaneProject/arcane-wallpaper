@@ -50,6 +50,13 @@ int main(int argc,char **argv){
     runtime.refresh();
     if(runtime.state(group).value("count").toInt()!=2||!runtime.state(group).value("collectionId").toString().isEmpty())return 26;
     if(!restored.reload()||!restored.removeCollection(collection,restored.data().value("collections").toMap().value(collection).toMap()))return 27;
+    const auto beforeInterval=runtime.state(group);
+    if(!runtime.setInterval(group,5).isEmpty()||runtime.state(group).value("interval").toInt()!=5000||
+        runtime.state(group).value("current")!=beforeInterval.value("current")||
+        runtime.state(group).value("queue")!=beforeInterval.value("queue")||
+        runtime.state(group).value("paused")!=beforeInterval.value("paused"))return 28;
+    if(runtime.setInterval(group,4).isEmpty()||runtime.setInterval(group,86401).isEmpty())return 29;
+    if(!restored.reload()||restored.data().value("rotationGroups").toMap().value(group).toMap().value("seconds").toInt()!=5)return 30;
     if(!QFile::remove(file))return 11;runtime.refresh();
     if(runtime.state(group).value("count").toInt()!=0||runtime.state(group).value("timerRunning").toBool())return 12;
     if(!runtime.setEnabled(group,record(),false).isEmpty()||!runtime.groupFor(a).isEmpty())return 13;

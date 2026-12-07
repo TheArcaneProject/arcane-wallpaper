@@ -160,6 +160,17 @@ public:
         }
         return result;
     }
+    Q_INVOKABLE QString setPlaybackInterval(const QString &kind,const QString &id,const QVariantMap &registered,int seconds){
+        if(seconds<5||seconds>86400)return tr("Interval must be between 5 seconds and 24 hours.");
+        if(kind=="group")return runtime()->setInterval(id,seconds);
+        runtime()->refresh();
+        if(!runtime()->error().isEmpty())return runtime()->error();
+        auto *client=libraryClient(id,registered);
+        if(kind!="display"||!client||!groupCompatible(client)||!runtime()->groupFor(id).isEmpty())
+            return tr("Independent local display is unavailable.");
+        emit client->settingsRequested(QVariantMap{{"seconds",seconds}});
+        return {};
+    }
     Q_INVOKABLE QString displayPlaybackCommand(const QString &id,const QVariantMap &registered,const QString &action){
         runtime()->refresh();
         if(!runtime()->error().isEmpty())return runtime()->error();

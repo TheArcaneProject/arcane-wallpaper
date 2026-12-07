@@ -27,7 +27,7 @@ public:
         QStringList ids=members;
         ids.removeDuplicates();ids.sort();
         if(ids.size()<2 || ids.size()!=members.size() || ids.contains(QString()) ||
-            intervalMs<60000 || intervalMs>86400000)return false;
+            intervalMs<5000 || intervalMs>86400000)return false;
         QMap<QString,QVariantMap> accepted;
         for(auto it=sets.cbegin();it!=sets.cend();++it) {
             if(it.key().isEmpty())continue;
