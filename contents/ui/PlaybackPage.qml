@@ -14,6 +14,38 @@ Item {
     property bool intervalDirty:false
     property bool followDisplay:true
     property int remainingMs:-1
+    property var renderedQueue:[]
+    property bool queueDragging:false
+    readonly property bool queueEditable:!!selected.id&&selected.available&&!selected.legacy&&(grouped||selected.local)
+    function syncQueueRows(){
+        if(queueDragging||(queueMenu&&queueMenu.visible))return
+        var rows=showHistory?previous:upcoming
+        if(JSON.stringify(rows)!==JSON.stringify(renderedQueue))renderedQueue=rows
+    }
+    function queueContext(item){
+        return {target:targetKey,item:item||"",current:selected.current||"",
+            expected:upcoming.map(function(row){return row.id})}
+    }
+    function queueEdit(action,context,relative){
+        if(!context||context.target!==targetKey||!queueEditable||showHistory){
+            notice=qsTr("Playback target changed. Try the queue action again.")
+            return
+        }
+        notice=engine.requestQueueEdit(selected.kind,selected.id,action,context.item,relative||"",context.expected,context.current)
+        refresh()
+    }
+    function openQueueMenu(item){
+        if(!queueEditable||showHistory)return
+        queueMenu.context=queueContext(item)
+        queueMenu.popup()
+    }
+    function finishQueueDrag(){
+        queueDragging=false
+        syncQueueRows()
+    }
+    onShowHistoryChanged:syncQueueRows()
+    onUpcomingChanged:syncQueueRows()
+    onPreviousChanged:syncQueueRows()
     function sampleCountdown(){
         var row=selected
         remainingMs=row.id&&row.available&&!row.paused&&row.timerRunning&&!row.legacy?engine.playbackRemaining(row.kind,row.id):-1
@@ -82,8 +114,8 @@ Item {
     onTargetKeyChanged:{intervalDirty=false;if(duration)duration.load(observedInterval>0?observedInterval/1000:300);sampleCountdown()}
     readonly property var selected:targets.find(function(t){return t.kind+":"+t.id===targetKey})||({})
     readonly property bool grouped:selected.kind==="group"
-    readonly property var upcoming:grouped?(selected.upcomingRows||[]):(selected.upcoming||[]).map(function(u){return {name:engine.filenameFor(u),images:{"display":u}}})
-    readonly property var previous:grouped?(selected.historyRows||[]):(selected.history||[]).map(function(u){return {name:engine.filenameFor(u),images:{"display":u}}})
+    readonly property var upcoming:grouped?(selected.upcomingRows||[]):(selected.upcoming||[]).map(function(u){return {id:u,name:engine.filenameFor(u),images:{"display":u}}})
+    readonly property var previous:grouped?(selected.historyRows||[]):(selected.history||[]).map(function(u){return {id:u,name:engine.filenameFor(u),images:{"display":u}}})
     readonly property var currentImages:grouped?(selected.images||{}):(selected.current?{"display":selected.current}:({}))
     function refresh(){
         var rows=engine.playbackTargets()
@@ -94,6 +126,7 @@ Item {
             targetKey=preferred?preferred.kind+":"+preferred.id:""
         }
         sampleCountdown()
+        syncQueueRows()
     }
     function command(action){
         notice=engine.requestPlaybackCommand(selected.kind,selected.id,action)
@@ -115,6 +148,25 @@ Item {
     }
     onVisibleChanged:if(visible){engine.reloadAssignments();followDisplay=engine.followWindowDisplay();refresh()}
     Component.onCompleted:if(visible){followDisplay=engine.followWindowDisplay();refresh();followWindow()}
+    QQC.Menu {
+        id:queueMenu
+        property var context:null
+        readonly property int position:context?context.expected.indexOf(context.item):-1
+        onClosed:Qt.callLater(page.syncQueueRows)
+        QQC.MenuItem {text:qsTr("Play now");icon.name:"media-playback-start";onTriggered:page.queueEdit("playNow",queueMenu.context,"")}
+        QQC.MenuItem {text:qsTr("Play next");icon.name:"media-skip-forward";enabled:queueMenu.position>0;onTriggered:page.queueEdit("playNext",queueMenu.context,"")}
+        QQC.MenuSeparator {}
+        QQC.MenuItem {
+            text:qsTr("Move up");icon.name:"go-up";enabled:queueMenu.position>0
+            onTriggered:page.queueEdit("moveBefore",queueMenu.context,queueMenu.context.expected[queueMenu.position-1])
+        }
+        QQC.MenuItem {
+            text:qsTr("Move down");icon.name:"go-down";enabled:queueMenu.position>=0&&queueMenu.position<queueMenu.context.expected.length-1
+            onTriggered:page.queueEdit("moveAfter",queueMenu.context,queueMenu.context.expected[queueMenu.position+1])
+        }
+        QQC.MenuSeparator {}
+        QQC.MenuItem {text:qsTr("Skip this cycle");icon.name:"list-remove";onTriggered:page.queueEdit("skip",queueMenu.context,"")}
+    }
     SyncPlaybackDialog {
         id:synchronise;anchors.centerIn:parent;width:Math.min(page.width-24,620);height:Math.min(page.height-24,530)
         onStarted:{engine.reloadAssignments();page.refresh();page.followWindow()}
@@ -342,16 +394,72 @@ Item {
                 RowLayout {
                     QQC.Button {text:qsTr("Up next (%1)").arg(page.upcoming.length);checkable:true;checked:!page.showHistory;onClicked:page.showHistory=false}
                     QQC.Button {text:qsTr("History (%1)").arg(page.previous.length);checkable:true;checked:page.showHistory;onClicked:page.showHistory=true}
+                    Item {Layout.fillWidth:true}
+                    QQC.ToolButton {
+                        visible:!page.showHistory&&page.queueEditable
+                        enabled:!!page.selected.canUndoQueue&&!page.queueDragging
+                        icon.name:"edit-undo";text:qsTr("Undo")
+                        onClicked:page.queueEdit("undo",page.queueContext(""),"")
+                        QQC.ToolTip.visible:hovered
+                        QQC.ToolTip.text:qsTr("Undo the last queue edit")
+                    }
+                }
+                QQC.Label {
+                    visible:!page.showHistory&&page.queueEditable&&page.upcoming.length>0
+                    text:qsTr("Drag to reorder, or right-click for playback actions.")
+                    color:"#c9bfd2";font.pixelSize:11;Layout.fillWidth:true;wrapMode:Text.WordWrap
                 }
                 ListView {
                     id:queueList;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:5
-                    model:page.showHistory?page.previous:page.upcoming
+                    model:page.renderedQueue
                     QQC.ScrollBar.vertical:QQC.ScrollBar {}
                     delegate:Rectangle {
                         id:queueRow;required property var modelData;required property int index
                         width:Math.max(1,queueList.width-16);height:100;radius:5;color:"#25202e"
+                        readonly property bool editable:page.queueEditable&&!page.showHistory
                         RowLayout {
                             anchors.fill:parent;anchors.margins:6;spacing:6
+                            Item {
+                                id:handle
+                                visible:queueRow.editable
+                                Layout.preferredWidth:22;Layout.fillHeight:true
+                                QQC.Label {anchors.centerIn:parent;text:"⋮⋮";font.pixelSize:20;color:"#c9bfd2"}
+                                Rectangle {
+                                    id:dragProxy
+                                    width:handle.width;height:handle.height;radius:4
+                                    color:"#654782";opacity:0.85;z:5
+                                    visible:dragHandle.drag.active
+                                    property var payload:null
+                                    Drag.active:dragHandle.drag.active
+                                    Drag.source:dragProxy
+                                    Drag.keys:["arcane-playback-queue"]
+                                    Drag.supportedActions:Qt.MoveAction
+                                    Drag.hotSpot.x:width/2
+                                    Drag.hotSpot.y:height/2
+                                    QQC.Label {anchors.centerIn:parent;text:"⋮⋮";font.pixelSize:20;color:"#ffffff"}
+                                }
+                                MouseArea {
+                                    id:dragHandle
+                                    anchors.fill:parent;preventStealing:true;hoverEnabled:true
+                                    cursorShape:drag.active?Qt.ClosedHandCursor:Qt.OpenHandCursor
+                                    drag.target:dragProxy;drag.axis:Drag.YAxis
+                                    onPressed:{
+                                        dragProxy.x=0;dragProxy.y=0
+                                        dragProxy.payload=page.queueContext(queueRow.modelData.id)
+                                        page.queueDragging=true
+                                    }
+                                    onReleased:{
+                                        if(dragProxy.Drag.active)dragProxy.Drag.drop()
+                                        dragProxy.x=0;dragProxy.y=0
+                                        Qt.callLater(page.finishQueueDrag)
+                                    }
+                                    onCanceled:{
+                                        dragProxy.Drag.cancel()
+                                        dragProxy.x=0;dragProxy.y=0
+                                        Qt.callLater(page.finishQueueDrag)
+                                    }
+                                }
+                            }
                             QQC.Label {text:queueRow.index+1;color:"#c9bfd2"}
                             Repeater {
                                 model:Object.keys(queueRow.modelData.images||{})
@@ -361,6 +469,42 @@ Item {
                                 }
                             }
                             QQC.Label {text:queueRow.modelData.name||"";color:"#f5e8ef";Layout.fillWidth:true;wrapMode:Text.WordWrap;maximumLineCount:3;elide:Text.ElideRight}
+                            QQC.ToolButton {
+                                visible:queueRow.editable
+                                icon.name:"view-more-symbolic"
+                                onClicked:page.openQueueMenu(queueRow.modelData.id)
+                                QQC.ToolTip.visible:hovered
+                                QQC.ToolTip.text:qsTr("Queue actions")
+                                Accessible.name:qsTr("Queue actions")
+                            }
+                        }
+                        MouseArea {
+                            anchors.fill:parent
+                            enabled:queueRow.editable
+                            acceptedButtons:Qt.RightButton
+                            onClicked:page.openQueueMenu(queueRow.modelData.id)
+                        }
+                        DropArea {
+                            id:dropTarget
+                            anchors.fill:parent
+                            enabled:queueRow.editable
+                            keys:["arcane-playback-queue"]
+                            property bool insertAfter:false
+                            readonly property bool validDrop:containsDrag&&drag.source&&drag.source.payload&&drag.source.payload.item!==queueRow.modelData.id
+                            onEntered:function(event){insertAfter=event.y>height/2}
+                            onPositionChanged:function(event){insertAfter=event.y>height/2}
+                            onDropped:function(event){
+                                var payload=event.source?event.source.payload:null
+                                if(payload&&payload.item!==queueRow.modelData.id){
+                                    event.acceptProposedAction()
+                                    page.queueEdit(event.y>height/2?"moveAfter":"moveBefore",payload,queueRow.modelData.id)
+                                }
+                            }
+                            Rectangle {
+                                visible:dropTarget.validDrop
+                                width:parent.width;height:3;radius:1;color:"#b486e6";z:10
+                                y:dropTarget.insertAfter?parent.height-height:0
+                            }
                         }
                     }
                 }
