@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls as QQC
 import QtQuick.Layouts
+import QtQuick.Window
 
 Item {
     id:page
@@ -11,6 +12,31 @@ Item {
     property string notice:""
     property bool showHistory:false
     property bool intervalDirty:false
+    property bool followDisplay:true
+    readonly property var workspaceWindow:page.Window.window
+    function followWindow(){
+        if(!followDisplay||!workspaceWindow)return
+        if(intervalDirty){notice=qsTr("Apply your interval edit before following the window to another display.");return}
+        var key=engine.playbackTargetForWindow(workspaceWindow)
+        if(key&&targets.some(function(t){return t.kind+":"+t.id===key}))targetKey=key
+    }
+    Connections {
+        target:page.workspaceWindow
+        function onScreenChanged(){page.refresh();page.followWindow()}
+    }
+    function setFollow(value){
+        var error=engine.saveFollowWindowDisplay(value)
+        if(error){notice=error;return}
+        followDisplay=value
+        if(value)followWindow()
+    }
+    function startSync(){
+        synchronise.openFor(grouped?selected.collectionId||"":"",grouped?selected.members:[],selected.interval?selected.interval/1000:300)
+    }
+    function stopSync(){
+        notice=engine.displayEndpoint.stopSynchronisedPlayback(selected.id)
+        engine.reloadAssignments();refresh()
+    }
     readonly property int observedInterval:selected.interval||0
     onObservedIntervalChanged:if(duration&&!intervalDirty&&observedInterval>0)duration.load(observedInterval/1000)
     onTargetKeyChanged:{intervalDirty=false;if(duration)duration.load(observedInterval>0?observedInterval/1000:300)}
@@ -23,7 +49,8 @@ Item {
         var rows=engine.playbackTargets()
         if(JSON.stringify(rows)!==JSON.stringify(targets))targets=rows
         if(!targets.some(function(t){return t.kind+":"+t.id===targetKey})){
-            var preferred=targets.find(function(t){return t.id===engine.assignmentDisplayId})||targets[0]
+            var key=followDisplay&&workspaceWindow?engine.playbackTargetForWindow(workspaceWindow):""
+            var preferred=targets.find(function(t){return t.kind+":"+t.id===key})||targets.find(function(t){return t.id===engine.assignmentDisplayId})||targets[0]
             targetKey=preferred?preferred.kind+":"+preferred.id:""
         }
     }
@@ -42,22 +69,42 @@ Item {
         if(!notice)intervalDirty=false
         refresh()
     }
-    onVisibleChanged:if(visible){engine.reloadAssignments();refresh()}
-    Component.onCompleted:if(visible)refresh()
+    onVisibleChanged:if(visible){engine.reloadAssignments();followDisplay=engine.followWindowDisplay();refresh()}
+    Component.onCompleted:if(visible){followDisplay=engine.followWindowDisplay();refresh();followWindow()}
+    SyncPlaybackDialog {
+        id:synchronise;anchors.centerIn:parent;width:Math.min(page.width-24,620);height:Math.min(page.height-24,530)
+        onStarted:{engine.reloadAssignments();page.refresh();page.followWindow()}
+    }
+    QQC.Dialog {
+        id:advanced;title:qsTr("Advanced playback");modal:true;anchors.centerIn:parent
+        width:Math.min(page.width-24,920);height:Math.min(page.height-24,660)
+        contentItem:Loader {
+            id:advancedLoader;active:advanced.visible;source:"RotationGroupsPage.qml"
+            Connections {target:advancedLoader.item;function onReturnToLibrary(){advanced.close()}}
+        }
+        onClosed:{engine.reloadAssignments();page.refresh()}
+    }
     Timer {interval:500;repeat:true;running:page.visible;onTriggered:page.refresh()}
     ColumnLayout {
         anchors.fill:parent;anchors.margins:16;spacing:10
         QQC.Label {text:qsTr("Playback");font.pixelSize:22;font.bold:true;color:"#f5e8ef"}
         RowLayout {
             Layout.fillWidth:true
-            QQC.Label {text:qsTr("Display or rotation group");color:"#c9bfd2"}
+            QQC.Label {text:qsTr("Playback target");color:"#c9bfd2"}
             QQC.ComboBox {
                 id:choice;Layout.fillWidth:true
-                model:page.targets.map(function(t){return {key:t.kind+":"+t.id,label:t.label+(t.kind==="group"?qsTr(" (group)"):!t.available?qsTr(" (offline)"):"")}})
+                model:page.targets.map(function(t){return {key:t.kind+":"+t.id,label:t.label+(t.kind==="group"?qsTr(" (synchronised)"):!t.available?qsTr(" (offline)"):"")}})
                 textRole:"label"
                 currentIndex:page.targets.findIndex(function(t){return t.kind+":"+t.id===page.targetKey})
                 onActivated:{var row=page.targets[currentIndex];if(row){page.targetKey=row.kind+":"+row.id;page.notice="";page.showHistory=false}}
             }
+        }
+        Flow {
+            Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:6
+            QQC.CheckBox {text:qsTr("Follow window’s display");checked:page.followDisplay;onToggled:page.setFollow(checked)}
+            QQC.Button {text:page.grouped?qsTr("Change synchronised playback…"):qsTr("Synchronised playback…");onClicked:page.startSync()}
+            QQC.Button {text:qsTr("Return to independent");visible:page.grouped;onClicked:page.stopSync()}
+            QQC.Button {text:qsTr("Advanced playback…");onClicked:advanced.open()}
         }
         QQC.Label {visible:!page.targets.length;text:qsTr("Register a display to inspect its playback.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
         RowLayout {

@@ -134,11 +134,11 @@ Window {
         }
         property int pageIndex:0
         function navigate(index){
-            if(index<0||index>6||(index>0&&engine.sourceMode!==0))return false
-            var loader=[null,collectionsLoader,setsLoader,playbackLoader,displaysLoader,groupsLoader,foldersLoader][index]
+            if(index<0||index>5||(index>0&&engine.sourceMode!==0))return false
+            var loader=[null,collectionsLoader,setsLoader,playbackLoader,displaysLoader,foldersLoader][index]
             if(loader&&!loader.active){
-                var files=["","CollectionsPage.qml","WallpaperSetsPage.qml","PlaybackPage.qml","DisplayDiscoveryPage.qml","RotationGroupsPage.qml","LibraryFoldersPage.qml"]
-                loader.setSource(Qt.resolvedUrl(files[index]),index===4||index===5?({}):({engine:library.engine}))
+                var files=["","CollectionsPage.qml","WallpaperSetsPage.qml","PlaybackPage.qml","DisplayDiscoveryPage.qml","LibraryFoldersPage.qml"]
+                loader.setSource(Qt.resolvedUrl(files[index]),index===4?({}):({engine:library.engine}))
                 loader.active=true
             }
             if(loader&&loader.status!==Loader.Ready){
@@ -149,7 +149,7 @@ Window {
             if(workspaceTabs.currentIndex!==index)workspaceTabs.setCurrentIndex(index)
             return true
         }
-        function openFolders(){navigate(6)}
+        function openFolders(){navigate(5)}
         function openCollections(urls){
             if(navigate(1)&&urls&&urls.length)collectionsLoader.item.requestDraft(urls)
         }
@@ -425,7 +425,6 @@ Window {
                 QQC.TabButton {text:qsTr("Sets");enabled:engine.sourceMode===0}
                 QQC.TabButton {text:qsTr("Playback");enabled:engine.sourceMode===0}
                 QQC.TabButton {text:qsTr("Displays");enabled:engine.sourceMode===0}
-                QQC.TabButton {text:qsTr("Rotation groups");enabled:engine.sourceMode===0}
                 QQC.TabButton {text:qsTr("Sources");enabled:engine.sourceMode===0}
             }
             StackLayout {
@@ -696,10 +695,7 @@ Window {
                 }
                 Loader {id:displaysLoader;active:false;asynchronous:false
                     Connections {target:displaysLoader.item;function onReturnToLibrary(){library.navigate(0)}
-                        function onShowGroups(){library.navigate(5)}}
-                }
-                Loader {id:groupsLoader;active:false;asynchronous:false
-                    Connections {target:groupsLoader.item;function onReturnToLibrary(){library.navigate(0)}}
+                        function onShowGroups(){library.navigate(3)}}
                 }
                 Loader {id:foldersLoader;active:false;asynchronous:false
                     Connections {target:foldersLoader.item;function onReturnToLibrary(){library.navigate(0)}}

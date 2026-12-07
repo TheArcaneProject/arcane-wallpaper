@@ -56,6 +56,17 @@ WallpaperItem {
         updatePlaybackSnapshot()
     }
     function playbackTargets(){return displayEndpoint?displayEndpoint.playbackTargets(assignmentDisplays):[]}
+    function playbackTargetForWindow(window){
+        return displayEndpoint?displayEndpoint.playbackTargetForWindow(window,assignmentDisplays):""
+    }
+    function followWindowDisplay(){
+        return !displayEndpoint||!displayEndpoint.catalogue||displayEndpoint.catalogue.data.followWindowDisplay!==false
+    }
+    function saveFollowWindowDisplay(enabled){
+        if(!displayEndpoint||!displayEndpoint.catalogue)return qsTr("Library catalogue unavailable.")
+        var store=displayEndpoint.catalogue
+        return store.saveFollowWindowDisplay(enabled)?"":store.error
+    }
     function requestPlaybackInterval(kind,id,seconds){
         if(!displayEndpoint)return qsTr("Display control unavailable.")
         return displayEndpoint.setPlaybackInterval(kind,id,assignmentDisplays,seconds)

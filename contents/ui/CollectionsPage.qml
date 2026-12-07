@@ -15,7 +15,7 @@ Item {
     readonly property var bindings:catalogue.data.displayCollections||({})
     readonly property var groups:catalogue.data.rotationGroups||({})
     property string playbackTarget:""
-    readonly property var playbackChoices:displays.filter(function(d){return !d.group&&(!d.available||(d.local&&!d.linked))}).map(function(d){return {key:"display:"+d.id,id:d.id,kind:"display",label:d.label}}).concat(Object.keys(groups).map(function(id){return {key:"group:"+id,id:id,kind:"group",label:groups[id].name+qsTr(" (group)")}}))
+    readonly property var playbackChoices:displays.filter(function(d){return !d.group&&(!d.available||(d.local&&!d.linked))}).map(function(d){return {key:"display:"+d.id,id:d.id,kind:"display",label:d.label}}).concat(Object.keys(groups).map(function(id){return {key:"group:"+id,id:id,kind:"group",label:groups[id].name+qsTr(" (synchronised)")}}))
     readonly property var target:playbackChoices.find(function(r){return r.key===playbackTarget})||({})
     function playCollection(){
         if(!editId||dirty||!target.id)return
@@ -124,6 +124,10 @@ Item {
         standardButtons:QQC.Dialog.Yes|QQC.Dialog.No
         onAccepted:win.remove()
         QQC.Label {text:qsTr("Only the collection is removed, not wallpapers or sets. A collection used by a rotation group must be detached first.")}
+    }
+    SyncPlaybackDialog {
+        id:syncDialog;anchors.centerIn:parent;width:Math.min(win.width-24,620);height:Math.min(win.height-24,530)
+        onStarted:{win.reload();engine.reloadAssignments();win.announce(qsTr("Synchronised playback started."),false)}
     }
     QQC.Dialog {
         id:displayDialog;title:qsTr("Independent display playback");modal:true;anchors.centerIn:parent
@@ -276,6 +280,7 @@ Item {
                 onActivated:{var row=win.playbackChoices[currentIndex];if(row)win.playbackTarget=row.key}
             }
             QQC.Button {text:qsTr("Use collection");enabled:!!win.editId&&!win.dirty&&!!win.target.id&&(win.target.kind==="group"?win.setIds.length>0:win.images.length>0);onClicked:win.playCollection()}
+            QQC.Button {text:qsTr("Play synchronised…");enabled:!!win.editId&&!win.dirty&&win.setIds.length>0;onClicked:syncDialog.openFor(win.editId,[],300)}
             QQC.Button {text:qsTr("Display playback…");enabled:!!win.editId&&!win.dirty;onClicked:displayDialog.open()}
         }
         QQC.Label {visible:!!win.notice||!!catalogue.error;text:win.notice||catalogue.error;color:win.problem||catalogue.error?"#ffaaaa":"#a4d8aa";Layout.fillWidth:true;wrapMode:Text.WordWrap}
