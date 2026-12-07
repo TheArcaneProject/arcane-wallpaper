@@ -452,7 +452,7 @@ Window {
                 Layout.fillWidth:true
                 QQC.Label {text:qsTr("Arcane Wallpaper");color:"#f5e8ef";font.pixelSize:22;font.bold:true}
                 Item {Layout.fillWidth:true}
-                QQC.ToolButton {text:qsTr("Refresh");icon.name:"view-refresh";onClicked:{engine.reloadAssignments();engine.rescanLibraryFolders();engine.refreshLibraryImageIndex();library.refresh()}}
+                QQC.ToolButton {text:qsTr("Refresh");icon.name:"view-refresh";onClicked:{engine.reloadAssignments();engine.rescanLibraryFolders();engine.refreshLibraryImageIndex();library.refresh();if(displaysLoader.item)displaysLoader.item.refresh()}}
             }
             QQC.TabBar {
                 id:workspaceTabs

@@ -158,7 +158,8 @@ Item {
         var data = catalogue.data
         return discovery.resolve(data.displays || {})
     }
-    onVisibleChanged: if (visible) { catalogue.reload(); discovery.refresh(); refreshLiveDisplays() }
+    function refresh(){catalogue.reload();discovery.refresh();refreshLiveDisplays()}
+    onVisibleChanged: if (visible) refresh()
     Timer {interval:2000;repeat:true;running:win.visible;onTriggered:{catalogue.reload();win.refreshLiveDisplays()}}
     Component.onCompleted:refreshLiveDisplays()
     property string notice: ""
@@ -271,13 +272,13 @@ Item {
         }
     }
     ColumnLayout {
-        anchors.fill: parent; anchors.margins: 16; spacing: 10
+        anchors.fill: parent; anchors.margins: 12; spacing: 10
         RowLayout {
             Layout.fillWidth:true
             QQC.Label {text:qsTr("Displays");font.pixelSize:22;font.bold:true;color:"#f5e8ef"}
             Item {Layout.fillWidth:true}
             QQC.Label {text:qsTr("%1 connected · %2 registered").arg(discovery.screens.length).arg(win.resolved.registered.length);color:"#c9bfd2"}
-            QQC.ToolButton {text:qsTr("Refresh displays");icon.name:"view-refresh";onClicked:{catalogue.reload();discovery.refresh();win.refreshLiveDisplays()}}
+            QQC.ToolButton {visible:!win.embedded;text:qsTr("Refresh displays");icon.name:"view-refresh";onClicked:win.refresh()}
         }
         RowLayout {
             Layout.fillWidth:true
@@ -315,8 +316,8 @@ Item {
                                 columnSpacing:16;rowSpacing:8
                                 Rectangle {
                                     Layout.preferredWidth:Math.min(350,displayCard.width*(cardGrid.columns===3?0.32:0.43))
-                                    Layout.preferredHeight:Math.max(110,Math.min(175,width*modelData.height/Math.max(1,modelData.width)))
-                                    Layout.alignment:Qt.AlignVCenter
+                                    Layout.preferredHeight:175;Layout.minimumHeight:175;Layout.maximumHeight:175
+                                    Layout.alignment:Qt.AlignTop
                                     radius:6;color:"#15121a";clip:true
                                     Image {
                                         anchors.fill:parent;anchors.margins:4
@@ -328,7 +329,7 @@ Item {
                                     QQC.Label {anchors.centerIn:parent;visible:!displayCard.playback.current;text:qsTr("No wallpaper preview");color:"#c9bfd2"}
                                 }
                                 ColumnLayout {
-                                    Layout.fillWidth:true;Layout.alignment:Qt.AlignVCenter;spacing:5
+                                    Layout.fillWidth:true;Layout.alignment:Qt.AlignTop;spacing:5
                                     QQC.Label {
                                         text:(modelData.label||qsTr("Display %1").arg(modelData.number))+(modelData.primary?qsTr(" · Primary"):"")
                                         font.pixelSize:18;font.bold:true;color:"#f5e8ef";Layout.fillWidth:true;elide:Text.ElideRight
@@ -346,11 +347,12 @@ Item {
                                 }
                                 ColumnLayout {
                                     Layout.columnSpan:cardGrid.columns===2?2:1
-                                    Layout.alignment:Qt.AlignRight|Qt.AlignVCenter;spacing:5
+                                    Layout.alignment:Qt.AlignRight|Qt.AlignTop;Layout.preferredWidth:200;Layout.minimumWidth:200;Layout.maximumWidth:200;spacing:5
                                     QQC.Button {text:qsTr("Identify");icon.name:"video-display";Layout.fillWidth:true;enabled:modelData.uniqueConnector;onClicked:win.identify(modelData)}
                                     QQC.Button {text:qsTr("Configure…");icon.name:"configure";Layout.fillWidth:true;enabled:win.selectable(modelData)&&!displayCard.endpoint.linked;onClicked:win.openSettings(modelData)}
                                     QQC.Button {
                                         text:modelData.status==="matched"?qsTr("Rename"):qsTr("Remember display…")
+                                        icon.name:modelData.status==="matched"?"edit-rename":"list-add"
                                         Layout.fillWidth:true;enabled:modelData.uniqueConnector&&(modelData.status==="matched"||modelData.uniqueHardware||!!modelData.portKey)
                                         onClicked:win.openRegistration(modelData)
                                     }
@@ -358,7 +360,7 @@ Item {
                             }
                             QQC.ToolButton {
                                 id:details;checkable:true;checked:false
-                                text:checked?qsTr("Hide advanced details"):qsTr("Advanced details")
+                                text:qsTr("Advanced details");icon.name:checked?"go-down":"go-next"
                             }
                             ColumnLayout {
                                 visible:details.checked;Layout.fillWidth:true;spacing:3
