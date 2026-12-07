@@ -1,5 +1,34 @@
 # Arcane Wallpaper roadmap
 
+## Verified playback baseline — 7 December 2026
+
+The tested interactive-queue branch consolidates ten development commits on top of the prior main baseline, with no divergent commits. Tested code revision: `ac5b627`. The following desktop checks were explicitly reported passing by the user:
+
+| Suite | Passed |
+| --- | ---: |
+| Synchronised session persistence (including duration editor correction) | 21/21 |
+| Independent per-source session persistence | 20/20 |
+| Countdown and playback interface | 15/15 |
+| Interactive queue editing and regression | 19/19 |
+| Total | 75/75 |
+
+These results supersede the pending desktop statuses in the historical development notes below. Native compilation and test output for this consolidation were not independently observed; repeat the full local build and regression suite on main. No feature code changed in this documentation checkpoint.
+
+Current scope: independent local playback and synchronised groups have restart-safe sessions, actual-timer countdowns and editable upcoming queues. Pause/resume and restart start fresh intervals. Undo is one-step, session-only and invalidated by navigation or source/eligibility changes. History is read-only. Legacy duo and Wallhaven are outside the new queue/countdown scope. Independent state is stored in each existing Plasma wallpaper instance, not a separate global per-display store.
+
+### Next development order (current)
+
+1. Confirm main builds, installs and retains current sessions.
+2. Folder-backed collections: design live membership, explicit folder selection and recursive scan policy, deduplication, missing/unavailable source handling and safe integration with manual membership and existing playback persistence.
+3. Conservative bulk companion-set creation, with preview and ambiguity handling.
+4. Investigate animated wallpaper support without compromising static playback.
+5. Standalone Arcane Wallpaper Manager architecture; revisit taskbar/window branding then.
+6. First-run onboarding, packaging, release documentation and broader regression tests.
+
+Keep Arcane Core optional; do not modify original artwork. Preserve catalogue and playback data. Retain the tested feature branches for historical reference.
+
+---
+
 ## Consolidated baseline — 7 December 2026
 
 The tested workspace-polish branch has been fast-forwarded into main (45 development commits, no divergence; tested code commit `8349b6e`). Earlier stage notes below describe historical implementation status and are superseded by this milestone where applicable.
