@@ -27,6 +27,7 @@ QQC.Dialog {
     // until the separate playback handoff is implemented.
     property var pendingCataloguePlan:null
     property var catalogueApplyResult:null
+    property var playbackHandoffPlan:null
     property string catalogueApplyError:""
     readonly property bool catalogueApplying:applyController.busy
     readonly property bool reviewCurrent:!!reviewSnapshot&&Draft.same(reviewSnapshot,currentReviewPlan())
@@ -92,6 +93,7 @@ QQC.Dialog {
             root.pendingCataloguePlan=null
             if(!plan||!root.visible)return
             root.catalogueApplyResult=root.copy(result)
+            root.playbackHandoffPlan=Draft.playbackHandoff(plan,result)
             root.catalogueApplyError=result.ok?"":String(result.error||qsTr("Catalogue apply failed."))
             // Do not restart playback, mark setup complete, or retry a save
             // here. The next phase consumes this result exactly once.
@@ -156,7 +158,7 @@ QQC.Dialog {
         step=0;scanStarted=false;clearCompanions();resetPlayback();inventoryError=""
         if(!catalogue.reload())inventoryError=catalogue.error
         catalogueSnapshot=copy(catalogue.data)
-        reviewSnapshot=null;reviewIssues=[];catalogueApplyResult=null;catalogueApplyError=""
+        reviewSnapshot=null;reviewIssues=[];catalogueApplyResult=null;playbackHandoffPlan=null;catalogueApplyError=""
         registered=copy(catalogueSnapshot.displays)
         var names={}
         Object.keys(registered).forEach(function(id){names[id]=registered[id].label})
@@ -186,7 +188,7 @@ QQC.Dialog {
     function currentReviewPlan(){
         return Draft.reviewPlan({expected:catalogueSnapshot,registered:registered,names:displayNames,
             sourceBaseline:{managed:existingManaged,folders:originalFolders},folders:folders,
-            registrations:registrations,companions:chosenSets,files:scanner.files,
+            registrations:registrations,companions:chosenSets,files:scanner.files,liveEndpoints:liveEndpoints,
             playback:{mode:playbackMode,ids:playbackIds,seconds:playbackSeconds}})
     }
     function refreshReview(){
@@ -240,7 +242,7 @@ QQC.Dialog {
     }
     function next(){if(catalogueApplying)return;if(step<stages.length-1)step++;if(step>=2)scanStarted=true;if(step===5)refreshReview()}
     function back(){if(catalogueApplying)return;if(step>0)step--;if(step<5){reviewSnapshot=null;reviewIssues=[]}}
-    onClosed:{applyController.cancel();pendingCataloguePlan=null;catalogueApplyResult=null;catalogueApplyError="";reviewSnapshot=null;reviewIssues=[];catalogueSnapshot=({});resetPlayback();clearCompanions();scanStarted=false;savedSets=({});liveEndpoints=[];folders=({});originalFolders=({});displays=[];registered=({});displayNames=({});registrations=[];displayNotice="";step=0;inventoryError=""}
+    onClosed:{applyController.cancel();pendingCataloguePlan=null;catalogueApplyResult=null;playbackHandoffPlan=null;catalogueApplyError="";reviewSnapshot=null;reviewIssues=[];catalogueSnapshot=({});resetPlayback();clearCompanions();scanStarted=false;savedSets=({});liveEndpoints=[];folders=({});originalFolders=({});displays=[];registered=({});displayNames=({});registrations=[];displayNotice="";step=0;inventoryError=""}
     QQC.Dialog {
         id:registrationDialog
         parent:root.contentItem
@@ -471,6 +473,7 @@ QQC.Dialog {
                         DurationEditor {id:duration;onEdited:function(value){root.playbackSeconds=value}}
                         Item {Layout.fillWidth:true}
                     }
+                    QQC.Label {visible:root.playbackMode==="independent";text:qsTr("Only the interval changes. Existing paused or running state is preserved.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {visible:root.playbackMode==="sync";text:qsTr("%1 compatible saved or approved sets (all collections)").arg(root.matchingSets.length);color:root.matchingSets.length?"#a4d8aa":"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {visible:!root.playbackValid;text:qsTr("Select eligible displays and, for synchronised playback, at least one exact-layout compatible set.");color:"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {text:qsTr("Nothing starts in this preview. New display endpoints will require revalidation before playback can begin.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}

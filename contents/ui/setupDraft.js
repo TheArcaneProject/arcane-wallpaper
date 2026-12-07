@@ -89,7 +89,8 @@ function reviewPlan(state) {
         changeFolders:!same(state.folders,state.sourceBaseline.folders),
         sourceBaseline:state.sourceBaseline,registrations:state.registrations,
         companions:state.companions,reviewedFiles:Array.prototype.slice.call(state.files||[]).sort(),
-        playback:{mode:state.playback.mode,ids:state.playback.ids.slice().sort(),seconds:state.playback.seconds}}
+        playback:{mode:state.playback.mode,ids:state.playback.ids.slice().sort(),seconds:state.playback.seconds,
+            baseline:playbackBaseline(state.playback.ids,state.liveEndpoints||[])}}
     return JSON.parse(JSON.stringify(plan))
 }
 // A fresh UI preflight complements, but never replaces, native locked
@@ -131,4 +132,79 @@ function finalReviewProblems(plan,current,context,latest) {
     if(!same(plan,current))problems.push("review-changed")
     if(catalogueConflicts(plan,latest).length)problems.push("catalogue-conflict")
     return problems
+}
+
+// Playback changes are a distinct phase after catalogue commit. Capture only
+// stable endpoint settings, never a changing wallpaper, queue or countdown.
+function playbackBaseline(ids,endpoints) {
+    var out={}
+    ids.forEach(function(id){
+        var rows=endpoints.filter(function(row){return row.id===id})
+        if(rows.length!==1)return
+        var r=rows[0]
+        out[id]={intervalSeconds:r.intervalSeconds,paused:r.paused,
+            playbackLabel:r.playbackLabel||"",monitorTag:r.monitorTag||""}
+    })
+    return out
+}
+function reservedGroup(ids,groups) {
+    return Object.keys(groups||{}).some(function(key){
+        return (groups[key].members||[]).some(function(id){return ids.indexOf(id)>=0})
+    })
+}
+// Convert temporary connector IDs only using the successful transaction's
+// returned mappings. A missing or duplicate mapping fails the entire plan.
+function playbackHandoff(plan,result) {
+    if(!result||!result.ok)return {ok:false,error:"catalogue-not-saved",operations:[]}
+    var p=plan.playback
+    if(p.mode==="keep")return {ok:true,operations:[]}
+    if(!["independent","sync"].includes(p.mode)||!Number.isInteger(p.seconds)||p.seconds<5||p.seconds>86400||
+        !p.ids.length||new Set(p.ids).size!==p.ids.length)
+        return {ok:false,error:"invalid-playback",operations:[]}
+    var ids=[],baseline={},mapped=result.displayIds||{}
+    for(var i=0;i<p.ids.length;i++){
+        var old=p.ids[i],id=old.indexOf("draft:")===0?mapped[old]:old
+        if(!id||ids.indexOf(id)>=0)return {ok:false,error:"display-mapping",operations:[]}
+        ids.push(id)
+        if(p.baseline&&p.baseline[old])baseline[id]=p.baseline[old]
+    }
+    if(p.mode==="sync"&&ids.length<2)return {ok:false,error:"invalid-playback",operations:[]}
+    var ops=p.mode==="sync"?[{kind:"sync",ids:ids.slice().sort(),seconds:p.seconds,baseline:baseline,status:"pending"}]:
+        ids.map(function(id){var expected={};if(baseline[id])expected[id]=baseline[id]
+            return {kind:"independent",ids:[id],seconds:p.seconds,baseline:expected,status:"pending"}})
+    return JSON.parse(JSON.stringify({ok:true,operations:ops}))
+}
+// All operations are checked against fresh state before a write. An already
+// successful operation is terminal: retry must not overwrite later changes.
+function handoffProblem(op,context) {
+    if(context.error)return "inventory"
+    for(var i=0;i<op.ids.length;i++){
+        var id=op.ids[i],rows=context.endpoints.filter(function(r){return r.id===id})
+        if(rows.length!==1)return "endpoint-unavailable"
+        var row=rows[0]
+        if(!row.available||!row.local||row.linked||row.group||!row.ready)return "endpoint-unavailable"
+        if(!op.baseline[id])return "endpoint-review-required"
+        if(!same(op.baseline[id],playbackBaseline([id],rows)[id]))return "endpoint-changed"
+    }
+    if(op.kind==="sync"){
+        if(reservedGroup(op.ids,context.groups))return "saved-group-conflict"
+        if(!compatibleSets(op.ids,context.sets,[]).length)return "no-compatible-sets"
+    }
+    return ""
+}
+// Adapter contract: read() returns fresh endpoints/groups/sets and write(op)
+// performs a guarded operation, returning {ok,error}. No implicit retries.
+// The native adapter must repeat guards at the actual mutation boundary.
+function attemptHandoff(handoff,read,write) {
+    if(!handoff.ok)return handoff
+    var next=JSON.parse(JSON.stringify(handoff))
+    next.operations.forEach(function(op){
+        if(op.status==="applied")return
+        var issue=handoffProblem(op,read())
+        if(issue){op.status="blocked";op.error=issue;return}
+        var result=write(op)
+        op.status=result&&result.ok?"applied":"failed"
+        op.error=op.status==="applied"?"":String(result&&result.error||"playback-failed")
+    })
+    return next
 }
