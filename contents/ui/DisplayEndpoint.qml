@@ -47,6 +47,11 @@ Native.DisplayControl {
         var next=uniqueRegisteredEndpoint(id,registered)?catalogue.displayCollectionWithFolders(id,engine.centralFiles(),
             matching?collectionScanner.files:[],matching?collectionScanner.status:({})):({})
         engine.applyCollectionState(next)
+        // A mount may disappear between scheduled scans. Invalidate the old
+        // ready scan promptly without repeatedly scanning an unavailable root.
+        if(matching&&!collectionScanner.scanning&&(next.unavailable||[]).some(function(path){
+            return collectionScanner.status[path]==="ready"
+        }))collectionScanner.rescan()
     }
     function reloadCatalogue() {
         if (catalogue) catalogue.reload()

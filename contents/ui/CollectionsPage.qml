@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls as QQC
 import QtQuick.Layouts
 import QtQuick.Window
+import QtQuick.Dialogs as Dialogs
 import Arcane.Wallpaper.Native 1.0 as Native
 import "companionDiscovery.js" as Companions
 import "libraryLayout.js" as LibraryLayout
@@ -20,7 +21,7 @@ Item {
     property string anchor:""
     property int thumbnailWidth:240
     readonly property bool setsMode:tabs.currentIndex===1
-    readonly property var galleryItems:setsMode?setIds:images
+    readonly property var galleryItems:setsMode?setIds:effectiveImages
     function selectItem(key,modifiers,context){
         if(context){selected=Selection.choose(selected,key,"context");anchor=key;return}
         if(modifiers&Qt.ShiftModifier){
@@ -34,7 +35,14 @@ Item {
     function clearSelection(){selected=[];anchor=""}
     function removeSelected(){
         if(setsMode)setIds=setIds.filter(function(id){return selected.indexOf(id)<0})
-        else images=images.filter(function(u){return selected.indexOf(u)<0})
+        else {
+            var keys=selected.map(function(u){return catalogue.canonicalImage(u)})
+            images=images.filter(function(u){return keys.indexOf(catalogue.canonicalImage(u))<0})
+            // Removing a wallpaper from a folder-backed collection excludes it
+            // from future scans as well as removing any explicit membership.
+            if(Object.keys(folders).length)
+                excludedImages=uniqueImages(excludedImages.concat(keys))
+        }
         clearSelection()
     }
     function displayLabel(id){var row=displays.find(function(d){return d.id===id});return row?row.label:qsTr("Registered display")}
@@ -58,12 +66,64 @@ Item {
     property var original:({})
     property var images:[]
     property var setIds:[]
+    property var folders:({})
+    property var excludedImages:[]
+    readonly property bool hasFolders:Object.keys(folders).length>0
+    readonly property bool hasEnabledFolders:Object.keys(folders).some(function(path){return folders[path].enabled})
+    Native.LibrarySourceScanner {
+        id:folderScanner
+        folders:win.visible?win.folders:({})
+    }
+    readonly property var membership:catalogue.collectionMembership(
+        {images:images,folders:folders,excludedImages:excludedImages},[],
+        folderScanner.files,folderScanner.status)
+    readonly property var effectiveImages:Array.prototype.slice.call(membership.members||[])
+    readonly property var discoveredImages:Array.prototype.slice.call(membership.dynamic||[])
+    readonly property bool canPlayIndependent:effectiveImages.length>0||hasEnabledFolders
+    readonly property string collectionKind:hasFolders?(images.length||setIds.length?qsTr("Hybrid"):qsTr("Dynamic")):qsTr("Manual")
     property var pool:[]
     property bool started:false
     property string notice:""
     property bool problem:false
-    readonly property bool dirty:signature(nameField.text,images,setIds)!==signature(original.name||"",original.images||[],original.sets||[])
-    function signature(name,urls,refs){return JSON.stringify([name.trim(),Array.prototype.slice.call(urls),Array.prototype.slice.call(refs)])}
+    readonly property bool dirty:signature(nameField.text,images,setIds,folders,excludedImages)!==signature(original.name||"",original.images||[],original.sets||[],original.folders||{},original.excludedImages||[])
+    function signature(name,urls,refs,rules,excluded){
+        return JSON.stringify([name.trim(),Array.prototype.slice.call(urls),Array.prototype.slice.call(refs),
+            Object.keys(rules).sort().map(function(p){return [p,!!rules[p].enabled,!!rules[p].recursive]}),
+            Array.prototype.slice.call(excluded).sort()])
+    }
+    function addFolder(url){
+        var path=folderScanner.localPath(url)
+        if(!path){announce(qsTr("Choose an absolute local folder."),true);return}
+        if(folders[path])return
+        var next=Object.assign({},folders)
+        next[path]={enabled:true,recursive:false}
+        folders=next
+    }
+    function setFolder(path,enabled,recursive){
+        if(!folders[path])return
+        var next=Object.assign({},folders)
+        next[path]={enabled:enabled,recursive:recursive}
+        folders=next
+    }
+    function removeFolder(path){
+        var next=Object.assign({},folders)
+        delete next[path]
+        folders=next
+    }
+    function addManual(urls){
+        var keys=urls.map(function(u){return catalogue.canonicalImage(u)}).filter(function(u){return !!u})
+        images=uniqueImages(images.concat(keys))
+        excludedImages=excludedImages.filter(function(u){return keys.indexOf(catalogue.canonicalImage(u))<0})
+    }
+    function restoreExcluded(url){
+        excludedImages=excludedImages.filter(function(u){return u!==url})
+    }
+    function origin(url){
+        var key=catalogue.canonicalImage(url)
+        var manual=images.some(function(u){return catalogue.canonicalImage(u)===key})
+        var dynamic=discoveredImages.indexOf(key)>=0
+        return manual&&dynamic?qsTr("Manual + folder"):dynamic?qsTr("Folder"):qsTr("Manual")
+    }
     function reload(){
         catalogue.reload()
         var live=control.libraryDisplays(catalogue.data.displays||({}))
@@ -76,6 +136,8 @@ Item {
         original=editId?JSON.parse(JSON.stringify(collections[id])):({})
         images=Array.prototype.slice.call(original.images||[])
         setIds=Array.prototype.slice.call(original.sets||[])
+        folders=JSON.parse(JSON.stringify(original.folders||{}))
+        excludedImages=Array.prototype.slice.call(original.excludedImages||[])
         nameField.text=original.name||""
         clearSelection()
         notice="";problem=false
@@ -102,7 +164,7 @@ Item {
     }
     function announce(message,error){notice=message;problem=error}
     function save(){
-        var id=catalogue.saveCollection(editId,original,nameField.text,images,setIds)
+        var id=catalogue.saveCollectionSources(editId,original,nameField.text,images,setIds,folders,excludedImages)
         if(!id){announce(catalogue.error,true);return}
         reload();load(id);announce(qsTr("Collection saved."),false)
     }
@@ -171,7 +233,7 @@ Item {
                             QQC.Label {text:displayRow.modelData.group?qsTr("Synchronised playback active"):displayRow.currentId && win.collections[displayRow.currentId]?win.collections[displayRow.currentId].name:qsTr("Folder rotation");color:"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideRight}
                             QQC.Label {visible:!displayRow.modelData.available;text:qsTr("Offline — applies when available");color:"#f0cc83";font.pixelSize:11}
                         }
-                        QQC.Button {text:displayRow.currentId===win.editId?qsTr("Selected"):qsTr("Use collection");enabled:win.images.length>0&&displayRow.currentId!==win.editId&&!displayRow.modelData.group&&(!displayRow.modelData.available||(displayRow.modelData.local&&!displayRow.modelData.linked));onClicked:win.setDisplay(displayRow.modelData.id,win.editId)}
+                        QQC.Button {text:displayRow.currentId===win.editId?qsTr("Selected"):qsTr("Use collection");enabled:win.canPlayIndependent&&displayRow.currentId!==win.editId&&!displayRow.modelData.group&&(!displayRow.modelData.available||(displayRow.modelData.local&&!displayRow.modelData.linked));onClicked:win.setDisplay(displayRow.modelData.id,win.editId)}
                         QQC.Button {text:qsTr("Clear");enabled:!!displayRow.currentId&&!displayRow.modelData.group;onClicked:win.setDisplay(displayRow.modelData.id,"")}
                     }
                 }
@@ -184,7 +246,7 @@ Item {
         id:picker;title:qsTr("Add wallpapers");modal:true;anchors.centerIn:parent
         width:Math.min(win.width-24,940);height:Math.min(win.height-24,640)
         property var chosen:[]
-        readonly property var candidates:win.pool.filter(function(u){return win.images.indexOf(u)<0&&(engine.filenameFor(u)+" "+u).toLowerCase().indexOf(pickerSearch.text.toLowerCase())>=0})
+        readonly property var candidates:win.pool.filter(function(u){return !win.images.some(function(v){return catalogue.canonicalImage(v)===catalogue.canonicalImage(u)})&&(engine.filenameFor(u)+" "+u).toLowerCase().indexOf(pickerSearch.text.toLowerCase())>=0})
         function toggle(url){chosen=chosen.indexOf(url)>=0?chosen.filter(function(u){return u!==url}):chosen.concat([url])}
         onOpened:{chosen=[];pickerSearch.text="";win.reload()}
         contentItem:ColumnLayout {
@@ -216,7 +278,7 @@ Item {
             RowLayout {
                 Item {Layout.fillWidth:true}
                 QQC.Button {text:qsTr("Cancel");onClicked:picker.close()}
-                QQC.Button {text:qsTr("Add selected");enabled:picker.chosen.length>0;onClicked:{win.images=win.uniqueImages(win.images.concat(picker.chosen));picker.close()}}
+                QQC.Button {text:qsTr("Add selected");enabled:picker.chosen.length>0;onClicked:{win.addManual(picker.chosen);picker.close()}}
             }
         }
     }
@@ -266,9 +328,84 @@ Item {
             }
         }
     }
+    Dialogs.FolderDialog {
+        id:chooseFolder
+        title:qsTr("Add collection folder")
+        onAccepted:win.addFolder(selectedFolder)
+    }
+    QQC.Dialog {
+        id:foldersDialog
+        title:qsTr("Collection folders and exclusions")
+        modal:true;anchors.centerIn:parent
+        width:Math.min(win.width-24,760);height:Math.min(win.height-24,590)
+        contentItem:ColumnLayout {
+            spacing:8
+            QQC.Label {
+                text:qsTr("Folder membership updates automatically. Manual images and sets remain separate. Save the collection to apply these changes to playback.")
+                Layout.fillWidth:true;wrapMode:Text.WordWrap;color:"#c9bfd2"
+            }
+            RowLayout {
+                Layout.fillWidth:true
+                QQC.Label {text:qsTr("Folders");font.bold:true;Layout.fillWidth:true}
+                QQC.Button {text:qsTr("Add folder…");icon.name:"folder-new";onClicked:chooseFolder.open()}
+                QQC.ToolButton {icon.name:"view-refresh";enabled:!folderScanner.scanning;onClicked:folderScanner.rescan()}
+            }
+            ListView {
+                id:folderList;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:5
+                model:Object.keys(win.folders).sort()
+                QQC.ScrollBar.vertical:QQC.ScrollBar {}
+                delegate:Rectangle {
+                    id:folderRow;required property string modelData
+                    readonly property var rule:win.folders[modelData]||({})
+                    readonly property string status:folderScanner.status[modelData]||"waiting"
+                    width:Math.max(1,folderList.width-12);height:folderInfo.implicitHeight+14
+                    radius:5;color:"#25202e"
+                    ColumnLayout {
+                        id:folderInfo;anchors.left:parent.left;anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter;anchors.margins:7;spacing:3
+                        QQC.Label {text:folderRow.modelData;Layout.fillWidth:true;elide:Text.ElideMiddle;color:"#f5e8ef";QQC.ToolTip.visible:folderPathHover.hovered;QQC.ToolTip.text:folderRow.modelData;HoverHandler{id:folderPathHover}}
+                        RowLayout {
+                            Layout.fillWidth:true
+                            QQC.CheckBox {text:qsTr("Enabled");checked:!!folderRow.rule.enabled;onToggled:win.setFolder(folderRow.modelData,checked,!!folderRow.rule.recursive)}
+                            QQC.CheckBox {text:qsTr("Include subfolders");checked:!!folderRow.rule.recursive;onToggled:win.setFolder(folderRow.modelData,!!folderRow.rule.enabled,checked)}
+                            QQC.Label {
+                                Layout.fillWidth:true;elide:Text.ElideRight
+                                text:!folderRow.rule.enabled?qsTr("Disabled"):folderRow.status==="ready"?qsTr("%1 images").arg((folderScanner.details[folderRow.modelData]||{}).count||0):folderRow.status==="unavailable"?qsTr("Unavailable"):qsTr("Waiting")
+                                color:folderRow.status==="unavailable"?"#f0cc83":"#c9bfd2"
+                            }
+                            QQC.ToolButton {icon.name:"list-remove";onClicked:win.removeFolder(folderRow.modelData);QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Remove folder rule")}
+                        }
+                    }
+                }
+                QQC.Label {anchors.centerIn:parent;visible:!folderList.count;text:qsTr("No collection folders selected");color:"#c9bfd2"}
+            }
+            RowLayout {
+                Layout.fillWidth:true
+                QQC.Label {text:qsTr("Excluded wallpapers (%1)").arg(win.excludedImages.length);font.bold:true;Layout.fillWidth:true}
+                QQC.Button {text:qsTr("Restore all");enabled:win.excludedImages.length>0;onClicked:win.excludedImages=[]}
+            }
+            ListView {
+                id:excludedList;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:4
+                model:win.excludedImages
+                QQC.ScrollBar.vertical:QQC.ScrollBar {}
+                delegate:Rectangle {
+                    id:excludedRow;required property string modelData
+                    width:Math.max(1,excludedList.width-12);height:58;radius:5;color:"#25202e"
+                    RowLayout {
+                        anchors.fill:parent;anchors.margins:5
+                        Image {source:excludedRow.modelData;Layout.preferredWidth:72;Layout.fillHeight:true;fillMode:Image.PreserveAspectFit;sourceSize.width:120;sourceSize.height:80;asynchronous:true}
+                        QQC.Label {text:engine.filenameFor(excludedRow.modelData);Layout.fillWidth:true;elide:Text.ElideMiddle;color:"#f5e8ef"}
+                        QQC.Button {text:qsTr("Restore");onClicked:win.restoreExcluded(excludedRow.modelData)}
+                    }
+                }
+                QQC.Label {anchors.centerIn:parent;visible:!excludedList.count;text:qsTr("No excluded wallpapers");color:"#c9bfd2"}
+            }
+            QQC.Label {text:qsTr("Removing a folder or excluding an image never deletes the original files.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+            QQC.Button {text:qsTr("Done");Layout.alignment:Qt.AlignRight;onClicked:foldersDialog.close()}
+        }
+    }
     QQC.Menu {
         id:playMenu
-        QQC.MenuItem {text:qsTr("Independent displays…");icon.name:"video-display";enabled:win.images.length>0;onTriggered:displayDialog.open()}
+        QQC.MenuItem {text:qsTr("Independent displays…");icon.name:"video-display";enabled:win.canPlayIndependent;onTriggered:displayDialog.open()}
         QQC.MenuItem {text:qsTr("Synchronised displays…");icon.name:"view-grid";enabled:win.setIds.length>0;onTriggered:win.openSync()}
         QQC.MenuSeparator {}
         QQC.MenuItem {text:qsTr("Manage independent playback…");onTriggered:displayDialog.open()}
@@ -311,7 +448,7 @@ Item {
                             ColumnLayout {
                                 id:collectionText;anchors.left:parent.left;anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter;anchors.margins:9;spacing:3
                                 QQC.Label {text:collectionRow.modelData.label;color:"#f5e8ef";font.bold:true;Layout.fillWidth:true;elide:Text.ElideRight}
-                                QQC.Label {text:qsTr("%1 wallpapers · %2 sets").arg((collectionRow.record.images||[]).length).arg((collectionRow.record.sets||[]).length);color:"#c9bfd2";font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideRight}
+                                QQC.Label {text:Object.keys(collectionRow.record.folders||{}).length?qsTr("%1 folders · %2 manual · %3 sets").arg(Object.keys(collectionRow.record.folders).length).arg((collectionRow.record.images||[]).length).arg((collectionRow.record.sets||[]).length):qsTr("%1 wallpapers · %2 sets").arg((collectionRow.record.images||[]).length).arg((collectionRow.record.sets||[]).length);color:"#c9bfd2";font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideRight}
                                 QQC.Label {visible:collectionRow.active.length>0;text:qsTr("Active · %1").arg(collectionRow.active.join(", "));color:"#a4d8aa";font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideRight}
                             }
                             MouseArea {id:hover;anchors.fill:parent;hoverEnabled:true;onClicked:if(win.editId!==collectionRow.modelData.id)win.requestLoad(collectionRow.modelData.id)}
@@ -329,7 +466,7 @@ Item {
                     Layout.fillWidth:true
                     QQC.TextField {id:nameField;Layout.fillWidth:true;placeholderText:qsTr("Name your collection");font.pixelSize:19}
                     QQC.ToolButton {icon.name:"edit-delete";enabled:!!win.editId&&!win.dirty;onClicked:confirmDelete.open();QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Remove collection")}
-                    QQC.Button {text:qsTr("Play on…");icon.name:"media-playback-start";enabled:!!win.editId&&!win.dirty&&(win.images.length>0||win.setIds.length>0);onClicked:playMenu.popup()}
+                    QQC.Button {text:qsTr("Play on…");icon.name:"media-playback-start";enabled:!!win.editId&&!win.dirty&&(win.canPlayIndependent||win.setIds.length>0);onClicked:playMenu.popup()}
                 }
                 QQC.Label {visible:win.activeLabels(win.editId).length>0;text:qsTr("Active on: %1").arg(win.activeLabels(win.editId).join(", "));color:"#a4d8aa";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                 RowLayout {
@@ -337,10 +474,29 @@ Item {
                     QQC.TabBar {
                         id:tabs;Layout.fillWidth:true
                         onCurrentIndexChanged:win.clearSelection()
-                        QQC.TabButton {text:qsTr("Wallpapers (%1)").arg(win.images.length)}
+                        QQC.TabButton {text:qsTr("Wallpapers (%1)").arg(win.effectiveImages.length)}
                         QQC.TabButton {text:qsTr("Sets (%1)").arg(win.setIds.length)}
                     }
                     QQC.Button {text:win.setsMode?qsTr("Add sets…"):qsTr("Add wallpapers…");icon.name:"list-add";onClicked:win.setsMode?setPicker.open():picker.open()}
+                    QQC.Button {text:qsTr("Folders (%1)").arg(Object.keys(win.folders).length);icon.name:"folder";onClicked:foldersDialog.open()}
+                }
+                RowLayout {
+                    Layout.fillWidth:true
+                    QQC.Label {
+                        text:win.collectionKind+qsTr(" collection")+(win.hasFolders?qsTr(" · %1 manual · %2 discovered · %3 excluded").arg(win.images.length).arg(win.discoveredImages.length).arg(win.excludedImages.length):"")
+                        color:"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideRight
+                    }
+                    QQC.ToolButton {
+                        visible:win.hasFolders
+                        icon.name:"view-refresh";enabled:!folderScanner.scanning;onClicked:folderScanner.rescan()
+                        QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Rescan collection folders")
+                    }
+                    QQC.BusyIndicator {visible:folderScanner.scanning;running:visible;Layout.preferredHeight:20;Layout.preferredWidth:20}
+                }
+                QQC.Label {
+                    visible:win.hasFolders&&win.membership.ready===false
+                    text:(win.membership.unavailable||[]).length?qsTr("A collection folder is unavailable. Playback waits until all enabled folders are accessible."):qsTr("Waiting for collection folders to scan…")
+                    color:"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap
                 }
                 Flow {
                     Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:5
@@ -385,7 +541,7 @@ Item {
                                 }
                             }
                             QQC.Label {text:tile.label;Layout.fillWidth:true;elide:Text.ElideMiddle;color:"#f5e8ef"}
-                            QQC.Label {visible:win.setsMode;text:qsTr("%1 displays").arg(Object.keys(tile.members).length);font.pixelSize:11;color:"#c9bfd2"}
+                            QQC.Label {visible:win.setsMode||win.hasFolders;text:win.setsMode?qsTr("%1 displays").arg(Object.keys(tile.members).length):win.origin(tile.modelData);font.pixelSize:11;color:"#c9bfd2"}
                         }
                         QQC.Label {visible:tile.marked;anchors.top:parent.top;anchors.right:parent.right;anchors.margins:9;text:"✓";font.bold:true;color:"#e6ccff"}
                         MouseArea {
@@ -401,7 +557,7 @@ Item {
                 QQC.Label {visible:!!win.notice||!!catalogue.error;text:win.notice||catalogue.error;color:win.problem||catalogue.error?"#ffaaaa":"#a4d8aa";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                 RowLayout {
                     Layout.fillWidth:true
-                    QQC.Label {text:win.dirty?qsTr("Unsaved changes"):qsTr("%1 wallpapers · %2 sets").arg(win.images.length).arg(win.setIds.length);color:win.dirty?"#f0cc83":"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideRight}
+                    QQC.Label {text:win.dirty?qsTr("Unsaved changes"):qsTr("%1 wallpapers · %2 sets").arg(win.effectiveImages.length).arg(win.setIds.length);color:win.dirty?"#f0cc83":"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideRight}
                     QQC.Button {text:qsTr("Discard changes");enabled:win.dirty;onClicked:win.load(win.editId)}
                     QQC.Button {text:qsTr("Save collection");enabled:win.dirty&&!!nameField.text.trim();onClicked:win.save()}
                 }

@@ -346,7 +346,9 @@ public:
         QStringList unavailable,waiting;
         for(auto it=folders.cbegin();it!=folders.cend();++it){
             if(!it.value().toMap().value("enabled").toBool())continue;
-            const auto state=status.value(it.key()).toString();
+            auto state=status.value(it.key()).toString();
+            const QFileInfo root(it.key());
+            if(!root.isDir()||!root.isReadable())state="unavailable";
             if(state!="ready"){
                 ready=false;
                 if(state=="unavailable")unavailable.append(it.key());else waiting.append(it.key());
