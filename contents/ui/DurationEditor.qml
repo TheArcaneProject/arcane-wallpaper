@@ -8,7 +8,8 @@ RowLayout {
     signal edited(int value)
     spacing:5
     function load(value) {
-        var n=Math.max(5,Math.min(86400,Math.round(Number(value)||300)))
+        var raw=Number(value)
+        var n=Math.max(5,Math.min(86400,isFinite(raw)?Math.round(raw):300))
         seconds=n
         hours.value=Math.floor(n/3600)
         minutes.value=Math.floor((n%3600)/60)

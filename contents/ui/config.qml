@@ -11,7 +11,7 @@ Kirigami.FormLayout {
     property alias cfg_IncludeSubfolders: includeSubfolders.checked
     property int cfg_Minutes:5
     property int cfg_RotationSeconds:0
-    function loadInterval(){interval.load(cfg_RotationSeconds>0?cfg_RotationSeconds:Math.max(1,cfg_Minutes)*60)}
+    function loadInterval(){if(interval)interval.load(cfg_RotationSeconds>0?cfg_RotationSeconds:Math.max(1,cfg_Minutes)*60)}
     onCfg_MinutesChanged:loadInterval()
     onCfg_RotationSecondsChanged:loadInterval()
     Component.onCompleted:loadInterval()

@@ -12,8 +12,8 @@ Item {
     property bool showHistory:false
     property bool intervalDirty:false
     readonly property int observedInterval:selected.interval||0
-    onObservedIntervalChanged:if(!intervalDirty&&observedInterval>0)duration.load(observedInterval/1000)
-    onTargetKeyChanged:{intervalDirty=false;duration.load(observedInterval>0?observedInterval/1000:300)}
+    onObservedIntervalChanged:if(duration&&!intervalDirty&&observedInterval>0)duration.load(observedInterval/1000)
+    onTargetKeyChanged:{intervalDirty=false;if(duration)duration.load(observedInterval>0?observedInterval/1000:300)}
     readonly property var selected:targets.find(function(t){return t.kind+":"+t.id===targetKey})||({})
     readonly property bool grouped:selected.kind==="group"
     readonly property var upcoming:grouped?(selected.upcomingRows||[]):(selected.upcoming||[]).map(function(u){return {name:engine.filenameFor(u),images:{"display":u}}})

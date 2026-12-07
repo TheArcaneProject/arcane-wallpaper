@@ -195,6 +195,17 @@ public:
                 row.insert("linked",client->settings_.value("linked"));
                 row.insert("eligible",client->libraryState_.value("eligible"));
                 row.insert("current",client->libraryState_.value("current"));
+                const auto playback=client->libraryState_.value("playback").toMap();
+                const auto groupId=row.value("group").toString();
+                if(!groupId.isEmpty()&&groupCompatible(client)){
+                    const auto group=runtime()->state(groupId);
+                    const auto name=group.value("name").toString(),collection=group.value("collectionName").toString();
+                    row.insert("playbackLabel",collection.isEmpty()?name:name+" — "+collection);
+                    row.insert("intervalSeconds",group.value("interval").toInt()/1000);
+                }else{
+                    row.insert("playbackLabel",playback.value("source"));
+                    row.insert("intervalSeconds",playback.value("interval").toInt()/1000);
+                }
                 row.insert("monitorTag",client->settings_.value("monitorTag"));
                 if(client->window_ && client->window_->screen()) {
                     const auto size=client->window_->screen()->size();

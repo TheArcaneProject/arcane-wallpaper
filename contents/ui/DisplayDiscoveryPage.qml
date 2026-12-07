@@ -13,7 +13,14 @@ Item {
     Native.WallpaperCatalogue { id: catalogue }
     Native.DisplayControl { id: control }
     property var endpoints: control.endpoints
-    readonly property var liveDisplays:{var dependency=endpoints;var data=catalogue.data;return control.libraryDisplays(data.displays||{})}
+    property var liveDisplays:[]
+    function refreshLiveDisplays(){
+        var rows=control.libraryDisplays(catalogue.data.displays||{})
+        if(JSON.stringify(rows)!==JSON.stringify(liveDisplays))liveDisplays=rows
+    }
+    Connections {target:control;function onRegistryChanged(){win.refreshLiveDisplays()}}
+    Connections {target:catalogue;function onChanged(){win.refreshLiveDisplays()}}
+    function imageName(url){var name=String(url||"").split("/").pop();try{return decodeURIComponent(name)}catch(e){return name}}
     function period(seconds){var h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),s=seconds%60;return [h?qsTr("%1 h").arg(h):"",m?qsTr("%1 m").arg(m):"",s?qsTr("%1 s").arg(s):""].filter(function(v){return v}).join(" ")}
     property var selectedIds: []
     signal showGroups()
@@ -134,7 +141,8 @@ Item {
         var data = catalogue.data
         return discovery.resolve(data.displays || {})
     }
-    onVisibleChanged: if (visible) { catalogue.reload(); discovery.refresh(); }
+    onVisibleChanged: if (visible) { catalogue.reload(); discovery.refresh(); refreshLiveDisplays() }
+    Component.onCompleted:refreshLiveDisplays()
     property string notice: ""
     property bool noticeError: false
     function identify(row) {
@@ -303,8 +311,9 @@ Item {
                                 ColumnLayout {
                                     Layout.fillWidth:true
                                     QQC.Label {text:qsTr("Now displaying");font.bold:true;color:"#f5e8ef"}
-                                    QQC.Label {text:displayCard.playback.current?decodeURIComponent(String(displayCard.playback.current).split("/").pop()):qsTr("No current wallpaper available");color:"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideMiddle}
+                                    QQC.Label {text:displayCard.playback.current?win.imageName(displayCard.playback.current):qsTr("No current wallpaper available");color:"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideMiddle}
                                     QQC.Label {text:qsTr("%1 × %2").arg(modelData.width).arg(modelData.height);color:"#c9bfd2"}
+                                    QQC.Label {text:displayCard.playback.playbackLabel||"";visible:!!text;color:"#b486e6";Layout.fillWidth:true;elide:Text.ElideRight}
                                 }
                             }
                             QQC.Label {
@@ -330,6 +339,7 @@ Item {
                             QQC.Label {
                                 text: !displayCard.endpoint.available ? qsTr("No unique active Arcane wallpaper instance")
                                     : displayCard.endpoint.sourceMode!==0 ? qsTr("Wallhaven — local settings unavailable")
+                                    : displayCard.playback.group ? qsTr("Synchronised · %1").arg(win.period(displayCard.playback.intervalSeconds||300))
                                     : qsTr("%1 · %2 · tag: %3").arg(displayCard.endpoint.linked ? qsTr("Duo (%1)").arg(displayCard.endpoint.linkedStatus || qsTr("waiting")) : qsTr("Independent")).arg(win.period(displayCard.endpoint.seconds||(displayCard.endpoint.minutes||5)*60)).arg(displayCard.endpoint.monitorTag || qsTr("none"))
                                 color: displayCard.endpoint.linked && displayCard.endpoint.linkedStatus==="linked" ? "#a4d8aa" : "#d8c2f0"; Layout.fillWidth:true;wrapMode:Text.WordWrap
                             }
