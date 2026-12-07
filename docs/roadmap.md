@@ -11,6 +11,7 @@ The tested workspace-polish branch has been fast-forwarded into main (45 develop
 
 ### Next development order
 
+0. Playback mode usability pass: prominent independent and synchronised controls separate from inspection target; one-click return when a single arrangement is active, explicit arrangement chooser when several are active. Preserve prior sources and do not change rotation engines. Desktop verification pending.
 1. Persistent playback state: independent and synchronised current item, queue, forward/back history and pause state; validate restored entries against current eligible sources, tolerate missing artwork and old catalogue/config records, and avoid replaying elapsed rotations on restart unless explicitly designed. Define migration and tests before implementation.
 2. Live countdown for actual running timers, including pause and interval changes.
 3. Interactive queue management (play next, skip and reorder).
@@ -89,3 +90,5 @@ Display card refinement: responsive preview / summary / action columns, current 
 Interface polish: source scanner reports per-source file count, folders containing images, logical bytes and last scan time, plus deduplicated totals. Sources page exposes committed scan state and indexed aspect ratios, with draft changes clearly distinguished; browse-source filters the Library to the scanned membership. Legacy unadopted sources are scanned for information only. Add/rescan actions move to the header; library sections gain expand/collapse all. Redundant Display-page playback shortcut removed. No playback changes.
 
 Collections page redesigned around a persistent collection sidebar and responsive image/set gallery. Uses the existing library thumbnail sizing and selection helpers; Ctrl/Shift selection, Select all, right-click removal, add-image and add-set pickers, and an explicit save/discard workflow. A single Play on menu preserves independent and synchronised activation, while active collection bindings are shown separately from selection. Source browsing follows live managed scanner membership. Desktop verification pending.
+
+Playback mode usability pass: the Playback page now shows independent and synchronised configuration side by side, with a direct Return to independent action independent of the inspected target. With multiple active arrangements, select exactly which arrangement to stop or change. Legacy duo remains separately configured. The target dropdown is for inspection and queue controls only; follow-window-display remains available. No native or catalogue changes.

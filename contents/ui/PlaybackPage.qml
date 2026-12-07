@@ -30,12 +30,39 @@ Item {
         followDisplay=value
         if(value)followWindow()
     }
-    function startSync(){
-        synchronise.openFor(grouped?selected.collectionId||"":"",grouped?selected.members:[],selected.interval?selected.interval/1000:300)
+    readonly property var activeGroups:targets.filter(function(t){return t.kind==="group"})
+    readonly property var independentTargets:targets.filter(function(t){return t.kind==="display"&&!t.legacy&&(!t.available||t.local)})
+    readonly property bool hasLegacy:targets.some(function(t){return t.kind==="display"&&t.legacy})
+    function groupMembers(row){
+        return Array.prototype.map.call(row.members||[],function(id){
+            var display=engine.assignmentDisplays[id]
+            return display?display.label:id
+        }).join(" + ")
     }
-    function stopSync(){
-        notice=engine.displayEndpoint.stopSynchronisedPlayback(selected.id)
+    function startSync(row){
+        if(intervalDirty){notice=qsTr("Apply your interval edit before changing playback mode.");return}
+        synchronise.openFor(row?row.collectionId||"":"",row?row.members:[],row&&row.interval?row.interval/1000:300)
+    }
+    function chooseArrangement(action){
+        if(intervalDirty){notice=qsTr("Apply your interval edit before changing playback mode.");return}
+        refresh()
+        if(!activeGroups.length)return
+        if(activeGroups.length===1){
+            if(action==="stop")stopSync(activeGroups[0].id)
+            else startSync(activeGroups[0])
+            return
+        }
+        arrangementPicker.action=action
+        arrangementPicker.open()
+    }
+    function stopSync(id){
+        if(intervalDirty){notice=qsTr("Apply your interval edit before changing playback mode.");return}
+        notice=engine.displayEndpoint.stopSynchronisedPlayback(id)
         engine.reloadAssignments();refresh()
+        if(!notice){
+            if(followDisplay)followWindow()
+            showHistory=false
+        }
     }
     readonly property int observedInterval:selected.interval||0
     onObservedIntervalChanged:if(duration&&!intervalDirty&&observedInterval>0)duration.load(observedInterval/1000)
@@ -76,6 +103,51 @@ Item {
         onStarted:{engine.reloadAssignments();page.refresh();page.followWindow()}
     }
     QQC.Dialog {
+        id:arrangementPicker
+        property string action:"stop"
+        title:action==="stop"?qsTr("Return displays to independent playback"):qsTr("Change synchronised playback")
+        modal:true;anchors.centerIn:parent
+        width:Math.min(page.width-24,600);height:Math.min(page.height-24,420)
+        contentItem:ColumnLayout {
+            spacing:8
+            QQC.Label {
+                text:arrangementPicker.action==="stop"?qsTr("Choose which arrangement to stop. Its displays will return to their previous independent collections or folders. Other arrangements are unchanged."):qsTr("Choose the synchronised arrangement to configure.")
+                Layout.fillWidth:true;wrapMode:Text.WordWrap
+            }
+            ListView {
+                id:arrangements;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:6
+                model:page.activeGroups
+                QQC.ScrollBar.vertical:QQC.ScrollBar {}
+                delegate:Rectangle {
+                    id:arrangementRow;required property var modelData
+                    width:Math.max(1,arrangements.width-12);height:arrangementDetails.implicitHeight+20
+                    color:"#25202e";radius:5
+                    RowLayout {
+                        id:arrangementDetails
+                        anchors.left:parent.left;anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter;anchors.margins:10
+                        ColumnLayout {
+                            Layout.fillWidth:true
+                            QQC.Label {text:arrangementRow.modelData.label;Layout.fillWidth:true;font.bold:true;color:"#f5e8ef";elide:Text.ElideRight}
+                            QQC.Label {text:page.groupMembers(arrangementRow.modelData);Layout.fillWidth:true;wrapMode:Text.WordWrap;color:"#c9bfd2"}
+                            QQC.Label {text:arrangementRow.modelData.collectionName||qsTr("All compatible sets");Layout.fillWidth:true;elide:Text.ElideRight;color:"#c9bfd2"}
+                        }
+                        QQC.Button {
+                            text:arrangementPicker.action==="stop"?qsTr("Return to independent"):qsTr("Change…")
+                            onClicked:{
+                                var row=arrangementRow.modelData
+                                arrangementPicker.close()
+                                if(arrangementPicker.action==="stop")page.stopSync(row.id)
+                                else page.startSync(row)
+                            }
+                        }
+                    }
+                }
+            }
+            QQC.Label {visible:!arrangements.count;text:qsTr("No active synchronised arrangements.");Layout.fillWidth:true}
+            QQC.Button {text:qsTr("Cancel");Layout.alignment:Qt.AlignRight;onClicked:arrangementPicker.close()}
+        }
+    }
+    QQC.Dialog {
         id:advanced;title:qsTr("Advanced playback");modal:true;anchors.centerIn:parent
         width:Math.min(page.width-24,920);height:Math.min(page.height-24,660)
         contentItem:Loader {
@@ -87,10 +159,67 @@ Item {
     Timer {interval:500;repeat:true;running:page.visible;onTriggered:page.refresh()}
     ColumnLayout {
         anchors.fill:parent;anchors.margins:16;spacing:10
-        QQC.Label {text:qsTr("Playback");font.pixelSize:22;font.bold:true;color:"#f5e8ef"}
         RowLayout {
             Layout.fillWidth:true
-            QQC.Label {text:qsTr("Playback target");color:"#c9bfd2"}
+            QQC.Label {text:qsTr("Playback");font.pixelSize:22;font.bold:true;color:"#f5e8ef"}
+            Item {Layout.fillWidth:true}
+            QQC.Button {text:qsTr("Advanced playback…");onClicked:advanced.open()}
+        }
+        QQC.Label {text:qsTr("Playback mode");font.bold:true;color:"#f5e8ef"}
+        RowLayout {
+            Layout.fillWidth:true;spacing:8
+            Rectangle {
+                Layout.fillWidth:true;Layout.preferredWidth:1
+                Layout.preferredHeight:Math.max(independentCard.implicitHeight,syncCard.implicitHeight)+20
+                color:"#25202e";radius:6
+                border.color:page.independentTargets.length?"#9665c9":"#44394f"
+                ColumnLayout {
+                    id:independentCard;anchors.fill:parent;anchors.margins:10;spacing:5
+                    QQC.Label {text:qsTr("Independent");font.bold:true;color:"#f5e8ef"}
+                    QQC.Label {
+                        text:page.independentTargets.length?qsTr("%1 display(s) configured independently").arg(page.independentTargets.length):qsTr("No independent displays")
+                        color:page.independentTargets.length?"#a4d8aa":"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap
+                    }
+                    QQC.Label {text:qsTr("Each display uses its own collection or folder.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    Item {Layout.fillHeight:true}
+                    QQC.Button {
+                        text:qsTr("Return to independent")
+                        icon.name:"video-display"
+                        enabled:page.activeGroups.length>0&&!page.intervalDirty
+                        onClicked:page.chooseArrangement("stop")
+                        QQC.ToolTip.visible:hovered
+                        QQC.ToolTip.text:qsTr("Stop synchronised playback and restore previous individual sources.")
+                    }
+                }
+            }
+            Rectangle {
+                Layout.fillWidth:true;Layout.preferredWidth:1
+                Layout.preferredHeight:Math.max(independentCard.implicitHeight,syncCard.implicitHeight)+20
+                color:"#25202e";radius:6
+                border.color:page.activeGroups.length?"#9665c9":"#44394f"
+                ColumnLayout {
+                    id:syncCard;anchors.fill:parent;anchors.margins:10;spacing:5
+                    QQC.Label {text:qsTr("Synchronised");font.bold:true;color:"#f5e8ef"}
+                    QQC.Label {
+                        text:page.activeGroups.length===1?page.groupMembers(page.activeGroups[0]):page.activeGroups.length?qsTr("%1 active arrangements").arg(page.activeGroups.length):qsTr("Not active")
+                        color:page.activeGroups.length?"#a4d8aa":"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap
+                    }
+                    QQC.Label {text:qsTr("Displays change together using saved sets.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    Item {Layout.fillHeight:true}
+                    Flow {
+                        Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:5
+                        QQC.Button {text:page.activeGroups.length?qsTr("New arrangement…"):qsTr("Start synchronised playback…");enabled:!page.intervalDirty;onClicked:page.startSync(null)}
+                        QQC.Button {text:qsTr("Change…");visible:page.activeGroups.length>0;enabled:!page.intervalDirty;onClicked:page.chooseArrangement("change")}
+                    }
+                }
+            }
+        }
+        QQC.Label {
+            visible:page.hasLegacy;text:qsTr("Legacy duo playback is configured separately in Displays.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap
+        }
+        RowLayout {
+            Layout.fillWidth:true
+            QQC.Label {text:qsTr("Inspect playback");color:"#c9bfd2"}
             QQC.ComboBox {
                 id:choice;Layout.fillWidth:true
                 model:page.targets.map(function(t){return {key:t.kind+":"+t.id,label:t.label+(t.kind==="group"?qsTr(" (synchronised)"):!t.available?qsTr(" (offline)"):"")}})
@@ -102,9 +231,7 @@ Item {
         Flow {
             Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:6
             QQC.CheckBox {text:qsTr("Follow window’s display");checked:page.followDisplay;onToggled:page.setFollow(checked)}
-            QQC.Button {text:page.grouped?qsTr("Change synchronised playback…"):qsTr("Synchronised playback…");onClicked:page.startSync()}
-            QQC.Button {text:qsTr("Return to independent");visible:page.grouped;onClicked:page.stopSync()}
-            QQC.Button {text:qsTr("Advanced playback…");onClicked:advanced.open()}
+            QQC.Label {visible:page.intervalDirty;text:qsTr("Apply interval before switching mode.");color:"#f0cc83"}
         }
         QQC.Label {visible:!page.targets.length;text:qsTr("Register a display to inspect its playback.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
         RowLayout {
