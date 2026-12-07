@@ -1,0 +1,16 @@
+import QtQuick
+import QtTest
+
+Item {
+    TestCase {
+        name:"WorkspaceComponentLoading"
+        function test_pages_data(){
+            return ["LibraryWindow","CollectionsPage","WallpaperSetsPage","PlaybackPage","DisplayDiscoveryPage","LibraryFoldersPage"].map(function(name){return {tag:name,file:name+".qml"}})
+        }
+        function test_pages(data){
+            var component=Qt.createComponent(Qt.resolvedUrl("../../contents/ui/"+data.file),Component.PreferSynchronous)
+            compare(component.status,Component.Ready,component.errorString())
+            component.destroy()
+        }
+    }
+}
