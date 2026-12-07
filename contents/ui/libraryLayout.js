@@ -19,7 +19,7 @@ function sortUrls(urls,sort,usage,name) {
         return n || name(a).localeCompare(name(b)) || a.localeCompare(b);
     });
 }
-function rows(urls,mode,columns,collapsed,usage,assigned,name,sort,ratio) {
+function rows(urls,mode,columns,collapsed,usage,assigned,name,sort,ratio,sectionSort,compact) {
     columns=Math.max(1,Math.floor(columns)||1);
     var buckets=Object.create(null);
     sortUrls(urls,sort,usage,name).forEach(function(u){
@@ -27,13 +27,26 @@ function rows(urls,mode,columns,collapsed,usage,assigned,name,sort,ratio) {
         if(!buckets[k])buckets[k]=[];
         buckets[k].push(u);
     });
-    var result=[];
-    Object.keys(buckets).sort(function(a,b){return a.localeCompare(b);}).forEach(function(k){
-        var items=buckets[k];
+    var result=[],pending=null;
+    function flush(){if(pending){result.push(pending);pending=null;}}
+    Object.keys(buckets).sort(function(a,b){
+        var diff=sectionSort===1?buckets[a].length-buckets[b].length:sectionSort===2?buckets[b].length-buckets[a].length:0;
+        return diff || (sectionSort===3?b.localeCompare(a):a.localeCompare(b));
+    }).forEach(function(k){
+        var items=buckets[k],closed=mode!==0 && collapsed.indexOf(k)>=0;
+        if(mode!==0 && compact && !closed && items.length<columns) {
+            if(pending && pending.urls.length+items.length>columns)flush();
+            if(!pending)pending={header:false,packed:true,groups:[],urls:[]};
+            pending.groups.push({key:k,count:items.length,start:pending.urls.length});
+            pending.urls=pending.urls.concat(items);
+            return;
+        }
+        flush();
         if(mode!==0)result.push({header:true,key:k,count:items.length,urls:[]});
-        if(mode!==0 && collapsed.indexOf(k)>=0)return;
+        if(closed)return;
         for(var i=0;i<items.length;i+=columns)result.push({header:false,key:k,urls:items.slice(i,i+columns)});
     });
+    flush();
     return result;
 }
 

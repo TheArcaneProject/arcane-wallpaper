@@ -45,4 +45,11 @@ assert.equal(ctx.relativeFolder("/home/me/Wallpaper/Duo/StarWars",["/home/me/Wal
 assert.equal(ctx.relativeFolder("/wallpaper/duo",["/wallpaper","/wallpaper/duo"]),".");
 assert.equal(ctx.relativeFolder("/wallpaper2",["/wallpaper"]),"/wallpaper2");
 assert.equal(ctx.escapeHtml("<a&b>"),"&lt;a&amp;b&gt;");
-console.log("Library layout tests passed (39 checks)");
+const groupRows=(cols,closed,sort,compact)=>plain(ctx.rows([a,b,c],1,cols,closed,usage,assign,name,0,undefined,sort,compact));
+assert.deepEqual(groupRows(4,[],2,true),[{header:false,packed:true,groups:[{key:"/a",count:2,start:0},{key:"/b",count:1,start:2}],urls:[a,b,c]}]);
+assert.equal(groupRows(4,[],1,false)[0].key,"/b");
+assert.equal(groupRows(4,[],2,false)[0].key,"/a");
+assert.deepEqual(groupRows(4,["/a"],2,true).flatMap(r=>r.urls),[c]);
+assert.equal(groupRows(2,[],2,true).length,3);
+assert.deepEqual(groupRows(4,[],3,true)[0].urls,[c,a,b]);
+console.log("Library layout tests passed (45 checks)");

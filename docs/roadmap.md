@@ -36,3 +36,5 @@ Continuous rotation foundation: isolated native SetRotation engine and tests for
 Rotation groups configuration: optional schema-v1 rotationGroups records with UUID membership, disjoint groups, interval, disabled default, atomic conflict-checked updates and central editor. Existing saved sets are matched by exact membership. No live playback changes until routing is integrated.
 
 Library usability pass 1: visible-order Shift ranges, additive Ctrl+Shift selection, gallery keyboard shortcuts, structured escaped metadata tooltips, source-relative folder labels, sidebar scrollbar gutter and persistent adjustable width. Grouped section packing and additional convenience features follow separately; playback integration remains untouched.
+
+Library usability pass 2: independent section sorting (largest first by default), optional compact packing of adjacent small groups, persisted section display settings. Large groups remain row-virtualised. Existing selection logic follows packed visual order.

@@ -164,6 +164,16 @@ public:
         });
     }
 
+    Q_INVOKABLE bool saveLibrarySectionOptions(bool sections,int sort,bool compact) {
+        if(sort<0||sort>3)return fail(tr("Invalid section sorting."));
+        return mutate([&](QJsonObject &doc,QString &){
+            auto p=doc.value("libraryPreferences").toObject();
+            if(p.isEmpty())p=QJsonObject{{"grouping",4},{"sorting",0},{"thumbnail",240}};
+            p.insert("sections",sections);p.insert("sectionSort",sort);p.insert("compactSections",compact);
+            doc.insert("libraryPreferences",p);return true;
+        });
+    }
+
     // An empty list clears the explicit assignment. It does not delete the image.
     Q_INVOKABLE bool assign(const QUrl &image, const QStringList &displayIds) {
         return assignMany(QVariantList{QVariant::fromValue(image)}, displayIds);
@@ -303,6 +313,9 @@ private:
         if (doc.contains("libraryPreferences")) {
             if (!doc.value("libraryPreferences").isObject()) return false;
             const auto p=doc.value("libraryPreferences").toObject();
+            if(p.contains("sections")&&!p.value("sections").isBool())return false;
+            if(p.contains("compactSections")&&!p.value("compactSections").isBool())return false;
+            if(p.contains("sectionSort")){const auto v=p.value("sectionSort");const int n=v.toInt(-1);if(!v.isDouble()||v.toDouble()!=n||n<0||n>3)return false;}
             if(p.contains("sidebarWidth")){const auto w=p.value("sidebarWidth");const int n=w.toInt(-1);if(!w.isDouble()||w.toDouble()!=n||n<140||n>640)return false;}
             for (const auto &key:{QString("grouping"),QString("sorting"),QString("thumbnail")}) {
                 const auto v=p.value(key);

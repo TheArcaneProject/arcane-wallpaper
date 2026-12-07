@@ -98,9 +98,9 @@ Window {
             return folderLabel(key)
         }
         function rebuildRows() {
-            if(!engine || !grouping || !sorting || !sections) return
+            if(!engine || !grouping || !sorting || !sections || !sectionSort || !compactSections) return
             var rows=LibraryLayout.rows(entries,sections.checked && navigationKey===null ? navigationMode : 0,columns,
-                collapsed,usage,function(u){return engine.assignmentLabel(u)},function(u){return engine.filenameFor(u)},sorting.currentIndex,function(u){return library.ratioFor(u)})
+                collapsed,usage,function(u){return engine.assignmentLabel(u)},function(u){return engine.filenameFor(u)},sorting.currentIndex,function(u){return library.ratioFor(u)},sectionSort.currentIndex,compactSections.checked)
             if(JSON.stringify(rows)!==JSON.stringify(layoutRows)) layoutRows=rows
         }
         function toggleGroup(key) {
@@ -115,7 +115,16 @@ Window {
             sorting.currentIndex=p.sorting===undefined?0:p.sorting
             thumbnail.value=LibraryLayout.thumbnailWidth(p.thumbnail)
             sidebarWidth=p.sidebarWidth===undefined?260:p.sidebarWidth
+            sections.checked=!!p.sections
+            sectionSort.currentIndex=p.sectionSort===undefined?2:p.sectionSort
+            compactSections.checked=p.compactSections===undefined?true:p.compactSections
             loadingPreferences=false
+        }
+        function sectionPreferencesChanged() {
+            if(loadingPreferences)return
+            var error=engine.saveLibrarySectionOptions(sections.checked,sectionSort.currentIndex,compactSections.checked)
+            if(error){actionNotice=error;actionError=true}
+            rebuildRows()
         }
         function preferencesChanged() {
             if(loadingPreferences)return
@@ -416,7 +425,13 @@ Window {
                     QQC.Label {text:qsTr("Sort by");anchors.verticalCenter:parent.verticalCenter}
                     QQC.ComboBox {id:sorting;model:[qsTr("Filename"),qsTr("Most used (views)"),qsTr("Least used (views)"),qsTr("Display time")];onActivated:library.preferencesChanged()}
                 }
-                QQC.CheckBox {id:sections;visible:library.navigationMode!==0;enabled:library.navigationKey===null;text:qsTr("Sections");onToggled:library.rebuildRows()}
+                QQC.CheckBox {id:sections;visible:library.navigationMode!==0;enabled:library.navigationKey===null;text:qsTr("Sections");onToggled:library.sectionPreferencesChanged()}
+                Row {
+                    visible:sections.checked && library.navigationMode!==0 && library.navigationKey===null;spacing:5
+                    QQC.Label {text:qsTr("Section order");anchors.verticalCenter:parent.verticalCenter}
+                    QQC.ComboBox {id:sectionSort;model:[qsTr("Folder name A–Z"),qsTr("Smallest first"),qsTr("Largest first"),qsTr("Folder name Z–A")];currentIndex:2;onActivated:library.sectionPreferencesChanged()}
+                    QQC.CheckBox {id:compactSections;text:qsTr("Compact");checked:true;onToggled:library.sectionPreferencesChanged()}
+                }
                 Row {
                     spacing:5
                     QQC.Label {text:qsTr("Thumbnails");anchors.verticalCenter:parent.verticalCenter}
@@ -524,7 +539,7 @@ Window {
                     id:line
                     required property var modelData
                     width:Math.max(1,grid.width-12)
-                    height:modelData.header?32:library.tileHeight
+                    height:modelData.header?32:modelData.packed?32+library.tileHeight:library.tileHeight
                     Item {
                         visible:line.modelData.header
                         anchors.fill:parent
@@ -537,8 +552,26 @@ Window {
                         }
                         MouseArea {anchors.fill:parent;onClicked:library.toggleGroup(line.modelData.key)}
                     }
+                    Repeater {
+                        model:line.modelData.groups||[]
+                        delegate:Rectangle {
+                            id:packedHeader
+                            required property var modelData
+                            x:modelData.start*library.tileWidth+4;y:2
+                            width:Math.max(1,modelData.count*library.tileWidth-8);height:28;radius:4;color:library.panel
+                            RowLayout {
+                                anchors.fill:parent;anchors.leftMargin:7;anchors.rightMargin:7;spacing:4
+                                QQC.Label {text:"▾";color:library.accent}
+                                QQC.Label {text:library.groupLabel(packedHeader.modelData.key);font.bold:true;color:"#eee7f2";elide:Text.ElideMiddle;Layout.fillWidth:true}
+                                QQC.Label {text:String(packedHeader.modelData.count);color:library.muted}
+                            }
+                            MouseArea {anchors.fill:parent;hoverEnabled:true;onClicked:library.toggleGroup(packedHeader.modelData.key);QQC.ToolTip.visible:containsMouse;QQC.ToolTip.text:library.groupLabel(packedHeader.modelData.key)}
+                        }
+                    }
                     Row {
-                        anchors.fill:parent
+                        anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top
+                        anchors.topMargin:line.modelData.packed?32:0
+                        height:library.tileHeight
                         visible:!line.modelData.header
                         Repeater {
                             model:line.modelData.urls
