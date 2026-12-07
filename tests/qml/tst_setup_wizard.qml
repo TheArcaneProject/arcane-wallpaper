@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import Arcane.Wallpaper.Native 1.0 as Native
 import "../../contents/ui" as UI
 
 Item {
@@ -14,14 +15,17 @@ Item {
         function libraryFolderSettings(){return stored}
         function saveLibraryFolders(){writes++;return "unexpected write"}
     }
+    Native.WallpaperCatalogue {id:statusCatalogue}
     UI.SetupWizard {id:wizard;engine:engine;parent:host;anchors.centerIn:parent}
     TestCase {
         name:"SetupWizardDraft"
         when:windowShown
         function test_navigationAndCancel(){
+            verify(statusCatalogue.setSetupCompleted(false))
             wizard.openDraft()
             tryCompare(wizard,"visible",true)
             compare(wizard.step,0)
+            verify(wizard.firstRun)
             verify(!wizard.dirty)
             wizard.next();wizard.next()
             compare(wizard.step,2)
@@ -114,6 +118,8 @@ Item {
             wizard.close()
             tryCompare(wizard,"visible",false)
             tryCompare(wizard,"dirty",false)
+            verify(statusCatalogue.reload())
+            verify(!statusCatalogue.data.setupCompleted)
             verify(!wizard.reviewSnapshot)
             compare(engine.writes,0)
             compare(Object.keys(engine.stored.folders).length,0)
@@ -138,7 +144,30 @@ Item {
             wizard.back()
             compare(wizard.step,6)
             compare(engine.writes,0)
+            verify(statusCatalogue.reload())
+            verify(!statusCatalogue.data.setupCompleted)
+            mouseClick(findChild(wizard,"wizardNext"))
+            tryCompare(wizard,"visible",false)
+            verify(statusCatalogue.reload())
+            verify(statusCatalogue.data.setupCompleted)
+            wizard.openDraft()
+            tryCompare(wizard,"visible",true)
+            verify(!wizard.firstRun)
+            verify(!wizard.skipSetup())
             wizard.close()
+            // Explicit Skip is separate from Cancel and doesn't change
+            // any catalogue field except the setup completion marker.
+            verify(statusCatalogue.setSetupCompleted(false))
+            verify(statusCatalogue.reload())
+            var before=JSON.parse(JSON.stringify(statusCatalogue.data))
+            wizard.openDraft()
+            tryCompare(wizard,"visible",true)
+            verify(wizard.firstRun)
+            mouseClick(findChild(wizard,"wizardSkip"))
+            tryCompare(wizard,"visible",false)
+            verify(statusCatalogue.reload())
+            before.setupCompleted=true
+            compare(JSON.stringify(statusCatalogue.data),JSON.stringify(before))
         }
     }
 }

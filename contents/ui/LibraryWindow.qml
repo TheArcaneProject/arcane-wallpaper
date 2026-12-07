@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls as QQC
 import QtQuick.Layouts
 import QtQuick.Window
+import Arcane.Wallpaper.Native 1.0 as Native
 import "wallpaperAssignments.js" as Assignments
 import "libraryLayout.js" as LibraryLayout
 import "companionDiscovery.js" as Companions
@@ -12,6 +13,12 @@ Window {
         property var engine
         property var dashboard
         property var setupWizard:null
+        Native.WallpaperCatalogue {id:setupStatus}
+        readonly property bool setupOffered:engine&&engine.sourceMode===0&&!setupStatus.error&&setupStatus.data.setupCompleted===false
+        Connections {
+            target:library.setupWizard
+            function onClosed(){setupStatus.reload();library.refresh()}
+        }
         function openSetupWizard(){
             if(!setupWizard){
                 var component=Qt.createComponent(Qt.resolvedUrl("SetupWizard.qml"),Component.PreferSynchronous)
@@ -21,7 +28,7 @@ Window {
             }
             setupWizard.openDraft()
         }
-        onVisibleChanged: if (visible) {engine.reloadAssignments();loadPreferences();refresh()}
+        onVisibleChanged: if (visible) {setupStatus.reload();engine.reloadAssignments();loadPreferences();refresh()}
         property var entries: []
         property string selectionAnchor:""
         property int sidebarWidth:260
@@ -464,6 +471,12 @@ Window {
                 Item {Layout.fillWidth:true}
                 QQC.ToolButton {text:qsTr("Setup Wizard…");icon.name:"tools-wizard";enabled:engine.sourceMode===0;onClicked:library.openSetupWizard()}
                 QQC.ToolButton {text:qsTr("Refresh");icon.name:"view-refresh";onClicked:{engine.reloadAssignments();engine.rescanLibraryFolders();engine.refreshLibraryImageIndex();library.refresh();if(displaysLoader.item)displaysLoader.item.refresh()}}
+            }
+            RowLayout {
+                visible:library.setupOffered
+                Layout.fillWidth:true
+                QQC.Label {text:qsTr("New to Arcane Wallpaper? Configure displays, sources and rotation with the optional setup wizard.");color:library.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                QQC.Button {text:qsTr("Get started");onClicked:library.openSetupWizard()}
             }
             QQC.TabBar {
                 id:workspaceTabs

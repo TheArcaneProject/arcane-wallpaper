@@ -31,6 +31,8 @@ QQC.Dialog {
     property var playbackExpected:null
     property var renewalReview:[]
     property string recoveryNotice:""
+    property string completionError:""
+    readonly property bool firstRun:catalogueSnapshot.setupCompleted===false&&!inventoryError
     readonly property bool committed:!!catalogueApplyResult&&catalogueApplyResult.ok
     readonly property bool canApply:step===5&&!catalogueApplying&&!committed&&reviewCurrent&&sourceReady&&reviewIssues.length===0
     readonly property bool playbackHandoffComplete:Draft.handoffComplete(playbackHandoffPlan)
@@ -164,7 +166,8 @@ QQC.Dialog {
     }
     function resetPlayback(){playbackMode="keep";playbackIds=[];playbackSeconds=300;duration.load(300)}
     function openDraft(){
-        if(catalogueApplying)return
+        if(catalogueApplying||visible)return
+        completionError=""
         step=0;scanStarted=false;clearCompanions();resetPlayback();inventoryError=""
         if(!catalogue.reload())inventoryError=catalogue.error
         catalogueSnapshot=copy(catalogue.data)
@@ -249,6 +252,27 @@ QQC.Dialog {
         })
         return playbackHandoffComplete
     }
+    // The flag is global; it is never cleared by reopening, cancellation,
+    // a failed apply or closing with outstanding playback operations.
+    function persistCompletion(){
+        completionError=""
+        if(!catalogue.reload()||(!catalogue.data.setupCompleted&&!catalogue.setSetupCompleted(true))){
+            completionError=catalogue.error||qsTr("Could not save setup completion. Try again.")
+            return false
+        }
+        if(engine.reloadAssignments)engine.reloadAssignments()
+        return true
+    }
+    function skipSetup(){
+        if(!visible||step!==0||!firstRun||catalogueApplying||committed)return false
+        if(!persistCompletion())return false
+        close();return true
+    }
+    function finishSetup(){
+        if(!visible||step!==6||!committed||!playbackHandoffComplete)return false
+        if(!persistCompletion())return false
+        close();return true
+    }
     function recoveryContext(){
         if(!engine.setupPlaybackContext)return {error:"inventory"}
         return Draft.handoffContext(playbackExpected,engine.setupPlaybackContext())
@@ -304,7 +328,7 @@ QQC.Dialog {
     }
     function next(){if(catalogueApplying||step>=5||committed)return;step++;if(step>=2)scanStarted=true;if(step===5)refreshReview()}
     function back(){if(catalogueApplying||committed)return;if(step>0)step--;if(step<5){reviewSnapshot=null;reviewIssues=[];catalogueApplyResult=null;catalogueApplyError=""}}
-    onClosed:{applyController.cancel();pendingCataloguePlan=null;catalogueApplyResult=null;playbackHandoffPlan=null;playbackExpected=null;renewalReview=[];recoveryNotice="";catalogueApplyError="";reviewSnapshot=null;reviewIssues=[];catalogueSnapshot=({});resetPlayback();clearCompanions();scanStarted=false;savedSets=({});liveEndpoints=[];folders=({});originalFolders=({});displays=[];registered=({});displayNames=({});registrations=[];displayNotice="";step=0;inventoryError=""}
+    onClosed:{completionError="";applyController.cancel();pendingCataloguePlan=null;catalogueApplyResult=null;playbackHandoffPlan=null;playbackExpected=null;renewalReview=[];recoveryNotice="";catalogueApplyError="";reviewSnapshot=null;reviewIssues=[];catalogueSnapshot=({});resetPlayback();clearCompanions();scanStarted=false;savedSets=({});liveEndpoints=[];folders=({});originalFolders=({});displays=[];registered=({});displayNames=({});registrations=[];displayNotice="";step=0;inventoryError=""}
     QQC.Dialog {
         id:registrationDialog
         parent:root.contentItem
@@ -605,16 +629,18 @@ QQC.Dialog {
                     }
                 }
             }
+            QQC.Label {visible:!!root.completionError;text:root.completionError;color:"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap}
             RowLayout {
                 Layout.fillWidth:true
-                QQC.Button {objectName:"wizardCancel";visible:!root.committed;text:root.step===0?qsTr("Skip"):qsTr("Cancel");onClicked:root.close()}
+                QQC.Button {objectName:"wizardCancel";visible:!root.committed;text:qsTr("Cancel");onClicked:root.close()}
+                QQC.Button {objectName:"wizardSkip";visible:root.step===0&&root.firstRun;text:qsTr("Skip setup");onClicked:root.skipSetup()}
                 Item {Layout.fillWidth:true}
                 QQC.Button {objectName:"wizardBack";visible:!root.committed;text:qsTr("Back");enabled:root.step>0&&!root.catalogueApplying;onClicked:root.back()}
                 QQC.Button {
                     objectName:"wizardNext"
-                    text:root.step===6?(root.playbackHandoffComplete?qsTr("Close"):qsTr("Close with remaining changes")):root.step===5?qsTr("Apply"):qsTr("Next")
+                    text:root.step===6?(root.playbackHandoffComplete?qsTr("Finish"):qsTr("Close with remaining changes")):root.step===5?qsTr("Apply"):qsTr("Next")
                     enabled:root.step===5?root.canApply:!root.catalogueApplying&&(root.step!==4||root.playbackValid)
-                    onClicked:if(root.step===6)root.close();else if(root.step===5)root.beginReviewedCatalogue();else root.next()
+                    onClicked:if(root.step===6){if(root.playbackHandoffComplete)root.finishSetup();else root.close()}else if(root.step===5)root.beginReviewedCatalogue();else root.next()
                 }
             }
         }
