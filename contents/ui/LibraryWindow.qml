@@ -519,9 +519,11 @@ Window {
                             QQC.Label {text:qsTr("Thumbnail size")}
                             RowLayout {
                                 Layout.fillWidth:true
-                                QQC.ToolButton {text:"−";enabled:thumbnail.value>thumbnail.from;onClicked:{thumbnail.value=Math.max(thumbnail.from,thumbnail.value-16);library.preferencesChanged()};QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Smaller thumbnails")}
+                                QQC.ToolButton {text:"−";enabled:thumbnail.value>thumbnail.from;onClicked:{thumbnail.value=Math.max(thumbnail.from,thumbnail.value-16);library.preferencesChanged()}
+                                    QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Smaller thumbnails")}
                                 QQC.Slider {id:thumbnail;from:80;to:400;stepSize:1;value:240;Layout.fillWidth:true;live:true;onMoved:thumbnailSave.restart();onPressedChanged:if(!pressed&&thumbnailSave.running){thumbnailSave.stop();library.preferencesChanged()}}
-                                QQC.ToolButton {text:"+";enabled:thumbnail.value<thumbnail.to;onClicked:{thumbnail.value=Math.min(thumbnail.to,thumbnail.value+16);library.preferencesChanged()};QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Larger thumbnails")}
+                                QQC.ToolButton {text:"+";enabled:thumbnail.value<thumbnail.to;onClicked:{thumbnail.value=Math.min(thumbnail.to,thumbnail.value+16);library.preferencesChanged()}
+                                    QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Larger thumbnails")}
                                 QQC.Label {text:Math.round(thumbnail.value)+" px"}
                                 Timer {id:thumbnailSave;interval:250;onTriggered:{if(thumbnail.pressed)restart();else library.preferencesChanged()}}
                             }
