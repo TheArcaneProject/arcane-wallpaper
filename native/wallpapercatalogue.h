@@ -156,17 +156,23 @@ public:
     // again under the catalogue lock. Never publish IDs from a failed commit.
     QVariantMap saveSetupTransaction(const QVariantMap &expected,const QVariantMap &names,
                                      bool changeFolders,const QVariantMap &folders,
-                                     const QVariantList &registrations,const QVariantList &liveScreens) {
-        if(names.isEmpty()&&!changeFolders&&registrations.isEmpty()){
+                                     const QVariantList &registrations,const QVariantList &liveScreens,
+                                     const QVariantList &companionDrafts = {}) {
+        if(names.isEmpty()&&!changeFolders&&registrations.isEmpty()&&companionDrafts.isEmpty()){
             fail(tr("No setup edits to save."));
             return {{"ok",false},{"error",error_}};
         }
         const auto snapshot=QJsonObject::fromVariantMap(expected);
         QVariantMap ids;
+        QStringList created;
         const bool ok=mutate([&](QJsonObject &doc,QString &message){
             if(!valid(snapshot)||doc.value("displays")!=snapshot.value("displays")||
                 doc.value("libraryFolders")!=snapshot.value("libraryFolders")){
                 message=tr("Display or source configuration changed elsewhere. Review setup again.");return false;
+            }
+            if(!companionDrafts.isEmpty()&&(doc.value("sets")!=snapshot.value("sets")||
+                doc.value("assignments")!=snapshot.value("assignments"))){
+                message=tr("Wallpaper sets or assignments changed elsewhere. Review setup again.");return false;
             }
             auto displays=doc.value("displays").toObject();
             for(auto it=names.cbegin();it!=names.cend();++it){
@@ -221,10 +227,37 @@ public:
                 doc.insert("libraryFolders",next);
             }
             doc.insert("displays",displays);
+            if(!companionDrafts.isEmpty()){
+                // Only uniquely matched, currently connected identities are
+                // eligible. A physical screen must not resolve twice.
+                QHash<QString,int> matches;
+                const auto resolved=DisplayIdentity::match(liveScreens,displays.toVariantMap()).value("screens").toList();
+                for(const auto &candidate:resolved){
+                    const auto row=candidate.toMap();
+                    if(row.value("status").toString()=="matched"&&row.value("uniqueConnector").toBool())
+                        ++matches[row.value("displayId").toString()];
+                }
+                auto sets=doc.value("sets").toObject();
+                for(const auto &value:companionDrafts){
+                    const auto draft=value.toMap();
+                    const auto members=draft.value("members").toMap();
+                    QVariantMap remapped;
+                    for(auto it=members.cbegin();it!=members.cend();++it){
+                        const auto id=it.key().startsWith("draft:")?ids.value(it.key()).toString():it.key();
+                        if(id.isEmpty()||matches.value(id)!=1||remapped.contains(id)){
+                            message=tr("A proposed companion display is no longer uniquely connected. Review setup again.");return false;
+                        }
+                        remapped.insert(id,it.value());
+                    }
+                    if(!appendCompanionSet(sets,displays,draft.value("name").toString(),remapped,created,message))
+                        return false;
+                }
+                doc.insert("sets",sets);
+            }
             return true;
         });
         if(!ok)return {{"ok",false},{"error",error_}};
-        return {{"ok",true},{"displayIds",ids}};
+        return {{"ok",true},{"displayIds",ids},{"setIds",created}};
     }
     Q_INVOKABLE bool saveFollowWindowDisplay(bool enabled){
         return mutate([&](QJsonObject &doc,QString &){doc.insert("followWindowDisplay",enabled);return true;});
@@ -324,25 +357,8 @@ public:
             const auto displays=doc.value("displays").toObject();
             for(const auto &draft:drafts){
                 const auto row=draft.toMap();
-                const auto name=row.value("name").toString().trimmed();
-                const auto members=row.value("members").toMap();
-                if(name.isEmpty()||members.size()<2){message=tr("Each set needs a name and at least two displays.");return false;}
-                QJsonObject map;
-                QSet<QString> used;
-                for(auto it=members.cbegin();it!=members.cend();++it){
-                    const auto key=imageKey(it.value().toUrl());
-                    const QFileInfo file(QUrl(key).toLocalFile());
-                    if(!displays.contains(it.key())||key.isEmpty()||used.contains(key)||!file.isFile()||!file.isReadable()){
-                        message=tr("A proposed set contains an unavailable display, duplicate image or unreadable file.");return false;
-                    }
-                    used.insert(key);map.insert(it.key(),key);
-                }
-                for(const auto &existing:sets)if(existing.toObject().value("members").toObject()==map){
-                    message=tr("A matching set already exists. Refresh the proposals before saving.");return false;
-                }
-                const auto id=QUuid::createUuid().toString(QUuid::WithoutBraces);
-                sets.insert(id,QJsonObject{{"name",name},{"members",map}});
-                created.append(id);
+                if(!appendCompanionSet(sets,displays,row.value("name").toString(),
+                    row.value("members").toMap(),created,message))return false;
             }
             if(!collectionId.isEmpty()){
                 auto record=collections.value(collectionId).toObject();
@@ -656,6 +672,29 @@ private:
         if (!url.isLocalFile() || !url.host().isEmpty() || url.hasQuery() || url.hasFragment()
             || !QDir::isAbsolutePath(url.toLocalFile())) return {};
         return QUrl::fromLocalFile(QDir::cleanPath(url.toLocalFile())).toString(QUrl::FullyEncoded);
+    }
+    // Shared with the library's explicit companion batch save.
+    static bool appendCompanionSet(QJsonObject &sets,const QJsonObject &displays,const QString &label,
+            const QVariantMap &members,QStringList &created,QString &message) {
+        const auto name=label.trimmed();
+        if(name.isEmpty()||members.size()<2){message=tr("Each set needs a name and at least two displays.");return false;}
+        QJsonObject map;
+        QSet<QString> used;
+        for(auto it=members.cbegin();it!=members.cend();++it){
+            const auto key=imageKey(it.value().toUrl());
+            const QFileInfo file(QUrl(key).toLocalFile());
+            if(!displays.contains(it.key())||key.isEmpty()||used.contains(key)||!file.isFile()||!file.isReadable()){
+                message=tr("A proposed set contains an unavailable display, duplicate image or unreadable file.");return false;
+            }
+            used.insert(key);map.insert(it.key(),key);
+        }
+        for(const auto &existing:sets)if(existing.toObject().value("members").toObject()==map){
+            message=tr("A matching set already exists. Refresh the proposals before saving.");return false;
+        }
+        const auto id=QUuid::createUuid().toString(QUuid::WithoutBraces);
+        sets.insert(id,QJsonObject{{"name",name},{"members",map}});
+        created.append(id);
+        return true;
     }
     static bool validId(const QString &id) {
         const QUuid uuid(id);

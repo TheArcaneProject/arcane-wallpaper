@@ -244,6 +244,61 @@ int main(int argc,char **argv) {
     if(a.saveSetupTransaction(registrationSnapshot,{},false,{}, {serialDraft},liveScreens).value("ok").toBool()||
         a.saveSetupTransaction(a.data(),{},false,{}, {serialDraft},liveScreens).value("ok").toBool()||
         catalogueBytes()!=committedBytes)return 93;
+    // A companion set can refer to a display registered in the same commit.
+    // Failures after staging a registration or a valid set must save nothing.
+    const QVariantMap thirdScreen{{"connector","DP-10"},{"manufacturer","Vendor"},{"model","Third"},
+        {"hardwareKey",DisplayIdentity::hardwareKey("Vendor","Third","XYZ10")}};
+    QVariantMap thirdDraft=thirdScreen;
+    thirdDraft.insert("label","New third");thirdDraft.insert("bindToPort",false);thirdDraft.insert("portKey","");
+    const QVariantList threeScreens{serialScreen,portScreen,thirdScreen};
+    const auto companionSnapshot=a.data();
+    const auto companionBytes=catalogueBytes();
+    const QVariantMap wizardSet{{"name","Wizard pair"},{"members",QVariantMap{{serialId,image},{"draft:DP-10",other}}}};
+    const QVariantMap badSet{{"name","Unreadable"},{"members",QVariantMap{{serialId,image},{"draft:DP-10",QUrl::fromLocalFile(dir.filePath("missing.png"))}}}};
+    const QVariantMap duplicateImages{{"name","Duplicate image"},{"members",QVariantMap{{serialId,image},{"draft:DP-10",image}}}};
+    const QVariantMap unknownMember{{"name","Unknown"},{"members",QVariantMap{{serialId,image},{"draft:DP-99",other}}}};
+    auto rejectCompanions=[&](const QVariantList &sets,const QVariantList &live){
+        const auto result=a.saveSetupTransaction(companionSnapshot,{{d1,"Do not save"}},true,
+            folders,{thirdDraft},live,sets);
+        return !result.value("ok").toBool()&&!result.contains("displayIds")&&
+            !result.contains("setIds")&&catalogueBytes()==companionBytes;
+    };
+    if(!rejectCompanions({wizardSet,badSet},threeScreens)||
+        !rejectCompanions({wizardSet,wizardSet},threeScreens)||
+        !rejectCompanions({duplicateImages},threeScreens)||
+        !rejectCompanions({unknownMember},threeScreens)||
+        !rejectCompanions({wizardSet},{portScreen,thirdScreen})||
+        !rejectCompanions({wizardSet},{serialScreen,serialScreen,thirdScreen}))return 94;
+    const auto wizardResult=a.saveSetupTransaction(companionSnapshot,{{d1,"Wizard final"}},true,
+        folders,{thirdDraft},threeScreens,{wizardSet});
+    const auto newId=wizardResult.value("displayIds").toMap().value("draft:DP-10").toString();
+    const auto newSets=wizardResult.value("setIds").toStringList();
+    if(!wizardResult.value("ok").toBool()||newId.isEmpty()||newSets.size()!=1||!b.reload())return 95;
+    const auto finalSetup=b.data();
+    const auto newMembers=finalSetup.value("sets").toMap().value(newSets.first()).toMap().value("members").toMap();
+    if(newMembers.size()!=2||newMembers.value(serialId).toString()!=key||
+        newMembers.value(newId).toString()!=other.toString(QUrl::FullyEncoded)||
+        finalSetup.value("displays").toMap().value(d1).toMap().value("label").toString()!="Wizard final"||
+        finalSetup.value("libraryFolders").toMap()!=folders||
+        finalSetup.value("sets").toMap().size()!=companionSnapshot.value("sets").toMap().size()+1||
+        finalSetup.value("assignments")!=companionSnapshot.value("assignments")||
+        finalSetup.value("collections")!=companionSnapshot.value("collections")||
+        finalSetup.value("rotationGroups")!=companionSnapshot.value("rotationGroups"))return 96;
+    const QVariantMap existingPair{{"name","Existing pair"},{"members",QVariantMap{{serialId,image},{newId,other}}}};
+    const QVariantMap alternativePair{{"name","Alternative"},{"members",QVariantMap{{serialId,other},{newId,image}}}};
+    if(a.saveSetupTransaction(finalSetup,{},false,{}, {},threeScreens,{existingPair}).value("ok").toBool())return 97;
+    if(!b.assign(other,{serialId}))return 98;
+    const auto afterAssignment=catalogueBytes();
+    if(a.saveSetupTransaction(finalSetup,{},false,{}, {},threeScreens,{alternativePair}).value("ok").toBool()||
+        catalogueBytes()!=afterAssignment||!a.reload())return 99;
+    const auto beforeSetConflict=a.data();
+    if(b.saveSet("","Concurrent",{{serialId,image},{portId,other}}).isEmpty())return 100;
+    const auto afterSetConflict=catalogueBytes();
+    if(a.saveSetupTransaction(beforeSetConflict,{},false,{}, {},threeScreens,{alternativePair}).value("ok").toBool()||
+        catalogueBytes()!=afterSetConflict||!a.reload())return 101;
+    const auto setsOnly=a.saveSetupTransaction(a.data(),{},false,{}, {},threeScreens,{alternativePair});
+    if(!setsOnly.value("ok").toBool()||setsOnly.value("setIds").toStringList().size()!=1||
+        !setsOnly.value("displayIds").toMap().isEmpty())return 102;
     QLockFile lock(path+".lock");
     if (!lock.tryLock() || a.setSetupCompleted(false) ||
         a.saveSetupEdits(a.data(),{{d1,"Locked"}},false,{})) return 18;
