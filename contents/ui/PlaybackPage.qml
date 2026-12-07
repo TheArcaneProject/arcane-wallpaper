@@ -26,7 +26,7 @@ Item {
     }
     function setFollow(value){
         var error=engine.saveFollowWindowDisplay(value)
-        if(error){notice=error;return}
+        if(error){notice=error;followDisplay=engine.followWindowDisplay();return}
         followDisplay=value
         if(value)followWindow()
     }

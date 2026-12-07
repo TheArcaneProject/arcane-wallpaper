@@ -197,14 +197,18 @@ public:
                 row.insert("current",client->libraryState_.value("current"));
                 const auto playback=client->libraryState_.value("playback").toMap();
                 const auto groupId=row.value("group").toString();
-                if(!groupId.isEmpty()&&groupCompatible(client)){
+                const bool syncActive=!groupId.isEmpty()&&groupCompatible(client);
+                row.insert("syncActive",syncActive);
+                if(syncActive){
                     const auto group=runtime()->state(groupId);
                     const auto name=group.value("name").toString(),collection=group.value("collectionName").toString();
                     row.insert("playbackLabel",collection.isEmpty()?name:name+" — "+collection);
                     row.insert("intervalSeconds",group.value("interval").toInt()/1000);
+                    row.insert("paused",group.value("paused"));row.insert("timerRunning",group.value("timerRunning"));
                 }else{
                     row.insert("playbackLabel",playback.value("source"));
                     row.insert("intervalSeconds",playback.value("interval").toInt()/1000);
+                    row.insert("paused",playback.value("paused"));row.insert("timerRunning",playback.value("timerRunning"));
                 }
                 row.insert("monitorTag",client->settings_.value("monitorTag"));
                 if(client->window_ && client->window_->screen()) {
