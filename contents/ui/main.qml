@@ -80,6 +80,10 @@ WallpaperItem {
     function libraryFolderStatus() {
         return displayEndpoint?displayEndpoint.sourceScanner.status:{}
     }
+    readonly property var libraryImageMetadata: displayEndpoint && displayEndpoint.imageIndex ? displayEndpoint.imageIndex.details : ({})
+    readonly property bool libraryImageIndexing: !!(displayEndpoint && displayEndpoint.imageIndex && displayEndpoint.imageIndex.indexing)
+    function indexLibraryImages(urls) {if(displayEndpoint && displayEndpoint.imageIndex)displayEndpoint.imageIndex.request(urls)}
+    function refreshLibraryImageIndex() {if(displayEndpoint && displayEndpoint.imageIndex)displayEndpoint.imageIndex.refresh()}
     function savedWallpaperSets() {
         return displayEndpoint && displayEndpoint.catalogue ? displayEndpoint.catalogue.data.sets || {} : {}
     }

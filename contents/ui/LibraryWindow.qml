@@ -14,6 +14,27 @@ Window {
         property var baseEntries: []
         property var navigationGroups: []
         property var navigationKey: null
+        readonly property var imageMetadata: engine ? engine.libraryImageMetadata : ({})
+        onImageMetadataChanged: if(visible)refresh()
+        function ratioFor(url) {
+            var m=imageMetadata[url] || {}
+            return LibraryLayout.ratioCategory(m.width,m.height)
+        }
+        function imageTooltip(url) {
+            var m=imageMetadata[url] || {},lines=[engine.filenameFor(url)]
+            if(m.width>0 && m.height>0) {
+                var category=ratioFor(url),exact=LibraryLayout.exactRatio(m.width,m.height)
+                lines.push(m.width+" × "+m.height+" px · "+exact+(category!==exact && category.indexOf(":")>=0?" (≈ "+category+")":"")+(m.format?" · "+m.format:""))
+                if(m.bytes>0)lines.push((m.bytes/1048576).toFixed(2)+" MiB")
+                var fit=LibraryLayout.bestFit(m.width,m.height,displayRows)
+                if(fit.names.length)lines.push((fit.close?qsTr("Recommended by aspect ratio: %1"):qsTr("Closest aspect ratio (may crop): %1")).arg(fit.names.join(", ")))
+            } else if(engine.sourceMode===0)lines.push(engine.libraryImageIndexing?qsTr("Reading dimensions…"):qsTr("Dimensions unavailable"))
+            if(engine.assignmentLabel(url))lines.push(qsTr("Assigned: %1").arg(engine.assignmentLabel(url)))
+            if(displayNames(url))lines.push(qsTr("Showing on: %1").arg(displayNames(url)))
+            if(engine.companionFor(url))lines.push(qsTr("Companion: %1").arg(engine.filenameFor(engine.companionFor(url))))
+            if(engine.sourceMode===0)lines.push(LibraryLayout.folder(url))
+            return lines.join("\n")
+        }
         property bool sidebarOpen: true
         property color accent: engine && engine.nightshade ? "#d45b73" : "#b486e6"
         property color panel: engine && engine.nightshade ? "#2b151d" : "#211c29"
@@ -22,7 +43,7 @@ Window {
         function chooseGroup(key) {navigationKey=key;applyNavigation();grid.positionViewAtBeginning()}
         function applyNavigation() {
             if(!engine || !grouping)return
-            var next=LibraryLayout.navigationFilter(baseEntries,navigationMode,navigationKey,usage,function(u){return engine.assignmentLabel(u)})
+            var next=LibraryLayout.navigationFilter(baseEntries,navigationMode,navigationKey,usage,function(u){return engine.assignmentLabel(u)},function(u){return library.ratioFor(u)})
             if(JSON.stringify(entries)!==JSON.stringify(next))entries=next
             if(selected && entries.indexOf(selected)<0)selected=""
             rebuildRows()
@@ -39,6 +60,7 @@ Window {
         property var layoutRows: []
         onColumnsChanged: rebuildRows()
         function groupLabel(key) {
+            if (grouping.currentIndex===4) return key
             if (grouping.currentIndex===2) return key==="fav"?qsTr("Favourites"):qsTr("Other wallpapers")
             if (grouping.currentIndex===3) return key || qsTr("Automatic filename rules")
             return LibraryLayout.shortFolder(key,navigationGroups.map(function(g){return g.key}))
@@ -46,7 +68,7 @@ Window {
         function rebuildRows() {
             if(!engine || !grouping || !sorting || !sections) return
             var rows=LibraryLayout.rows(entries,sections.checked && navigationKey===null ? navigationMode : 0,columns,
-                collapsed,usage,function(u){return engine.assignmentLabel(u)},function(u){return engine.filenameFor(u)},sorting.currentIndex)
+                collapsed,usage,function(u){return engine.assignmentLabel(u)},function(u){return engine.filenameFor(u)},sorting.currentIndex,function(u){return library.ratioFor(u)})
             if(JSON.stringify(rows)!==JSON.stringify(layoutRows)) layoutRows=rows
         }
         function toggleGroup(key) {
@@ -57,7 +79,7 @@ Window {
             loadingPreferences=true
             var p=engine.libraryPreferences()
             navigationKey=null
-            grouping.currentIndex=p.grouping===undefined?1:p.grouping
+            grouping.currentIndex=p.grouping===undefined?4:p.grouping
             sorting.currentIndex=p.sorting===undefined?0:p.sorting
             thumbnail.value=LibraryLayout.thumbnailWidth(p.thumbnail)
             loadingPreferences=false
@@ -237,6 +259,7 @@ Window {
             engine.updatePairIndex();
             var query=search.text.toLowerCase(); var mode=filter.currentIndex;
             var pool=engine.sourceMode===0 && !thisDisplay.checked?engine.centralFiles():engine.files();
+            if(engine.sourceMode===0)engine.indexLibraryImages(engine.centralFiles());
             // Do not recreate menu delegates while a context menu is open.
             if (!imageMenu.visible) displayRows=engine.centralDisplays();
             var nextUsage=engine.centralUsage()
@@ -247,7 +270,7 @@ Window {
                 return name.indexOf(query)>=0 && (assignmentMode || mode===0 || (mode===1 && usage[u] && usage[u].favourite) || (mode===2 && !ex && engine.isUnseen(u)) || (mode===3 && ex) || (mode===4 && engine.companionFor(u)!==""));
             });
             if(JSON.stringify(baseEntries)!==JSON.stringify(nextEntries))baseEntries=nextEntries;
-            var groups=LibraryLayout.navigationGroups(baseEntries,navigationMode,usage,function(u){return engine.assignmentLabel(u)})
+            var groups=LibraryLayout.navigationGroups(baseEntries,navigationMode,usage,function(u){return engine.assignmentLabel(u)},function(u){return library.ratioFor(u)})
             if(JSON.stringify(navigationGroups)!==JSON.stringify(groups))navigationGroups=groups
             applyNavigation();
             if(pool.indexOf(selected)<0)selected="";
@@ -261,7 +284,7 @@ Window {
                 Item {Layout.fillWidth:true}
                 QQC.ToolButton {visible:engine.sourceMode===0;text:qsTr("Folders");icon.name:"folder";onClicked:library.openFolders()}
                 QQC.ToolButton {visible:engine.sourceMode===0;text:qsTr("Sets");icon.name:"view-grid";enabled:!engine.assignmentError;onClicked:library.openSets()}
-                QQC.ToolButton {text:qsTr("Refresh");icon.name:"view-refresh";onClicked:{engine.reloadAssignments();engine.rescanLibraryFolders();library.refresh()}}
+                QQC.ToolButton {text:qsTr("Refresh");icon.name:"view-refresh";onClicked:{engine.reloadAssignments();engine.rescanLibraryFolders();engine.refreshLibraryImageIndex();library.refresh()}}
             }
             RowLayout {
                 Layout.fillWidth:true
@@ -275,7 +298,7 @@ Window {
                 Row {
                     spacing:5
                     QQC.Label {text:qsTr("Browse by");anchors.verticalCenter:parent.verticalCenter}
-                    QQC.ComboBox {id:grouping;enabled:engine.sourceMode===0;model:[qsTr("None"),qsTr("Folder"),qsTr("Favourites"),qsTr("Assigned displays")];currentIndex:1;onActivated:{library.collapsed=[];library.navigationKey=null;library.preferencesChanged()}}
+                    QQC.ComboBox {id:grouping;enabled:engine.sourceMode===0;model:[qsTr("None"),qsTr("Folder"),qsTr("Favourites"),qsTr("Assigned displays"),qsTr("Aspect ratio")];currentIndex:4;onActivated:{library.collapsed=[];library.navigationKey=null;library.preferencesChanged()}}
                 }
                 Row {
                     spacing:5
@@ -330,7 +353,7 @@ Window {
                     Layout.fillHeight:true;radius:6;color:library.panel
                     ColumnLayout {
                         anchors.fill:parent;anchors.margins:8;spacing:4
-                        QQC.Label {text:library.navigationMode===1?qsTr("Folders"):library.navigationMode===2?qsTr("Favourites"):qsTr("Assignments");color:library.muted;font.bold:true;Layout.leftMargin:8}
+                        QQC.Label {text:library.navigationMode===1?qsTr("Folders"):library.navigationMode===2?qsTr("Favourites"):library.navigationMode===4?qsTr("Aspect ratios"):qsTr("Assignments");color:library.muted;font.bold:true;Layout.leftMargin:8}
                         QQC.ItemDelegate {
                             Layout.fillWidth:true;text:qsTr("All wallpapers")+" ("+library.baseEntries.length+")";highlighted:library.navigationKey===null
                             onClicked:library.chooseGroup(null)
@@ -362,7 +385,7 @@ Window {
                     RowLayout {
                         Layout.fillWidth:true
                         QQC.Label {text:library.navigationKey===null?qsTr("All wallpapers"):library.groupLabel(library.navigationKey);font.pixelSize:16;font.bold:true;color:"#f5e8ef";elide:Text.ElideMiddle;Layout.fillWidth:true}
-                        QQC.Label {text:qsTr("%1 images").arg(library.entries.length);color:library.muted}
+                        QQC.Label {text:engine.libraryImageIndexing?qsTr("Reading image dimensions…"):qsTr("%1 images").arg(library.entries.length);color:library.muted}
                     }
             ListView {
                 id:grid;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:3
@@ -413,9 +436,9 @@ Window {
                         id:tileMouse
                         anchors.fill:parent
                         hoverEnabled:true
-                        QQC.ToolTip.visible:containsMouse && (library.compactTiles || library.mediumTiles)
+                        QQC.ToolTip.visible:containsMouse
                         QQC.ToolTip.delay:650
-                        QQC.ToolTip.text:engine.filenameFor(tile.modelData)+"\n"+LibraryLayout.folder(tile.modelData)+(engine.assignmentLabel(tile.modelData)?"\n"+qsTr("Assigned: %1").arg(engine.assignmentLabel(tile.modelData)):"")+(engine.companionFor(tile.modelData)?"\n"+qsTr("Companion: %1").arg(engine.filenameFor(engine.companionFor(tile.modelData))):"")+(library.displayNames(tile.modelData)?"\n"+qsTr("Showing on: %1").arg(library.displayNames(tile.modelData)):"")
+                        QQC.ToolTip.text:library.imageTooltip(tile.modelData)
                         acceptedButtons:Qt.LeftButton | Qt.RightButton
                         onClicked:function(mouse){
                             library.selected=tile.modelData

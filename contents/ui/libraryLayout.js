@@ -3,7 +3,8 @@ function folder(url) {
     var raw=String(url).slice(0,String(url).lastIndexOf("/"));
     try {return decodeURIComponent(raw.replace(/^file:\/\//,""));} catch(e) {return raw;}
 }
-function groupKey(url,mode,usage,assigned) {
+function groupKey(url,mode,usage,assigned,ratio) {
+    if(mode===4)return ratio?ratio(url):"Unknown";
     if(mode===1)return folder(url);
     if(mode===2)return usage[url] && usage[url].favourite?"fav":"other";
     if(mode===3)return assigned(url)||"";
@@ -18,11 +19,11 @@ function sortUrls(urls,sort,usage,name) {
         return n || name(a).localeCompare(name(b)) || a.localeCompare(b);
     });
 }
-function rows(urls,mode,columns,collapsed,usage,assigned,name,sort) {
+function rows(urls,mode,columns,collapsed,usage,assigned,name,sort,ratio) {
     columns=Math.max(1,Math.floor(columns)||1);
     var buckets=Object.create(null);
     sortUrls(urls,sort,usage,name).forEach(function(u){
-        var k=groupKey(u,mode,usage,assigned);
+        var k=groupKey(u,mode,usage,assigned,ratio);
         if(!buckets[k])buckets[k]=[];
         buckets[k].push(u);
     });
@@ -50,15 +51,15 @@ function thumbnailMetrics(available,requested) {
         height:Math.ceil(width*0.57+(width<150?34:width<220?68:150))};
 }
 
-function navigationGroups(urls,mode,usage,assigned) {
+function navigationGroups(urls,mode,usage,assigned,ratio) {
     if(!mode)return [];
     var counts=Object.create(null);
-    urls.forEach(function(u){var k=groupKey(u,mode,usage,assigned);counts[k]=(counts[k]||0)+1;});
+    urls.forEach(function(u){var k=groupKey(u,mode,usage,assigned,ratio);counts[k]=(counts[k]||0)+1;});
     return Object.keys(counts).sort(function(a,b){return a.localeCompare(b);}).map(function(k){return {key:k,count:counts[k]};});
 }
-function navigationFilter(urls,mode,key,usage,assigned) {
+function navigationFilter(urls,mode,key,usage,assigned,ratio) {
     if(!mode || key===null || key===undefined)return urls.slice();
-    return urls.filter(function(u){return groupKey(u,mode,usage,assigned)===key;});
+    return urls.filter(function(u){return groupKey(u,mode,usage,assigned,ratio)===key;});
 }
 function shortFolder(key,keys) {
     var parts=key.split("/").filter(function(p){return p!=="";});
@@ -70,4 +71,20 @@ function shortFolder(key,keys) {
         common=common.slice(0,n);
     });
     return parts.slice(Math.min(parts.length-1,Math.max(0,common.length-1))).join("/");
+}
+
+function ratioCategory(w,h){
+    if(!(w>0&&h>0))return "Unknown";
+    var r=w/h,common=[[16,9],[21,9],[32,9],[16,10],[4,3],[3,2],[1,1],[9,16]],best=null,dist=Infinity;
+    common.forEach(function(p){var d=Math.abs(Math.log(r/(p[0]/p[1])));if(d<dist){dist=d;best=p;}});
+    if(dist<0.035)return best[0]+":"+best[1];
+    return r<0.95?"Other portrait":r>2?"Other ultrawide":"Other landscape";
+}
+function exactRatio(w,h){if(!(w>0&&h>0))return "";var a=w,b=h;while(b){var t=a%b;a=b;b=t;}return (w/a)+":"+(h/a);}
+function bestFit(w,h,displays){
+    if(!(w>0&&h>0))return {names:[],ids:[],close:false};
+    var scores=displays.filter(function(d){return d.available&&d.local&&d.width>0&&d.height>0;}).map(function(d){return {name:d.label,id:d.id,score:Math.abs(Math.log((w/h)/(d.width/d.height)))};}).sort(function(a,b){return a.score-b.score;});
+    if(!scores.length)return {names:[],ids:[],close:false};
+    var best=scores.filter(function(d){return d.score-scores[0].score<0.015;});
+    return {names:best.map(function(d){return d.name;}),ids:best.map(function(d){return d.id;}),close:scores[0].score<0.05};
 }

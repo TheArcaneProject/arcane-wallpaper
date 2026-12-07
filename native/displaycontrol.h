@@ -100,6 +100,11 @@ public:
                 row.insert("linked",client->settings_.value("linked"));
                 row.insert("eligible",client->libraryState_.value("eligible"));
                 row.insert("current",client->libraryState_.value("current"));
+                row.insert("monitorTag",client->settings_.value("monitorTag"));
+                if(client->window_ && client->window_->screen()) {
+                    const auto size=client->window_->screen()->size();
+                    row.insert("width",size.width());row.insert("height",size.height());
+                }
             }
             result.append(row);
         }

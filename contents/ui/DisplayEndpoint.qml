@@ -5,6 +5,7 @@ Native.DisplayControl {
     id: bridge
     required property Item engine
     property string snapshotKey: ""
+    property QtObject imageIndex: Native.LibraryImageIndex {}
     readonly property bool managedLibrary: catalogue && catalogue.data.libraryFolders!==undefined
     property QtObject sourceScanner: Native.LibrarySourceScanner {
         folders: bridge.managedLibrary && bridge.engine.sourceMode===0 ? bridge.catalogue.data.libraryFolders : ({})
@@ -17,7 +18,7 @@ Native.DisplayControl {
         if (!catalogue || !engine || !engine.initialized) return
         var data=catalogue.data
         var id=registeredDisplayId(data.displays || {})
-        var key=JSON.stringify([id,data.displays || {},data.assignments || {},catalogue.error])
+        var key=JSON.stringify([id,data.displays || {},data.assignments || {},data.sets || {},catalogue.error])
         if (key===snapshotKey) return
         snapshotKey=key
         engine.updateAssignmentContext(id,data.displays || {},catalogue.error)

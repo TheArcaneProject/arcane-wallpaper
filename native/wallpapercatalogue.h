@@ -145,7 +145,7 @@ public:
         });
     }
     Q_INVOKABLE bool saveLibraryPreferences(int grouping,int sorting,int thumbnail) {
-        if (grouping<0 || grouping>3 || sorting<0 || sorting>3 || (thumbnail<80 || thumbnail>400))
+        if (grouping<0 || grouping>4 || sorting<0 || sorting>3 || (thumbnail<80 || thumbnail>400))
             return fail(tr("Invalid library preferences."));
         return mutate([&](QJsonObject &doc,QString &) {
             doc.insert("libraryPreferences",QJsonObject{{"grouping",grouping},{"sorting",sorting},{"thumbnail",thumbnail}});
@@ -257,7 +257,7 @@ private:
                 if (key=="thumbnail") {
                     // Old preset indices remain valid for migration on next save.
                     if (!((n>=0 && n<=2) || (n>=80 && n<=400))) return false;
-                } else if (n<0 || n>3) return false;
+                } else if (n<0 || n>(key=="grouping"?4:3)) return false;
             }
         }
         const auto displays=doc.value("displays").toObject();
