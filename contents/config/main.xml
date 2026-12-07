@@ -11,6 +11,7 @@
 <entry name="Paused" type="Bool"><default>false</default></entry>
 <entry name="Statistics" type="String"><default>{}</default></entry>
 <entry name="Playback" type="String"><default>{}</default></entry>
+<entry name="IndependentPlayback" type="String"><default>{}</default></entry>
 <entry name="TransitionMs" type="Int"><default>800</default></entry>
 <entry name="Identities" type="String"><default>{}</default></entry>
 <entry name="Excluded" type="String"><default>[]</default></entry>

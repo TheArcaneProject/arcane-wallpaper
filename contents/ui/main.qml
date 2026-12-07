@@ -7,6 +7,7 @@ import org.kde.plasma.core as PlasmaCore
 import Qt.labs.folderlistmodel
 import org.kde.plasma.plasmoid
 import "rotation.js" as Rotation
+import "independentPlayback.js" as Independent
 import "monitorTags.js" as MonitorTags
 import "wallpaperPairs.js" as Pairs
 import "wallpaperAssignments.js" as Assignments
@@ -49,6 +50,8 @@ WallpaperItem {
     }
     function independentPlaybackCommand(action){
         if(groupActive||linkedRequested||sourceMode!==0)return
+        if(independentKey!==playbackKey)sync(false)
+        if(independentKey!==playbackKey||!independentKey)return
         if(action==="next")advance(true)
         else if(action==="previous")previous()
         else if(action==="pause")togglePause()
@@ -118,6 +121,7 @@ WallpaperItem {
         refreshLibrary()
     }
     onPlaybackKeyChanged: if(initialized) {
+        suspendIndependent()
         manualOverride=""
         if(rotationTimer.running)rotationTimer.restart()
         refresh.restart()
@@ -128,6 +132,7 @@ WallpaperItem {
     function applyGroupState(next) {
         if(!initialized || JSON.stringify(next)===JSON.stringify(groupState))return
         var wasActive=groupActive
+        if(!wasActive&&next.id)suspendIndependent()
         if(wasActive!==!!next.id || effectivePaused!==!!next.paused)account()
         groupState=next
         if(groupActive) {
@@ -367,9 +372,12 @@ WallpaperItem {
     onLocalPausedChanged: {
         if (initialized && linkedRequested && linkBridge && linkedState.ready && !applyingLinked)
             linkBridge.setPaused(localPaused)
+        else if(initialized&&!restoringIndependent&&!groupActive&&!linkedRequested&&sourceMode===0)
+            persistIndependent()
     }
     onLinkedRequestedChanged: {
         if (!initialized) return;
+        if(linkedRequested)suspendIndependent()
         manualOverride="";
         if (!linkedRequested && linkBridge) linkBridge.leave();
         refresh.restart();
@@ -444,7 +452,8 @@ WallpaperItem {
     function reshufflePlayback() {
         if(groupActive){groupCommand("reshuffle");return}
         if (linkedRequested) { if (linkBridge && linkedState.ready) linkBridge.reshuffle(); return; }
-        Rotation.shuffle(state.queue); save(); updatePlaybackSnapshot();
+        if(sourceMode===0&&independentKey!==playbackKey)return
+        Rotation.shuffle(state.queue); save(); persistPlayback();
     }
     function isUnseen(url) {
         return groupActive ? (groupState.remaining || []).indexOf(url)>=0 : linkedRequested ? (linkedState.remaining || []).indexOf(url) >= 0 : state.queue.indexOf(url) >= 0;
@@ -611,6 +620,49 @@ WallpaperItem {
     property var excluded: []
     property int libraryRevision: 0
     property string restoredDisplay: ""
+    // KConfig already belongs to the individual Plasma wallpaper instance.
+    // Keep sessions by source key in that configuration, separate from group state.
+    property var independentSessions: ({})
+    property var legacyIndependent: null
+    property string independentKey: ""
+    property bool restoringIndependent: false
+    property bool independentWritable: true
+    function rememberIndependent(){
+        if(!independentKey||restoringIndependent||state.folder!==independentKey)return
+        // An out-of-pool one-off override is not a persistent rotation member.
+        var shown=manualOverride?(back[back.length-1]||state.current):currentImage
+        var record=Independent.snapshot(state,back,forward,shown,wallpaper.configuration.Paused)
+        if(JSON.stringify(independentSessions[independentKey])===JSON.stringify(record))return
+        var next=Object.assign({},independentSessions)
+        next[independentKey]=record
+        independentSessions=next
+        if(independentWritable){
+            wallpaper.configuration.IndependentPlayback=JSON.stringify({schemaVersion:1,sessions:next})
+            wallpaper.configuration.writeConfig()
+        }
+    }
+    function persistIndependent(){
+        if(sourceMode===0&&!groupActive&&!linkedRequested&&independentKey===playbackKey)
+            rememberIndependent()
+    }
+    function suspendIndependent(){
+        if(!independentKey)return
+        rememberIndependent()
+        independentKey=""
+    }
+    function restoreIndependent(key){
+        var record=Independent.get(independentSessions,key,legacyIndependent,wallpaper.configuration.Paused)
+        if(legacyIndependent&&legacyIndependent.rotation.folder===key)legacyIndependent=null
+        state=record.rotation
+        back=record.back;forward=record.forward
+        restoredDisplay=record.display
+        independentKey=key
+        if(wallpaper.configuration.Paused!==record.paused){
+            account()
+            wallpaper.configuration.Paused=record.paused
+            wasPaused=record.paused
+        }
+    }
     function localEligible() { return files().filter(function(u){return excluded.indexOf(u)<0;}); }
     function eligible() { return groupActive ? (groupState.urls || []) : linkedRequested ? (linkedState.urls || []) : localEligible(); }
     function toggleExcluded(url) {
@@ -624,6 +676,7 @@ WallpaperItem {
     function selectWallpaper(url) {
         if(!initialized || groupActive || !playbackReady || eligible().indexOf(url)<0)return;
         if (linkedRequested) { if (linkBridge) linkBridge.select(url); return; }
+        if(sourceMode===0&&independentKey!==playbackKey){sync(false);if(independentKey!==playbackKey)return}
         manualOverride="";
         if(url===currentImage)return;
         Rotation.reconcile(state,eligible());
@@ -642,7 +695,7 @@ WallpaperItem {
     }
     property double lastTick: 0
     property bool wasPaused: false
-    function persistPlayback() { wallpaper.configuration.Playback=JSON.stringify({back:back,forward:forward,favourites:favourites,display:currentImage}); wallpaper.configuration.writeConfig(); updatePlaybackSnapshot(); }
+    function persistPlayback() { wallpaper.configuration.Playback=JSON.stringify({back:back,forward:forward,favourites:favourites,display:currentImage}); wallpaper.configuration.writeConfig(); persistIndependent(); updatePlaybackSnapshot(); }
     function account() {
         var now=Date.now();
         if(lastTick && now-lastTick <= 65000) Stats.elapsed(statistics,lastTick,now,currentImage,wasPaused);
@@ -659,6 +712,7 @@ WallpaperItem {
         if(!initialized)return;
         if(groupActive){if(manual)groupCommand("next");return}
         if(!playbackReady)return;
+        if(sourceMode===0&&!linkedRequested&&independentKey!==playbackKey){sync(false);return}
         if (linkedRequested) {
             if (linkBridge && linkedState.canNext) {
                 if (manual && currentImage) { account(); Stats.record(statistics,Date.now(),currentImage).skips++; }
@@ -677,6 +731,7 @@ WallpaperItem {
         if(groupActive){groupCommand("previous");return}
         manualOverride="";
         if (linkedRequested) { if (linkBridge) linkBridge.previous(); return; }
+        if(sourceMode===0&&independentKey!==playbackKey){sync(false);return}
         var b=back.slice(); var available=eligible();
         while(b.length) { var target=b.pop(); if(available.indexOf(target)>=0 && target!==currentImage) { if(currentImage)forward=forward.concat([currentImage]); back=b; display(target,true); if(rotationTimer.running)rotationTimer.restart(); return; } }
         back=b; persistPlayback();
@@ -720,24 +775,45 @@ WallpaperItem {
             return;
         }
         if(!playbackReady || !playbackKey) {if(!groupActive&&!collectionActive&&missingLocalFolder)display("",false);return;}
-        if(sourceMode===0&&!collectionActive)reconcileNames();
-        var a=eligible();
-        if(collectionActive && !a.length) {
-            manualOverride=""
-            display("",false)
+        var a=eligible()
+        // Do not replace a saved session with an empty transient scan or pool.
+        if(sourceMode===0&&!a.length){
+            if(collectionActive){
+                manualOverride=""
+                // Suspend before clearing the visible image, preserving the saved session.
+                suspendIndependent()
+                display("",false)
+            }
+            refreshLibrary()
+            return
         }
+        var switching=sourceMode===0&&independentKey!==playbackKey
+        if(switching){
+            restoringIndependent=true
+            restoreIndependent(playbackKey)
+        }
+        if(sourceMode===0&&!collectionActive)reconcileNames();
         if(state.folder!==playbackKey) { state={folder:playbackKey,current:"",seen:[],queue:[]}; back=[]; forward=[]; }
+        if(switching){
+            var restored=Independent.reconcile(Independent.snapshot(state,back,forward,restoredDisplay,wallpaper.configuration.Paused),a)
+            state=restored.rotation;back=restored.back;forward=restored.forward;restoredDisplay=restored.display
+        }
         Rotation.reconcile(state,a);
         if (sourceMode === 0) {
             back = back.filter(function(u) { return a.indexOf(u) >= 0; });
             forward = forward.filter(function(u) { return a.indexOf(u) >= 0; });
         }
         if(advance || !state.current) Rotation.next(state,a);
-        if(advance || !currentImage || (!manualOverride && a.indexOf(currentImage)<0)) {
-            if(currentImage && currentImage!==state.current && a.indexOf(currentImage)>=0) back=back.concat([currentImage]).slice(-200);
-            var target=(!advance && !currentImage && a.indexOf(restoredDisplay)>=0)?restoredDisplay:state.current;
+        if(switching||advance || !currentImage || (!manualOverride && a.indexOf(currentImage)<0)) {
+            if(!switching&&currentImage && currentImage!==state.current && a.indexOf(currentImage)>=0) back=back.concat([currentImage]).slice(-200);
+            var target=(!advance && (switching||!currentImage) && a.indexOf(restoredDisplay)>=0)?restoredDisplay:state.current;
             restoredDisplay=""; display(target,false);
-        } save(); persistPlayback(); libraryRevision++; refreshLibrary();
+        }
+        if(switching){
+            restoringIndependent=false
+            if(rotationTimer.running)rotationTimer.restart()
+        }
+        save(); persistPlayback(); libraryRevision++; refreshLibrary();
     }
     Component.onCompleted: {
         try { var s=JSON.parse(wallpaper.configuration.Rotation); if(s && Array.isArray(s.queue) && Array.isArray(s.seen)) state=s; } catch(e) {}
@@ -745,6 +821,12 @@ WallpaperItem {
         try { var p=JSON.parse(wallpaper.configuration.Playback); back=p.back||[]; forward=p.forward||[]; favourites=p.favourites||[]; restoredDisplay=p.display||""; } catch(e) {}
         try { identities=JSON.parse(wallpaper.configuration.Identities)||{}; } catch(e) {}
         try { excluded=JSON.parse(wallpaper.configuration.Excluded)||[]; if(!Array.isArray(excluded))excluded=[]; } catch(e) {}
+        var savedIndependent=Independent.read(wallpaper.configuration.IndependentPlayback)
+        if(savedIndependent)independentSessions=savedIndependent.sessions
+        else {independentWritable=false;console.warn("Arcane: invalid independent playback sessions; preserving saved configuration")}
+        if(state.folder&&typeof state.folder==="string"&&state.folder.indexOf("wallhaven:")!==0&&
+            Independent.strings(state.queue)&&Independent.strings(state.seen)&&Independent.strings(back)&&Independent.strings(forward))
+            legacyIndependent=Independent.snapshot(state,back,forward,restoredDisplay,wallpaper.configuration.Paused)
         lastTick=Date.now(); wasPaused=wallpaper.configuration.Paused;
         initialized=true; if(sourceMode===1)loadRemote(); else prepareLocalScan();
         setupNativeContextMenu();
@@ -761,7 +843,7 @@ WallpaperItem {
         onDataChanged: if (!root.includeSubfolders) refresh.restart()
     }
     Timer { id: refresh; interval: 400; onTriggered: root.sync(false) }
-    Timer { id: rotationTimer; interval: root.rotationSeconds*1000; running: root.initialized && !root.groupActive && !root.linkedRequested && root.playbackReady && !wallpaper.configuration.Paused && root.playbackKey!=="" && (!root.collectionActive || root.libraryEligibleSnapshot.length>1); repeat: true; onRunningChanged:root.updatePlaybackSnapshot(); onTriggered: root.advance(false) }
+    Timer { id: rotationTimer; interval: root.rotationSeconds*1000; running: root.initialized && !root.groupActive && !root.linkedRequested && root.playbackReady && !wallpaper.configuration.Paused && root.playbackKey!=="" && (root.sourceMode!==0 || (!root.restoringIndependent && root.independentKey===root.playbackKey && root.libraryEligibleSnapshot.length>1)); repeat: true; onRunningChanged:root.updatePlaybackSnapshot(); onTriggered: root.advance(false) }
     Window {
         id: dashboard; title: qsTr("Arcane Wallpaper Statistics"); width: 760; height: 650; minimumWidth: 480; minimumHeight: 400; color: root.nightshade ? "#210e15" : "#19151f"
         property var entries: []
