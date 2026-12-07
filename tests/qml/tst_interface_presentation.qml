@@ -14,7 +14,11 @@ Item {
             var previous=findChild(transport,"previousWallpaper")
             var toggle=findChild(transport,"togglePlayback")
             var next=findChild(transport,"nextWallpaper")
-            verify(previous&&toggle&&next)
+            var play=findChild(toggle,"playGlyph")
+            var pause=findChild(toggle,"pauseGlyph")
+            verify(previous&&toggle&&next&&play&&pause)
+            compare(play.visible,false)
+            compare(pause.visible,true)
             compare(toggle.enabled,false)
             spy.clear()
             mouseClick(toggle)
@@ -29,6 +33,14 @@ Item {
             compare(transport.paused,false) // State remains owned by the caller.
             transport.paused=true
             compare(toggle.text,"Resume playback")
+            compare(play.visible,true)
+            compare(pause.visible,false)
+            compare(play.width,24)
+            compare(play.height,24)
+            transport.paused=false
+            compare(play.visible,false)
+            compare(pause.visible,true)
+            transport.paused=true
             mouseClick(toggle)
             compare(spy.signalArguments[3][0],"pause")
             compare(toggle.x+toggle.width/2+toggle.parent.x,transport.width/2)

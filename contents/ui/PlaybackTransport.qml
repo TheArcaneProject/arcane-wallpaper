@@ -29,10 +29,39 @@ Item {
         }
         QQC.ToolButton {
             objectName:"togglePlayback"
-            icon.name:root.paused?"media-playback-start":"media-playback-pause"
-            icon.width:24;icon.height:24
-            icon.color:"#ffffff"
-            display:QQC.AbstractButton.IconOnly
+            // Draw the central glyph ourselves: some Plasma icon themes/styles
+            // leave the themed playback icon blank inside a custom background.
+            contentItem:Item {
+                Item {
+                    anchors.centerIn:parent
+                    width:24;height:24
+                    opacity:root.canPause?1:0.45
+                    Canvas {
+                        objectName:"playGlyph"
+                        anchors.fill:parent
+                        visible:root.paused
+                        onVisibleChanged:if(visible)requestPaint()
+                        onPaint:{
+                            var ctx=getContext("2d")
+                            ctx.clearRect(0,0,width,height)
+                            ctx.fillStyle="#ffffff"
+                            ctx.beginPath()
+                            ctx.moveTo(7,3)
+                            ctx.lineTo(21,12)
+                            ctx.lineTo(7,21)
+                            ctx.closePath()
+                            ctx.fill()
+                        }
+                    }
+                    Item {
+                        objectName:"pauseGlyph"
+                        anchors.fill:parent
+                        visible:!root.paused
+                        Rectangle {x:5;y:3;width:5;height:18;radius:1;color:"white"}
+                        Rectangle {x:14;y:3;width:5;height:18;radius:1;color:"white"}
+                    }
+                }
+            }
             text:root.paused?qsTr("Resume playback"):qsTr("Pause playback")
             Accessible.name:text
             enabled:root.canPause

@@ -12,3 +12,5 @@ Update this file at each verified development checkpoint. Read it first when res
 - Development rule: preserve existing settings and IDs, make explicit choices, do not dismantle existing playback groups, and test before merge. Keep unrelated Arcane changes out of scope.
 
 Design and detailed history: [setup-wizard.md](setup-wizard.md).
+
+- Isolated presentation fix: central playback transport now draws explicit white play/pause glyphs rather than relying on themed icon rendering; regression test covers both states. No playback logic changes. CI pending; stable main unchanged.
