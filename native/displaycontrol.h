@@ -282,7 +282,36 @@ public:
     }
     // Resolve the physical output of this wallpaper item, not the manager window.
     Q_INVOKABLE QString registeredDisplayId(const QVariantMap &registered) const {
-        const auto name=connector();
+        return displayIdForConnector(connector(),registered);
+    }
+    Q_INVOKABLE QString playbackTargetForWindow(QObject *object,const QVariantMap &registered) const {
+        const auto *window=qobject_cast<QWindow *>(object);
+        if(!window||!window->screen())return {};
+        const auto id=displayIdForConnector(window->screen()->name(),registered);
+        if(id.isEmpty())return {};
+        const auto group=runtime()->groupFor(id);
+        auto *client=libraryClient(id,registered);
+        if(!group.isEmpty()&&(!client||groupCompatible(client)))return "group:"+group;
+        return "display:"+id;
+    }
+    Q_INVOKABLE QString startSynchronisedPlayback(const QStringList &members,const QString &collectionId,int seconds){
+        runtime()->refresh();
+        if(!runtime()->error().isEmpty())return runtime()->error();
+        const auto registered=runtime()->registered();
+        for(const auto &member:members){
+            auto *client=libraryClient(member,registered);
+            if(client&&!groupCompatible(client))return tr("Switch the selected displays to local independent playback first.");
+        }
+        return runtime()->startSynchronised(members,collectionId,seconds);
+    }
+    Q_INVOKABLE QString stopSynchronisedPlayback(const QString &id){
+        runtime()->refresh();
+        if(!runtime()->error().isEmpty())return runtime()->error();
+        const auto record=runtime()->records().value(id).toMap();
+        if(record.isEmpty()||!record.value("enabled").toBool())return tr("Synchronised playback is no longer active.");
+        return runtime()->setEnabled(id,record,false);
+    }
+    static QString displayIdForConnector(const QString &name,const QVariantMap &registered) {
         if (name.isEmpty()) return {};
         QVariantList live;
         int count=0;

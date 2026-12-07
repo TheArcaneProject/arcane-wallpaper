@@ -57,6 +57,11 @@ int main(int argc,char **argv){
         runtime.state(group).value("paused")!=beforeInterval.value("paused"))return 28;
     if(runtime.setInterval(group,4).isEmpty()||runtime.setInterval(group,86401).isEmpty())return 29;
     if(!restored.reload()||restored.data().value("rotationGroups").toMap().value(group).toMap().value("seconds").toInt()!=5)return 30;
+    if(!runtime.setEnabled(group,record(),false).isEmpty())return 31;
+    if(!runtime.startSynchronised({b,a},"",7).isEmpty()||runtime.groupFor(a)!=group||
+        runtime.state(group).value("interval").toInt()!=7000||runtime.records().size()!=1)return 32;
+    if(runtime.startSynchronised({a,c},"",5).isEmpty()||runtime.groupFor(a)!=group)return 33;
+    if(runtime.startSynchronised({a,b},"missing",5).isEmpty()||runtime.state(group).value("interval").toInt()!=7000)return 34;
     if(!QFile::remove(file))return 11;runtime.refresh();
     if(runtime.state(group).value("count").toInt()!=0||runtime.state(group).value("timerRunning").toBool())return 12;
     if(!runtime.setEnabled(group,record(),false).isEmpty()||!runtime.groupFor(a).isEmpty())return 13;

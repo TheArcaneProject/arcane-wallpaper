@@ -54,6 +54,10 @@ public:
     static int durationSeconds(const QVariantMap &record){
         return record.value("seconds",record.value("minutes",5).toInt()*60).toInt();
     }
+    QString startSynchronised(const QStringList &members,const QString &collectionId,int seconds){
+        if(catalogue_.startSynchronisedPlayback(members,collectionId,seconds).isEmpty())return catalogue_.error();
+        refresh();return {};
+    }
     QString setInterval(const QString &id,int seconds){
         refresh();
         if(!error().isEmpty())return error();

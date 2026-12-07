@@ -117,6 +117,8 @@ int main(int argc,char **argv) {
     if(!a.setDisplayCollection(d2,"",localCollection)||!a.setDisplayCollection(d1,localCollection,""))return 59;
     const auto playbackRecord=a.data().value("collections").toMap().value(localCollection).toMap();
     if(!a.removeCollection(localCollection,playbackRecord)||!b.reload()||!b.displayCollection(d2,{}).isEmpty())return 60;
+    if(!a.saveFollowWindowDisplay(false)||!b.reload()||b.data().value("followWindowDisplay").toBool())return 61;
+    if(!a.saveFollowWindowDisplay(true)||!b.reload()||!b.data().value("followWindowDisplay").toBool())return 62;
     QLockFile lock(path+".lock");
     if (!lock.tryLock() || a.setSetupCompleted(false)) return 18;
     lock.unlock();
