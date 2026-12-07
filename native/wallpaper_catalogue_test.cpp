@@ -200,6 +200,50 @@ int main(int argc,char **argv) {
     if(!legacyWriter.saveLibraryFolders(false,{},{})||
         legacy.saveSetupEdits(legacySnapshot,{{legacyId,"Stale"}},false,{})||
         !legacy.reload()||!legacy.data().contains("libraryFolders"))return 89;
+    // New registration fixtures: serial identity and explicitly confirmed port.
+    const QVariantMap serialScreen{{"connector","DP-8"},{"manufacturer","Vendor"},{"model","Wide"},
+        {"hardwareKey",DisplayIdentity::hardwareKey("Vendor","Wide","XYZ8")}};
+    const QVariantMap portScreen{{"connector","HDMI-8"},{"manufacturer","Vendor"},{"model","Normal"},{"hardwareKey",""}};
+    QVariantMap serialDraft=serialScreen;
+    serialDraft.insert("label","New wide");serialDraft.insert("bindToPort",false);serialDraft.insert("portKey","");
+    QVariantMap portDraft=portScreen;
+    portDraft.insert("label","New normal");portDraft.insert("bindToPort",true);
+    portDraft.insert("portKey",DisplayIdentity::portKey("HDMI-8","Vendor","Normal"));
+    const QVariantList liveScreens{serialScreen,portScreen};
+    const auto registrationSnapshot=a.data();
+    const auto registrationBytes=catalogueBytes();
+    auto rejected=[&](const QVariantList &drafts,const QVariantList &live){
+        const auto result=a.saveSetupTransaction(registrationSnapshot,{{d1,"Must not save"}},true,
+            setupFolders,drafts,live);
+        return !result.value("ok").toBool()&&!result.contains("displayIds")&&catalogueBytes()==registrationBytes;
+    };
+    auto changedScreen=serialScreen;changedScreen.insert("hardwareKey","changed");
+    auto missingConsent=portDraft;missingConsent.insert("bindToPort",false);
+    auto movedPort=portScreen;movedPort.insert("connector","HDMI-9");
+    auto sameConnector=serialScreen;sameConnector.insert("connector","DP-3");
+    auto oldConnector=serialDraft;oldConnector.insert("connector","DP-3");
+    if(!rejected({serialDraft,portDraft},{serialScreen,movedPort})||
+        !rejected({serialDraft},{changedScreen})||
+        !rejected({serialDraft},{serialScreen,serialScreen})||
+        !rejected({serialDraft,serialDraft},liveScreens)||
+        !rejected({missingConsent},liveScreens)||
+        !rejected({oldConnector},{sameConnector}))return 90;
+    const auto registrationResult=a.saveSetupTransaction(registrationSnapshot,{},false,{},
+        {serialDraft,portDraft},liveScreens);
+    const auto mapped=registrationResult.value("displayIds").toMap();
+    const auto serialId=mapped.value("draft:DP-8").toString(),portId=mapped.value("draft:HDMI-8").toString();
+    if(!registrationResult.value("ok").toBool()||mapped.size()!=2||serialId.isEmpty()||
+        portId.isEmpty()||serialId==portId||!b.reload())return 91;
+    const auto registeredAfter=b.data().value("displays").toMap();
+    if(registeredAfter.size()!=registrationSnapshot.value("displays").toMap().size()+2||
+        registeredAfter.value(serialId).toMap().value("hardwareKey")!=serialScreen.value("hardwareKey")||
+        registeredAfter.value(portId).toMap().value("portKey")!=portDraft.value("portKey")||
+        registeredAfter.value(d1)!=registrationSnapshot.value("displays").toMap().value(d1)||
+        b.data().value("assignments")!=registrationSnapshot.value("assignments"))return 92;
+    const auto committedBytes=catalogueBytes();
+    if(a.saveSetupTransaction(registrationSnapshot,{},false,{}, {serialDraft},liveScreens).value("ok").toBool()||
+        a.saveSetupTransaction(a.data(),{},false,{}, {serialDraft},liveScreens).value("ok").toBool()||
+        catalogueBytes()!=committedBytes)return 93;
     QLockFile lock(path+".lock");
     if (!lock.tryLock() || a.setSetupCompleted(false) ||
         a.saveSetupEdits(a.data(),{{d1,"Locked"}},false,{})) return 18;

@@ -145,15 +145,25 @@ public:
             doc.insert("libraryFolders",next);return true;
         });
     }
-    // First wizard transaction increment: a single optimistic, locked commit
-    // for explicitly edited labels and sources. Do not call from the wizard
-    // until registration, sets and final review validation are integrated.
-    // expected is the native catalogue snapshot, not the legacy source draft.
+    // The native catalogue snapshot is distinct from the legacy source draft.
     Q_INVOKABLE bool saveSetupEdits(const QVariantMap &expected,const QVariantMap &names,
                                    bool changeFolders,const QVariantMap &folders) {
-        if(names.isEmpty()&&!changeFolders)return fail(tr("No setup edits to save."));
+        return saveSetupTransaction(expected,names,changeFolders,folders,{},{}).value("ok").toBool();
+    }
+
+    // Native only for now: the future Apply controller must collect fresh raw
+    // screen identities, not pass the wizard's cached resolved rows. Match
+    // again under the catalogue lock. Never publish IDs from a failed commit.
+    QVariantMap saveSetupTransaction(const QVariantMap &expected,const QVariantMap &names,
+                                     bool changeFolders,const QVariantMap &folders,
+                                     const QVariantList &registrations,const QVariantList &liveScreens) {
+        if(names.isEmpty()&&!changeFolders&&registrations.isEmpty()){
+            fail(tr("No setup edits to save."));
+            return {{"ok",false},{"error",error_}};
+        }
         const auto snapshot=QJsonObject::fromVariantMap(expected);
-        return mutate([&](QJsonObject &doc,QString &message){
+        QVariantMap ids;
+        const bool ok=mutate([&](QJsonObject &doc,QString &message){
             if(!valid(snapshot)||doc.value("displays")!=snapshot.value("displays")||
                 doc.value("libraryFolders")!=snapshot.value("libraryFolders")){
                 message=tr("Display or source configuration changed elsewhere. Review setup again.");return false;
@@ -168,6 +178,41 @@ public:
                 record.insert("label",label);
                 displays.insert(it.key(),record);
             }
+            for(const auto &value:registrations){
+                const auto draft=value.toMap();
+                const auto connector=draft.value("connector").toString();
+                const auto label=draft.value("label").toString().trimmed();
+                const auto temporaryId=QString("draft:")+connector;
+                const auto resolved=DisplayIdentity::match(liveScreens,displays.toVariantMap()).value("screens").toList();
+                QVariantMap screen;
+                int count=0;
+                for(const auto &candidate:resolved){
+                    const auto row=candidate.toMap();
+                    if(row.value("connector").toString()==connector){screen=row;++count;}
+                }
+                const auto status=screen.value("status").toString();
+                const bool uniqueHardware=screen.value("uniqueHardware").toBool();
+                const bool bindToPort=draft.value("bindToPort").toBool();
+                const auto hardware=uniqueHardware?screen.value("hardwareKey").toString():QString();
+                const auto port=uniqueHardware?QString():screen.value("portKey").toString();
+                if(count!=1||connector.isEmpty()||label.isEmpty()||ids.contains(temporaryId)||
+                    !screen.value("uniqueConnector").toBool()||(status!="new"&&status!="unverified")||
+                    !screen.value("candidateIds").toStringList().isEmpty()||
+                    draft.value("manufacturer").toString()!=screen.value("manufacturer").toString()||
+                    draft.value("model").toString()!=screen.value("model").toString()||
+                    bindToPort==uniqueHardware||(!uniqueHardware&&port.isEmpty())||
+                    (uniqueHardware&&hardware.isEmpty())||
+                    draft.value("hardwareKey").toString()!=hardware||
+                    draft.value("portKey").toString()!=port){
+                    message=tr("A proposed display registration is no longer safe. Review display identities again.");
+                    return false;
+                }
+                const auto id=QUuid::createUuid().toString(QUuid::WithoutBraces);
+                displays.insert(id,QJsonObject{{"label",label},{"connector",connector},
+                    {"manufacturer",screen.value("manufacturer").toString()},
+                    {"model",screen.value("model").toString()},{"hardwareKey",hardware},{"portKey",port}});
+                ids.insert(temporaryId,id);
+            }
             if(changeFolders){
                 const auto next=QJsonObject::fromVariantMap(folders);
                 if(!validFolders(next)){
@@ -178,6 +223,8 @@ public:
             doc.insert("displays",displays);
             return true;
         });
+        if(!ok)return {{"ok",false},{"error",error_}};
+        return {{"ok",true},{"displayIds",ids}};
     }
     Q_INVOKABLE bool saveFollowWindowDisplay(bool enabled){
         return mutate([&](QJsonObject &doc,QString &){doc.insert("followWindowDisplay",enabled);return true;});
