@@ -43,3 +43,17 @@ assert.deepEqual(plain(ctx.approval(proposals,[],"c",true)),[]);
 assert.deepEqual(plain(ctx.approval(proposals,[],"a",true)),["a"]);
 assert.deepEqual(plain(ctx.approval(proposals,["a"],"a",false)),[]);
 assert.deepEqual(plain(ctx.chosen(proposals,["a","b","c"])),[{name:"Pair",members:{a:"one",b:"two"}}]);
+
+const targets=ctx.playbackTargets([{id:"a"},{id:"b"},{id:"draft:DP-1"},{id:"c"}],[{id:"a",available:true,local:true},{id:"b",available:true,local:true,group:"existing"},{id:"c",available:true,local:true,linked:true}]);
+assert.deepEqual(plain(targets.map(x=>x.id)),["a","draft:DP-1"]);
+const saved={one:{members:{a:"1","draft:DP-1":"2"}},other:{members:{a:"1",b:"2"}}};
+assert.equal(ctx.compatibleSets(["draft:DP-1","a"],saved,[]).length,1);
+assert.equal(ctx.compatibleSets(["a"],saved,[]).length,0);
+assert.equal(ctx.playbackValid("keep",[],0,[],{},[]),true);
+assert.equal(ctx.playbackValid("independent",["a"],5,targets,{},[]),true);
+assert.equal(ctx.playbackValid("independent",["b"],5,targets,{},[]),false);
+assert.equal(ctx.playbackValid("independent",["a"],4,targets,{},[]),false);
+assert.equal(ctx.playbackValid("independent",["a","a"],300,targets,{},[]),false);
+assert.equal(ctx.playbackValid("sync",["a","draft:DP-1"],300,targets,{},[]),false);
+assert.equal(ctx.playbackValid("sync",["a","draft:DP-1"],300,targets,saved,[]),true);
+assert.equal(ctx.playbackValid("sync",["a","draft:DP-1"],300,targets,{},[saved.one]),true);

@@ -6,7 +6,7 @@
 
 static void wait(int ms){
     QEventLoop loop;
-    QTimer::singleShot(ms,&loop,&QEventLoop::quit);
+    QTimer::singleShot(ms,Qt::PreciseTimer,&loop,&QEventLoop::quit);
     loop.exec();
 }
 int main(int argc,char **argv){
@@ -32,11 +32,22 @@ int main(int argc,char **argv){
     timer.setRunning(true);
     if(timer.remaining()<6900||timer.remaining()>7000)return 9;
     int count=0;
-    QObject::connect(&timer,&PlaybackTimer::timeout,&app,[&]{++count;});
+    QEventLoop rotation;
+    QTimer watchdog;
+    watchdog.setSingleShot(true);
+    watchdog.setTimerType(Qt::PreciseTimer);
+    QObject::connect(&watchdog,&QTimer::timeout,&rotation,&QEventLoop::quit);
+    QObject::connect(&timer,&PlaybackTimer::timeout,&rotation,[&]{++count;rotation.quit();});
     timer.setInterval(5000);
-    // Wait through a real rotation, ensuring the timer repeats.
-    wait(5150);
-    if(count!=1||!timer.running()||timer.remaining()<=0||timer.remaining()>5000)return 10;
+    // Observe the actual timeout instead of guessing its delivery time with a
+    // coarse fixed sleep. Bound the wait so broken timers still fail CI.
+    watchdog.start(8000);
+    rotation.exec();
+    watchdog.stop();
+    if(count!=1||!timer.running()||timer.remaining()<=0||timer.remaining()>5000){
+        qCritical()<<"Rotation timeout check failed"<<count<<timer.running()<<timer.remaining();
+        return 10;
+    }
     timer.setRunning(false);
     qInfo()<<"Playback timer checks passed";return 0;
 }

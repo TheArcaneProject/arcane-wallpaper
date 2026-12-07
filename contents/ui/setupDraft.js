@@ -47,3 +47,27 @@ function approval(proposals,approved,id,checked) {
     if(approved.indexOf(id)>=0||!proposals.some(function(p){return p.id===id&&p.status==="ready"}))return approved.slice()
     return approved.concat([id])
 }
+
+// Only explicit, eligible selections can change playback. Existing groups are
+// managed separately; a wizard must not silently dismantle a running group.
+function playbackTargets(displays,live) {
+    return displays.filter(function(row){
+        if(row.id.indexOf("draft:")===0)return true
+        var endpoint=live.find(function(d){return d.id===row.id})
+        return !!endpoint&&endpoint.available&&endpoint.local&&!endpoint.linked&&!endpoint.group
+    })
+}
+function compatibleSets(ids,saved,drafts) {
+    if(ids.length<2||new Set(ids).size!==ids.length)return []
+    var signature=JSON.stringify(ids.slice().sort())
+    return Object.keys(saved||{}).map(function(id){return saved[id]}).concat(drafts||[]).filter(function(s){
+        return JSON.stringify(Object.keys(s.members||{}).sort())===signature
+    })
+}
+function playbackValid(mode,ids,seconds,targets,saved,drafts) {
+    if(mode==="keep")return true
+    if(mode!=="independent"&&mode!=="sync")return false
+    if(!Number.isInteger(seconds)||seconds<5||seconds>86400||!ids.length||new Set(ids).size!==ids.length)return false
+    if(!ids.every(function(id){return targets.some(function(row){return row.id===id})}))return false
+    return mode==="independent"||compatibleSets(ids,saved,drafts).length>0
+}
