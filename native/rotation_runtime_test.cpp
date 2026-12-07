@@ -25,6 +25,31 @@ int main(int argc,char **argv){
     if(!runtime.command(group,"pause").isEmpty()||!runtime.state(group).value("paused").toBool())return 8;
     if(!runtime.command(group,"select",second).isEmpty()||runtime.state(group).value("current").toString()!=second)return 9;
     if(!catalogue.reload()||catalogue.saveRotationGroup(group,record(),"Changed membership",{a,b,"unknown"},5)!="")return 10;
+    const auto c=catalogue.createDisplay("C","DP-3","c");
+    const auto wrong=catalogue.saveSet("","Other members",{{a,url},{c,url}});
+    const auto collection=catalogue.saveCollection("",{},"Selected sets",{url},{first,wrong});
+    if(c.isEmpty()||wrong.isEmpty()||collection.isEmpty())return 15;
+    if(catalogue.saveRotationGroupCollection(group,record(),"Group",{a,b},5,collection)!=group)return 16;
+    runtime.refresh();
+    if(runtime.state(group).value("count").toInt()!=1||runtime.state(group).value("current").toString()!=first||
+        runtime.state(group).value("collectionName").toString()!="Selected sets"||
+        runtime.command(group,"select",second).isEmpty())return 17;
+    WallpaperCatalogue restored(path);
+    if(restored.data().value("rotationGroups").toMap().value(group).toMap().value("collectionId").toString()!=collection)return 18;
+    const auto collectionRecord=restored.data().value("collections").toMap().value(collection).toMap();
+    if(restored.removeCollection(collection,collectionRecord))return 19;
+    if(restored.saveCollection(collection,collectionRecord,"Selected sets",{url},{second})!=collection)return 20;
+    runtime.refresh();
+    if(runtime.state(group).value("count").toInt()!=1||runtime.state(group).value("current").toString()!=second)return 21;
+    const auto updated=restored.data().value("collections").toMap().value(collection).toMap();
+    if(restored.saveCollection(collection,updated,"Selected sets",{url},{})!=collection)return 22;
+    runtime.refresh();
+    if(runtime.state(group).value("count").toInt()!=0||runtime.state(group).value("timerRunning").toBool())return 23;
+    if(catalogue.saveRotationGroupCollection(group,record(),"Group",{a,b},5,"missing")!="")return 24;
+    if(catalogue.saveRotationGroupCollection(group,record(),"Group",{a,b},5,"")!=group)return 25;
+    runtime.refresh();
+    if(runtime.state(group).value("count").toInt()!=2||!runtime.state(group).value("collectionId").toString().isEmpty())return 26;
+    if(!restored.reload()||!restored.removeCollection(collection,restored.data().value("collections").toMap().value(collection).toMap()))return 27;
     if(!QFile::remove(file))return 11;runtime.refresh();
     if(runtime.state(group).value("count").toInt()!=0||runtime.state(group).value("timerRunning").toBool())return 12;
     if(!runtime.setEnabled(group,record(),false).isEmpty()||!runtime.groupFor(a).isEmpty())return 13;

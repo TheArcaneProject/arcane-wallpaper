@@ -14,6 +14,9 @@ Window {
     readonly property var groups:catalogue.data.rotationGroups||({})
     readonly property var registered:catalogue.data.displays||({})
     readonly property var sets:catalogue.data.sets||({})
+    readonly property var collections:catalogue.data.collections||({})
+    property string collectionId:""
+    readonly property var collectionChoices:[{id:"",label:qsTr("All compatible sets")}].concat(Object.keys(collections).sort(function(a,b){return collections[a].name.localeCompare(collections[b].name)||a.localeCompare(b)}).map(function(id){return {id:id,label:collections[id].name}}))
     readonly property var groupList:Object.keys(groups).map(function(id){return {id:id,label:groups[id].name}}).sort(function(a,b){return a.label.localeCompare(b.label)||a.id.localeCompare(b.id)})
     property var live:[]
     property var runtimeState:({})
@@ -22,11 +25,11 @@ Window {
     property var original:({})
     property string notice:""
     property bool problem:false
-    readonly property bool dirty:signature(nameField.text,chosen,minutes.value)!==signature(original.name||"",original.members||[],original.minutes||5)
+    readonly property bool dirty:signature(nameField.text,chosen,minutes.value,collectionId)!==signature(original.name||"",original.members||[],original.minutes||5,original.collectionId||"")
     readonly property int matchingSets:Object.keys(sets).filter(function(id){
-        return JSON.stringify(Object.keys(sets[id].members||{}).sort())===JSON.stringify(chosen.slice().sort())
+        return (!collectionId || (collections[collectionId] && Array.prototype.indexOf.call(collections[collectionId].sets||[],id)>=0)) && JSON.stringify(Object.keys(sets[id].members||{}).sort())===JSON.stringify(chosen.slice().sort())
     }).length
-    function signature(name,ids,period){return JSON.stringify([name.trim(),Array.prototype.slice.call(ids).sort(),period])}
+    function signature(name,ids,period,collection){return JSON.stringify([name.trim(),Array.prototype.slice.call(ids).sort(),period,collection])}
     function refresh() {
         catalogue.reload()
         var next=control.libraryDisplays(registered)
@@ -40,6 +43,7 @@ Window {
         chosen=Array.prototype.slice.call(original.members||[])
         nameField.text=original.name||""
         minutes.value=original.minutes||5
+        collectionId=original.collectionId||""
         groupChoice.currentIndex=groupList.findIndex(function(r){return r.id===editId})
         notice="";problem=false
         runtimeState=editId?control.rotationGroupState(editId):({})
@@ -60,7 +64,7 @@ Window {
         else if(!value)chosen=chosen.filter(function(d){return d!==id})
     }
     function save() {
-        var id=catalogue.saveRotationGroup(editId,original,nameField.text,chosen,minutes.value)
+        var id=catalogue.saveRotationGroupCollection(editId,original,nameField.text,chosen,minutes.value,collectionId)
         if(!id){notice=catalogue.error;problem=true;return}
         refresh();load(id);notice=qsTr("Group configuration saved.")
     }
@@ -117,6 +121,15 @@ Window {
             QQC.Label {text:qsTr("Minutes");color:"#f5e8ef"}
             QQC.SpinBox {id:minutes;from:1;to:1440;value:5;editable:true}
         }
+        RowLayout {
+            Layout.fillWidth:true
+            QQC.Label {text:qsTr("Playback collection");color:"#f5e8ef"}
+            QQC.ComboBox {
+                id:collectionChoice;Layout.fillWidth:true;model:win.collectionChoices;textRole:"label"
+                currentIndex:win.collectionChoices.findIndex(function(r){return r.id===win.collectionId})
+                onActivated:{var choice=win.collectionChoices[currentIndex];if(choice)win.collectionId=choice.id}
+            }
+        }
         QQC.Label {text:qsTr("Group members");font.bold:true;color:"#f5e8ef"}
         ListView {
             id:displayList;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:4
@@ -142,7 +155,7 @@ Window {
             }
         }
         QQC.Label {text:qsTr("%1 displays · %2 matching saved sets").arg(win.chosen.length).arg(win.matchingSets);color:win.matchingSets?"#a4d8aa":"#f0cc83"}
-        QQC.Label {text:qsTr("Only saved sets with exactly these members qualify. Offline displays retain their membership.");color:"#c9bfd2";wrapMode:Text.WordWrap;Layout.fillWidth:true}
+        QQC.Label {text:qsTr("Only sets in the chosen collection with exactly these display members qualify. Individual wallpapers are ignored. Offline displays retain membership.");color:"#c9bfd2";wrapMode:Text.WordWrap;Layout.fillWidth:true}
         Rectangle {
             visible:win.editId!==""
             Layout.fillWidth:true;Layout.preferredHeight:playbackInfo.implicitHeight+20
@@ -154,6 +167,7 @@ Window {
                     text:!win.runtimeState.enabled?qsTr("Disabled — independent playback"):!win.runtimeState.count?qsTr("Enabled — no readable complete sets"):win.runtimeState.paused?qsTr("Paused"):qsTr("Rotating saved sets")
                     color:!win.runtimeState.enabled?"#c9bfd2":!win.runtimeState.count?"#f0cc83":"#a4d8aa";font.bold:true;Layout.fillWidth:true;wrapMode:Text.WordWrap
                 }
+                QQC.Label {visible:!!win.runtimeState.enabled;text:qsTr("Source: %1").arg(win.runtimeState.collectionName||qsTr("All compatible sets"));color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                 QQC.Label {visible:!!win.runtimeState.enabled;text:qsTr("Current: %1 · %2 eligible sets").arg(win.runtimeState.setName||qsTr("None")).arg(win.runtimeState.count||0);color:"#f5e8ef";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                 QQC.Label {visible:!!win.runtimeState.enabled;text:qsTr("%1 available · %2 offline · %3 incompatible").arg((win.runtimeState.online||[]).length).arg((win.runtimeState.offline||[]).length).arg((win.runtimeState.blocked||[]).length);color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                 Flow {

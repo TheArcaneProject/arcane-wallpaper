@@ -14,10 +14,13 @@ public:
     QVariantMap registered()const{return catalogue_.data().value("displays").toMap();}
     QVariantMap records()const{return catalogue_.data().value("rotationGroups").toMap();}
     QString error()const{return catalogue_.error();}
-    static QVariantMap eligible(const QVariantMap &record,const QVariantMap &sets) {
+    static QVariantMap eligible(const QVariantMap &record,const QVariantMap &sets,const QVariantMap &collections={}) {
+        const auto collectionId=record.value("collectionId").toString();
+        const auto allowed=collections.value(collectionId).toMap().value("sets").toStringList();
         auto ids=record.value("members").toStringList();ids.sort();
         QVariantMap result;
         for(auto it=sets.cbegin();it!=sets.cend();++it){
+            if(!collectionId.isEmpty()&&!allowed.contains(it.key()))continue;
             auto row=it.value().toMap().value("members").toMap();
             if(row.keys()!=ids)continue;
             bool readable=true;
@@ -46,6 +49,9 @@ public:
         auto result=engine?engine->state():QVariantMap{};
         result.insert("id",id);result.insert("name",record.value("name"));result.insert("enabled",record.value("enabled"));
         result.insert("members",record.value("members"));result.insert("error",error());
+        const auto collectionId=record.value("collectionId").toString();
+        result.insert("collectionId",collectionId);
+        result.insert("collectionName",catalogue_.data().value("collections").toMap().value(collectionId).toMap().value("name"));
         if(engine){
             const auto set= catalogue_.data().value("sets").toMap().value(result.value("current").toString()).toMap();
             result.insert("setName",set.value("name"));
@@ -66,7 +72,7 @@ public:
     }
     void refresh(){
         if(!catalogue_.reload()){emit changed();return;}
-        const auto rows=records(),sets=catalogue_.data().value("sets").toMap();
+        const auto rows=records(),sets=catalogue_.data().value("sets").toMap(),collections=catalogue_.data().value("collections").toMap();
         bool structural=false;
         for(auto it=engines_.begin();it!=engines_.end();){
             if(!rows.value(it.key()).toMap().value("enabled").toBool()){
@@ -81,17 +87,17 @@ public:
                 engine=new SetRotation(this);engines_.insert(it.key(),engine);
                 connect(engine,&SetRotation::changed,this,&RotationRuntime::changed);structural=true;
             }
-            auto next=eligible(record,sets);accepted_.insert(it.key(),next);
+            auto next=eligible(record,sets,collections);accepted_.insert(it.key(),next);
             engine->configure(record.value("members").toStringList(),next,record.value("minutes").toInt()*60000);
         }
-        const auto snapshot=QVariantList{rows,sets,registered()};
+        const auto snapshot=QVariantList{rows,sets,collections,registered()};
         if(structural||snapshot!=snapshot_){snapshot_=snapshot;emit changed();}
     }
     QString setEnabled(const QString &id,const QVariantMap &expected,bool enabled){
         refresh();
         if(!error().isEmpty())return error();
-        if(enabled&&eligible(expected,catalogue_.data().value("sets").toMap()).isEmpty())
-            return tr("Create at least one complete readable wallpaper set for this group.");
+        if(enabled&&eligible(expected,catalogue_.data().value("sets").toMap(),catalogue_.data().value("collections").toMap()).isEmpty())
+            return tr("The selected playback source needs at least one complete readable set matching this group.");
         if(!catalogue_.setRotationGroupEnabled(id,expected,enabled))return catalogue_.error();
         refresh();return {};
     }

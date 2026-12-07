@@ -107,7 +107,7 @@ Window {
         id:confirmDelete;title:qsTr("Remove collection?");modal:true;anchors.centerIn:parent
         standardButtons:QQC.Dialog.Yes|QQC.Dialog.No
         onAccepted:win.remove()
-        QQC.Label {text:qsTr("Only the collection is removed, not wallpapers or sets.")}
+        QQC.Label {text:qsTr("Only the collection is removed, not wallpapers or sets. A collection used by a rotation group must be detached first.")}
     }
     QQC.Dialog {
         id:displayDialog;title:qsTr("Independent display playback");modal:true;anchors.centerIn:parent

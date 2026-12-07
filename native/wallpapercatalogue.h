@@ -277,6 +277,10 @@ public:
             if(!collections.contains(id)||collections.value(id).toObject()!=QJsonObject::fromVariantMap(expected)){
                 message=tr("Collection changed elsewhere. Reload before deleting.");return false;
             }
+            const auto groups=doc.value("rotationGroups").toObject();
+            for(const auto &v:groups)if(v.toObject().value("collectionId").toString()==id){
+                message=tr("This collection is used by a rotation group. Select another collection or all compatible sets before removing it.");return false;
+            }
             collections.remove(id);doc.insert("collections",collections);
             if(doc.contains("displayCollections")){
                 auto bindings=doc.value("displayCollections").toObject();
@@ -332,6 +336,10 @@ public:
     // configuration is inert until the playback integration is enabled.
     Q_INVOKABLE QString saveRotationGroup(const QString &id,const QVariantMap &expected,
             const QString &name,QStringList members,int minutes) {
+        return saveRotationGroupCollection(id,expected,name,members,minutes,expected.value("collectionId").toString());
+    }
+    Q_INVOKABLE QString saveRotationGroupCollection(const QString &id,const QVariantMap &expected,
+            const QString &name,QStringList members,int minutes,const QString &collectionId) {
         if(name.trimmed().isEmpty() || members.size()<2 || minutes<1 || minutes>1440) {
             fail(tr("Enter a name, at least two displays and a valid interval."));return {};
         }
@@ -353,7 +361,11 @@ public:
                     }
                 ids.append(member);
             }
+            if(!collectionId.isEmpty()&&!doc.value("collections").toObject().contains(collectionId)){
+                message=tr("Selected collection no longer exists.");return false;
+            }
             auto record=groups.value(key).toObject();
+            if(collectionId.isEmpty())record.remove("collectionId");else record.insert("collectionId",collectionId);
             if(record.value("enabled").toBool() && record.value("members").toArray()!=ids){message=tr("Disable group playback before changing membership.");return false;}
             record.insert("name",name.trimmed());record.insert("members",ids);record.insert("minutes",minutes);
             if(!record.contains("enabled"))record.insert("enabled",false);
@@ -468,6 +480,8 @@ private:
                     row.value("name").toString().trimmed().isEmpty()||!row.value("members").isArray()||
                     members.size()<2||!period.isDouble()||period.toDouble()!=minutes||minutes<1||minutes>1440||
                     !row.value("enabled").isBool())return false;
+                if(row.contains("collectionId")&&(!row.value("collectionId").isString()||
+                    !doc.value("collections").toObject().contains(row.value("collectionId").toString())))return false;
                 for(const auto &member:members) {
                     const auto id=member.toString();
                     if(!member.isString()||!displays.contains(id)||reserved.contains(id))return false;
