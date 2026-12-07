@@ -16,7 +16,7 @@ Item {
     property int remainingMs:-1
     property var renderedQueue:[]
     property bool queueDragging:false
-    readonly property bool queueEditable:!!selected.id&&selected.available&&!selected.legacy&&(grouped||selected.local)
+    readonly property bool queueEditable:!!selected.id&&selected.available&&!selected.waiting&&!selected.legacy&&(grouped||selected.local)
     function syncQueueRows(){
         if(queueDragging||(queueMenu&&queueMenu.visible))return
         var rows=(showHistory?previous:upcoming)||[]
@@ -327,11 +327,11 @@ Item {
                 RowLayout {
                     Layout.fillWidth:true
                     QQC.Label {
-                        text:!page.selected.available?qsTr("Offline"):page.selected.paused?qsTr("Paused"):page.selected.timerRunning?qsTr("Rotating · %1 interval").arg(page.period(page.selected.interval)):qsTr("Not advancing automatically")
+                        text:!page.selected.available?qsTr("Offline"):page.selected.waiting?(page.selected.unavailableFolders||[]).length?qsTr("Waiting for unavailable folder"):qsTr("Waiting for folder scan"):page.selected.paused?qsTr("Paused"):page.selected.timerRunning?qsTr("Rotating · %1 interval").arg(page.period(page.selected.interval)):qsTr("Not advancing automatically")
                         color:page.countdownActive?"#a4d8aa":"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideRight
                     }
                     QQC.Label {
-                        text:page.countdownActive?qsTr("Next in %1").arg(page.countdownText(page.remainingMs)):page.selected.paused?qsTr("Timer paused"):qsTr("—")
+                        text:page.countdownActive?qsTr("Next in %1").arg(page.countdownText(page.remainingMs)):page.selected.waiting?qsTr("Waiting"):page.selected.paused?qsTr("Timer paused"):qsTr("—")
                         color:"#f5e8ef";font.bold:true
                     }
                 }

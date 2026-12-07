@@ -26,11 +26,26 @@ Native.DisplayControl {
         snapshotKey=key
         engine.updateAssignmentContext(id,data.displays || {},catalogue.error)
     }
+    readonly property var collectionFolders: {
+        if(!catalogue||!engine||!engine.initialized||engine.sourceMode!==0)return {}
+        var data=catalogue.data
+        var id=engine.assignmentDisplayId
+        var collection=(data.displayCollections||{})[id]
+        return ((data.collections||{})[collection]||{}).folders||({})
+    }
+    property QtObject collectionScanner: Native.LibrarySourceScanner {
+        folders:bridge.collectionFolders
+        onChanged:bridge.publishCollection()
+    }
     function publishCollection(){
         if(!engine||!engine.initialized||!catalogue||catalogue.error)return
         var data=catalogue.data,registered=data.displays||({})
         var id=registeredDisplayId(registered)
-        var next=uniqueRegisteredEndpoint(id,registered)?catalogue.displayCollection(id,engine.centralFiles()):({})
+        var collection=(data.displayCollections||{})[id]
+        var wanted=((data.collections||{})[collection]||{}).folders||({})
+        var matching=collectionScanner&&JSON.stringify(collectionScanner.folders)===JSON.stringify(wanted)
+        var next=uniqueRegisteredEndpoint(id,registered)?catalogue.displayCollectionWithFolders(id,engine.centralFiles(),
+            matching?collectionScanner.files:[],matching?collectionScanner.status:({})):({})
         engine.applyCollectionState(next)
     }
     function reloadCatalogue() {

@@ -44,9 +44,10 @@ WallpaperItem {
         var history=linkedRequested?[]:back.slice().reverse().filter(function(u){return available.indexOf(u)>=0})
         var next={current:currentImage,source:collectionActive?collectionState.name:linkedRequested?qsTr("Legacy duo"):sourceMode===1?qsTr("Wallhaven"):qsTr("Folder rotation"),
             paused:effectivePaused,interval:rotationSeconds*1000,timerRunning:rotationRunning,
+            waiting:collectionWaiting,unavailableFolders:collectionWaiting?(collectionState.unavailable||[]):[],
             upcoming:queue,history:history,legacy:linkedRequested,local:sourceMode===0,
-            canNext:!linkedRequested&&playbackReady&&available.length>1,canPrevious:!linkedRequested&&history.length>0,
-            canShuffle:!linkedRequested&&state.queue.length>1,canUndoQueue:canUndoIndependentQueue(available)}
+            canNext:!linkedRequested&&playbackReady&&available.length>1,canPrevious:!linkedRequested&&playbackReady&&history.length>0,
+            canShuffle:!linkedRequested&&playbackReady&&state.queue.length>1,canUndoQueue:playbackReady&&canUndoIndependentQueue(available)}
         if(JSON.stringify(next)!==JSON.stringify(playbackSnapshot))playbackSnapshot=next
     }
     function independentPlaybackCommand(action){
@@ -120,7 +121,8 @@ WallpaperItem {
     property var groupState: ({})
     property var collectionState: ({})
     readonly property bool collectionActive: sourceMode===0 && !linkedRequested && !groupActive && !!collectionState.id
-    readonly property bool playbackReady: collectionActive || sourceReady
+    readonly property bool collectionWaiting:collectionActive&&collectionState.ready===false
+    readonly property bool playbackReady: collectionActive ? !collectionWaiting : sourceReady
     readonly property string playbackKey: collectionActive?"collection:"+collectionState.id:folderUrl
     function applyCollectionState(next){
         if(!initialized || JSON.stringify(next)===JSON.stringify(collectionState))return
@@ -461,7 +463,7 @@ WallpaperItem {
     function reshufflePlayback() {
         if(groupActive){groupCommand("reshuffle");return}
         if (linkedRequested) { if (linkBridge && linkedState.ready) linkBridge.reshuffle(); return; }
-        if(sourceMode===0&&independentKey!==playbackKey)return
+        if(sourceMode===0&&(!playbackReady||independentKey!==playbackKey))return
         var before=QueueEditing.snapshot(state,forward)
         Rotation.shuffle(state.queue)
         if(sourceMode===0&&JSON.stringify(before.queue)!==JSON.stringify(state.queue))rememberQueueEdit(before,eligible())
@@ -781,7 +783,7 @@ WallpaperItem {
         if(groupActive){groupCommand("previous");return}
         manualOverride="";
         if (linkedRequested) { if (linkBridge) linkBridge.previous(); return; }
-        if(sourceMode===0&&independentKey!==playbackKey){sync(false);return}
+        if(sourceMode===0&&(!playbackReady||independentKey!==playbackKey)){sync(false);return}
         clearIndependentQueueUndo()
         var b=back.slice(); var available=eligible();
         while(b.length) { var target=b.pop(); if(available.indexOf(target)>=0 && target!==currentImage) { if(currentImage)forward=forward.concat([currentImage]); back=b; display(target,true); if(rotationRunning)restartRotationTimer(); return; } }
@@ -807,7 +809,7 @@ WallpaperItem {
     }
     function files() {
         if(sourceMode===1)return remoteImages.slice();
-        if(collectionActive)return Array.prototype.slice.call(collectionState.urls||[]);
+        if(collectionActive)return collectionWaiting?[]:Array.prototype.slice.call(collectionState.urls||[]);
         var urls=allLocalFiles();
         // Existing tag-paired groups are deliberately unchanged in this stage.
         if (linkedRequested || !displayEndpoint)
