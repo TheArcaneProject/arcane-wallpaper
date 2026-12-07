@@ -103,6 +103,8 @@ function bestFit(w,h,displays){
 }
 
 function relativeFolder(path,roots) {
+    if(typeof path!=="string"||!path.length)return "";
+    if(!Array.isArray(roots))return path;
     var matching=roots.filter(function(root){return path===root || path.indexOf(root==="/"?"/":root+"/")===0;}).sort(function(a,b){return b.length-a.length;});
     if(!matching.length)return path;
     var root=matching[0];

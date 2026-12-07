@@ -286,7 +286,8 @@ Item {
             QQC.Label {text:qsTr("Collections");font.pixelSize:23;font.bold:true;color:"#f5e8ef"}
             Item {Layout.fillWidth:true}
             QQC.Button {text:qsTr("New collection");icon.name:"list-add";onClicked:win.requestLoad("")}
-            QQC.ToolButton {icon.name:"view-refresh";onClicked:{win.reload();win.requestLoad(win.editId)};QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Reload collection")}
+            QQC.ToolButton {icon.name:"view-refresh";onClicked:{win.reload();win.requestLoad(win.editId)}
+                QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Reload collection")}
         }
         RowLayout {
             Layout.fillWidth:true;Layout.fillHeight:true;spacing:12

@@ -52,4 +52,7 @@ assert.equal(groupRows(4,[],2,false)[0].key,"/a");
 assert.deepEqual(groupRows(4,["/a"],2,true).flatMap(r=>r.urls),[c]);
 assert.equal(groupRows(2,[],2,true).length,3);
 assert.deepEqual(groupRows(4,[],3,true)[0].urls,[c,a,b]);
-console.log("Library layout tests passed (45 checks)");
+assert.equal(ctx.relativeFolder(undefined,["/wallpaper"]),"");
+assert.equal(ctx.relativeFolder(null,["/wallpaper"]),"");
+assert.equal(ctx.relativeFolder("/wallpaper",undefined),"/wallpaper");
+console.log("Library layout tests passed (48 checks)");

@@ -18,6 +18,7 @@ Window {
         readonly property int effectiveSidebarWidth:Math.min(sidebarWidth,Math.max(140,library.width-310))
         property var sourceRoots:[]
         function folderLabel(path) {
+            if(typeof path!=="string"||!path.length)return ""
             var relative=LibraryLayout.relativeFolder(path,sourceRoots)
             if(relative===path)return path
             if(sourceRoots.length>1) {
@@ -109,6 +110,7 @@ Window {
         property var layoutRows: []
         onColumnsChanged: rebuildRows()
         function groupLabel(key) {
+            if(key===undefined||key===null)return ""
             if (grouping.currentIndex===4) return key
             if (grouping.currentIndex===2) return key==="fav"?qsTr("Favourites"):qsTr("Other wallpapers")
             if (grouping.currentIndex===3) return key || qsTr("Automatic filename rules")
