@@ -1,0 +1,17 @@
+name: Arcane Wallpaper tests
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - name: Install build and test dependencies
+        run: pacman -Syu --noconfirm --needed git cmake qt6-base qt6-declarative qt6-svg libkscreen nodejs
+      - uses: actions/checkout@v4
+      - name: Run all tests
+        run: bash scripts/test-all.sh

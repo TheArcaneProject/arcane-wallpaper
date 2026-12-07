@@ -28,6 +28,7 @@ install(TARGETS arcanecontextmenu LIBRARY DESTINATION "${module_dir}")
 install(FILES qmldir DESTINATION "${module_dir}")
 
 include(CTest)
+option(ARCANE_QML_TESTS "Build isolated Qt Quick integration tests" OFF)
 if(BUILD_TESTING)
     add_executable(menu_bridge_test menu_bridge_test.cpp menubridge.h)
     target_link_libraries(menu_bridge_test PRIVATE Qt6::Core Qt6::Widgets)
@@ -63,4 +64,23 @@ if(BUILD_TESTING)
     add_executable(library_image_info_test library_image_info_test.cpp libraryimageinfo.h)
     target_link_libraries(library_image_info_test PRIVATE Qt6::Core Qt6::Gui Qt6::Concurrent)
     add_test(NAME library_image_info_test COMMAND library_image_info_test)
+    if(ARCANE_QML_TESTS)
+        find_package(Qt6 REQUIRED COMPONENTS QuickTest)
+        set(test_import_root "${CMAKE_CURRENT_BINARY_DIR}/test-imports")
+        set(test_module_dir "${test_import_root}/Arcane/Wallpaper/Native")
+        add_custom_target(stage_test_qml_module ALL
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${test_module_dir}"
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:arcanecontextmenu>" "${test_module_dir}/$<TARGET_FILE_NAME:arcanecontextmenu>"
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/qmldir" "${test_module_dir}/qmldir"
+            DEPENDS arcanecontextmenu VERBATIM)
+        add_executable(arcane_qml_test qml_test_main.cpp)
+        target_link_libraries(arcane_qml_test PRIVATE Qt6::QuickTest Qt6::Qml Qt6::Gui)
+        add_dependencies(arcane_qml_test stage_test_qml_module)
+        add_test(NAME arcane_qml_test COMMAND arcane_qml_test
+            -input "${CMAKE_CURRENT_SOURCE_DIR}/../tests/qml"
+            -import "${test_import_root}")
+        set_tests_properties(arcane_qml_test PROPERTIES
+            ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QT_QUICK_CONTROLS_STYLE=Basic;QML_IMPORT_PATH=${test_import_root};QML2_IMPORT_PATH=${test_import_root}"
+            TIMEOUT 120)
+    endif()
 endif()

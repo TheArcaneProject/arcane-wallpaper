@@ -34,9 +34,10 @@ QQC.Dialog {
     Native.WallpaperCatalogue {id:catalogue}
     Native.LibrarySourceScanner {
         id:scanner
+        objectName:"bulkScanner"
         folders:win.visible&&win.folderPath?({[win.folderPath]:{enabled:true,recursive:win.recursive}}):({})
     }
-    Native.LibraryImageIndex {id:metadata}
+    Native.LibraryImageIndex {id:metadata;objectName:"bulkMetadata"}
     function resetResults(){
         proposals=[];approved=[];names={};notice="";problem=false;analysed=false
     }
@@ -124,16 +125,16 @@ QQC.Dialog {
                 text:scanner.scanning?qsTr("Scanning…"):metadata.indexing?qsTr("Reading image sizes…"):win.folderPath&&scanner.status[win.folderPath]==="unavailable"?qsTr("Folder unavailable"):qsTr("%1 images in scope").arg(win.scope.length)
                 color:"#c9bfd2"
             }
-            QQC.Button {text:qsTr("Discover companions");enabled:win.scope.length>1&&!scanner.scanning&&!metadata.indexing;onClicked:win.analyse()}
+            QQC.Button {objectName:"discoverCompanions";text:qsTr("Discover companions");enabled:win.scope.length>1&&!scanner.scanning&&!metadata.indexing;onClicked:win.analyse()}
         }
         RowLayout {
             Layout.fillWidth:true
             QQC.Label {text:qsTr("%1 ready · %2 need review · %3 existing").arg(win.readyCount).arg(win.reviewCount).arg(win.existingCount);Layout.fillWidth:true;color:"#c9bfd2";elide:Text.ElideRight}
-            QQC.Button {text:qsTr("Approve all ready");enabled:win.readyCount>0;onClicked:win.approved=win.proposals.filter(function(p){return p.status==="ready"}).map(function(p){return p.id})}
-            QQC.Button {text:qsTr("Clear");enabled:win.approved.length>0;onClicked:win.approved=[]}
+            QQC.Button {objectName:"approveAllReady";text:qsTr("Approve all ready");enabled:win.readyCount>0;onClicked:win.approved=win.proposals.filter(function(p){return p.status==="ready"}).map(function(p){return p.id})}
+            QQC.Button {objectName:"clearApprovals";text:qsTr("Clear");enabled:win.approved.length>0;onClicked:win.approved=[]}
         }
         ListView {
-            id:results;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:7
+            id:results;objectName:"companionResults";Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:7
             model:win.proposals
             QQC.ScrollBar.vertical:QQC.ScrollBar {}
             delegate:Rectangle {
@@ -147,6 +148,7 @@ QQC.Dialog {
                         Layout.fillWidth:true
                         QQC.CheckBox {visible:row.modelData.status==="ready";checked:win.approved.indexOf(row.modelData.id)>=0;onToggled:win.toggle(row.modelData.id,checked)}
                         QQC.TextField {
+                            objectName:"proposalName"
                             visible:row.modelData.status==="ready"
                             Layout.fillWidth:true
                             text:win.names[row.modelData.id]===undefined?row.modelData.name:win.names[row.modelData.id]
@@ -200,12 +202,12 @@ QQC.Dialog {
         RowLayout {
             Layout.fillWidth:true
             QQC.Label {text:qsTr("Add to collection");color:"#c9bfd2"}
-            QQC.ComboBox {id:destination;Layout.fillWidth:true;model:win.destinations;textRole:"label"}
+            QQC.ComboBox {id:destination;objectName:"collectionDestination";Layout.fillWidth:true;model:win.destinations;textRole:"label"}
         }
         RowLayout {
             Item {Layout.fillWidth:true}
-            QQC.Button {text:qsTr("Cancel");onClicked:win.close()}
-            QQC.Button {text:qsTr("Create %1 approved sets").arg(win.approved.length);enabled:win.approved.length>0&&win.chosenDrafts().every(function(p){return !!p.name.trim()});onClicked:win.save()}
+            QQC.Button {objectName:"cancelCompanions";text:qsTr("Cancel");onClicked:win.close()}
+            QQC.Button {objectName:"createCompanions";text:qsTr("Create %1 approved sets").arg(win.approved.length);enabled:win.approved.length>0&&win.chosenDrafts().every(function(p){return !!p.name.trim()});onClicked:win.save()}
         }
     }
 }
