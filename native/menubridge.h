@@ -5,6 +5,8 @@
 #include <QMenu>
 #include <QObject>
 #include <QPointer>
+#include <QIcon>
+#include <QUrl>
 #include <memory>
 
 // Owns the native submenu, but never owns the existing QML actions.
@@ -29,6 +31,17 @@ public:
         return true;
     }
 
+    Q_INVOKABLE bool setParentIcon(const QUrl &url)
+    {
+        if (!m_parentAction || !url.isLocalFile()) return false;
+        const QIcon icon(url.toLocalFile());
+        if (icon.isNull()) return false;
+        if (!m_iconChanged) m_previousIcon=m_parentAction->icon();
+        m_parentAction->setIcon(icon);
+        m_iconChanged=true;
+        return true;
+    }
+
     Q_INVOKABLE bool addAction(QObject *object)
     {
         auto *action = qobject_cast<QAction *>(object);
@@ -43,10 +56,15 @@ private:
     {
         if (m_parentAction && m_parentAction->menu() == m_menu.get())
             m_parentAction->setMenu(nullptr);
+        if (m_parentAction && m_iconChanged) m_parentAction->setIcon(m_previousIcon);
+        m_iconChanged=false;
+        m_previousIcon=QIcon();
         m_parentAction.clear();
         m_menu.reset();
     }
 
+    bool m_iconChanged=false;
+    QIcon m_previousIcon;
     QPointer<QAction> m_parentAction;
     std::unique_ptr<QMenu> m_menu;
 };

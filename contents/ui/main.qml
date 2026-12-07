@@ -322,6 +322,7 @@ WallpaperItem {
                 return;
             }
         }
+        bridge.setParentIcon(Qt.resolvedUrl("icons/arcane-wallpaper.svg"));
         nativeMenuBridge = bridge;
         nativeMenuReady = true;
     }

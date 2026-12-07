@@ -134,10 +134,19 @@ Window {
         }
         property int pageIndex:0
         function navigate(index){
-            if(index>0&&engine.sourceMode!==0)return false
+            if(index<0||index>6||(index>0&&engine.sourceMode!==0))return false
             var loader=[null,collectionsLoader,setsLoader,playbackLoader,displaysLoader,groupsLoader,foldersLoader][index]
-            if(loader){loader.active=true;if(loader.status!==Loader.Ready){actionError=true;actionNotice=qsTr("Could not open this page.");return false}}
+            if(loader&&!loader.active){
+                var files=["","CollectionsPage.qml","WallpaperSetsPage.qml","PlaybackPage.qml","DisplayDiscoveryPage.qml","RotationGroupsPage.qml","LibraryFoldersPage.qml"]
+                loader.setSource(Qt.resolvedUrl(files[index]),index===4||index===5?({}):({engine:library.engine}))
+                loader.active=true
+            }
+            if(loader&&loader.status!==Loader.Ready){
+                actionError=true;actionNotice=qsTr("Could not open this page. Check the native module installation.")
+                loader.active=false;workspaceTabs.setCurrentIndex(pageIndex);return false
+            }
             pageIndex=index
+            if(workspaceTabs.currentIndex!==index)workspaceTabs.setCurrentIndex(index)
             return true
         }
         function openFolders(){navigate(6)}
@@ -407,9 +416,10 @@ Window {
                 QQC.ToolButton {text:qsTr("Refresh");icon.name:"view-refresh";onClicked:{engine.reloadAssignments();engine.rescanLibraryFolders();engine.refreshLibraryImageIndex();library.refresh()}}
             }
             QQC.TabBar {
+                id:workspaceTabs
                 Layout.fillWidth:true
                 currentIndex:library.pageIndex
-                onCurrentIndexChanged:if(currentIndex!==library.pageIndex)library.navigate(currentIndex)
+                onCurrentIndexChanged:if(currentIndex!==library.pageIndex&&library.visible)library.navigate(currentIndex)
                 QQC.TabButton {text:qsTr("Library")}
                 QQC.TabButton {text:qsTr("Collections");enabled:engine.sourceMode===0}
                 QQC.TabButton {text:qsTr("Sets");enabled:engine.sourceMode===0}
@@ -675,12 +685,25 @@ Window {
                 QQC.Button { text: qsTr("Statistics"); onClicked: { engine.account(); dashboard.refresh(); dashboard.show(); dashboard.raise(); dashboard.requestActivate() } }
             }
                 }
-                Loader {id:collectionsLoader;active:false;sourceComponent:CollectionsPage {engine:library.engine;onReturnToLibrary:library.navigate(0)}}
-                Loader {id:setsLoader;active:false;sourceComponent:WallpaperSetsPage {engine:library.engine;onReturnToLibrary:library.navigate(0)}}
-                Loader {id:playbackLoader;active:false;sourceComponent:PlaybackPage {engine:library.engine;onReturnToLibrary:library.navigate(0)}}
-                Loader {id:displaysLoader;active:false;sourceComponent:DisplayDiscoveryPage {onReturnToLibrary:library.navigate(0);onShowGroups:library.navigate(5)}}
-                Loader {id:groupsLoader;active:false;sourceComponent:RotationGroupsPage {onReturnToLibrary:library.navigate(0)}}
-                Loader {id:foldersLoader;active:false;sourceComponent:LibraryFoldersPage {engine:library.engine;onReturnToLibrary:library.navigate(0)}}
+                Loader {id:collectionsLoader;active:false;asynchronous:false
+                    Connections {target:collectionsLoader.item;function onReturnToLibrary(){library.navigate(0)}}
+                }
+                Loader {id:setsLoader;active:false;asynchronous:false
+                    Connections {target:setsLoader.item;function onReturnToLibrary(){library.navigate(0)}}
+                }
+                Loader {id:playbackLoader;active:false;asynchronous:false
+                    Connections {target:playbackLoader.item;function onReturnToLibrary(){library.navigate(0)}}
+                }
+                Loader {id:displaysLoader;active:false;asynchronous:false
+                    Connections {target:displaysLoader.item;function onReturnToLibrary(){library.navigate(0)}
+                        function onShowGroups(){library.navigate(5)}}
+                }
+                Loader {id:groupsLoader;active:false;asynchronous:false
+                    Connections {target:groupsLoader.item;function onReturnToLibrary(){library.navigate(0)}}
+                }
+                Loader {id:foldersLoader;active:false;asynchronous:false
+                    Connections {target:foldersLoader.item;function onReturnToLibrary(){library.navigate(0)}}
+                }
             }
         }
     }

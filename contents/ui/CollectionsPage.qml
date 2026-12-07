@@ -13,6 +13,24 @@ Item {
     Native.DisplayControl {id:control}
     property var displays:[]
     readonly property var bindings:catalogue.data.displayCollections||({})
+    readonly property var groups:catalogue.data.rotationGroups||({})
+    property string playbackTarget:""
+    readonly property var playbackChoices:displays.filter(function(d){return !d.group&&(!d.available||(d.local&&!d.linked))}).map(function(d){return {key:"display:"+d.id,id:d.id,kind:"display",label:d.label}}).concat(Object.keys(groups).map(function(id){return {key:"group:"+id,id:id,kind:"group",label:groups[id].name+qsTr(" (group)")}}))
+    readonly property var target:playbackChoices.find(function(r){return r.key===playbackTarget})||({})
+    function playCollection(){
+        if(!editId||dirty||!target.id)return
+        if(target.kind==="display"){setDisplay(target.id,editId);return}
+        var originalGroup=groups[target.id]
+        var matching=setIds.filter(function(id){return sets[id]&&JSON.stringify(Object.keys(sets[id].members||{}).sort())===JSON.stringify(Array.prototype.slice.call(originalGroup.members).sort())})
+        if(!matching.length){announce(qsTr("This collection contains no sets matching the selected group."),true);return}
+        if(!catalogue.saveRotationGroupCollection(target.id,originalGroup,originalGroup.name,originalGroup.members,originalGroup.minutes,editId)){announce(catalogue.error,true);return}
+        catalogue.reload()
+        if(!originalGroup.enabled){
+            var error=control.enableRotationGroup(target.id,groups[target.id],true)
+            if(error){reload();announce(qsTr("Collection selected for the group, but playback could not be enabled: %1").arg(error),true);return}
+        }
+        reload();engine.reloadAssignments();announce(qsTr("Group collection selected."),false)
+    }
     readonly property var collections:catalogue.data.collections||({})
     readonly property var sets:catalogue.data.sets||({})
     readonly property var collectionList:Object.keys(collections).map(function(id){return {id:id,label:collections[id].name}}).sort(function(a,b){return a.label.localeCompare(b.label)||a.id.localeCompare(b.id)})
@@ -250,8 +268,15 @@ Item {
         }
         RowLayout {
             Layout.fillWidth:true
+            QQC.Label {text:qsTr("Play on");color:"#c9bfd2"}
+            QQC.ComboBox {
+                Layout.fillWidth:true;model:win.playbackChoices;textRole:"label"
+                currentIndex:win.playbackChoices.findIndex(function(r){return r.key===win.playbackTarget})
+                displayText:currentIndex>=0?currentText:qsTr("Choose display or group")
+                onActivated:{var row=win.playbackChoices[currentIndex];if(row)win.playbackTarget=row.key}
+            }
+            QQC.Button {text:qsTr("Use collection");enabled:!!win.editId&&!win.dirty&&!!win.target.id&&(win.target.kind==="group"?win.setIds.length>0:win.images.length>0);onClicked:win.playCollection()}
             QQC.Button {text:qsTr("Display playback…");enabled:!!win.editId&&!win.dirty;onClicked:displayDialog.open()}
-            QQC.Label {text:qsTr("Choose which independent displays use this collection.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
         }
         QQC.Label {visible:!!win.notice||!!catalogue.error;text:win.notice||catalogue.error;color:win.problem||catalogue.error?"#ffaaaa":"#a4d8aa";Layout.fillWidth:true;wrapMode:Text.WordWrap}
         RowLayout {

@@ -23,7 +23,11 @@ int main(int argc,char **argv) {
     group.next();const auto third=current();
     if(QSet<QString>{first,second,third}.size()!=3)return 4;
     group.next();if(current()==third)return 5;
+    const auto forwardTarget=current();
     group.previous();if(current()!=third)return 6;
+    const auto upcoming=group.state().value("upcoming").toStringList();
+    if(upcoming.isEmpty()||upcoming.first()!=forwardTarget||
+        upcoming.contains(third)||!group.state().value("history").toStringList().contains(second))return 23;
     group.setPaused(true);if(running())return 7;
     group.next(true);if(current()!=third)return 8;
     group.next();if(current()==third)return 9;
