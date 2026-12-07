@@ -4,8 +4,8 @@ Update this file at each verified development checkpoint. Read it first when res
 
 - Active branch: `feature/setup-wizard`.
 - Stable main baseline: `a83bf07` (v1.5.0 preparation; release/tag outstanding).
-- Last verified commit: `f91d05c`; [CI #29 passed](https://github.com/TheArcaneProject/arcane-wallpaper/actions/runs/47937826178).
-- Current increment: native QML Apply bridge with synchronous final approval guard and cancellation tests; CI pending. No wizard Apply action or live changes.
+- Last verified commit: `a054f88`; [CI #31 passed](https://github.com/TheArcaneProject/arcane-wallpaper/actions/runs/47939016400).
+- Current increment: native QML Apply bridge with synchronous final approval guard and cancellation tests; Covered by passing CI #31. No wizard Apply action or live changes.
 - Wizard draft stages: Welcome, Displays, Sources, Companion sets, Playback, Review and preview completion. All are non-persisting.
 - Next: integrate wizard final live guards with the native bridge; build playback handoff and recovery, then enable Apply. Keep user-facing Apply disabled until ready.
 - Later: first-run/skip/completion integration, accessibility and desktop smoke test; no version bump or merge until verified.
@@ -13,4 +13,4 @@ Update this file at each verified development checkpoint. Read it first when res
 
 Design and detailed history: [setup-wizard.md](setup-wizard.md).
 
-- Isolated presentation fix: central playback transport now draws explicit white play/pause glyphs rather than relying on themed icon rendering; regression test covers both states. No playback logic changes. CI pending; stable main unchanged.
+- Isolated presentation refinement: replace central play/pause glyphs with circular rotation arrows (active violet) and a slashed rotation glyph (muted plum). State colours, accessible action text and both glyph states have regression coverage. No timer or command changes. CI and desktop verification pending; stable main unchanged.

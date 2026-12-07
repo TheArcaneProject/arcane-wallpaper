@@ -28,47 +28,60 @@ Item {
             QQC.ToolTip.visible:hovered;QQC.ToolTip.text:text
         }
         QQC.ToolButton {
+            id:toggle
             objectName:"togglePlayback"
-            // Draw the central glyph ourselves: some Plasma icon themes/styles
-            // leave the themed playback icon blank inside a custom background.
+            // A wallpaper rotation control, not a media transport icon.
+            // Both states use custom vector glyphs, independent of icon themes.
             contentItem:Item {
-                Item {
+                Canvas {
+                    objectName:"rotationGlyph"
                     anchors.centerIn:parent
-                    width:24;height:24
+                    width:26;height:26
                     opacity:root.canPause?1:0.45
-                    Canvas {
-                        objectName:"playGlyph"
-                        anchors.fill:parent
-                        visible:root.paused
-                        onVisibleChanged:if(visible)requestPaint()
-                        onPaint:{
-                            var ctx=getContext("2d")
-                            ctx.clearRect(0,0,width,height)
-                            ctx.fillStyle="#ffffff"
+                    property bool halted:root.paused
+                    property color surface:toggle.background.color
+                    onHaltedChanged:requestPaint()
+                    onSurfaceChanged:requestPaint()
+                    onPaint:{
+                        var ctx=getContext("2d")
+                        ctx.clearRect(0,0,width,height)
+                        ctx.strokeStyle="#ffffff"
+                        ctx.lineWidth=2
+                        ctx.lineCap="round"
+                        ctx.lineJoin="round"
+                        ctx.beginPath()
+                        ctx.arc(13,13,8.5,Math.PI*1.06,Math.PI*1.90,false)
+                        ctx.moveTo(21,4.5)
+                        ctx.lineTo(21,10.4)
+                        ctx.lineTo(15.1,10.4)
+                        ctx.stroke()
+                        ctx.beginPath()
+                        ctx.arc(13,13,8.5,Math.PI*0.06,Math.PI*0.90,false)
+                        ctx.moveTo(5,21.5)
+                        ctx.lineTo(5,15.6)
+                        ctx.lineTo(10.9,15.6)
+                        ctx.stroke()
+                        if(halted){
                             ctx.beginPath()
-                            ctx.moveTo(7,3)
-                            ctx.lineTo(21,12)
-                            ctx.lineTo(7,21)
-                            ctx.closePath()
-                            ctx.fill()
+                            ctx.moveTo(4.5,4.5)
+                            ctx.lineTo(21.5,21.5)
+                            ctx.strokeStyle=surface.toString()
+                            ctx.lineWidth=5
+                            ctx.stroke()
+                            ctx.strokeStyle="#ffffff"
+                            ctx.lineWidth=2
+                            ctx.stroke()
                         }
-                    }
-                    Item {
-                        objectName:"pauseGlyph"
-                        anchors.fill:parent
-                        visible:!root.paused
-                        Rectangle {x:5;y:3;width:5;height:18;radius:1;color:"white"}
-                        Rectangle {x:14;y:3;width:5;height:18;radius:1;color:"white"}
                     }
                 }
             }
-            text:root.paused?qsTr("Resume playback"):qsTr("Pause playback")
+            text:root.paused?qsTr("Resume rotation"):qsTr("Pause rotation")
             Accessible.name:text
             enabled:root.canPause
             Layout.preferredWidth:48;Layout.preferredHeight:48
             background:Rectangle {
                 radius:width/2
-                color:!parent.enabled?"#44394f":parent.down?"#684399":parent.hovered?"#ad81dd":"#9665c9"
+                color:!parent.enabled?"#44394f":root.paused?(parent.down?"#39303f":parent.hovered?"#6b5b76":"#514456"):(parent.down?"#684399":parent.hovered?"#ad81dd":"#9665c9")
                 border.width:parent.activeFocus?2:0
                 border.color:"#f5e8ef"
             }
