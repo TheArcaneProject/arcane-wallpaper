@@ -11,6 +11,7 @@ Item {
     required property var engine
     signal returnToLibrary()
     signal browseSource(string path,var urls)
+    property bool embedded:false
     property var folders:({})
     property var expected:({})
     property bool managed:false
@@ -85,7 +86,7 @@ Item {
         anchors.fill:parent;anchors.margins:16;spacing:10
         RowLayout {
             Layout.fillWidth:true
-            QQC.Label {text:qsTr("Sources");font.pixelSize:24;color:"#f5e8ef"}
+            QQC.Label {text:qsTr("Library sources");font.pixelSize:22;font.bold:true;color:"#f5e8ef"}
             Item {Layout.fillWidth:true}
             QQC.Button {text:qsTr("Add folder…");icon.name:"folder-new";onClicked:chooser.open()}
             QQC.ToolButton {
@@ -115,8 +116,17 @@ Item {
                 ColumnLayout {
                     id:sourceColumn;anchors.fill:parent;anchors.margins:10;spacing:5
                     RowLayout {
-                        QQC.Label {text:folderRow.modelData;color:"#f5e8ef";font.bold:true;elide:Text.ElideMiddle;Layout.fillWidth:true;QQC.ToolTip.visible:sourceHover.hovered;QQC.ToolTip.text:folderRow.modelData;HoverHandler{id:sourceHover}}
-                        QQC.Button {text:qsTr("Remove");onClicked:win.remove(folderRow.modelData)}
+                        QQC.Label {text:"▣";color:"#b486e6";font.pixelSize:22;Accessible.ignored:true}
+                        ColumnLayout {
+                            Layout.fillWidth:true;spacing:2
+                            QQC.Label {text:folderRow.modelData.split("/").filter(function(v){return !!v}).pop()||"/";color:"#f5e8ef";font.bold:true;Layout.fillWidth:true;elide:Text.ElideRight}
+                            QQC.Label {text:folderRow.modelData;color:"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideMiddle;QQC.ToolTip.visible:sourceHover.hovered;QQC.ToolTip.text:folderRow.modelData;HoverHandler{id:sourceHover}}
+                        }
+                        QQC.ToolButton {
+                            text:"⋮";Accessible.name:qsTr("Source actions")
+                            onClicked:sourceMenu.open()
+                            QQC.Menu {id:sourceMenu;QQC.MenuItem {text:qsTr("Remove source");onTriggered:win.remove(folderRow.modelData)}}
+                        }
                     }
                     RowLayout {
                         Layout.fillWidth:true
@@ -147,13 +157,13 @@ Item {
             }
         }
         QQC.Label {visible:!list.count;text:qsTr("No folders selected. Applying will create an empty central library.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
-        QQC.Label {text:qsTr("Removing or disabling a source never deletes artwork, saved sets or assignments. Individual display rotation folders are unchanged in this release.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+        QQC.Label {text:qsTr("Removing a library source never deletes artwork, saved sets or assignments. Collection folders and display rotation folders are managed separately.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
         QQC.Label {visible:win.notice!=="";text:win.notice;color:win.problem?"#ffaaaa":"#a4d8aa";Layout.fillWidth:true;wrapMode:Text.WordWrap}
         RowLayout {
-            QQC.Button {text:qsTr("Discard changes");enabled:win.dirty;onClicked:win.reload()}
             Item {Layout.fillWidth:true}
-            QQC.Button {text:qsTr("Apply changes");enabled:win.dirty||!win.managed;onClicked:win.save()}
-            QQC.Button {text:qsTr("Close");onClicked:win.returnToLibrary()}
+            QQC.Button {text:qsTr("Discard changes");visible:win.dirty;onClicked:win.reload()}
+            QQC.Button {text:qsTr("Apply changes");visible:win.dirty||!win.managed;onClicked:win.save()}
+            QQC.Button {text:qsTr("Close");visible:!win.embedded;onClicked:win.returnToLibrary()}
         }
     }
 }

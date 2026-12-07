@@ -100,6 +100,7 @@ Window {
             rebuildRows()
         }
         function expandAll(){collapsed=[];rebuildRows()}
+        property bool showTileUsage:false
         property bool loadingPreferences: false
         readonly property var thumbnailMetrics: LibraryLayout.thumbnailMetrics(Math.max(1,grid.width-12),thumbnail.value)
         property int columns: thumbnailMetrics.columns
@@ -157,7 +158,7 @@ Window {
             var loader=[null,collectionsLoader,setsLoader,playbackLoader,displaysLoader,foldersLoader][index]
             if(loader&&!loader.active){
                 var files=["","CollectionsPage.qml","WallpaperSetsPage.qml","PlaybackPage.qml","DisplayDiscoveryPage.qml","LibraryFoldersPage.qml"]
-                loader.setSource(Qt.resolvedUrl(files[index]),index===4?({}):({engine:library.engine}))
+                loader.setSource(Qt.resolvedUrl(files[index]),index===4?({}):index===5?({engine:library.engine,embedded:true}):({engine:library.engine}))
                 loader.active=true
             }
             if(loader&&loader.status!==Loader.Ready){
@@ -485,39 +486,44 @@ Window {
                     QQC.Label {text:qsTr("Sort by");anchors.verticalCenter:parent.verticalCenter}
                     QQC.ComboBox {id:sorting;model:[qsTr("Filename"),qsTr("Most used (views)"),qsTr("Least used (views)"),qsTr("Display time")];onActivated:library.preferencesChanged()}
                 }
-                QQC.CheckBox {id:sections;visible:library.navigationMode!==0;enabled:library.navigationKey===null;text:qsTr("Sections");onToggled:library.sectionPreferencesChanged()}
-                QQC.ToolButton {visible:sections.visible&&sections.checked;text:qsTr("Expand all");icon.name:"go-down";enabled:sections.enabled&&library.collapsed.length>0;onClicked:library.expandAll();QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Expand all wallpaper sections")}
-                QQC.ToolButton {visible:sections.visible&&sections.checked;text:qsTr("Collapse all");icon.name:"go-up";enabled:sections.enabled&&library.navigationGroups.some(function(g){return library.collapsed.indexOf(g.key)<0});onClicked:library.collapseAll();QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Collapse all wallpaper sections")}
-                Row {
-                    visible:sections.checked && library.navigationMode!==0 && library.navigationKey===null;spacing:5
-                    QQC.Label {text:qsTr("Section order");anchors.verticalCenter:parent.verticalCenter}
-                    QQC.ComboBox {id:sectionSort;model:[qsTr("Folder name A–Z"),qsTr("Smallest first"),qsTr("Largest first"),qsTr("Folder name Z–A")];currentIndex:2;onActivated:library.sectionPreferencesChanged()}
-                    QQC.CheckBox {id:compactSections;text:qsTr("Compact");checked:true;onToggled:library.sectionPreferencesChanged()}
-                }
-                Row {
-                    spacing:5
-                    QQC.Label {text:qsTr("Thumbnails");anchors.verticalCenter:parent.verticalCenter}
-                    QQC.ToolButton {
-                        text:"−";enabled:thumbnail.value>thumbnail.from
-                        onClicked:{thumbnail.value=Math.max(thumbnail.from,thumbnail.value-16);library.preferencesChanged()}
-                        QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Smaller thumbnails")
-                    }
-                    QQC.Slider {
-                        id:thumbnail
-                        from:80;to:400;stepSize:1;value:240
-                        width:145;live:true
-                        onMoved:thumbnailSave.restart()
-                        onPressedChanged:if(!pressed && thumbnailSave.running) {thumbnailSave.stop();library.preferencesChanged()}
-                    }
-                    QQC.ToolButton {
-                        text:"+";enabled:thumbnail.value<thumbnail.to
-                        onClicked:{thumbnail.value=Math.min(thumbnail.to,thumbnail.value+16);library.preferencesChanged()}
-                        QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Larger thumbnails")
-                    }
-                    QQC.Label {text:Math.round(thumbnail.value)+" px";anchors.verticalCenter:parent.verticalCenter}
-                    Timer {
-                        id:thumbnailSave;interval:250
-                        onTriggered:{if(thumbnail.pressed) restart();else library.preferencesChanged()}
+                QQC.Button {
+                    id:viewButton
+                    text:qsTr("View…");icon.name:"view-list-details"
+                    onClicked:viewOptions.open()
+                    QQC.Popup {
+                        id:viewOptions
+                        y:viewButton.height+4
+                        x:Math.min(0,library.width-viewButton.mapToItem(null,0,0).x-width-16)
+                        width:Math.min(390,library.width-32)
+                        padding:12
+                        closePolicy:QQC.Popup.CloseOnEscape|QQC.Popup.CloseOnPressOutside
+                        contentItem:ColumnLayout {
+                            spacing:8
+                            QQC.Label {text:qsTr("Library view");font.bold:true;color:"#f5e8ef"}
+                            Flow {
+                                Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:5
+                                QQC.CheckBox {id:sections;visible:library.navigationMode!==0;enabled:library.navigationKey===null;text:qsTr("Sections");onToggled:library.sectionPreferencesChanged()}
+                                QQC.ToolButton {visible:sections.visible&&sections.checked;text:qsTr("Expand all");icon.name:"go-down";enabled:sections.enabled&&library.collapsed.length>0;onClicked:library.expandAll()}
+                                QQC.ToolButton {visible:sections.visible&&sections.checked;text:qsTr("Collapse all");icon.name:"go-up";enabled:sections.enabled&&library.navigationGroups.some(function(g){return library.collapsed.indexOf(g.key)<0});onClicked:library.collapseAll()}
+                            }
+                            RowLayout {
+                                visible:sections.checked&&library.navigationMode!==0&&library.navigationKey===null
+                                Layout.fillWidth:true
+                                QQC.Label {text:qsTr("Section order")}
+                                QQC.ComboBox {id:sectionSort;Layout.fillWidth:true;model:[qsTr("Folder name A–Z"),qsTr("Smallest first"),qsTr("Largest first"),qsTr("Folder name Z–A")];currentIndex:2;onActivated:library.sectionPreferencesChanged()}
+                            }
+                            QQC.CheckBox {id:compactSections;visible:sections.checked&&library.navigationMode!==0&&library.navigationKey===null;text:qsTr("Compact sections");checked:true;onToggled:library.sectionPreferencesChanged()}
+                            QQC.Label {text:qsTr("Thumbnail size")}
+                            RowLayout {
+                                Layout.fillWidth:true
+                                QQC.ToolButton {text:"−";enabled:thumbnail.value>thumbnail.from;onClicked:{thumbnail.value=Math.max(thumbnail.from,thumbnail.value-16);library.preferencesChanged()};QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Smaller thumbnails")}
+                                QQC.Slider {id:thumbnail;from:80;to:400;stepSize:1;value:240;Layout.fillWidth:true;live:true;onMoved:thumbnailSave.restart();onPressedChanged:if(!pressed&&thumbnailSave.running){thumbnailSave.stop();library.preferencesChanged()}}
+                                QQC.ToolButton {text:"+";enabled:thumbnail.value<thumbnail.to;onClicked:{thumbnail.value=Math.min(thumbnail.to,thumbnail.value+16);library.preferencesChanged()};QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Larger thumbnails")}
+                                QQC.Label {text:Math.round(thumbnail.value)+" px"}
+                                Timer {id:thumbnailSave;interval:250;onTriggered:{if(thumbnail.pressed)restart();else library.preferencesChanged()}}
+                            }
+                            QQC.CheckBox {text:qsTr("Show usage statistics on thumbnails");checked:library.showTileUsage;onToggled:library.showTileUsage=checked}
+                        }
                     }
                 }
             }
@@ -667,7 +673,7 @@ Window {
                             text:engine.assignmentLabel(tile.modelData) ? qsTr("Assigned: %1").arg(engine.assignmentLabel(tile.modelData)) : qsTr("Automatic filename rules")
                             color:"#d8c2f0";font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideRight
                         }
-                        QQC.Label { visible:!library.compactTiles; text: qsTr("%1 views · %2 min").arg(Math.floor((library.usage[tile.modelData]||{}).views||0)).arg(Math.floor(((library.usage[tile.modelData]||{}).seconds||0)/60));color:"#c9bfd2";font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideRight }
+                        QQC.Label { visible:library.showTileUsage&&!library.compactTiles; text: qsTr("%1 views · %2 min").arg(Math.floor((library.usage[tile.modelData]||{}).views||0)).arg(Math.floor(((library.usage[tile.modelData]||{}).seconds||0)/60));color:"#c9bfd2";font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideRight }
                         QQC.Label { visible:!library.compactTiles && !library.mediumTiles; Layout.fillWidth:true;elide:Text.ElideRight; text: (engine.favourites.indexOf(tile.modelData)>=0 ? "★ · " : "")+(engine.excluded.indexOf(tile.modelData)>=0 ? "Excluded" : engine.eligible().indexOf(tile.modelData)<0 ? qsTr("Not in this display’s rotation") : qsTr("In this display’s rotation")); color: library.selected===tile.modelData ? "#ffffff" : (engine && engine.nightshade ? "#f5e0e6" : "#e8e0ef") }
                     }
                     MouseArea {
@@ -727,11 +733,11 @@ Window {
                 QQC.Button {text:qsTr("Create collection…");visible:engine.sourceMode===0 && library.multiSelected;enabled:!engine.assignmentError;onClicked:library.openCollections(library.markedImages())}
                 QQC.Button {text:qsTr("Discover sets…");visible:engine.sourceMode===0&&library.multiSelected;enabled:!engine.assignmentError&&Object.keys(engine.assignmentDisplays).length>=2;onClicked:library.createBulkSets()}
                 QQC.Button {text:qsTr("Create set…");visible:engine.sourceMode===0 && library.multiSelected && library.marked.length<=Object.keys(engine.assignmentDisplays).length;enabled:!engine.assignmentError;onClicked:library.createSelectedSet()}
-                QQC.Button {text:qsTr("Assign to displays… (%1)").arg(library.markedImages().length);visible:engine.sourceMode===0;enabled:library.markedImages().length>0 && Object.keys(engine.assignmentDisplays).length>0 && !engine.assignmentError;onClicked:library.openAssignments()}
-                QQC.Button { text: engine.sourceMode===0?qsTr("Display on…"):qsTr("Display now"); enabled: !library.multiSelected && library.selected!=="" && (engine.sourceMode===0 || engine.eligible().indexOf(library.selected)>=0); onClicked: {if(engine.sourceMode===0) library.openDisplayMenu(library.selected);else engine.selectWallpaper(library.selected)} }
-                QQC.Button { text: engine.favourites.indexOf(library.selected)>=0 ? qsTr("Remove favourite") : qsTr("Add favourite"); enabled: !library.multiSelected && library.selected!=="" && engine.files().indexOf(library.selected)>=0; onClicked: engine.toggleLibraryFavourite(library.selected) }
-                QQC.Button { text: engine.excluded.indexOf(library.selected)>=0 ? qsTr("Include in solo rotation") : qsTr("Exclude from solo rotation"); enabled: !library.multiSelected && library.selected!=="" && engine.files().indexOf(library.selected)>=0; onClicked: engine.toggleExcluded(library.selected) }
-                QQC.Button { text: qsTr("Open image"); enabled: !library.multiSelected && library.selected!==""; onClicked: Qt.openUrlExternally(library.selected) }
+                QQC.Button {text:qsTr("Assign to displays… (%1)").arg(library.markedImages().length);visible:engine.sourceMode===0&&library.markedImages().length>0;enabled:library.markedImages().length>0 && Object.keys(engine.assignmentDisplays).length>0 && !engine.assignmentError;onClicked:library.openAssignments()}
+                QQC.Button { text: engine.sourceMode===0?qsTr("Display on…"):qsTr("Display now"); visible:library.selected!==""&&!library.multiSelected; enabled: !library.multiSelected && library.selected!=="" && (engine.sourceMode===0 || engine.eligible().indexOf(library.selected)>=0); onClicked: {if(engine.sourceMode===0) library.openDisplayMenu(library.selected);else engine.selectWallpaper(library.selected)} }
+                QQC.Button { text: engine.favourites.indexOf(library.selected)>=0 ? qsTr("Remove favourite") : qsTr("Add favourite"); visible:library.selected!==""&&!library.multiSelected; enabled: !library.multiSelected && library.selected!=="" && engine.files().indexOf(library.selected)>=0; onClicked: engine.toggleLibraryFavourite(library.selected) }
+                QQC.Button { text: engine.excluded.indexOf(library.selected)>=0 ? qsTr("Include in solo rotation") : qsTr("Exclude from solo rotation"); visible:library.selected!==""&&!library.multiSelected; enabled: !library.multiSelected && library.selected!=="" && engine.files().indexOf(library.selected)>=0; onClicked: engine.toggleExcluded(library.selected) }
+                QQC.Button { text: qsTr("Open image"); visible:library.selected!==""&&!library.multiSelected; enabled: !library.multiSelected && library.selected!==""; onClicked: Qt.openUrlExternally(library.selected) }
                 QQC.Button { text: qsTr("Statistics"); onClicked: { engine.account(); dashboard.refresh(); dashboard.show(); dashboard.raise(); dashboard.requestActivate() } }
             }
                 }

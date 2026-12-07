@@ -12,3 +12,5 @@ Approved design direction: artwork first; browsing before editing; preserve test
 6. Sources and shared polish: distinct source scope, clearer cards, consolidated refresh where equivalent, grouped Apply/Discard, no redundant Close in embedded pages; preserve standalone navigation and unsaved edits.
 
 Review each stage against CI. Tests of presentation components are not full live Plasma tests. Avoid repetitive manual checklists; one consolidated smoke test at the end. No version bump or main merge during this branch.
+
+Initial Library/Sources polish: moved secondary Library view controls into a View popup without changing preference storage; usage captions default off for this window session (statistics remain accessible), selection-only actions hidden when no selection applies. Source cards distinguish folder name/path, group pending changes and hide Close only when embedded. Page-level source rescan retained because it has local scanner and metadata-refresh semantics; no refresh behavior removed until equivalence is verified. Folder tree, gallery pages and legacy migration still pending.
