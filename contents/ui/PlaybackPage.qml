@@ -13,6 +13,19 @@ Item {
     property bool showHistory:false
     property bool intervalDirty:false
     property bool followDisplay:true
+    property int remainingMs:-1
+    function sampleCountdown(){
+        var row=selected
+        remainingMs=row.id&&row.available&&!row.paused&&row.timerRunning&&!row.legacy?engine.playbackRemaining(row.kind,row.id):-1
+    }
+    function countdownText(ms){
+        var seconds=Math.max(0,Math.ceil(ms/1000))
+        var h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),sec=seconds%60
+        function pad(n){return n<10?"0"+n:String(n)}
+        return h?pad(h)+":"+pad(m)+":"+pad(sec):pad(m)+":"+pad(sec)
+    }
+    readonly property bool countdownActive:selected.available&&!selected.paused&&selected.timerRunning&&!selected.legacy&&remainingMs>=0&&selected.interval>0
+    readonly property real rotationProgress:countdownActive?Math.max(0,Math.min(1,1-remainingMs/selected.interval)):0
     readonly property var workspaceWindow:page.Window.window
     function followWindow(){
         if(!followDisplay||!workspaceWindow)return
@@ -66,7 +79,7 @@ Item {
     }
     readonly property int observedInterval:selected.interval||0
     onObservedIntervalChanged:if(duration&&!intervalDirty&&observedInterval>0)duration.load(observedInterval/1000)
-    onTargetKeyChanged:{intervalDirty=false;if(duration)duration.load(observedInterval>0?observedInterval/1000:300)}
+    onTargetKeyChanged:{intervalDirty=false;if(duration)duration.load(observedInterval>0?observedInterval/1000:300);sampleCountdown()}
     readonly property var selected:targets.find(function(t){return t.kind+":"+t.id===targetKey})||({})
     readonly property bool grouped:selected.kind==="group"
     readonly property var upcoming:grouped?(selected.upcomingRows||[]):(selected.upcoming||[]).map(function(u){return {name:engine.filenameFor(u),images:{"display":u}}})
@@ -80,6 +93,7 @@ Item {
             var preferred=targets.find(function(t){return t.kind+":"+t.id===key})||targets.find(function(t){return t.id===engine.assignmentDisplayId})||targets[0]
             targetKey=preferred?preferred.kind+":"+preferred.id:""
         }
+        sampleCountdown()
     }
     function command(action){
         notice=engine.requestPlaybackCommand(selected.kind,selected.id,action)
@@ -160,30 +174,29 @@ Item {
         onClosed:{engine.reloadAssignments();page.refresh()}
     }
     Timer {interval:500;repeat:true;running:page.visible;onTriggered:page.refresh()}
+    Timer {interval:200;repeat:true;running:page.visible;onTriggered:page.sampleCountdown()}
     ColumnLayout {
-        anchors.fill:parent;anchors.margins:16;spacing:10
+        anchors.fill:parent;anchors.margins:12;spacing:6
         RowLayout {
             Layout.fillWidth:true
             QQC.Label {text:qsTr("Playback");font.pixelSize:22;font.bold:true;color:"#f5e8ef"}
             Item {Layout.fillWidth:true}
             QQC.Button {text:qsTr("Advanced playback…");onClicked:advanced.open()}
         }
-        QQC.Label {text:qsTr("Playback mode");font.bold:true;color:"#f5e8ef"}
         RowLayout {
             Layout.fillWidth:true;spacing:8
             Rectangle {
                 Layout.fillWidth:true;Layout.preferredWidth:1
-                Layout.preferredHeight:Math.max(independentCard.implicitHeight,syncCard.implicitHeight)+20
+                Layout.preferredHeight:Math.max(independentCard.implicitHeight,syncCard.implicitHeight)+14
                 color:"#25202e";radius:6
                 border.color:page.independentTargets.length?"#9665c9":"#44394f"
                 ColumnLayout {
-                    id:independentCard;anchors.fill:parent;anchors.margins:10;spacing:5
+                    id:independentCard;anchors.fill:parent;anchors.margins:7;spacing:3
                     QQC.Label {text:qsTr("Independent");font.bold:true;color:"#f5e8ef"}
                     QQC.Label {
                         text:page.independentTargets.length?qsTr("%1 display(s) configured independently").arg(page.independentTargets.length):qsTr("No independent displays")
                         color:page.independentTargets.length?"#a4d8aa":"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap
                     }
-                    QQC.Label {text:qsTr("Each display uses its own collection or folder.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     Item {Layout.fillHeight:true}
                     QQC.Button {
                         text:qsTr("Return to independent")
@@ -197,17 +210,16 @@ Item {
             }
             Rectangle {
                 Layout.fillWidth:true;Layout.preferredWidth:1
-                Layout.preferredHeight:Math.max(independentCard.implicitHeight,syncCard.implicitHeight)+20
+                Layout.preferredHeight:Math.max(independentCard.implicitHeight,syncCard.implicitHeight)+14
                 color:"#25202e";radius:6
                 border.color:page.activeGroups.length?"#9665c9":"#44394f"
                 ColumnLayout {
-                    id:syncCard;anchors.fill:parent;anchors.margins:10;spacing:5
+                    id:syncCard;anchors.fill:parent;anchors.margins:7;spacing:3
                     QQC.Label {text:qsTr("Synchronised");font.bold:true;color:"#f5e8ef"}
                     QQC.Label {
                         text:page.activeGroups.length===1?page.groupMembers(page.activeGroups[0]):page.activeGroups.length?qsTr("%1 active arrangements").arg(page.activeGroups.length):qsTr("Not active")
                         color:page.activeGroups.length?"#a4d8aa":"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap
                     }
-                    QQC.Label {text:qsTr("Displays change together using saved sets.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     Item {Layout.fillHeight:true}
                     Flow {
                         Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:5
@@ -240,11 +252,11 @@ Item {
         RowLayout {
             Layout.fillWidth:true;Layout.fillHeight:true;spacing:12;visible:!!page.selected.id
             ColumnLayout {
-                Layout.fillWidth:true;Layout.fillHeight:true;Layout.preferredWidth:1
+                Layout.fillWidth:true;Layout.fillHeight:true;Layout.preferredWidth:1.4;spacing:5
                 QQC.Label {text:qsTr("Now displaying");font.bold:true;color:"#f5e8ef"}
                 QQC.Label {text:page.grouped?(page.selected.collectionName||qsTr("All compatible sets")):(page.selected.source||qsTr("Unavailable"));color:"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideRight}
                 Rectangle {
-                    Layout.fillWidth:true;Layout.fillHeight:true;radius:6;color:"#25202e"
+                    Layout.fillWidth:true;Layout.fillHeight:true;Layout.minimumHeight:96;radius:6;color:"#25202e"
                     GridLayout {
                         anchors.fill:parent;anchors.margins:8;columns:Math.max(1,Math.min(2,Object.keys(page.currentImages).length))
                         Repeater {
@@ -260,23 +272,69 @@ Item {
                     QQC.Label {anchors.centerIn:parent;visible:!Object.keys(page.currentImages).length;text:qsTr("No current wallpaper available");color:"#c9bfd2"}
                 }
                 QQC.Label {text:page.grouped?(page.selected.setName||""):engine.filenameFor(page.selected.current||"");color:"#f5e8ef";Layout.fillWidth:true;elide:Text.ElideMiddle}
-                QQC.Label {text:!page.selected.available?qsTr("Offline"):page.selected.paused?qsTr("Paused"):page.selected.timerRunning?qsTr("Rotating · %1 interval").arg(page.period(page.selected.interval)):qsTr("Not advancing automatically");color:"#c9bfd2"}
-                QQC.Label {text:qsTr("Rotation interval");color:"#f5e8ef";font.bold:true}
-                DurationEditor {
-                    id:duration;enabled:page.selected.available&&(page.grouped||page.selected.local&&!page.selected.legacy)
-                    onEdited:function(value){page.intervalDirty=true}
+                RowLayout {
+                    Layout.fillWidth:true
+                    QQC.Label {
+                        text:!page.selected.available?qsTr("Offline"):page.selected.paused?qsTr("Paused"):page.selected.timerRunning?qsTr("Rotating · %1 interval").arg(page.period(page.selected.interval)):qsTr("Not advancing automatically")
+                        color:page.countdownActive?"#a4d8aa":"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideRight
+                    }
+                    QQC.Label {
+                        text:page.countdownActive?qsTr("Next in %1").arg(page.countdownText(page.remainingMs)):page.selected.paused?qsTr("Timer paused"):qsTr("—")
+                        color:"#f5e8ef";font.bold:true
+                    }
                 }
-                QQC.Button {
-                    text:qsTr("Apply interval")
-                    enabled:duration.enabled&&page.intervalDirty
-                    onClicked:page.applyInterval()
+                Rectangle {
+                    Layout.fillWidth:true;Layout.preferredHeight:6;radius:3;color:"#44394f"
+                    Rectangle {height:parent.height;width:parent.width*page.rotationProgress;radius:3;color:"#9665c9"}
                 }
                 Flow {
-                    Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:5
-                    QQC.Button {text:qsTr("Previous");enabled:page.selected.available&&!!page.selected.canPrevious;onClicked:page.command("previous")}
-                    QQC.Button {text:page.selected.paused?qsTr("Resume"):qsTr("Pause");enabled:page.selected.available&&(page.grouped?page.selected.count>0:page.selected.local&&!page.selected.legacy);onClicked:page.command("pause")}
-                    QQC.Button {text:qsTr("Next");enabled:page.selected.available&&!!page.selected.canNext;onClicked:page.command("next")}
-                    QQC.Button {text:qsTr("Reshuffle");enabled:page.selected.available&&(page.grouped?(page.selected.queue||[]).length>1:!!page.selected.canShuffle);onClicked:page.command("reshuffle")}
+                    Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:6
+                    QQC.Label {text:qsTr("Interval");color:"#f5e8ef";font.bold:true}
+                    DurationEditor {
+                        id:duration;enabled:page.selected.available&&(page.grouped||page.selected.local&&!page.selected.legacy)
+                        onEdited:function(value){page.intervalDirty=true}
+                    }
+                    QQC.Button {
+                        text:qsTr("Apply")
+                        enabled:duration.enabled&&page.intervalDirty
+                        onClicked:page.applyInterval()
+                        QQC.ToolTip.visible:hovered
+                        QQC.ToolTip.text:qsTr("Apply rotation interval")
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth:true;spacing:6
+                    RowLayout {
+                        spacing:2
+                        QQC.ToolButton {
+                            icon.name:"media-skip-backward"
+                            enabled:page.selected.available&&!!page.selected.canPrevious
+                            onClicked:page.command("previous")
+                            QQC.ToolTip.visible:hovered
+                            QQC.ToolTip.text:qsTr("Previous wallpaper")
+                            Accessible.name:qsTr("Previous wallpaper")
+                        }
+                        QQC.Button {
+                            icon.name:page.selected.paused?"media-playback-start":"media-playback-pause"
+                            text:page.selected.paused?qsTr("Resume"):qsTr("Pause")
+                            enabled:page.selected.available&&(page.grouped?page.selected.count>0:page.selected.local&&!page.selected.legacy)
+                            onClicked:page.command("pause")
+                        }
+                        QQC.ToolButton {
+                            icon.name:"media-skip-forward"
+                            enabled:page.selected.available&&!!page.selected.canNext
+                            onClicked:page.command("next")
+                            QQC.ToolTip.visible:hovered
+                            QQC.ToolTip.text:qsTr("Next wallpaper")
+                            Accessible.name:qsTr("Next wallpaper")
+                        }
+                    }
+                    Item {Layout.fillWidth:true}
+                    QQC.Button {
+                        text:qsTr("Reshuffle");icon.name:"media-playlist-shuffle"
+                        enabled:page.selected.available&&(page.grouped?(page.selected.queue||[]).length>1:!!page.selected.canShuffle)
+                        onClicked:page.command("reshuffle")
+                    }
                 }
             }
             ColumnLayout {
@@ -313,6 +371,5 @@ Item {
             }
         }
         QQC.Label {visible:!!page.notice;text:page.notice;color:"#ffaaaa";Layout.fillWidth:true;wrapMode:Text.WordWrap}
-        QQC.Button {text:qsTr("Back to library");onClicked:page.returnToLibrary()}
     }
 }
