@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import QtQuick.Window
 import "wallpaperAssignments.js" as Assignments
 import "libraryLayout.js" as LibraryLayout
+import "companionDiscovery.js" as Companions
 Window {
         id: library; title: qsTr("Arcane Wallpaper Library"); width: 1000; height: 720; minimumWidth: 480; minimumHeight: 400; color: (engine && engine.nightshade ? "#210e15" : "#19151f")
         SystemPalette { id: systemPalette }
@@ -32,6 +33,7 @@ Window {
             if(engine.assignmentLabel(url))lines.push(qsTr("Assigned: %1").arg(engine.assignmentLabel(url)))
             if(displayNames(url))lines.push(qsTr("Showing on: %1").arg(displayNames(url)))
             if(engine.companionFor(url))lines.push(qsTr("Companion: %1").arg(engine.filenameFor(engine.companionFor(url))))
+            if(relationFor(url))lines.push(relationText(relationFor(url)))
             if(engine.sourceMode===0)lines.push(LibraryLayout.folder(url))
             return lines.join("\n")
         }
@@ -108,9 +110,42 @@ Window {
                 setsWindow=component.createObject(library,{engine:engine})
                 if(!setsWindow) {actionError=true;actionNotice=qsTr("Could not open wallpaper sets.");return}
             }
-            setsWindow.show();setsWindow.raise();setsWindow.requestActivate()
+            setsWindow.show();setsWindow.raise();setsWindow.requestActivate();return true
         }
         property string selected: ""
+        property var related: ({kind:"",urls:[],setIds:[],name:""})
+        property var centralPool:[]
+        property var knownSets:({})
+        property string relatedSignature:""
+        function updateRelated() {
+            if(!engine || engine.sourceMode!==0 || !selected) {
+                related={kind:"",urls:[],setIds:[],name:""};relatedSignature="";return
+            }
+            var signature=JSON.stringify([selected,centralPool,knownSets,displayRows.map(function(d){return [d.id,d.monitorTag]})])
+            if(signature===relatedSignature)return
+            relatedSignature=signature
+            related=Companions.discover(selected,centralPool,knownSets,displayRows)
+        }
+        onSelectedChanged:updateRelated()
+        function relationFor(url) {
+            return related.urls.some(function(u){return Companions.key(u)===Companions.key(url)})?related.kind:""
+        }
+        function relationText(kind) {
+            return kind==="saved"?qsTr("Saved set member"):kind==="detected"?qsTr("Detected companion"):kind==="suggested"?qsTr("Same-folder suggestion"):""
+        }
+        function relationColour(kind) {return kind==="suggested"?"#e0bb75":"#89d5b1"}
+        function showRelated() {
+            var anchor=selected
+            search.text="";filter.currentIndex=0;thisDisplay.checked=false
+            navigationKey=null;sections.checked=false
+            refresh()
+            if(entries.indexOf(anchor)>=0)selected=anchor
+        }
+        function createRelatedSet() {
+            if(!selected || !openSets())return
+            if(related.setIds.length===1)setsWindow.requestLoad(related.setIds[0])
+            else setsWindow.requestDraft([selected].concat(related.urls),related.name)
+        }
         property var marked: []
         property bool assignmentMode: engine && engine.sourceMode===0 && bulkSelection.checked
         property var displayRows: []
@@ -154,6 +189,12 @@ Window {
                 text:qsTr("Assign to displays…");visible:engine.sourceMode===0
                 enabled:visible && Object.keys(engine.assignmentDisplays).length>0 && !engine.assignmentError
                 onTriggered:library.openAssignments([library.menuUrl])
+            }
+            QQC.MenuItem {
+                visible:engine.sourceMode===0
+                text:library.related.setIds.length===1?qsTr("Open saved set…"):qsTr("Create set from related images…")
+                enabled:visible && Object.keys(engine.assignmentDisplays).length>=2 && !engine.assignmentError && (library.related.urls.length>0 || library.related.setIds.length>0)
+                onTriggered:library.createRelatedSet()
             }
             QQC.MenuItem {text:qsTr("Open image");onTriggered:Qt.openUrlExternally(library.menuUrl)}
         }
@@ -261,7 +302,15 @@ Window {
             var pool=engine.sourceMode===0 && !thisDisplay.checked?engine.centralFiles():engine.files();
             if(engine.sourceMode===0)engine.indexLibraryImages(engine.centralFiles());
             // Do not recreate menu delegates while a context menu is open.
-            if (!imageMenu.visible) displayRows=engine.centralDisplays();
+            if (!imageMenu.visible) {
+                var nextDisplays=engine.centralDisplays()
+                if(JSON.stringify(nextDisplays)!==JSON.stringify(displayRows))displayRows=nextDisplays
+            }
+            var all=engine.sourceMode===0?engine.centralFiles():[]
+            if(JSON.stringify(all)!==JSON.stringify(centralPool))centralPool=all
+            var saved=engine.savedWallpaperSets()
+            if(JSON.stringify(saved)!==JSON.stringify(knownSets))knownSets=saved
+            updateRelated();
             var nextUsage=engine.centralUsage()
             if(JSON.stringify(nextUsage)!==JSON.stringify(usage)) usage=nextUsage
             var nextEntries=pool.filter(function(u){
@@ -417,7 +466,8 @@ Window {
                                 id:tile
                                 required property string modelData
                                 width:library.tileWidth;height:library.tileHeight
-                    Rectangle { anchors.fill: parent; anchors.margins: 4; radius: 5; color: (library.selected===tile.modelData || library.marked.indexOf(tile.modelData)>=0) ? (engine && engine.nightshade ? "#681b2e" : "#503366") : tileMouse.containsMouse ? (engine.nightshade?"#40202b":"#33283f") : library.panel; border.color: library.selected===tile.modelData || engine.currentImage===tile.modelData ? library.accent : "transparent"; border.width: library.selected===tile.modelData || engine.currentImage===tile.modelData ? 2 : 0 }
+                                readonly property string relation:library.relationFor(modelData)
+                    Rectangle { anchors.fill: parent; anchors.margins: 4; radius: 5; color: (library.selected===tile.modelData || library.marked.indexOf(tile.modelData)>=0) ? (engine && engine.nightshade ? "#681b2e" : "#503366") : tileMouse.containsMouse ? (engine.nightshade?"#40202b":"#33283f") : library.panel; border.color: library.selected===tile.modelData || library.marked.indexOf(tile.modelData)>=0 ? library.accent : tile.relation ? library.relationColour(tile.relation) : engine.currentImage===tile.modelData ? library.accent : "transparent"; border.width: library.selected===tile.modelData || library.marked.indexOf(tile.modelData)>=0 || tile.relation || engine.currentImage===tile.modelData ? 2 : 0 }
                     ColumnLayout { anchors.fill: parent; anchors.margins: library.compactTiles?6:8; spacing: library.compactTiles?1:3
                         Image { source: tile.modelData; Layout.fillWidth: true; Layout.fillHeight: true; fillMode: Image.PreserveAspectFit; sourceSize.width: Math.ceil(library.tileWidth*1.5); sourceSize.height: Math.ceil(library.tileWidth*0.9); asynchronous: true }
                         QQC.Label { text: engine.filenameFor(tile.modelData); font.pixelSize:library.compactTiles?10:12; Layout.fillWidth: true; elide: Text.ElideMiddle; color: library.selected===tile.modelData ? "#ffffff" : (engine && engine.nightshade ? "#f5e0e6" : "#e8e0ef") }
@@ -467,6 +517,16 @@ Window {
                 Layout.fillWidth:true
                 QQC.Label {text:library.selected?engine.filenameFor(library.selected):qsTr("Select an image · right-click to display on a monitor");color:"#f5e8ef";elide:Text.ElideMiddle;Layout.fillWidth:true}
                 QQC.Label {text:engine.linkedRequested?qsTr("Duo: %1").arg(engine.linkedState.status):qsTr("%1 in this display’s rotation").arg(engine.eligible().length);color:library.muted;elide:Text.ElideRight;Layout.maximumWidth:library.width*0.4}
+            }
+            Flow {
+                Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:6
+                visible:library.selected!=="" && (library.related.urls.length>0 || library.related.setIds.length>0)
+                QQC.Label {
+                    text:library.related.kind==="saved"?qsTr("%1 available companions in saved set(s)").arg(library.related.urls.length):qsTr("%1 %2").arg(library.related.urls.length).arg(library.related.kind==="detected"?qsTr("detected companions"):qsTr("same-folder suggestions"))
+                    color:library.relationColour(library.related.kind);padding:6
+                }
+                QQC.Button {text:qsTr("Show related in library");enabled:library.related.urls.some(function(u){return library.entries.indexOf(u)<0});onClicked:library.showRelated()}
+                QQC.Button {text:library.related.setIds.length===1?qsTr("Open saved set…"):qsTr("Create set…");enabled:!engine.assignmentError && Object.keys(engine.assignmentDisplays).length>=2;onClicked:library.createRelatedSet()}
             }
             QQC.Label {visible:library.actionNotice!=="";text:library.actionNotice;color:library.actionError?"#ffaaaa":library.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
             Flow { Layout.fillWidth: true; Layout.preferredHeight: childrenRect.height; spacing: 6

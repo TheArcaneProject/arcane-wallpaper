@@ -1,0 +1,34 @@
+.pragma library
+function key(u){try{return decodeURIComponent(String(u||""));}catch(e){return String(u||"");}}
+function directory(u){var s=key(u);return s.slice(0,s.lastIndexOf("/"));}
+function filename(u){var s=key(u);return s.slice(s.lastIndexOf("/")+1);}
+function tagPosition(s,t){var offset=0;while(offset<=s.length){var i=s.indexOf(t,offset);if(i<0)return -1;var e=i+t.length;if((i===0||!/[a-z0-9]/.test(s.charAt(i-1)))&&(e===s.length||!/[a-z0-9]/.test(s.charAt(e))))return i;offset=i+1;}return -1;}
+function knownTags(displays){var result=["21x9","16x9"];displays.forEach(function(d){var t=String(d.monitorTag||"").trim().toLowerCase();if(t&&result.indexOf(t)<0)result.push(t);});return result;}
+function tagged(u,known){var s=filename(u).replace(/\.[^.]*$/,"").toLowerCase(),found=known.filter(function(t){return tagPosition(s,t)>=0;});if(found.length!==1)return null;var t=found[0],i=tagPosition(s,t),rest=s.slice(0,i)+s.slice(i+t.length);if(tagPosition(rest,t)>=0)return null;return {tag:t,stem:rest.replace(/^[\s_.-]+|[\s_.-]+$/g,"")};}
+function discover(selected,urls,sets,displays){
+    if(!selected)return {kind:"",urls:[],setIds:[],name:""};
+    var chosen=key(selected),byKey=Object.create(null);
+    urls.forEach(function(u){byKey[key(u)]=String(u);});
+    var ids=[],confirmed=Object.create(null);
+    Object.keys(sets||{}).forEach(function(id){var m=sets[id].members||{},values=Object.keys(m).map(function(d){return key(m[d]);});if(values.indexOf(chosen)<0)return;ids.push(id);values.forEach(function(k){if(k!==chosen&&byKey[k])confirmed[k]=byKey[k];});});
+    if(ids.length)return {kind:"saved",urls:Object.keys(confirmed).map(function(k){return confirmed[k];}),setIds:ids,name:ids.length===1?sets[ids[0]].name:""};
+    var folder=directory(selected),siblings=Object.keys(byKey).filter(function(k){return directory(byKey[k])===folder;}).map(function(k){return byKey[k];});
+    var known=knownTags(displays),own=tagged(selected,known),explicit=folder.split("/").some(function(p){return /^(duo|sets?)$/i.test(p);}),name=folder.slice(folder.lastIndexOf("/")+1);
+    function unique(list){var seen=Object.create(null);return list.every(function(u){var t=tagged(u,known);if(!t||seen[t.tag])return false;seen[t.tag]=true;return true;});}
+    if(own){var matching=siblings.filter(function(u){var t=tagged(u,known);return t&&t.stem===own.stem;});if(matching.length>1&&unique(matching))return {kind:"detected",urls:matching.filter(function(u){return key(u)!==chosen;}),setIds:[],name:explicit?name:own.stem||name};}
+    if(explicit&&siblings.length>1&&unique(siblings))return {kind:"detected",urls:siblings.filter(function(u){return key(u)!==chosen;}),setIds:[],name:name};
+    if(siblings.length>1&&siblings.length<=8)return {kind:"suggested",urls:siblings.filter(function(u){return key(u)!==chosen;}),setIds:[],name:name};
+    return {kind:"",urls:[],setIds:[],name:name};
+}
+function draftMembers(urls,displays,assignments,metadata,bestFit){
+    var known=knownTags(displays),proposals=Object.create(null),out={};
+    urls.forEach(function(u){
+        var assigned=Array.prototype.slice.call(assignments(u)||[]),t=tagged(u,known),m=metadata[u]||{},matches=[];
+        if(assigned.length)matches=assigned.length===1?displays.filter(function(d){return d.id===assigned[0];}):[];
+        else if(t)matches=displays.filter(function(d){return t.tag===String(d.monitorTag||"").trim().toLowerCase();});
+        if(!assigned.length&&!matches.length){var fit=bestFit(m.width,m.height,displays);matches=fit.close&&fit.ids.length===1?displays.filter(function(d){return d.id===fit.ids[0];}):[];}
+        if(matches.length!==1)return;
+        var id=matches[0].id;(proposals[id]||(proposals[id]=[])).push(u);
+    });
+    Object.keys(proposals).forEach(function(id){if(proposals[id].length===1)out[id]=proposals[id][0];});return out;
+}

@@ -28,3 +28,5 @@ Library organisation stage: folder/favourite/assignment grouping, collapsible se
 Named sets stage: editor, image selection and per-display previews, persistent named membership, deletion and one-off coordinated activation for arbitrary numbers of independent local displays. Automated and desktop checks pending. Continuous group rotation and offline catch-up are not implemented yet.
 
 Central library sources stage: persistent multiple folders, explicit migration from active display roots, independent enabled/recursive options, background scans and safe removal. Existing individual rotation roots unchanged until the shared playback migration. Companion discovery and shared rotation remain next stages.
+
+Companion discovery and aspect-ratio navigation: image header metadata, ratio categories, monitor-fit suggestions, saved membership and tagged companion highlighting, conservative same-folder suggestions, and assisted draft set creation. Existing saved preferences are respected. Continuous set rotation remains outstanding.

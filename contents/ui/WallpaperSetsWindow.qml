@@ -2,6 +2,8 @@ import QtQuick
 import QtQuick.Controls as QQC
 import QtQuick.Layouts
 import QtQuick.Window
+import "companionDiscovery.js" as Companions
+import "libraryLayout.js" as LibraryLayout
 
 Window {
     id: win
@@ -12,6 +14,7 @@ Window {
     property var sets: ({})
     property var displays: []
     property var members: ({})
+    property var suggestedUrls: []
     property string editId: ""
     property string original: ""
     property string notice: ""
@@ -35,6 +38,7 @@ Window {
     function load(id) {
         var record=sets[id]
         editId=record?id:""
+        suggestedUrls=[]
         nameField.text=record?record.name:""
         members=record?Object.assign({},record.members):({})
         original=signature({name:nameField.text,members:members})
@@ -43,8 +47,20 @@ Window {
         savedChoice.currentIndex=index
     }
     function requestLoad(id) {
-        if(dirty) {discard.pendingId=id;discard.open();return}
+        if(dirty) {discard.pendingId=id;discard.draftUrls=[];discard.open();return}
         load(id)
+    }
+    function requestDraft(urls,name) {
+        refreshData()
+        if(dirty) {discard.pendingId="";discard.draftUrls=urls;discard.draftName=name;discard.open();return}
+        loadDraft(urls,name)
+    }
+    function loadDraft(urls,name) {
+        load("")
+        suggestedUrls=urls.slice()
+        nameField.text=name||""
+        members=Companions.draftMembers(suggestedUrls,displays,function(u){return engine.assignmentIds(u)},engine.libraryImageMetadata,LibraryLayout.bestFit)
+        announce(qsTr("Review the suggested display assignments. Choose any missing images, then save the set."),false)
     }
     function setImage(id,url) {
         var next=Object.assign({},members)
@@ -78,6 +94,7 @@ Window {
         picker.pool=engine.centralFiles().slice().sort(function(a,b){return engine.filenameFor(a).localeCompare(engine.filenameFor(b))||a.localeCompare(b)})
         imageSearch.text=""
         picker.chosen=members[id] || ""
+        suggestedOnly.checked=suggestedUrls.length>0
         picker.open()
     }
     onVisibleChanged: if(visible) {
@@ -88,8 +105,10 @@ Window {
     QQC.Dialog {
         id:discard;title:qsTr("Discard unsaved changes?");modal:true;anchors.centerIn:parent
         property string pendingId:""
+        property var draftUrls:[]
+        property string draftName:""
         standardButtons:QQC.Dialog.Yes|QQC.Dialog.No
-        onAccepted:win.load(pendingId)
+        onAccepted:{if(draftUrls.length)win.loadDraft(draftUrls,draftName);else win.load(pendingId);draftUrls=[]}
         onRejected:savedChoice.currentIndex=win.setList.findIndex(function(s){return s.id===win.editId})
         QQC.Label {text:qsTr("Your unsaved set edits will be lost.")}
     }
@@ -106,11 +125,12 @@ Window {
         property var pool:[]
         property string chosen:""
         property var filtered:pool.filter(function(u){
-            return (engine.filenameFor(u)+" "+u).toLowerCase().indexOf(imageSearch.text.toLowerCase())>=0
+            return (!suggestedOnly.checked || win.suggestedUrls.indexOf(u)>=0) && (engine.filenameFor(u)+" "+u).toLowerCase().indexOf(imageSearch.text.toLowerCase())>=0
         })
         contentItem:ColumnLayout {
             spacing:8
             QQC.TextField {id:imageSearch;Layout.fillWidth:true;placeholderText:qsTr("Search the central library…")}
+            QQC.CheckBox {id:suggestedOnly;visible:win.suggestedUrls.length>0;text:qsTr("Suggested images only")}
             QQC.Label {text:qsTr("%1 images").arg(picker.filtered.length)}
             GridView {
                 id:imageGrid;Layout.fillWidth:true;Layout.fillHeight:true;clip:true
