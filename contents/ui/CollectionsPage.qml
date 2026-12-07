@@ -442,8 +442,7 @@ Item {
             QQC.Label {text:qsTr("Collections");font.pixelSize:23;font.bold:true;color:"#f5e8ef"}
             Item {Layout.fillWidth:true}
             QQC.Button {objectName:"newCollection";text:qsTr("New collection");icon.name:"list-add";onClicked:win.requestLoad("",true)}
-            QQC.ToolButton {icon.name:"view-refresh";onClicked:{win.reload();win.requestLoad(win.editId)}
-                QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Reload collection")}
+            
         }
         RowLayout {
             Layout.fillWidth:true;Layout.fillHeight:true;spacing:12
@@ -557,7 +556,7 @@ Item {
                         width:gallery.cellWidth;height:gallery.cellHeight
                         readonly property var members:win.setsMode?((win.sets[modelData]||{}).members||{}):({"wallpaper":modelData})
                         readonly property string label:win.setsMode?((win.sets[modelData]||{}).name||modelData):engine.filenameFor(modelData)
-                        readonly property bool marked:win.selected.indexOf(modelData)>=0
+                        readonly property bool marked:win.editing&&win.selected.indexOf(modelData)>=0
                         Rectangle {anchors.fill:parent;anchors.margins:3;radius:6;color:tile.marked?"#49335d":"#25202e";border.color:tile.marked?"#b486e6":"transparent";border.width:tile.marked?2:1}
                         ColumnLayout {
                             anchors.fill:parent;anchors.margins:9;spacing:4

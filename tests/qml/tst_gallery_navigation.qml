@@ -31,10 +31,32 @@ Item {
     TestCase {
         name:"GalleryNavigation"
         when:windowShown
+        property string temporaryCollection:""
+        function cleanup(){
+            collectionPage.visible=false
+            setPage.visible=true
+            if(temporaryCollection){
+                catalogue.reload()
+                var record=catalogue.data.collections[temporaryCollection]
+                if(record)verify(catalogue.removeCollection(temporaryCollection,record),catalogue.error)
+                temporaryCollection=""
+            }
+            setPage.load("")
+            setPage.galleryQuery=""
+        }
+        function clickControl(page,name){
+            var control=findChild(page,name)
+            verify(!!control,name)
+            tryVerify(function(){return control.visible&&control.enabled&&control.width>0&&control.height>0},2000,name)
+            // Layout and hit-test geometry are updated on the next frame after switching modes.
+            wait(80)
+            mouseClick(control)
+        }
         function test_collectionsBrowseAndEdit(){
             verify(catalogue.filePath.indexOf(testFixture.config+"/")===0)
             var id=catalogue.saveCollection("",{},"Gallery test collection",[testFixture.urls.parkWide],[])
             verify(id!=="",catalogue.error)
+            temporaryCollection=id
             setPage.visible=false
             collectionPage.visible=true
             collectionPage.reload()
@@ -42,27 +64,26 @@ Item {
             compare(collectionPage.editing,false)
             compare(collectionPage.editId,id)
             compare(findChild(collectionPage,"collectionName").visible,false)
-            mouseClick(findChild(collectionPage,"editCollection"))
+            clickControl(collectionPage,"editCollection")
             compare(collectionPage.editing,true)
             verify(findChild(collectionPage,"collectionName").visible)
             findChild(collectionPage,"collectionName").text="Unsaved name"
             verify(collectionPage.dirty)
-            mouseClick(findChild(collectionPage,"discardCollection"))
+            clickControl(collectionPage,"discardCollection")
             compare(collectionPage.editing,false)
             compare(collectionPage.dirty,false)
             compare(findChild(collectionPage,"collectionName").text,"Gallery test collection")
-            mouseClick(findChild(collectionPage,"newCollection"))
+            clickControl(collectionPage,"newCollection")
             compare(collectionPage.editing,true)
             compare(collectionPage.editId,"")
             compare(findChild(collectionPage,"saveCollection").enabled,false)
-            mouseClick(findChild(collectionPage,"discardCollection"))
+            clickControl(collectionPage,"discardCollection")
             compare(collectionPage.editing,false)
-            verify(catalogue.reload())
-            verify(catalogue.removeCollection(id,catalogue.data.collections[id]),catalogue.error)
-            collectionPage.visible=false
-            setPage.visible=true
         }
         function test_setsBrowseAndEdit(){
+            collectionPage.visible=false
+            setPage.visible=true
+            setPage.load("")
             compare(setPage.editing,false)
             compare(findChild(setPage,"setGallery").count,1)
             setPage.galleryQuery="missing"
@@ -76,13 +97,13 @@ Item {
             compare(setPage.editing,true)
             compare(setPage.memberCount,2)
             compare(setPage.dirty,false)
-            mouseClick(findChild(setPage,"backToSets"))
+            clickControl(setPage,"backToSets")
             compare(setPage.editing,false)
-            mouseClick(findChild(setPage,"newSet"))
+            clickControl(setPage,"newSet")
             compare(setPage.editing,true)
             compare(setPage.memberCount,0)
             compare(findChild(setPage,"saveSet").enabled,false)
-            mouseClick(findChild(setPage,"backToSets"))
+            clickControl(setPage,"backToSets")
             compare(setPage.editing,false)
             setPage.requestDraft([testFixture.urls.starWide,testFixture.urls.starRegular],"Draft",true)
             compare(setPage.editing,true)
