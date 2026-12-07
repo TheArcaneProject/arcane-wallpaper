@@ -49,3 +49,25 @@ function thumbnailMetrics(available,requested) {
     return {width:width,columns:Math.max(1,Math.floor(available/width)),
         height:Math.ceil(width*0.57+(width<150?34:width<220?68:150))};
 }
+
+function navigationGroups(urls,mode,usage,assigned) {
+    if(!mode)return [];
+    var counts=Object.create(null);
+    urls.forEach(function(u){var k=groupKey(u,mode,usage,assigned);counts[k]=(counts[k]||0)+1;});
+    return Object.keys(counts).sort(function(a,b){return a.localeCompare(b);}).map(function(k){return {key:k,count:counts[k]};});
+}
+function navigationFilter(urls,mode,key,usage,assigned) {
+    if(!mode || key===null || key===undefined)return urls.slice();
+    return urls.filter(function(u){return groupKey(u,mode,usage,assigned)===key;});
+}
+function shortFolder(key,keys) {
+    var parts=key.split("/").filter(function(p){return p!=="";});
+    if(!parts.length)return "/";
+    var common=parts.slice();
+    keys.forEach(function(k){
+        var p=k.split("/").filter(function(s){return s!=="";});
+        var n=0;while(n<common.length && n<p.length && common[n]===p[n])n++;
+        common=common.slice(0,n);
+    });
+    return parts.slice(Math.min(parts.length-1,Math.max(0,common.length-1))).join("/");
+}

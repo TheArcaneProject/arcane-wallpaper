@@ -1,0 +1,3 @@
+# Library interface revision
+
+The default view uses a compact navigation sidebar and a continuous wallpaper grid. Browse by Folder, Favourites or Assigned displays, or choose None for a flat grid. Selecting a sidebar category restricts the grid; All wallpapers restores it. Optional Sections restores the previous collapsible grouped layout. Full folder paths remain in tooltips. The search covers actual full folder paths. Existing sorting, scaling, bulk assignment, right-click display selection, sets and source management are retained. Sidebar selection and section toggle are window-session state; existing persisted group, sort and size preferences are unchanged. No native module changes in this revision.
