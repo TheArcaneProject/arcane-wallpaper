@@ -71,3 +71,45 @@ function playbackValid(mode,ids,seconds,targets,saved,drafts) {
     if(!ids.every(function(id){return targets.some(function(row){return row.id===id})}))return false
     return mode==="independent"||compatibleSets(ids,saved,drafts).length>0
 }
+
+// Deterministic comparison for JSON-compatible snapshots (object key order
+// is not an edit). Arrays retain order, except the explicitly sorted file list.
+function stable(value) {
+    if(value===null||typeof value!=="object")return JSON.stringify(value)
+    if(Array.isArray(value))return "["+value.map(stable).join(",")+"]"
+    return "{"+Object.keys(value).sort().map(function(k){return JSON.stringify(k)+":"+stable(value[k])}).join(",")+"}"
+}
+function same(a,b){return stable(a)===stable(b)}
+function reviewPlan(state) {
+    var names={}
+    Object.keys(state.names||{}).forEach(function(id){
+        if(state.registered[id]&&state.names[id]!==state.registered[id].label)names[id]=state.names[id]
+    })
+    var plan={expected:state.expected,names:names,folders:state.folders,
+        changeFolders:!same(state.folders,state.sourceBaseline.folders),
+        sourceBaseline:state.sourceBaseline,registrations:state.registrations,
+        companions:state.companions,reviewedFiles:Array.prototype.slice.call(state.files||[]).sort(),
+        playback:{mode:state.playback.mode,ids:state.playback.ids.slice().sort(),seconds:state.playback.seconds}}
+    return JSON.parse(JSON.stringify(plan))
+}
+// A fresh UI preflight complements, but never replaces, native locked
+// validation. No changes to a source or endpoint are made here.
+function reviewProblems(plan,context) {
+    var problems=[]
+    if(context.inventoryError)problems.push("inventory")
+    if(!context.sourceReady)problems.push("sources")
+    if(!same(plan.sourceBaseline,context.liveSources))problems.push("source-conflict")
+    if(plan.registrations.some(function(row){return !current(row,context.screens)}))problems.push("registration")
+    if(Object.keys(plan.names).some(function(id){
+        return !String(plan.names[id]||"").trim()||context.screens.filter(function(row){
+            return row.status==="matched"&&row.uniqueConnector&&row.displayId===id
+        }).length!==1
+    }))problems.push("rename")
+    var companions=context.companionDisplays
+    if(plan.companions.some(function(set){return Object.keys(set.members||{}).some(function(id){
+        return companions.filter(function(row){return row.id===id}).length!==1
+    })}))problems.push("companion")
+    if(!playbackValid(plan.playback.mode,plan.playback.ids,plan.playback.seconds,
+        playbackTargets(companions,context.liveEndpoints),context.savedSets,plan.companions))problems.push("playback")
+    return problems
+}

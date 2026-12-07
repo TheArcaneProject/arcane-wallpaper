@@ -20,6 +20,10 @@ QQC.Dialog {
     closePolicy:QQC.Popup.CloseOnEscape
     property int step:0
     property var originalFolders:({})
+    property var catalogueSnapshot:({})
+    property var reviewSnapshot:null
+    property var reviewIssues:[]
+    readonly property bool reviewCurrent:!!reviewSnapshot&&Draft.same(reviewSnapshot,currentReviewPlan())
     property var folders:({})
     property var displays:[]
     property var registered:({})
@@ -125,7 +129,9 @@ QQC.Dialog {
     function openDraft(){
         step=0;scanStarted=false;clearCompanions();resetPlayback();inventoryError=""
         if(!catalogue.reload())inventoryError=catalogue.error
-        registered=copy(catalogue.data.displays)
+        catalogueSnapshot=copy(catalogue.data)
+        reviewSnapshot=null;reviewIssues=[]
+        registered=copy(catalogueSnapshot.displays)
         var names={}
         Object.keys(registered).forEach(function(id){names[id]=registered[id].label})
         displayNames=names
@@ -151,9 +157,38 @@ QQC.Dialog {
         var next=copy(folders);next[path][key]=!!value;folders=next
     }
     function removeFolder(path){var next=copy(folders);delete next[path];folders=next}
-    function next(){if(step<stages.length-1)step++;if(step>=2)scanStarted=true}
-    function back(){if(step>0)step--}
-    onClosed:{resetPlayback();clearCompanions();scanStarted=false;savedSets=({});liveEndpoints=[];folders=({});originalFolders=({});displays=[];registered=({});displayNames=({});registrations=[];displayNotice="";step=0;inventoryError=""}
+    function currentReviewPlan(){
+        return Draft.reviewPlan({expected:catalogueSnapshot,registered:registered,names:displayNames,
+            sourceBaseline:{managed:existingManaged,folders:originalFolders},folders:folders,
+            registrations:registrations,companions:chosenSets,files:scanner.files,
+            playback:{mode:playbackMode,ids:playbackIds,seconds:playbackSeconds}})
+    }
+    function refreshReview(){
+        // Refresh inventory without writing. Keep the original optimistic
+        // catalogue snapshot; never silently accept concurrent edits.
+        discovery.refresh()
+        refreshDisplays()
+        reviewSnapshot=currentReviewPlan()
+        var liveSources=engine.libraryFolderSettings()
+        reviewIssues=Draft.reviewProblems(reviewSnapshot,{inventoryError:inventoryError,sourceReady:sourceReady,
+            liveSources:copy(liveSources),screens:displays,companionDisplays:companionDisplays,
+            liveEndpoints:liveEndpoints,savedSets:savedSets})
+    }
+    function reviewIssueLabel(code){
+        switch(code){
+        case "inventory":return qsTr("Catalogue inventory is unavailable.")
+        case "sources":return qsTr("Wallpaper sources are not fully scanned or available.")
+        case "source-conflict":return qsTr("Live source settings changed elsewhere. Reopen setup to review them.")
+        case "registration":return qsTr("A draft display registration needs renewed identity review.")
+        case "rename":return qsTr("A renamed display is no longer uniquely connected or its name is empty.")
+        case "companion":return qsTr("An approved companion display is no longer eligible.")
+        case "playback":return qsTr("Playback targets or compatible sets need review.")
+        default:return qsTr("Review required.")
+        }
+    }
+    function next(){if(step<stages.length-1)step++;if(step>=2)scanStarted=true;if(step===5)refreshReview()}
+    function back(){if(step>0)step--;if(step<5){reviewSnapshot=null;reviewIssues=[]}}
+    onClosed:{reviewSnapshot=null;reviewIssues=[];catalogueSnapshot=({});resetPlayback();clearCompanions();scanStarted=false;savedSets=({});liveEndpoints=[];folders=({});originalFolders=({});displays=[];registered=({});displayNames=({});registrations=[];displayNotice="";step=0;inventoryError=""}
     QQC.Dialog {
         id:registrationDialog
         parent:root.contentItem
@@ -399,7 +434,16 @@ QQC.Dialog {
                     QQC.Label {text:root.playbackMode==="keep"?qsTr("Playback: keep current configuration"):qsTr("Playback: %1 · %2 · every %3 seconds").arg(root.playbackMode==="sync"?qsTr("Synchronised"):qsTr("Independent")).arg(root.playbackIds.map(function(id){return root.companionLabel(id)}).join(", ")).arg(root.playbackSeconds);color:root.playbackValid?"#a4d8aa":"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {visible:!root.playbackValid;text:qsTr("Playback draft needs review.");color:"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {text:root.sourceReady?qsTr("Source scan complete."):qsTr("Sources are not fully ready; review the Sources page.");color:root.sourceReady?"#a4d8aa":"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                    QQC.Label {text:qsTr("Apply is deliberately unavailable until catalogue conflict handling and live playback recovery are implemented and tested.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {visible:!root.reviewCurrent;text:qsTr("The draft changed after review. Refresh the review before continuing.");color:"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    Repeater {
+                        model:root.reviewIssues
+                        delegate:QQC.Label {
+                            required property string modelData
+                            text:root.reviewIssueLabel(modelData);color:"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap
+                        }
+                    }
+                    QQC.Button {objectName:"wizardRefreshReview";text:qsTr("Refresh review");onClicked:root.refreshReview()}
+                    QQC.Label {text:qsTr("Apply is deliberately unavailable until the reviewed transaction and live playback recovery are integrated and tested.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     Item {Layout.fillHeight:true}
                 }
                 ColumnLayout {

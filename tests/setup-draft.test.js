@@ -57,3 +57,27 @@ assert.equal(ctx.playbackValid("independent",["a","a"],300,targets,{},[]),false)
 assert.equal(ctx.playbackValid("sync",["a","draft:DP-1"],300,targets,{},[]),false);
 assert.equal(ctx.playbackValid("sync",["a","draft:DP-1"],300,targets,saved,[]),true);
 assert.equal(ctx.playbackValid("sync",["a","draft:DP-1"],300,targets,{},[saved.one]),true);
+
+const reviewState={expected:{schemaVersion:1},registered:{a:{label:"Old"}},names:{a:"New"},
+    sourceBaseline:{managed:false,folders:{"/a":{enabled:true,recursive:false}}},
+    folders:{"/a":{recursive:false,enabled:true}},registrations:[],companions:[],
+    files:["file:///b.png","file:///a.png"],playback:{mode:"keep",ids:[],seconds:300}};
+const review=ctx.reviewPlan(reviewState);
+assert.equal(review.changeFolders,false);
+assert.deepEqual(plain(review.names),{a:"New"});
+assert.deepEqual(plain(review.reviewedFiles),["file:///a.png","file:///b.png"]);
+reviewState.names.a="Later";
+assert.equal(review.names.a,"New");
+const reviewContext={inventoryError:"",sourceReady:true,liveSources:review.sourceBaseline,
+    screens:[{status:"matched",uniqueConnector:true,displayId:"a"}],companionDisplays:[],
+    liveEndpoints:[],savedSets:{}};
+assert.deepEqual(plain(ctx.reviewProblems(review,reviewContext)),[]);
+assert.deepEqual(plain(ctx.reviewProblems(review,{...reviewContext,liveSources:{managed:true,folders:review.folders}})),["source-conflict"]);
+assert.deepEqual(plain(ctx.reviewProblems(review,{...reviewContext,screens:[]})),["rename"]);
+assert.deepEqual(plain(ctx.reviewProblems(review,{...reviewContext,sourceReady:false})),["sources"]);
+const withPlayback={...review,playback:{mode:"independent",ids:["a"],seconds:300}};
+assert.deepEqual(plain(ctx.reviewProblems(withPlayback,reviewContext)),["playback"]);
+const withCompanion={...review,companions:[{name:"Pair",members:{a:"one",b:"two"}}]};
+assert.deepEqual(plain(ctx.reviewProblems(withCompanion,reviewContext)),["companion"]);
+assert.equal(ctx.same({b:1,a:2},{a:2,b:1}),true);
+assert.equal(ctx.same([1,2],[2,1]),false);
