@@ -213,7 +213,9 @@ Item {
             tryCompare(wizard,"step",6,10000)
             verify(wizard.committed)
             verify(!wizard.playbackHandoffComplete)
-            compare(engine.playbackCalls,["fixture-normal","fixture-wide"])
+            compare(engine.playbackCalls,["fixture-normal","fixture-wide"],
+                JSON.stringify({handoff:wizard.playbackHandoffPlan,expected:wizard.playbackExpected,
+                    context:engine.setupPlaybackContext(),busy:wizard.catalogueApplying,committed:wizard.committed}))
             compare(wizard.playbackHandoffPlan.operations[0].status,"applied")
             compare(wizard.playbackHandoffPlan.operations[1].status,"failed")
             verify(!wizard.finishSetup())

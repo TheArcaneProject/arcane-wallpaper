@@ -101,12 +101,12 @@ QQC.Dialog {
             root.pendingCataloguePlan=null
             if(!plan||!root.visible)return
             root.catalogueApplyResult=root.copy(result)
-            root.playbackHandoffPlan=Draft.playbackHandoff(plan,result)
+            root.playbackHandoffPlan=Draft.playbackHandoff(plan,root.catalogueApplyResult)
             root.catalogueApplyError=result.ok?"":String(result.error||qsTr("Catalogue apply failed."))
-            root.playbackExpected=result.ok?root.copy(result.snapshot):null
+            root.playbackExpected=result.ok?root.catalogueApplyResult.snapshot:null
             if(result.ok){
-                root.attemptReviewedPlayback()
                 root.step=6
+                root.attemptReviewedPlayback()
             }
             // Global first-run completion remains a separate explicit action.
         }
@@ -239,13 +239,13 @@ QQC.Dialog {
         return true
     }
     function attemptReviewedPlayback(){
-        if(!visible||(step!==5&&step!==6)||catalogueApplying||!committed||
+        if(!visible||step!==6||applyController.busy||!catalogueApplyResult||!catalogueApplyResult.ok||
             !playbackHandoffPlan||!playbackHandoffPlan.ok)return false
         renewalReview=[];recoveryNotice=""
         var expected=playbackExpected
         playbackHandoffPlan=Draft.attemptHandoff(playbackHandoffPlan,function(){
             if(!engine.setupPlaybackContext)return {error:"inventory"}
-            return Draft.handoffContext(expected,engine.setupPlaybackContext())
+            return Draft.handoffContext(expected,root.copy(engine.setupPlaybackContext()))
         },function(op){
             if(!engine.applySetupPlayback)return {ok:false,error:qsTr("Playback control unavailable.")}
             return engine.applySetupPlayback(op,expected)
@@ -275,7 +275,7 @@ QQC.Dialog {
     }
     function recoveryContext(){
         if(!engine.setupPlaybackContext)return {error:"inventory"}
-        return Draft.handoffContext(playbackExpected,engine.setupPlaybackContext())
+        return Draft.handoffContext(playbackExpected,copy(engine.setupPlaybackContext()))
     }
     function prepareRenewal(){
         if(!committed||step!==6||playbackHandoffComplete)return false

@@ -5,7 +5,7 @@ Update this file at each verified development checkpoint. Read it first when res
 - Active branch: `feature/setup-wizard`.
 - Stable main baseline: `a83bf07` (v1.5.0 preparation; release/tag outstanding).
 - Last verified commit: `d935ee7`; [CI #38 passed](https://github.com/TheArcaneProject/arcane-wallpaper/actions/runs/47949511429).
-- Current increment: QML partial playback recovery integration test and responsive review layout; CI pending.
+- Current increment: CI #39 failed in the new QML recovery test (no playback calls observed). Normalize native result/context to detached JSON and transition to results before invoking playback, with explicit native busy/result guards; add diagnostic context if still failing. CI pending.
 - Wizard stages: Welcome, Displays, Sources, Companion sets, Playback, Review and results. Draft stages do not persist; Apply is explicit.
 - Next: verify CI and perform consolidated real Plasma smoke test, including rotation glyphs and safe Apply/recovery.
 - Later: release preparation; no version bump or merge until verified.
