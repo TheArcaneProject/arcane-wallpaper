@@ -67,9 +67,9 @@ Window {
             return LibraryLayout.ratioCategory(m.width,m.height)
         }
         function imageTooltip(url) {
-            var m=imageMetadata[url]||{},esc=LibraryLayout.escapeHtml
+            var m=imageMetadata[url]||{}
             var rows=[]
-            function row(label,value){if(value)rows.push("<tr><td>"+esc(label)+"</td><td>&nbsp;&nbsp;"+esc(value)+"</td></tr>")}
+            function row(label,value){if(value)rows.push({label:label,value:String(value)})}
             if(m.width>0 && m.height>0) {
                 var category=ratioFor(url),exact=LibraryLayout.exactRatio(m.width,m.height)
                 row(qsTr("Resolution"),m.width+" × "+m.height+" px")
@@ -86,7 +86,7 @@ Window {
             var saved=Object.keys(knownSets).filter(function(id){var m=knownSets[id].members||{};return Object.keys(m).some(function(d){return Companions.key(m[d])===Companions.key(url)})}).map(function(id){return knownSets[id].name})
             if(saved.length)row(qsTr("Saved sets"),saved.join(", "))
             if(engine.sourceMode===0)row(qsTr("Folder"),folderLabel(LibraryLayout.folder(url)))
-            return "<b>"+esc(engine.filenameFor(url))+"</b><hr/><table cellspacing='3'>"+rows.join("")+"</table>"
+            return {heading:engine.filenameFor(url),rows:rows}
         }
         property bool sidebarOpen: true
         property color accent: engine && engine.nightshade ? "#d45b73" : "#b486e6"
@@ -717,9 +717,13 @@ Window {
                         id:tileMouse
                         anchors.fill:parent
                         hoverEnabled:true
-                        QQC.ToolTip.visible:containsMouse
-                        QQC.ToolTip.delay:650
-                        QQC.ToolTip.text:library.imageTooltip(tile.modelData)
+                        WallpaperDetailsToolTip {
+                            parent:tileMouse
+                            visible:tileMouse.containsMouse
+                            delay:650
+                            details:library.imageTooltip(tile.modelData)
+                            accent:library.accent
+                        }
                         acceptedButtons:Qt.LeftButton | Qt.RightButton
                         onClicked:function(mouse){
                             if(engine.sourceMode===0) {

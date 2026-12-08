@@ -2,13 +2,13 @@
 
 Update this file at each verified development checkpoint. Read it first when resuming in a new chat. Confirm current remote HEAD and CI before editing; the verified baseline below is not necessarily HEAD.
 
-- Active branch: `main` (v1.6.0; feature/setup-wizard preserved).
-- Stable main baseline: `a83bf07` (v1.5.0 preparation; release/tag outstanding).
+- Active branch: `fix/library-details-tooltip` (v1.6.1 maintenance candidate).
+- Stable main baseline: `065ac8b`, public [v1.6.0 release](https://github.com/TheArcaneProject/arcane-wallpaper/releases/tag/v1.6.0), CI #46 passed.
 - Last verified implementation: `d80b5aa`; main [CI #45](https://github.com/TheArcaneProject/arcane-wallpaper/actions/runs/47961120556) and user local regression passed.
-- Current increment: public-release README, MIT licence and changelog; documentation only. Repository remains private pending full history/log audit.
+- Current increment: replace style-dependent HTML library metadata tooltip with aligned plain-text QML labels and wrapping folder paths. QML regression added. CI pending.
 - Wizard stages: Welcome, Displays, Sources, Companion sets, Playback, Review and results. Draft stages do not persist; Apply is explicit.
-- Next: finish publication audit and verify documentation commit CI. No feature changes.
-- Later: create v1.6.0 tag/release and change visibility only once audit is clear. No public release yet.
+- Next: verify maintenance CI and real Plasma tooltip appearance before merging.
+- Later: publish a patch release after acceptance. AUR packaging deferred.
 - Development rule: preserve existing settings and IDs, make explicit choices, do not dismantle existing playback groups, and test before merge. Keep unrelated Arcane changes out of scope.
 
 Design and detailed history: [setup-wizard.md](setup-wizard.md).
