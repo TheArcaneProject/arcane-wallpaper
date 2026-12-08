@@ -8,7 +8,7 @@ import "libraryLayout.js" as LibraryLayout
 import "companionDiscovery.js" as Companions
 import "librarySelection.js" as Selection
 Window {
-        id: library; title: qsTr("Arcane Wallpaper"); width: 1180; height: 780; minimumWidth: 700; minimumHeight: 580; color: (engine && engine.nightshade ? "#210e15" : "#19151f")
+        id: library; title: qsTr("Arcane Wallpaper Engine"); width: 1180; height: 780; minimumWidth: 700; minimumHeight: 580; color: (engine && engine.nightshade ? "#210e15" : "#19151f")
         SystemPalette { id: systemPalette }
         property var engine
         property var dashboard
@@ -467,7 +467,7 @@ Window {
             anchors.fill:parent;anchors.margins:12;spacing:8
             RowLayout {
                 Layout.fillWidth:true
-                QQC.Label {text:qsTr("Arcane Wallpaper");color:"#f5e8ef";font.pixelSize:22;font.bold:true}
+                QQC.Label {text:qsTr("Arcane Wallpaper Engine");color:"#f5e8ef";font.pixelSize:22;font.bold:true}
                 Item {Layout.fillWidth:true}
                 QQC.ToolButton {text:qsTr("Setup Wizard…");icon.name:"tools-wizard";enabled:engine.sourceMode===0;onClicked:library.openSetupWizard()}
                 QQC.ToolButton {text:qsTr("Refresh");icon.name:"view-refresh";onClicked:{engine.reloadAssignments();engine.rescanLibraryFolders();engine.refreshLibraryImageIndex();library.refresh();if(displaysLoader.item)displaysLoader.item.refresh()}}
@@ -475,7 +475,7 @@ Window {
             RowLayout {
                 visible:library.setupOffered
                 Layout.fillWidth:true
-                QQC.Label {text:qsTr("New to Arcane Wallpaper? Configure displays, sources and rotation with the optional setup wizard.");color:library.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                QQC.Label {text:qsTr("New to Arcane Wallpaper Engine? Configure displays, sources and rotation with the optional setup wizard.");color:library.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                 QQC.Button {text:qsTr("Get started");onClicked:library.openSetupWizard()}
             }
             QQC.TabBar {
