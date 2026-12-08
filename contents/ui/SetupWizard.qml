@@ -361,7 +361,7 @@ QQC.Dialog {
     contentItem:RowLayout {
         spacing:16
         Rectangle {
-            Layout.preferredWidth:180;Layout.fillHeight:true;color:"#211c29";radius:8
+            Layout.preferredWidth:root.width<760?140:180;Layout.fillHeight:true;color:"#211c29";radius:8
             ColumnLayout {
                 anchors.fill:parent;anchors.margins:12;spacing:8
                 QQC.Label {text:qsTr("ARCANE");color:root.accent;font.bold:true;font.pixelSize:20}
@@ -386,7 +386,7 @@ QQC.Dialog {
         ColumnLayout {
             Layout.fillWidth:true;Layout.fillHeight:true;spacing:10
             QQC.Label {text:root.stages[root.step];font.pixelSize:25;font.bold:true;color:"#f5e8ef";Layout.fillWidth:true}
-            QQC.ProgressBar {from:0;to:root.stages.length;value:root.step+1;Layout.fillWidth:true}
+            QQC.ProgressBar {from:0;to:root.stages.length;value:root.step+1;Layout.fillWidth:true;Accessible.name:qsTr("Setup progress: step %1 of %2").arg(root.step+1).arg(root.stages.length)}
             QQC.Label {visible:!!root.inventoryError;text:root.inventoryError;color:"#ffaaaa";wrapMode:Text.WordWrap;Layout.fillWidth:true}
             StackLayout {
                 currentIndex:root.step;Layout.fillWidth:true;Layout.fillHeight:true
@@ -395,7 +395,7 @@ QQC.Dialog {
                     QQC.Label {text:qsTr("Make your desktop yours.");font.pixelSize:20;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {text:qsTr("Arcane guides you through your displays, artwork and wallpaper rotation. Existing settings are kept unless you explicitly choose to change them.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {text:root.existingManaged?qsTr("Existing managed library detected. Your current sources have been copied into this temporary draft."):qsTr("Existing display folders, if present, have been copied into this temporary draft.");color:"#a4d8aa";Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                    QQC.Label {text:qsTr("No changes are saved until you explicitly select Apply.");color:"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {text:qsTr("Wallpaper settings are not saved until you explicitly select Apply. Skip only remembers your choice.");color:"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     Item {Layout.fillHeight:true}
                 }
                 ColumnLayout {
@@ -565,7 +565,13 @@ QQC.Dialog {
                     QQC.Label {text:qsTr("Nothing starts until Apply. New display endpoints require explicit renewed review before playback can begin.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     Item {visible:root.playbackMode==="keep";Layout.fillHeight:true}
                 }
-                ColumnLayout {
+                QQC.ScrollView {
+                    id:reviewScroll
+                    clip:true
+                    contentWidth:availableWidth
+                    QQC.ScrollBar.horizontal.policy:QQC.ScrollBar.AlwaysOff
+                    ColumnLayout {
+                    width:reviewScroll.availableWidth
                     QQC.Label {text:qsTr("Review your temporary draft");font.pixelSize:18;color:root.accent}
                     QQC.Label {text:qsTr("%1 detected displays · %2 draft sources · %3 existing sets").arg(root.displays.length).arg(Object.keys(root.folders).length).arg(root.savedSetCount);color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {text:JSON.stringify(root.folders)!==JSON.stringify(root.originalFolders)?qsTr("Source draft differs from your current settings."):qsTr("No source changes proposed.");color:root.dirty?"#f0cc83":"#a4d8aa";Layout.fillWidth:true;wrapMode:Text.WordWrap}
@@ -586,7 +592,7 @@ QQC.Dialog {
                     QQC.Button {objectName:"wizardRefreshReview";text:qsTr("Refresh review");enabled:!root.catalogueApplying;onClicked:root.refreshReview()}
                     QQC.Label {visible:!!root.catalogueApplyError;text:root.catalogueApplyError;color:"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {text:root.catalogueApplying?qsTr("Checking sources and reviewed settings…"):qsTr("Apply saves the reviewed catalogue changes first, then applies the selected live playback operations. Playback failures are reported separately.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                    Item {Layout.fillHeight:true}
+                    }
                 }
                 ColumnLayout {
                     QQC.Label {text:root.playbackHandoffComplete?qsTr("Setup changes applied"):qsTr("Setup needs attention");font.pixelSize:20;color:root.accent}
@@ -621,11 +627,13 @@ QQC.Dialog {
                             }).join("; ")+(modelData.operation.kind==="sync"?qsTr(" (start synchronised rotation)"):"")
                         }
                     }
-                    RowLayout {
+                    GridLayout {
+                        columns:root.width<830?1:3
+                        Layout.fillWidth:true
                         visible:!!root.playbackHandoffPlan&&root.playbackHandoffPlan.ok&&!root.playbackHandoffComplete
-                        QQC.Button {objectName:"wizardRetryPlayback";text:qsTr("Retry unchanged");onClicked:root.attemptReviewedPlayback()}
-                        QQC.Button {objectName:"wizardRenewPlayback";text:qsTr("Review current displays");onClicked:root.prepareRenewal()}
-                        QQC.Button {objectName:"wizardConfirmRenewal";visible:root.renewalReview.length>0;text:qsTr("Confirm and retry");onClicked:root.confirmRenewal()}
+                        QQC.Button {objectName:"wizardRetryPlayback";text:qsTr("Retry unchanged");Layout.fillWidth:true;onClicked:root.attemptReviewedPlayback()}
+                        QQC.Button {objectName:"wizardRenewPlayback";text:qsTr("Review current displays");Layout.fillWidth:true;onClicked:root.prepareRenewal()}
+                        QQC.Button {objectName:"wizardConfirmRenewal";visible:root.renewalReview.length>0;text:qsTr("Confirm and retry");Layout.fillWidth:true;onClicked:root.confirmRenewal()}
                     }
                 }
             }

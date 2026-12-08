@@ -11,7 +11,31 @@ Item {
         property bool nightshade:false
         property var stored:({managed:true,folders:{}})
         property int writes:0
-        function centralDisplays(){return [{id:"fixture-wide",label:"Wide",monitorTag:"21x9",width:3440,height:1440,available:true,local:true},{id:"fixture-normal",label:"Normal",monitorTag:"16x9",width:2560,height:1440,available:true,local:true}]}
+        property var endpoints:initialEndpoints()
+        property var playbackCalls:[]
+        property bool failWide:false
+        function initialEndpoints(){
+            return [{id:"fixture-wide",label:"Wide",monitorTag:"21x9",width:3440,height:1440,available:true,local:true,ready:true,intervalSeconds:120,paused:false,playbackLabel:"Local folder"},
+                {id:"fixture-normal",label:"Normal",monitorTag:"16x9",width:2560,height:1440,available:true,local:true,ready:true,intervalSeconds:240,paused:true,playbackLabel:"Local folder"}]
+        }
+        function centralDisplays(){return endpoints}
+        function setupPlaybackContext(){
+            if(!statusCatalogue.reload())return {error:statusCatalogue.error}
+            return {snapshot:statusCatalogue.data,endpoints:endpoints,sets:{},groups:{}}
+        }
+        function changeInterval(id,seconds){
+            endpoints=endpoints.map(function(row){
+                var next=JSON.parse(JSON.stringify(row))
+                if(next.id===id)next.intervalSeconds=seconds
+                return next
+            })
+        }
+        function applySetupPlayback(op,expected){
+            playbackCalls=playbackCalls.concat([op.ids[0]])
+            if(failWide&&op.ids[0]==="fixture-wide")return {ok:false,error:"Fixture failure"}
+            changeInterval(op.ids[0],op.seconds)
+            return {ok:true}
+        }
         function libraryFolderSettings(){return stored}
         function saveLibraryFolders(){writes++;return "unexpected write"}
     }
@@ -168,6 +192,59 @@ Item {
             verify(statusCatalogue.reload())
             before.setupCompleted=true
             compare(JSON.stringify(statusCatalogue.data),JSON.stringify(before))
+        }
+        function test_playbackRecovery(){
+            verify(statusCatalogue.setSetupCompleted(false))
+            engine.endpoints=engine.initialEndpoints()
+            engine.playbackCalls=[]
+            engine.failWide=true
+            wizard.openDraft()
+            tryCompare(wizard,"visible",true)
+            while(wizard.step<4)wizard.next()
+            wizard.setPlaybackMode("independent")
+            wizard.togglePlaybackTarget("fixture-normal",true)
+            wizard.togglePlaybackTarget("fixture-wide",true)
+            wizard.playbackSeconds=600
+            wizard.next()
+            tryVerify(function(){return wizard.sourceReady},10000)
+            wizard.refreshReview()
+            verify(wizard.canApply)
+            mouseClick(findChild(wizard,"wizardNext"))
+            tryCompare(wizard,"step",6,10000)
+            verify(wizard.committed)
+            verify(!wizard.playbackHandoffComplete)
+            compare(engine.playbackCalls,["fixture-normal","fixture-wide"])
+            compare(wizard.playbackHandoffPlan.operations[0].status,"applied")
+            compare(wizard.playbackHandoffPlan.operations[1].status,"failed")
+            verify(!wizard.finishSetup())
+            verify(statusCatalogue.reload())
+            verify(!statusCatalogue.data.setupCompleted)
+            // Already successful operation is never repeated, even when
+            // another application changes its interval afterwards.
+            engine.changeInterval("fixture-normal",900)
+            engine.changeInterval("fixture-wide",180)
+            engine.failWide=false
+            verify(!wizard.attemptReviewedPlayback())
+            compare(engine.playbackCalls.length,2)
+            compare(wizard.playbackHandoffPlan.operations[1].error,"endpoint-changed")
+            verify(wizard.prepareRenewal())
+            compare(wizard.renewalReview.length,1)
+            engine.changeInterval("fixture-wide",300)
+            verify(!wizard.confirmRenewal())
+            compare(engine.playbackCalls.length,2)
+            verify(wizard.prepareRenewal())
+            verify(wizard.confirmRenewal())
+            compare(engine.playbackCalls,["fixture-normal","fixture-wide","fixture-wide"])
+            compare(engine.endpoints[0].intervalSeconds,600)
+            compare(engine.endpoints[1].intervalSeconds,900)
+            verify(engine.endpoints[1].paused)
+            verify(wizard.playbackHandoffComplete)
+            verify(wizard.finishSetup())
+            tryCompare(wizard,"visible",false)
+            verify(statusCatalogue.reload())
+            verify(statusCatalogue.data.setupCompleted)
+            engine.endpoints=engine.initialEndpoints()
+            engine.playbackCalls=[]
         }
     }
 }

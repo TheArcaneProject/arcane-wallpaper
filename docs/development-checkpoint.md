@@ -4,10 +4,10 @@ Update this file at each verified development checkpoint. Read it first when res
 
 - Active branch: `feature/setup-wizard`.
 - Stable main baseline: `a83bf07` (v1.5.0 preparation; release/tag outstanding).
-- Last verified commit: `faeda4a`; [CI #37 passed](https://github.com/TheArcaneProject/arcane-wallpaper/actions/runs/47947833422).
-- Current increment: optional first-run Library invitation and explicit Skip/Finish persistence; CI pending.
+- Last verified commit: `d935ee7`; [CI #38 passed](https://github.com/TheArcaneProject/arcane-wallpaper/actions/runs/47949511429).
+- Current increment: QML partial playback recovery integration test and responsive review layout; CI pending.
 - Wizard stages: Welcome, Displays, Sources, Companion sets, Playback, Review and results. Draft stages do not persist; Apply is explicit.
-- Next: expanded live endpoint integration tests and visual/accessibility polish, then consolidated real Plasma smoke test.
+- Next: verify CI and perform consolidated real Plasma smoke test, including rotation glyphs and safe Apply/recovery.
 - Later: release preparation; no version bump or merge until verified.
 - Development rule: preserve existing settings and IDs, make explicit choices, do not dismantle existing playback groups, and test before merge. Keep unrelated Arcane changes out of scope.
 
