@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.6.1
+
+- Replace rich-text wallpaper detail tooltips with aligned plain-text fields and wrapping paths.
+- Show readable aspect ratios, including decimal ratios for unusual image dimensions.
+- Add crop-aware suggestions to reviewed set drafts, with 5%, 10% and 20% tolerance.
+- Preview aspect-fill cropping and show an estimated crop percentage when dimensions are known.
+- Preserve manual assignments, strict automatic bulk discovery and original artwork.
+
+See the [release notes](docs/release-1.6.1.md).
+
 ## 1.6.0
 
 - Optional setup wizard with display registration, wallpaper sources, companion sets, playback choices, review and explicit Apply.

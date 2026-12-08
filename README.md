@@ -4,7 +4,7 @@
 
 Part of The Arcane Project. Organise your artwork, build coordinated wallpaper sets and give each display its own personality. Designed for local-first wallpaper management, with optional Wallhaven browsing.
 
-Current version: **1.6.0**.
+Current version: **1.6.1**.
 
 ## Features
 
@@ -28,7 +28,7 @@ Install build dependencies:
 sudo pacman -S --needed git cmake gcc make qt6-base qt6-declarative qt6-svg libkscreen
 ```
 
-After the repository is published, clone it and build the native module:
+Clone the repository and build the native module:
 
 ```sh
 git clone https://github.com/TheArcaneProject/arcane-wallpaper.git
@@ -65,6 +65,7 @@ Local wallpaper management works without a mandatory online account. Wallhaven s
 
 ## Documentation
 
+- [v1.6.1 release notes](docs/release-1.6.1.md)
 - [v1.6.0 release notes](docs/release-1.6.0.md)
 - [Central library](docs/central-library.md)
 - [Display management](docs/display-manager.md)

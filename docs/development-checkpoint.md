@@ -4,10 +4,10 @@ Update this file at each verified development checkpoint. Read it first when res
 
 - Active branch: `fix/library-details-tooltip` (v1.6.1 maintenance candidate).
 - Stable main baseline: `065ac8b`, public [v1.6.0 release](https://github.com/TheArcaneProject/arcane-wallpaper/releases/tag/v1.6.0), CI #46 passed.
-- Last verified implementation: `45c8874`; [CI #49](https://github.com/TheArcaneProject/arcane-wallpaper/actions/runs/47976086644) passed; desktop tooltip rendering confirmed by user screenshots.
-- Current increment: readable ratio labels; reviewed set drafts allow 5/10/20% estimated crop tolerance, fill only missing display slots, and preview aspect-fill with crop estimate. Bulk discovery remains strict; manual selection and explicit assignments remain authoritative. CI pending.
+- Last verified implementation: `dcbc3a4`; [CI #50](https://github.com/TheArcaneProject/arcane-wallpaper/actions/runs/48121417385) passed; user accepted the maintenance interface on 8 December 2026.
+- Current increment: v1.6.1 release candidate, metadata and documentation only. No native changes since v1.6.0. CI pending.
 - Wizard stages: Welcome, Displays, Sources, Companion sets, Playback, Review and results. Draft stages do not persist; Apply is explicit.
-- Next: verify maintenance CI and desktop draft suggestions/preview before merging and tagging v1.6.1. Advanced collection playback is a separate milestone.
+- Next: verify release candidate CI, fast-forward main after ancestry check and verify main CI before tagging. Advanced collection playback foundation `b89328c` passed CI #52 on a separate branch; not part of this release.
 - Later: publish a patch release after acceptance. AUR packaging deferred.
 - Development rule: preserve existing settings and IDs, make explicit choices, do not dismantle existing playback groups, and test before merge. Keep unrelated Arcane changes out of scope.
 
