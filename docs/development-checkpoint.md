@@ -1,16 +1,8 @@
 # Development checkpoint — Arcane Wallpaper
 
-Update this file at each verified development checkpoint. Read it first when resuming in a new chat. Confirm current remote HEAD and CI before editing; the verified baseline below is not necessarily HEAD.
-
-- Active branch: `main` (v1.6.0; feature/setup-wizard preserved).
-- Stable main baseline: `a83bf07` (v1.5.0 preparation; release/tag outstanding).
-- Last verified implementation: `d80b5aa`; main [CI #45](https://github.com/TheArcaneProject/arcane-wallpaper/actions/runs/47961120556) and user local regression passed.
-- Current increment: public-release README, MIT licence and changelog; documentation only. Repository remains private pending full history/log audit.
-- Wizard stages: Welcome, Displays, Sources, Companion sets, Playback, Review and results. Draft stages do not persist; Apply is explicit.
-- Next: finish publication audit and verify documentation commit CI. No feature changes.
-- Later: create v1.6.0 tag/release and change visibility only once audit is clear. No public release yet.
-- Development rule: preserve existing settings and IDs, make explicit choices, do not dismantle existing playback groups, and test before merge. Keep unrelated Arcane changes out of scope.
-
-Design and detailed history: [setup-wizard.md](setup-wizard.md).
-
-- Isolated presentation refinement: replace central play/pause glyphs with circular rotation arrows (active violet) and a slashed rotation glyph (muted plum). State colours, accessible action text and both glyph states have regression coverage. No timer or command changes. CI #32 passed; desktop verification pending; stable main unchanged.
+- Stable main: `c777e17`, [v1.6.1](https://github.com/TheArcaneProject/arcane-wallpaper/releases/tag/v1.6.1), [CI #54](https://github.com/TheArcaneProject/arcane-wallpaper/actions/runs/48151791298) passed.
+- Active branch: `feature/advanced-collection-playback`. Sequence foundation `b89328c` passed CI #52.
+- Current increment: merge stable v1.6.1 into the feature branch; optional saved collection sequence settings and editor with atomic Save/Discard and native regressions. CI pending. Live rotation unchanged; do not represent the order editor as working sequential playback yet.
+- Next: verify CI and desktop persistence, then integrate independent sequential playback. Keep group order, mixed monitor filtering and multiple collections separate increments.
+- Design and deferred concepts: [advanced collection playback](advanced-collection-playback.md).
+- Preserve existing catalogue records, display identities, pause state and session history. No unrelated Arcane changes.

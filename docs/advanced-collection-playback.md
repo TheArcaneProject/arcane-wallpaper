@@ -1,6 +1,6 @@
 # Advanced collection playback — v1.7.0 development
 
-Start from public v1.6.0; keep the v1.6.1 tooltip/ratio maintenance branch separate. The user's actual use case is a narrative wallpaper collection whose opening image and order must survive subsequent cycles. Current queue editing is temporary; history is a read-only record. Do not modify existing shuffled behaviour until a complete opt-in sequential path is implemented and verified.
+The development branch incorporates public v1.6.1; keep stable main unchanged. The user's actual use case is a narrative wallpaper collection whose opening image and order must survive subsequent cycles. Current queue editing is temporary; history is a read-only record. Do not modify existing shuffled behaviour until a complete opt-in sequential path is implemented and verified.
 
 ## Proposed phases
 
@@ -14,7 +14,11 @@ Start from public v1.6.0; keep the v1.6.1 tooltip/ratio maintenance branch separ
 
 Pure sequence helpers in `contents/ui/collectionSequence.js` establish deterministic order, eligibility filtering, natural filename ordering, manual move operations and repeat-from-start navigation; automated JS tests cover duplicates, missing/restored members, large filename numbers and repeated cycles. This module is intentionally not connected to the catalogue or runtime yet. No visible new feature or playback change at this checkpoint.
 
-Next: implement native persistence and atomic collection editor save with backward compatibility, then integrate independent runtime. Validate with CI and desktop checks before main merge.
+## Persistence and editor checkpoint
+
+Optional orderMode, imageOrder and setOrder fields are saved atomically with collection edits, defaulting to shuffle for legacy records. The editor presents numbered wallpaper/set lists and First/Up/Down/Last controls. Filename mode uses natural filename/set-name ordering. Folder-backed unavailable entries retain their saved positions without changing membership. Legacy save methods preserve preferences; deleting a set removes its order reference. Native regression checks cover reload, stale edits, malformed input, folder retention and set deletion. The editor explicitly states that live sequential playback is not yet enabled.
+
+Next: verify CI and desktop persistence/Discard, then integrate independent runtime. Validate with CI and desktop checks before main merge.
 
 ## Deferred concepts
 

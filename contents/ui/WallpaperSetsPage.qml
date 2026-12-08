@@ -19,6 +19,23 @@ Item {
     property var members: ({})
     property var suggestedUrls: []
     property bool explicitSelection: false
+    // Only a reviewed draft gets relaxed suggestions; automatic discovery keeps its strict matcher.
+    property real suggestionCropLimit:0.10
+    function suggestMissing(){
+        if(!editing||!suggestedUrls.length)return
+        var occupied=Object.keys(members),used=occupied.map(function(id){return Companions.key(members[id])})
+        var remaining=suggestedUrls.filter(function(u){return used.indexOf(Companions.key(u))<0})
+        var suggested=Companions.draftMembers(remaining,displays,function(u){return engine.assignmentIds(u)},
+            engine.libraryImageMetadata,function(w,h,d){return LibraryLayout.bestFit(w,h,d,suggestionCropLimit)})
+        var next=Object.assign({},members),added=0
+        Object.keys(suggested).forEach(function(id){if(!next[id]){next[id]=suggested[id];added++}})
+        members=next
+        announce(added?qsTr("%1 missing display assignments suggested. Review before saving.").arg(added):qsTr("No additional unambiguous suggestions. You can choose images manually."),false)
+    }
+    function cropFor(url,display){
+        var m=(engine.libraryImageMetadata||{})[url]||{}
+        return LibraryLayout.cropFraction(m.width,m.height,display.width,display.height)
+    }
     readonly property var unplacedImages: explicitSelection?Selection.missing(suggestedUrls,members):[]
     property string editId: ""
     property string original: ""
@@ -47,6 +64,7 @@ Item {
         editId=record?id:""
         suggestedUrls=[]
         explicitSelection=false
+        suggestionCropLimit=0.10
         nameField.text=record?record.name:""
         members=record?Object.assign({},record.members):({})
         original=signature({name:nameField.text,members:members})
@@ -70,7 +88,9 @@ Item {
         suggestedUrls=urls.slice()
         explicitSelection=!!explicit
         nameField.text=name||""
-        members=Companions.draftMembers(suggestedUrls,displays,function(u){return engine.assignmentIds(u)},engine.libraryImageMetadata,LibraryLayout.bestFit)
+        suggestionCropLimit=explicitSelection?0.10:0.05
+        members=Companions.draftMembers(suggestedUrls,displays,function(u){return engine.assignmentIds(u)},engine.libraryImageMetadata,
+            explicitSelection?function(w,h,d){return LibraryLayout.bestFit(w,h,d,suggestionCropLimit)}:LibraryLayout.bestFit)
         announce(explicitSelection?qsTr("Assign every selected image to a display, then save."):qsTr("Review the suggested display assignments. Choose any missing images, then save the set."),false)
     }
     function setImage(id,url) {
@@ -259,6 +279,18 @@ Item {
         }
         QQC.Label {visible:win.editing;text:qsTr("%1 displays selected · at least 2 required").arg(win.memberCount);color:"#c9bfd2"}
         QQC.Label {visible:win.editing&&win.explicitSelection;text:qsTr("%1 of %2 selected images assigned").arg(win.suggestedUrls.length-win.unplacedImages.length).arg(win.suggestedUrls.length);color:win.unplacedImages.length?"#f0cc83":"#a4d8aa"}
+        RowLayout {
+            visible:win.editing&&win.suggestedUrls.length>0;Layout.fillWidth:true
+            QQC.Label {text:qsTr("Suggestion crop limit");color:"#c9bfd2"}
+            QQC.ComboBox {
+                objectName:"setCropTolerance"
+                model:[qsTr("Strict (5%)"),qsTr("Balanced (10%)"),qsTr("Relaxed (20%)")]
+                currentIndex:win.suggestionCropLimit<=0.05?0:win.suggestionCropLimit<=0.10?1:2
+                onActivated:win.suggestionCropLimit=[0.05,0.10,0.20][currentIndex]
+            }
+            QQC.Button {text:qsTr("Suggest missing");onClicked:win.suggestMissing()}
+            Item {Layout.fillWidth:true}
+        }
         GridView {
             id:displayList;visible:win.editing;Layout.fillWidth:true;Layout.fillHeight:true;clip:true
             cellWidth:width/Math.max(1,Math.floor(width/340));cellHeight:260
@@ -277,8 +309,8 @@ Item {
                             anchors.centerIn:parent
                             readonly property real ratio:displayCard.modelData.width>0&&displayCard.modelData.height>0?displayCard.modelData.width/displayCard.modelData.height:16/9
                             width:Math.min(parent.width,parent.height*ratio);height:width/ratio
-                            color:"#19151f";radius:4;border.color:"#51435e"
-                            Image {id:preview;anchors.fill:parent;anchors.margins:3;source:displayCard.imageUrl;fillMode:Image.PreserveAspectFit;sourceSize.width:600;sourceSize.height:340;asynchronous:true}
+                            color:"#19151f";radius:4;border.color:"#51435e";clip:true
+                            Image {id:preview;anchors.fill:parent;anchors.margins:3;source:displayCard.imageUrl;fillMode:Image.PreserveAspectCrop;clip:true;sourceSize.width:600;sourceSize.height:340;asynchronous:true}
                             QQC.Label {anchors.centerIn:parent;visible:!displayCard.imageUrl||preview.status===Image.Error;text:displayCard.imageUrl?qsTr("Image unavailable"):qsTr("No image selected");color:"#c9bfd2"}
                         }
                     }
@@ -288,6 +320,12 @@ Item {
                         color:displayCard.modelData.available&&displayCard.modelData.local&&displayCard.modelData.ready&&!displayCard.modelData.linked?"#a4d8aa":"#f0cc83";Layout.fillWidth:true;elide:Text.ElideRight
                     }
                     QQC.Label {text:displayCard.imageUrl?engine.filenameFor(displayCard.imageUrl):qsTr("Not included in set");color:"#d8c2f0";Layout.fillWidth:true;elide:Text.ElideMiddle}
+                    QQC.Label {
+                        readonly property var loss:win.cropFor(displayCard.imageUrl,displayCard.modelData)
+                        visible:!!displayCard.imageUrl&&loss!==null
+                        text:loss===null?"":loss<0.005?qsTr("Native aspect fit"):qsTr("Estimated crop: %1%").arg(Math.round(loss*100))
+                        color:loss!==null&&loss>0.10?"#f0cc83":"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideRight
+                    }
                     RowLayout {
                         Layout.fillWidth:true
                         QQC.Button {text:displayCard.imageUrl?qsTr("Change image…"):qsTr("Choose image…");onClicked:win.chooseImage(displayCard.modelData.id)}

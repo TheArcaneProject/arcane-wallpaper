@@ -385,7 +385,13 @@ public:
                 for(auto it=collections.begin();it!=collections.end();++it){
                     auto row=it.value().toObject();auto refs=row.value("sets").toArray();
                     for(int i=refs.size()-1;i>=0;--i)if(refs.at(i).toString()==id)refs.removeAt(i);
-                    row.insert("sets",refs);it.value()=row;
+                    row.insert("sets",refs);
+                    if(row.contains("setOrder")){
+                        auto order=row.value("setOrder").toArray();
+                        for(int i=order.size()-1;i>=0;--i)if(order.at(i).toString()==id)order.removeAt(i);
+                        if(order.isEmpty())row.remove("setOrder");else row.insert("setOrder",order);
+                    }
+                    it.value()=row;
                 }
                 doc.insert("collections",collections);
             }
@@ -402,7 +408,16 @@ public:
     Q_INVOKABLE QString saveCollectionSources(const QString &id,const QVariantMap &expected,
             const QString &name,const QVariantList &images,const QStringList &setIds,
             const QVariantMap &folders,const QVariantList &excludedImages) {
+        return saveCollectionOrdered(id,expected,name,images,setIds,folders,excludedImages,
+            expected.value("orderMode","shuffle").toString(),expected.value("imageOrder").toList(),expected.value("setOrder").toList());
+    }
+    // A sequence is a collection preference, never a playback session or membership source.
+    Q_INVOKABLE QString saveCollectionOrdered(const QString &id,const QVariantMap &expected,
+            const QString &name,const QVariantList &images,const QStringList &setIds,
+            const QVariantMap &folders,const QVariantList &excludedImages,const QString &mode,
+            const QVariantList &imageOrder,const QVariantList &setOrder) {
         if(name.trimmed().isEmpty()){fail(tr("Enter a collection name."));return {};}
+        if(mode!="shuffle"&&mode!="custom"&&mode!="filename"){fail(tr("Invalid collection order mode."));return {};}
         const auto key=id.isEmpty()?QUuid::createUuid().toString(QUuid::WithoutBraces):id;
         const bool ok=mutate([&](QJsonObject &doc,QString &message){
             auto collections=doc.value("collections").toObject();
@@ -431,6 +446,21 @@ public:
             QJsonObject record{{"name",name.trimmed()},{"images",urls},{"sets",refs}};
             if(!sources.isEmpty())record.insert("folders",sources);
             if(!excluded.isEmpty())record.insert("excludedImages",excluded);
+            QJsonArray orderedImages,orderedSets;
+            for(const auto &entry:imageOrder){
+                const auto url=imageKey(entry.toUrl());
+                if(url.isEmpty()){message=tr("Invalid image in collection sequence.");return false;}
+                // Folder-backed entries can disappear temporarily. Never add them to membership.
+                if(excluded.contains(url)||(sources.isEmpty()&&!urls.contains(url)))continue;
+                if(!orderedImages.contains(url))orderedImages.append(url);
+            }
+            for(const auto &entry:setOrder){
+                const auto set=entry.toString();
+                if(refs.contains(set)&&!orderedSets.contains(set))orderedSets.append(set);
+            }
+            if(mode!="shuffle")record.insert("orderMode",mode);
+            if(!orderedImages.isEmpty())record.insert("imageOrder",orderedImages);
+            if(!orderedSets.isEmpty())record.insert("setOrder",orderedSets);
             collections.insert(key,record);
             doc.insert("collections",collections);return true;
         });
@@ -847,6 +877,30 @@ private:
                     const auto id=ref.toString();
                     if(!ref.isString()||!sets.contains(id)||seenSets.contains(id))return false;
                     seenSets.insert(id);
+                }
+                if(row.contains("orderMode")){
+                    const auto mode=row.value("orderMode").toString();
+                    if(mode!="shuffle"&&mode!="custom"&&mode!="filename")return false;
+                }
+                if(row.contains("imageOrder")){
+                    if(!row.value("imageOrder").isArray())return false;
+                    QSet<QString> ordered;
+                    const auto excluded=row.value("excludedImages").toArray();
+                    for(const auto &entry:row.value("imageOrder").toArray()){
+                        const auto url=entry.toString();
+                        if(!entry.isString()||url.isEmpty()||imageKey(QUrl(url))!=url||ordered.contains(url)||
+                            excluded.contains(url)||(row.value("folders").toObject().isEmpty()&&!seen.contains(url)))return false;
+                        ordered.insert(url);
+                    }
+                }
+                if(row.contains("setOrder")){
+                    if(!row.value("setOrder").isArray())return false;
+                    QSet<QString> ordered;
+                    for(const auto &entry:row.value("setOrder").toArray()){
+                        const auto id=entry.toString();
+                        if(!entry.isString()||!seenSets.contains(id)||ordered.contains(id))return false;
+                        ordered.insert(id);
+                    }
                 }
             }
         }

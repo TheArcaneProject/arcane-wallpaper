@@ -7,6 +7,7 @@ import Arcane.Wallpaper.Native 1.0 as Native
 import "companionDiscovery.js" as Companions
 import "libraryLayout.js" as LibraryLayout
 import "librarySelection.js" as Selection
+import "collectionSequence.js" as Sequence
 
 Item {
     id:win
@@ -44,6 +45,8 @@ Item {
             if(Object.keys(folders).length)
                 excludedImages=uniqueImages(excludedImages.concat(keys))
         }
+        if(setsMode)setOrder=setOrder.filter(function(id){return setIds.indexOf(id)>=0})
+        else imageOrder=imageOrder.filter(function(u){return selected.indexOf(u)<0&&excludedImages.indexOf(u)<0})
         clearSelection()
     }
     function displayLabel(id){var row=displays.find(function(d){return d.id===id});return row?row.label:qsTr("Registered display")}
@@ -81,6 +84,41 @@ Item {
     property var setIds:[]
     property var folders:({})
     property var excludedImages:[]
+    property string orderMode:"shuffle"
+    property var imageOrder:[]
+    property var setOrder:[]
+    function sequenceLabel(id,forSets){
+        return forSets?((sets[id]||{}).name||id):engine.filenameFor(id)
+    }
+    function sequenceItems(forSets){
+        var active=forSets?setIds.slice():effectiveImages.slice()
+        var preferred=forSets?setOrder:imageOrder
+        // Show saved folder entries even when a source is unavailable.
+        if(!forSets&&hasFolders)active=Sequence.unique(active.concat(preferred.filter(function(u){return excludedImages.indexOf(u)<0})))
+        var ordered=Sequence.unique(active).sort(function(a,b){
+            return Sequence.naturalCompare(sequenceLabel(a,forSets),sequenceLabel(b,forSets))||Sequence.compareText(a,b)
+        })
+        if(orderMode==="filename")return ordered
+        var leading=preferred.filter(function(id){return active.indexOf(id)>=0})
+        return Sequence.unique(leading.concat(ordered))
+    }
+    function setSequenceMode(mode){
+        if(!editing)return
+        if(mode==="custom"&&orderMode!=="custom"){
+            if(!imageOrder.length)imageOrder=sequenceItems(false)
+            if(!setOrder.length)setOrder=sequenceItems(true)
+        }
+        orderMode=mode
+    }
+    function moveSequence(id,where,forSets){
+        if(!editing||orderMode!=="custom")return
+        var current=sequenceItems(forSets),i=current.indexOf(id)
+        if(i<0)return
+        var target=where==="first"?0:where==="last"?current.length-1:where==="up"?Math.max(0,i-1):Math.min(current.length-1,i+1)
+        if(target===i)return
+        current.splice(i,1);current.splice(target,0,id)
+        if(forSets)setOrder=current;else imageOrder=current
+    }
     readonly property bool hasFolders:Object.keys(folders).length>0
     readonly property bool hasEnabledFolders:Object.keys(folders).some(function(path){return folders[path].enabled})
     Native.LibrarySourceScanner {
@@ -98,11 +136,11 @@ Item {
     property bool started:false
     property string notice:""
     property bool problem:false
-    readonly property bool dirty:signature(nameField.text,images,setIds,folders,excludedImages)!==signature(original.name||"",original.images||[],original.sets||[],original.folders||{},original.excludedImages||[])
-    function signature(name,urls,refs,rules,excluded){
+    readonly property bool dirty:signature(nameField.text,images,setIds,folders,excludedImages,orderMode,imageOrder,setOrder)!==signature(original.name||"",original.images||[],original.sets||[],original.folders||{},original.excludedImages||[],original.orderMode||"shuffle",original.imageOrder||[],original.setOrder||[])
+    function signature(name,urls,refs,rules,excluded,mode,orderedImages,orderedSets){
         return JSON.stringify([name.trim(),Array.prototype.slice.call(urls),Array.prototype.slice.call(refs),
             Object.keys(rules).sort().map(function(p){return [p,!!rules[p].enabled,!!rules[p].recursive]}),
-            Array.prototype.slice.call(excluded).sort()])
+            Array.prototype.slice.call(excluded).sort(),mode,Array.prototype.slice.call(orderedImages),Array.prototype.slice.call(orderedSets)])
     }
     function addFolder(url){
         var path=folderScanner.localPath(url)
@@ -152,6 +190,9 @@ Item {
         setIds=Array.prototype.slice.call(original.sets||[])
         folders=JSON.parse(JSON.stringify(original.folders||{}))
         excludedImages=Array.prototype.slice.call(original.excludedImages||[])
+        orderMode=original.orderMode||"shuffle"
+        imageOrder=Array.prototype.slice.call(original.imageOrder||[])
+        setOrder=Array.prototype.slice.call(original.setOrder||[])
         nameField.text=original.name||""
         tabs.currentIndex=!(original.images||[]).length&&!Object.keys(original.folders||{}).length&&(original.sets||[]).length?1:0
         clearSelection()
@@ -182,7 +223,7 @@ Item {
     function announce(message,error){notice=message;problem=error}
     function save(){
         if(!editing)return
-        var id=catalogue.saveCollectionSources(editId,original,nameField.text,images,setIds,folders,excludedImages)
+        var id=catalogue.saveCollectionOrdered(editId,original,nameField.text,images,setIds,folders,excludedImages,orderMode,imageOrder,setOrder)
         if(!id){announce(catalogue.error,true);return}
         reload();load(id);announce(qsTr("Collection saved."),false)
     }
@@ -205,11 +246,84 @@ Item {
     }
     function toggleSet(id,checked){
         if(checked && setIds.indexOf(id)<0)setIds=setIds.concat([id])
-        else if(!checked)setIds=setIds.filter(function(s){return s!==id})
+        else if(!checked){setIds=setIds.filter(function(s){return s!==id});setOrder=setOrder.filter(function(s){return s!==id})}
     }
     onVisibleChanged:if(visible){reload();if(!started){started=true;load(collectionList.length?collectionList[0].id:"")}}
     Component.onCompleted:if(visible&&!started){reload();started=true;load(collectionList.length?collectionList[0].id:"")}
     Timer {interval:2000;repeat:true;running:win.visible;onTriggered:win.reload()}
+    QQC.Dialog {
+        id:sequenceDialog;objectName:"collectionSequenceDialog";title:qsTr("Collection sequence");modal:true;anchors.centerIn:parent
+        width:Math.min(win.width-24,760);height:Math.min(win.height-24,650)
+        standardButtons:QQC.Dialog.Close
+        property string chosen:""
+        property bool forSets:false
+        readonly property var entries:win.sequenceItems(forSets)
+        readonly property int position:entries.indexOf(chosen)
+        onOpened:{forSets=win.setsMode;chosen=entries[0]||""}
+        contentItem:ColumnLayout {
+            spacing:8
+            QQC.Label {text:qsTr("Save the permanent collection order here. Sequential playback is not enabled in this development build.");wrapMode:Text.WordWrap;Layout.fillWidth:true}
+            RowLayout {
+                Layout.fillWidth:true
+                QQC.Label {text:qsTr("Playback order")}
+                QQC.ComboBox {
+                    objectName:"collectionOrderMode"
+                    model:[qsTr("Shuffle"),qsTr("Custom sequence"),qsTr("Filename / set name")]
+                    currentIndex:win.orderMode==="custom"?1:win.orderMode==="filename"?2:0
+                    enabled:win.editing
+                    onActivated:win.setSequenceMode(["shuffle","custom","filename"][currentIndex])
+                }
+                Item {Layout.fillWidth:true}
+            }
+            QQC.TabBar {
+                Layout.fillWidth:true
+                currentIndex:sequenceDialog.forSets?1:0
+                onCurrentIndexChanged:if(sequenceDialog.forSets!==(currentIndex===1)){sequenceDialog.forSets=currentIndex===1;sequenceDialog.chosen=sequenceDialog.entries[0]||""}
+                QQC.TabButton {text:qsTr("Wallpapers")}
+                QQC.TabButton {text:qsTr("Sets")}
+            }
+            QQC.Label {
+                text:win.orderMode==="shuffle"?qsTr("Shuffle remains active. Custom order is retained for later use."):qsTr("New entries follow the saved sequence in natural name order. Unavailable folder entries retain their position.")
+                Layout.fillWidth:true;wrapMode:Text.WordWrap
+            }
+            ListView {
+                id:sequenceList;objectName:"collectionSequenceList";Layout.fillWidth:true;Layout.fillHeight:true;clip:true
+                model:sequenceDialog.entries
+                QQC.ScrollBar.vertical:QQC.ScrollBar {}
+                delegate:Item {
+                    id:sequenceRow;required property string modelData;required property int index
+                    width:sequenceList.width;height:58
+                    Rectangle {anchors.fill:parent;anchors.margins:2;radius:4;color:sequenceDialog.chosen===sequenceRow.modelData?"#49335d":"#25202e"}
+                    RowLayout {
+                        anchors.fill:parent;anchors.margins:7
+                        QQC.Label {text:String(sequenceRow.index+1).padStart(2,"0");color:"#c9bfd2";Layout.preferredWidth:32}
+                        Image {
+                            readonly property var members:((win.sets[sequenceRow.modelData]||{}).members||{})
+                            source:sequenceDialog.forSets?(members[Object.keys(members)[0]]||""):sequenceRow.modelData
+                            Layout.preferredWidth:76;Layout.preferredHeight:42;fillMode:Image.PreserveAspectFit;sourceSize.width:152;sourceSize.height:84;asynchronous:true
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth:true;spacing:2
+                            QQC.Label {text:win.sequenceLabel(sequenceRow.modelData,sequenceDialog.forSets);color:"#f5e8ef";Layout.fillWidth:true;elide:Text.ElideMiddle}
+                            QQC.Label {visible:!sequenceDialog.forSets;text:(win.membership.urls||[]).indexOf(sequenceRow.modelData)>=0?Companions.directory(sequenceRow.modelData):qsTr("Unavailable or outside current folder membership");color:"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideMiddle;font.pixelSize:11}
+                        }
+                    }
+                    MouseArea {anchors.fill:parent;onClicked:sequenceDialog.chosen=sequenceRow.modelData}
+                }
+            }
+            RowLayout {
+                Layout.fillWidth:true
+                enabled:win.editing&&win.orderMode==="custom"&&sequenceDialog.position>=0
+                QQC.Button {text:qsTr("First");enabled:sequenceDialog.position>0;onClicked:win.moveSequence(sequenceDialog.chosen,"first",sequenceDialog.forSets)}
+                QQC.Button {text:qsTr("Up");enabled:sequenceDialog.position>0;onClicked:win.moveSequence(sequenceDialog.chosen,"up",sequenceDialog.forSets)}
+                QQC.Button {text:qsTr("Down");enabled:sequenceDialog.position<sequenceDialog.entries.length-1;onClicked:win.moveSequence(sequenceDialog.chosen,"down",sequenceDialog.forSets)}
+                QQC.Button {text:qsTr("Last");enabled:sequenceDialog.position<sequenceDialog.entries.length-1;onClicked:win.moveSequence(sequenceDialog.chosen,"last",sequenceDialog.forSets)}
+                Item {Layout.fillWidth:true}
+                QQC.Label {text:qsTr("%1 entries").arg(sequenceDialog.entries.length)}
+            }
+            QQC.Label {text:qsTr("Close this window, then Save collection to keep your changes.");wrapMode:Text.WordWrap;Layout.fillWidth:true}
+        }
+    }
     QQC.Dialog {
         id:discard;title:qsTr("Discard unsaved changes?");modal:true;anchors.centerIn:parent
         property string pendingId:""
@@ -512,6 +626,7 @@ Item {
                         QQC.TabButton {text:qsTr("Sets (%1)").arg(win.setIds.length)}
                     }
                     QQC.Button {visible:win.editing;text:win.setsMode?qsTr("Add sets…"):qsTr("Add wallpapers…");icon.name:"list-add";onClicked:win.setsMode?setPicker.open():picker.open()}
+                    QQC.Button {visible:win.editing;text:qsTr("Sequence…");icon.name:"view-list";onClicked:sequenceDialog.open()}
                     QQC.Button {visible:win.editing;text:qsTr("Folders (%1)").arg(Object.keys(win.folders).length);icon.name:"folder";onClicked:foldersDialog.open()}
                 }
                 RowLayout {

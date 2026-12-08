@@ -299,6 +299,35 @@ int main(int argc,char **argv) {
     const auto setsOnly=a.saveSetupTransaction(a.data(),{},false,{}, {},threeScreens,{alternativePair});
     if(!setsOnly.value("ok").toBool()||setsOnly.value("setIds").toStringList().size()!=1||
         !setsOnly.value("displayIds").toMap().isEmpty())return 102;
+    // Optional sequence preferences are independent of membership and survive
+    // legacy saves, restart, unavailable files, and optimistic conflicts.
+    const auto savedId=setsOnly.value("setIds").toStringList().first();
+    const auto missing=QUrl::fromLocalFile(dir.filePath("temporarily missing.png"));
+    const auto missingKey=missing.toString(QUrl::FullyEncoded);
+    const auto sequenceId=a.saveCollectionOrdered("",{},"Sequence",{image,other},{savedId},folders,{},
+        "custom",{other,image,other,missing},{savedId,savedId});
+    if(sequenceId.isEmpty()||!b.reload())return 103;
+    auto sequence=b.data().value("collections").toMap().value(sequenceId).toMap();
+    const QVariantList ordered{other.toString(QUrl::FullyEncoded),key,missingKey};
+    if(sequence.value("orderMode").toString()!="custom"||sequence.value("imageOrder").toList()!=ordered||
+        sequence.value("setOrder").toList()!=QVariantList{savedId})return 104;
+    if(a.saveCollection(sequenceId,sequence,"Sequence renamed",{image,other},{savedId})!=sequenceId||!b.reload())return 105;
+    const auto renamed=b.data().value("collections").toMap().value(sequenceId).toMap();
+    if(renamed.value("imageOrder").toList()!=ordered||renamed.value("orderMode").toString()!="custom")return 106;
+    const auto beforeRejectedSequence=catalogueBytes();
+    if(!a.saveCollectionOrdered(sequenceId,sequence,"Stale",{image},{},folders,{},"filename",{image},{}).isEmpty()||
+        !a.saveCollectionOrdered(sequenceId,renamed,"Bad mode",{image},{},folders,{},"invalid",{image},{}).isEmpty()||
+        !a.saveCollectionOrdered(sequenceId,renamed,"Bad URL",{image},{},folders,{},"custom",{QUrl("https://example.org/a.png")},{}).isEmpty()||
+        catalogueBytes()!=beforeRejectedSequence)return 107;
+    if(!a.removeSet(savedId)||!b.reload())return 108;
+    const auto afterRemoval=b.data().value("collections").toMap().value(sequenceId).toMap();
+    if(afterRemoval.contains("setOrder")||!afterRemoval.value("sets").toList().isEmpty()||
+        afterRemoval.value("imageOrder").toList()!=ordered)return 109;
+    if(a.saveCollectionOrdered(sequenceId,afterRemoval,"Manual",{image},{},{},{},"filename",{other,image,missing},{})!=sequenceId||!b.reload())return 110;
+    WallpaperCatalogue reopened(path);
+    const auto finalSequence=reopened.data().value("collections").toMap().value(sequenceId).toMap();
+    if(!reopened.error().isEmpty()||finalSequence.value("imageOrder").toList()!=QVariantList{key}||
+        finalSequence.value("orderMode").toString()!="filename")return 111;
     QLockFile lock(path+".lock");
     if (!lock.tryLock() || a.setSetupCompleted(false) ||
         a.saveSetupEdits(a.data(),{{d1,"Locked"}},false,{})) return 18;
