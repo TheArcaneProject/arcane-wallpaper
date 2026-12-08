@@ -4,11 +4,11 @@ Update this file at each verified development checkpoint. Read it first when res
 
 - Active branch: `feature/setup-wizard`.
 - Stable main baseline: `a83bf07` (v1.5.0 preparation; release/tag outstanding).
-- Last verified commit: `830b5be`; [CI #41 passed](https://github.com/TheArcaneProject/arcane-wallpaper/actions/runs/47957269240).
-- Current increment: CI #42 failed to locate dynamic radio delegates (and subsequent test inherited open wizard). Use direct Repeater itemAt access and cleanup; add clickable visited sections with guarded review navigation. CI pending.
+- Last verified commit: `eb559c3`; [CI #43 passed](https://github.com/TheArcaneProject/arcane-wallpaper/actions/runs/47958779286), all 13 CTest suites and configured JavaScript tests.
+- Current increment: v1.6.0 release candidate, metadata and documentation only. User accepted updated wizard on real Plasma and confirmed Apply works on 8 December 2026. Feature freeze. Candidate CI pending.
 - Wizard stages: Welcome, Displays, Sources, Companion sets, Playback, Review and results. Draft stages do not persist; Apply is explicit.
-- Next: verify CI, second desktop walkthrough and real playback/rotation checks before release.
-- Later: release preparation; no version bump or merge until verified.
+- Next: verify release candidate CI and final local regression/smoke checks; confirm main ancestry, then fast-forward main and verify main CI.
+- Later: tag and publish v1.6.0 after main validation. Publication not yet performed.
 - Development rule: preserve existing settings and IDs, make explicit choices, do not dismantle existing playback groups, and test before merge. Keep unrelated Arcane changes out of scope.
 
 Design and detailed history: [setup-wizard.md](setup-wizard.md).

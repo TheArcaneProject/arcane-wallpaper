@@ -20,7 +20,9 @@ Current scope: independent local playback and synchronised groups have restart-s
 
 The final interface implementation at `9c959a8` passed CI #16 (21 suites/files) and the user-confirmed real Plasma smoke check. Version 1.5.0 consolidates folder-backed collections, bulk companion creation, automated testing and the approved six-page interface refinement. See [release notes](release-1.5.0.md). Earlier development-order lists below are retained as history.
 
-### Next milestone: v1.6.0 — Arcane Setup Wizard
+### v1.6.0 release candidate — Arcane Setup Wizard
+
+The implementation at `eb559c3` passed [CI #43](https://github.com/TheArcaneProject/arcane-wallpaper/actions/runs/47958779286) (13 native/QML suites and all configured JavaScript tests). The user confirmed the redesigned wizard and real Apply on 8 December 2026. See [v1.6.0 release notes](release-1.6.0.md) for implemented scope, limitations and outstanding validation. The original milestone goals below are retained for context; collection-specific playback selection remains deferred.
 
 Promote the previously planned first-run wizard ahead of animated wallpapers and standalone manager development.
 
