@@ -2,13 +2,13 @@
 
 Update this file at each verified development checkpoint. Read it first when resuming in a new chat. Confirm current remote HEAD and CI before editing; the verified baseline below is not necessarily HEAD.
 
-- Active branch: `feature/setup-wizard`.
+- Active branch: `main` (v1.6.0; feature/setup-wizard preserved).
 - Stable main baseline: `a83bf07` (v1.5.0 preparation; release/tag outstanding).
-- Last verified commit: `eb559c3`; [CI #43 passed](https://github.com/TheArcaneProject/arcane-wallpaper/actions/runs/47958779286), all 13 CTest suites and configured JavaScript tests.
-- Current increment: v1.6.0 release candidate, metadata and documentation only. User accepted updated wizard on real Plasma and confirmed Apply works on 8 December 2026. Feature freeze. Candidate CI pending.
+- Last verified implementation: `d80b5aa`; main [CI #45](https://github.com/TheArcaneProject/arcane-wallpaper/actions/runs/47961120556) and user local regression passed.
+- Current increment: public-release README, MIT licence and changelog; documentation only. Repository remains private pending full history/log audit.
 - Wizard stages: Welcome, Displays, Sources, Companion sets, Playback, Review and results. Draft stages do not persist; Apply is explicit.
-- Next: verify release candidate CI and final local regression/smoke checks; confirm main ancestry, then fast-forward main and verify main CI.
-- Later: tag and publish v1.6.0 after main validation. Publication not yet performed.
+- Next: finish publication audit and verify documentation commit CI. No feature changes.
+- Later: create v1.6.0 tag/release and change visibility only once audit is clear. No public release yet.
 - Development rule: preserve existing settings and IDs, make explicit choices, do not dismantle existing playback groups, and test before merge. Keep unrelated Arcane changes out of scope.
 
 Design and detailed history: [setup-wizard.md](setup-wizard.md).

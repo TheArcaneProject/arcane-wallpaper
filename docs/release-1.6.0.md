@@ -1,6 +1,6 @@
 # Arcane Wallpaper Engine — v1.6.0
 
-Release candidate prepared 8 December 2026. Verified implementation: `eb559c3`. This candidate updates package metadata and documentation only. Publication is pending final acceptance and main CI.
+Release candidate prepared 8 December 2026. Verified implementation: `eb559c3`. This candidate updates package metadata and documentation only. The release candidate and main passed CI; publication is pending a public-release audit.
 
 ## New in v1.6.0
 
@@ -20,7 +20,7 @@ Draft editing and cancellation do not save wallpaper settings. Existing display 
 
 - [CI #43](https://github.com/TheArcaneProject/arcane-wallpaper/actions/runs/47958779286): 13/13 CTest suites (native and isolated Qt Quick), all configured JavaScript tests passed.
 - On 8 December 2026 the user accepted the updated wizard on their existing dual-display KDE Plasma installation and confirmed that Apply works. Exact changed fields were not recorded; this is a scoped desktop acceptance, not exhaustive hardware or clean-install validation.
-- Release-candidate CI, final local regression/smoke checks and main CI remain pending at preparation. Physical hotplug, every playback mode and recovery permutation, fresh-install onboarding and alternate Qt styles have not all been independently validated.
+- Release-candidate CI #44, the user-reported local regression suite and [main CI #45](https://github.com/TheArcaneProject/arcane-wallpaper/actions/runs/47961120556) passed at `d80b5aa`. Physical hotplug, every playback mode and recovery permutation, fresh-install onboarding and alternate Qt styles have not all been independently validated.
 
 ## Upgrade
 
