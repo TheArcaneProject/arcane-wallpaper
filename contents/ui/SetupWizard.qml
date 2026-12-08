@@ -19,6 +19,27 @@ QQC.Dialog {
     height:Math.min(parent?parent.height-32:680,700)
     closePolicy:catalogueApplying||committed?QQC.Popup.NoAutoClose:QQC.Popup.CloseOnEscape
     property int step:0
+    property int furthestVisited:0
+    function sectionButton(index){return sectionRepeater.itemAt(index)}
+    function playbackCard(index){return playbackRepeater.itemAt(index)}
+    function canVisit(index){
+        return visible&&!catalogueApplying&&!committed&&Number.isInteger(index)&&
+            index>=0&&index<=furthestVisited&&index<=5&&index!==step&&
+            (index!==5||playbackValid)
+    }
+    function visitSection(index){
+        if(!canVisit(index))return false
+        navigateTo(index)
+        return true
+    }
+    function navigateTo(index){
+        if(catalogueApplying||committed||index<0||index>5||(index===5&&!playbackValid))return
+        if(index<5){reviewSnapshot=null;reviewIssues=[];catalogueApplyResult=null;catalogueApplyError=""}
+        step=index
+        furthestVisited=Math.max(furthestVisited,index)
+        if(step>=2)scanStarted=true
+        if(step===5)refreshReview()
+    }
     property var originalFolders:({})
     property var catalogueSnapshot:({})
     property var reviewSnapshot:null
@@ -183,7 +204,7 @@ QQC.Dialog {
     function openDraft(){
         if(catalogueApplying||visible)return
         completionError=""
-        step=0;scanStarted=false;clearCompanions();resetPlayback();inventoryError=""
+        step=0;furthestVisited=0;scanStarted=false;clearCompanions();resetPlayback();inventoryError=""
         if(!catalogue.reload())inventoryError=catalogue.error
         catalogueSnapshot=copy(catalogue.data)
         reviewSnapshot=null;reviewIssues=[];catalogueApplyResult=null;playbackHandoffPlan=null;playbackExpected=null;renewalReview=[];recoveryNotice="";catalogueApplyError=""
@@ -341,9 +362,9 @@ QQC.Dialog {
         default:return qsTr("Review required.")
         }
     }
-    function next(){if(catalogueApplying||step>=5||committed)return;step++;if(step>=2)scanStarted=true;if(step===5)refreshReview()}
-    function back(){if(catalogueApplying||committed)return;if(step>0)step--;if(step<5){reviewSnapshot=null;reviewIssues=[];catalogueApplyResult=null;catalogueApplyError=""}}
-    onClosed:{completionError="";applyController.cancel();pendingCataloguePlan=null;catalogueApplyResult=null;playbackHandoffPlan=null;playbackExpected=null;renewalReview=[];recoveryNotice="";catalogueApplyError="";reviewSnapshot=null;reviewIssues=[];catalogueSnapshot=({});resetPlayback();clearCompanions();scanStarted=false;savedSets=({});liveEndpoints=[];folders=({});originalFolders=({});displays=[];registered=({});displayNames=({});registrations=[];displayNotice="";step=0;inventoryError=""}
+    function next(){if(step<5)navigateTo(step+1)}
+    function back(){if(step>0)navigateTo(step-1)}
+    onClosed:{completionError="";applyController.cancel();pendingCataloguePlan=null;catalogueApplyResult=null;playbackHandoffPlan=null;playbackExpected=null;renewalReview=[];recoveryNotice="";catalogueApplyError="";reviewSnapshot=null;reviewIssues=[];catalogueSnapshot=({});resetPlayback();clearCompanions();scanStarted=false;savedSets=({});liveEndpoints=[];folders=({});originalFolders=({});displays=[];registered=({});displayNames=({});registrations=[];displayNotice="";step=0;furthestVisited=0;inventoryError=""}
     QQC.Dialog {
         id:registrationDialog
         parent:root.contentItem
@@ -383,15 +404,27 @@ QQC.Dialog {
                 QQC.Label {text:qsTr("WALLPAPER ENGINE");color:"#f5e8ef";font.pixelSize:11;font.bold:true;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                 QQC.Label {text:qsTr("Setup Wizard");color:"#c9bfd2"}
                 Repeater {
+                    id:sectionRepeater
                     model:root.stages
-                    delegate:Rectangle {
+                    delegate:QQC.Button {
+                        id:sectionCard
                         required property int index
                         required property string modelData
-                        Layout.fillWidth:true;implicitHeight:38;radius:5;color:root.step===index?"#49335d":"transparent"
-                        RowLayout {
-                            anchors.fill:parent;anchors.margins:6
-                            QQC.Label {text:index<root.step?"✓":String(index+1);color:index<root.step?"#a4d8aa":root.accent;font.bold:true}
-                            QQC.Label {text:modelData;color:root.step===index?"#f5e8ef":"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideRight}
+                        Layout.fillWidth:true;implicitHeight:38
+                        text:modelData
+                        enabled:root.canVisit(index)
+                        hoverEnabled:true
+                        Accessible.name:qsTr("Go to %1").arg(modelData)
+                        onClicked:root.visitSection(index)
+                        background:Rectangle {
+                            radius:5
+                            color:root.step===sectionCard.index?"#49335d":sectionCard.hovered&&sectionCard.enabled?"#352743":"transparent"
+                            border.width:sectionCard.activeFocus?1:0;border.color:root.accent
+                        }
+                        contentItem:RowLayout {
+                            spacing:5
+                            QQC.Label {text:sectionCard.index<root.step?"✓":String(sectionCard.index+1);color:sectionCard.index<root.step?"#a4d8aa":root.accent;font.bold:true}
+                            QQC.Label {text:sectionCard.modelData;color:root.step===sectionCard.index?"#f5e8ef":sectionCard.index<=root.furthestVisited?"#c9bfd2":"#9b91a3";Layout.fillWidth:true;elide:Text.ElideRight}
                         }
                     }
                 }
@@ -632,6 +665,7 @@ QQC.Dialog {
                     QQC.Label {text:qsTr("How would you like your wallpapers to change?");font.pixelSize:18;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.ButtonGroup {id:playbackChoice}
                     Repeater {
+                        id:playbackRepeater
                         model:[{key:"keep",title:qsTr("Keep my current settings"),detail:qsTr("Continue using your existing wallpaper rotation settings.")},
                             {key:"independent",title:qsTr("Independent rotation"),detail:qsTr("Each display changes wallpapers independently, at its own pace.")},
                             {key:"sync",title:qsTr("Synchronised rotation"),detail:qsTr("Selected displays change together, keeping companion sets in sync.")}]

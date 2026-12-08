@@ -44,11 +44,14 @@ Item {
     TestCase {
         name:"SetupWizardDraft"
         when:windowShown
+        function cleanup(){wizard.close();tryCompare(wizard,"visible",false)}
         function test_navigationAndCancel(){
             verify(statusCatalogue.setSetupCompleted(false))
             wizard.openDraft()
             tryCompare(wizard,"visible",true)
             compare(wizard.step,0)
+            verify(!wizard.sectionButton(5).enabled)
+            verify(!wizard.visitSection(5))
             verify(wizard.firstRun)
             compare(wizard.title,"Arcane Wallpaper Engine — Setup")
             compare(wizard.readyDisplayText(1),"1 display is ready")
@@ -91,17 +94,16 @@ Item {
             verify(wizard.playbackValid)
             // All three indicators must be to the left of the text, even
             // under a native Qt style that uses leftPadding for indicators.
-            var modes=["keep","independent","sync"]
-            modes.forEach(function(mode){
-                var card=findChild(wizard,"wizardPlayback_"+mode)
+            for(var i=0;i<3;i++){
+                var card=wizard.playbackCard(i)
                 verify(!!card)
                 tryVerify(function(){return card.visible&&card.contentItem.width>0&&
                     card.indicator.x+card.indicator.width+8<=card.contentItem.x})
-            })
-            mouseClick(findChild(wizard,"wizardPlayback_sync"))
+            }
+            mouseClick(wizard.playbackCard(2))
             compare(wizard.playbackMode,"sync")
-            verify(findChild(wizard,"wizardPlayback_sync").checked)
-            verify(!findChild(wizard,"wizardPlayback_keep").checked)
+            verify(wizard.playbackCard(2).checked)
+            verify(!wizard.playbackCard(0).checked)
             verify(!wizard.playbackValid)
             wizard.togglePlaybackTarget("fixture-wide",true)
             verify(!wizard.playbackValid)
@@ -133,6 +135,15 @@ Item {
             verify(wizard.reviewCurrent)
             verify(!findChild(wizard,"wizardRefreshReview").visible)
             verify(wizard.reviewSnapshot.changeFolders)
+            verify(wizard.sectionButton(1).enabled)
+            mouseClick(wizard.sectionButton(1))
+            compare(wizard.step,1)
+            verify(!wizard.reviewSnapshot)
+            verify(wizard.sectionButton(5).enabled)
+            mouseClick(wizard.sectionButton(5))
+            compare(wizard.step,5)
+            verify(wizard.reviewCurrent)
+            verify(!wizard.sectionButton(6).enabled)
             compare(wizard.reviewSnapshot.playback.mode,"keep")
             compare(engine.writes,0)
             var reviewed=wizard.reviewSnapshot
@@ -179,6 +190,8 @@ Item {
             mouseClick(findChild(wizard,"wizardNext"))
             tryCompare(wizard,"step",6,10000)
             verify(wizard.committed)
+            verify(!wizard.sectionButton(1).enabled)
+            verify(!wizard.visitSection(1))
             verify(!wizard.catalogueApplyResult.catalogueSaved)
             verify(wizard.playbackHandoffComplete)
             wizard.back()
