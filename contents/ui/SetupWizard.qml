@@ -638,19 +638,29 @@ QQC.Dialog {
                         delegate:QQC.RadioButton {
                             id:modeCard
                             required property var modelData
-                            Layout.fillWidth:true;rightPadding:12;topPadding:6;bottomPadding:6
+                            objectName:"wizardPlayback_"+modelData.key
+                            Layout.fillWidth:true;leftPadding:40;rightPadding:12;topPadding:8;bottomPadding:8
                             text:modelData.title;checked:root.playbackMode===modelData.key
                             QQC.ButtonGroup.group:playbackChoice
                             Accessible.description:modelData.detail
                             onClicked:root.setPlaybackMode(modelData.key)
-                            background:Rectangle {radius:6;color:modeCard.checked?"#352743":"#25202e";border.color:modeCard.checked?root.accent:"#39313f";border.width:1}
+                            background:Rectangle {radius:6;color:modeCard.checked?"#352743":"#25202e";border.color:modeCard.checked||modeCard.activeFocus?root.accent:"#39313f";border.width:modeCard.activeFocus?2:1}
+                            // Native styles position their indicator using leftPadding,
+                            // which overlaps the custom content. Own the geometry.
+                            indicator:Rectangle {
+                                x:12;y:Math.round((modeCard.height-height)/2)
+                                implicitWidth:16;implicitHeight:16;width:16;height:16;radius:8
+                                color:"transparent";border.width:1.5;border.color:modeCard.checked?root.accent:"#a49aaf"
+                                Rectangle {
+                                    anchors.centerIn:parent;width:8;height:8;radius:4
+                                    visible:modeCard.checked;color:root.accent
+                                }
+                            }
                             contentItem:ColumnLayout {
                                 spacing:2
                                 QQC.Label {text:modeCard.text;font.bold:true;color:"#f5e8ef";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                                 QQC.Label {text:modeCard.modelData.detail;color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                             }
-                            // Reserve room for the native radio indicator.
-                            leftPadding:modeCard.indicator?modeCard.indicator.width+22:34
                         }
                     }
                     QQC.Label {visible:root.playbackMode!=="keep";text:qsTr("Choose the displays you want to change. Displays already working together in a group are left alone.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}

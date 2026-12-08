@@ -89,7 +89,19 @@ Item {
             compare(wizard.step,4)
             compare(wizard.playbackMode,"keep")
             verify(wizard.playbackValid)
-            wizard.setPlaybackMode("sync")
+            // All three indicators must be to the left of the text, even
+            // under a native Qt style that uses leftPadding for indicators.
+            var modes=["keep","independent","sync"]
+            modes.forEach(function(mode){
+                var card=findChild(wizard,"wizardPlayback_"+mode)
+                verify(!!card)
+                tryVerify(function(){return card.visible&&card.contentItem.width>0&&
+                    card.indicator.x+card.indicator.width+8<=card.contentItem.x})
+            })
+            mouseClick(findChild(wizard,"wizardPlayback_sync"))
+            compare(wizard.playbackMode,"sync")
+            verify(findChild(wizard,"wizardPlayback_sync").checked)
+            verify(!findChild(wizard,"wizardPlayback_keep").checked)
             verify(!wizard.playbackValid)
             wizard.togglePlaybackTarget("fixture-wide",true)
             verify(!wizard.playbackValid)

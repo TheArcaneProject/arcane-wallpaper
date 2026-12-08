@@ -4,8 +4,8 @@ Update this file at each verified development checkpoint. Read it first when res
 
 - Active branch: `feature/setup-wizard`.
 - Stable main baseline: `a83bf07` (v1.5.0 preparation; release/tag outstanding).
-- Last verified commit: `e0d4e15`; [CI #40 passed](https://github.com/TheArcaneProject/arcane-wallpaper/actions/runs/47951648417).
-- Current increment: user-led seven-page wizard UX and branding refinement; CI pending.
+- Last verified commit: `830b5be`; [CI #41 passed](https://github.com/TheArcaneProject/arcane-wallpaper/actions/runs/47957269240).
+- Current increment: desktop QA found native radio indicators overlapping playback card labels; custom indicator geometry and regression checks added. CI pending.
 - Wizard stages: Welcome, Displays, Sources, Companion sets, Playback, Review and results. Draft stages do not persist; Apply is explicit.
 - Next: verify CI, second desktop walkthrough and real playback/rotation checks before release.
 - Later: release preparation; no version bump or merge until verified.
