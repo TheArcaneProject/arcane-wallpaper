@@ -71,9 +71,8 @@ Window {
             var rows=[]
             function row(label,value){if(value)rows.push({label:label,value:String(value)})}
             if(m.width>0 && m.height>0) {
-                var category=ratioFor(url),exact=LibraryLayout.exactRatio(m.width,m.height)
                 row(qsTr("Resolution"),m.width+" × "+m.height+" px")
-                row(qsTr("Aspect ratio"),category.indexOf(":")>=0?(category===exact?category:"≈ "+category):exact)
+                row(qsTr("Aspect ratio"),LibraryLayout.ratioLabel(m.width,m.height))
                 row(qsTr("Format"),m.format)
                 if(m.bytes>0)row(qsTr("File size"),(m.bytes/1048576).toFixed(2)+" MiB")
                 var fit=LibraryLayout.bestFit(m.width,m.height,displayRows)

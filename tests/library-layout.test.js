@@ -67,3 +67,17 @@ assert.deepEqual(plain(ctx.folderTreeRows([{key:"/one/A",count:1},{key:"/two/A",
 assert.equal(plain(ctx.folderTreeRows([{key:"/wall",count:3}],["/wall"],[]))[0].count,3);
 assert.equal(plain(ctx.folderTreeRows([{key:"/external/A",count:2}],["/wall"],[]))[0].key,"/external/A");
 console.log("Folder hierarchy checks passed");
+
+assert.equal(ctx.ratioLabel(1870,841),"Other ultrawide (2.22:1)");
+assert.equal(ctx.ratioLabel(1920,1080),"16:9");
+assert.equal(ctx.ratioLabel(3440,1440),"≈ 21:9 (2.39:1)");
+assert.equal(ctx.ratioLabel(0,0),"Unknown");
+assert.equal(ctx.cropFraction(1920,1080,2560,1440),0);
+assert.equal(ctx.cropFraction(0,1080,2560,1440),null);
+assert.ok(Math.abs(ctx.cropFraction(1870,841,3440,1440)-0.0692)<0.001);
+const fitDisplays=[{id:"wide",label:"Wide",width:3440,height:1440,available:true,local:true},{id:"normal",label:"Normal",width:2560,height:1440,available:true,local:true}];
+assert.equal(ctx.bestFit(1870,841,fitDisplays).close,false);
+assert.equal(ctx.bestFit(1870,841,fitDisplays,0.05).close,false);
+assert.equal(ctx.bestFit(1870,841,fitDisplays,0.10).close,true);
+assert.deepEqual(plain(ctx.bestFit(1870,841,fitDisplays,0.10).ids),["wide"]);
+console.log("Aspect ratio presentation and explicit crop tolerance checks passed");

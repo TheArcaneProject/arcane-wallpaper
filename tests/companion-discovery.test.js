@@ -33,3 +33,11 @@ assert.equal(bulk([a])[0].status,"review");
 assert.equal(bulk([a,b,rootA,rootB]).filter(r=>r.status==="ready").length,2);
 assert.equal(bulk([a,b],{},u=>u===a?["b"]:[])[0].status,"review");
 console.log("Bulk companion proposal checks passed");
+
+const borderline="file:///wall/Unlabelled.png",meta={[borderline]:{width:1870,height:841}};
+assert.deepEqual(plain(c.draftMembers([borderline],displays,()=>[],meta,l.bestFit)),{});
+assert.deepEqual(plain(c.draftMembers([borderline],displays,()=>[],meta,(w,h,d)=>l.bestFit(w,h,d,0.10))),{a:borderline});
+assert.deepEqual(plain(c.draftMembers([borderline],displays,()=>["b"],meta,(w,h,d)=>l.bestFit(w,h,d,0.10))),{b:borderline});
+assert.deepEqual(plain(c.draftMembers([borderline],displays,()=>["a","b"],meta,(w,h,d)=>l.bestFit(w,h,d,0.20))),{});
+assert.deepEqual(plain(c.draftMembers([borderline],displays.concat([{...displays[0],id:"d"}]),()=>[],meta,(w,h,d)=>l.bestFit(w,h,d,0.10))),{});
+console.log("Reviewed draft suggestions preserve explicit assignments and ambiguity checks");

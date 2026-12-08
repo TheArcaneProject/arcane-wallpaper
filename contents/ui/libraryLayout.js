@@ -94,12 +94,25 @@ function ratioCategory(w,h){
     return r<0.95?"Other portrait":r>2?"Other ultrawide":"Other landscape";
 }
 function exactRatio(w,h){if(!(w>0&&h>0))return "";var a=w,b=h;while(b){var t=a%b;a=b;b=t;}return (w/a)+":"+(h/a);}
-function bestFit(w,h,displays){
+// Fraction of source area lost with centred aspect-fill, independent of resolution.
+function cropFraction(w,h,dw,dh){
+    if(!(w>0&&h>0&&dw>0&&dh>0))return null;
+    var image=w/h,display=dw/dh;
+    return 1-Math.min(image/display,display/image);
+}
+function ratioLabel(w,h){
+    if(!(w>0&&h>0))return "Unknown";
+    var category=ratioCategory(w,h),exact=exactRatio(w,h);
+    if(category===exact)return exact;
+    var decimal=(w/h).toFixed(2)+":1";
+    return (category.indexOf(":")>=0?"≈ "+category:category)+" ("+decimal+")";
+}
+function bestFit(w,h,displays,maxCrop){
     if(!(w>0&&h>0))return {names:[],ids:[],close:false};
     var scores=displays.filter(function(d){return d.available&&d.local&&d.width>0&&d.height>0;}).map(function(d){return {name:d.label,id:d.id,score:Math.abs(Math.log((w/h)/(d.width/d.height)))};}).sort(function(a,b){return a.score-b.score;});
     if(!scores.length)return {names:[],ids:[],close:false};
     var best=scores.filter(function(d){return d.score-scores[0].score<0.015;});
-    return {names:best.map(function(d){return d.name;}),ids:best.map(function(d){return d.id;}),close:scores[0].score<0.05};
+    return {names:best.map(function(d){return d.name;}),ids:best.map(function(d){return d.id;}),close:typeof maxCrop==="number"&&isFinite(maxCrop)?1-Math.exp(-scores[0].score)<=Math.max(0,Math.min(0.25,maxCrop))+1e-9:scores[0].score<0.05};
 }
 
 function relativeFolder(path,roots) {
