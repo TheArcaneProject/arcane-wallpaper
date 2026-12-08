@@ -1,0 +1,21 @@
+# Advanced collection playback — v1.7.0 development
+
+Start from public v1.6.0; keep the v1.6.1 tooltip/ratio maintenance branch separate. The user's actual use case is a narrative wallpaper collection whose opening image and order must survive subsequent cycles. Current queue editing is temporary; history is a read-only record. Do not modify existing shuffled behaviour until a complete opt-in sequential path is implemented and verified.
+
+## Proposed phases
+
+1. **Collection-owned sequence.** Add optional saved mode (shuffle by default, custom sequence, natural filename order) and separate order for individual image identities and saved-set IDs. Existing records without new fields retain current behaviour. Edit the entire saved sequence from Collections, including current/history items. Save/Discard and native optimistic conflict checks must cover the new fields; no automatic migration that changes playback. Preserve manual membership and folder-backed rules. Missing/unreadable/temporarily incompatible entries remain in the saved sequence, are filtered only in runtime and recover on return. Newly discovered eligible entries append in deterministic natural filename order; filename mode sorts the complete effective pool. Images and sets remain distinct.
+2. **Independent sequential playback.** Keep the persistent source-keyed session, derive the remainder from saved order and anchor, repeat from the first entry at cycle boundary, preserve pause and actual history. Current image should remain on screen when a saved sequence is edited unless removed/ineligible. Handle explicit Play now, Previous and temporary queue edits without rewriting the permanent order; define how temporary overrides expire, disable reshuffle in sequential mode. Revalidate eligible membership after scans, never replace saved session on transient failure. Test wrap, source switching, restart, missing/restored files, edits during playback and independent display isolation.
+3. **Synchronised sequential playback.** Apply same order semantics to compatible complete saved-set IDs using native rotation engine and its persistent session. Exact group membership and readable assets remain mandatory. Existing group settings and independent bindings are preserved. Include native and real Plasma tests.
+4. **Mixed-monitor collection compatibility.** Add opt-in per-collection display filtering (all images remains legacy default; suitable aspect fill with explicit crop threshold, and explicit assignments where requested). Distinguish mathematical ratio, display suitability and relationship evidence. Do not infer companion relationships from aspect alone. Existing assignments/explicit tags should be respected in compatibility-aware modes; unknown/ambiguous matches must not silently override manual choices. No original artwork modifications.
+5. **Multiple collections / playback profiles.** Design saved display-to-collection-list mappings and explicit combination policy (e.g. play each collection as a block or shuffle eligible union), deduplication, priority and session identity. Keep existing single collection bindings until migration is explicitly tested. Do not automatically combine ordered narratives with shuffled collections. Profile application should validate fresh displays and saved groups, and must not disable an existing group without explicit approval.
+
+## Initial implementation
+
+Pure sequence helpers in `contents/ui/collectionSequence.js` establish deterministic order, eligibility filtering, natural filename ordering, manual move operations and repeat-from-start navigation; automated JS tests cover duplicates, missing/restored members, large filename numbers and repeated cycles. This module is intentionally not connected to the catalogue or runtime yet. No visible new feature or playback change at this checkpoint.
+
+Next: implement native persistence and atomic collection editor save with backward compatibility, then integrate independent runtime. Validate with CI and desktop checks before main merge.
+
+## Deferred concepts
+
+Arcane Chromatics (optional spatial wallpaper colour maps), Arcane Optimiser (non-destructive image preparation), rendering resolution/performance tuning (benchmark first), AUR packaging and donation setup. No implementation in this milestone.
