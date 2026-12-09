@@ -559,6 +559,20 @@ public:
         const auto record=data_.value("collections").toObject().value(id).toObject();
         auto result=collectionMembership(record.toVariantMap(),scanned,folderFiles,status);
         result.insert("id",id);result.insert("name",record.value("name").toString());
+        const auto mode=record.value("orderMode").toString("shuffle");
+        result.insert("orderMode",mode);
+        if(mode=="custom"){
+            // Match persisted canonical identities to the actual playable URL
+            // spelling so escaped paths and aliases do not break ordering.
+            QHash<QString,QString> available;
+            for(const auto &url:result.value("urls").toStringList())available.insert(imageKey(QUrl(url)),url);
+            QStringList ordered;
+            for(const auto &entry:record.value("imageOrder").toArray()){
+                const auto key=entry.toString();
+                if(available.contains(key))ordered.append(available.value(key));
+            }
+            result.insert("imageOrder",ordered);
+        }
         return result;
     }
 

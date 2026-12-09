@@ -7,6 +7,7 @@ import org.kde.plasma.core as PlasmaCore
 import Qt.labs.folderlistmodel
 import org.kde.plasma.plasmoid
 import "rotation.js" as Rotation
+import "collectionSequence.js" as Sequence
 import "independentPlayback.js" as Independent
 import "queueEditing.js" as QueueEditing
 import "monitorTags.js" as MonitorTags
@@ -47,7 +48,7 @@ WallpaperItem {
             waiting:collectionWaiting,unavailableFolders:collectionWaiting?(collectionState.unavailable||[]):[],
             upcoming:queue,history:history,legacy:linkedRequested,local:sourceMode===0,
             canNext:!linkedRequested&&playbackReady&&available.length>1,canPrevious:!linkedRequested&&playbackReady&&history.length>0,
-            canShuffle:!linkedRequested&&playbackReady&&state.queue.length>1,canUndoQueue:playbackReady&&canUndoIndependentQueue(available)}
+            orderMode:collectionOrderMode,canShuffle:!linkedRequested&&!sequentialCollection&&playbackReady&&state.queue.length>1,canUndoQueue:playbackReady&&canUndoIndependentQueue(available)}
         if(JSON.stringify(next)!==JSON.stringify(playbackSnapshot))playbackSnapshot=next
     }
     function independentPlaybackCommand(action){
@@ -135,6 +136,22 @@ WallpaperItem {
     property var collectionState: ({})
     readonly property bool collectionActive: sourceMode===0 && !linkedRequested && !groupActive && !!collectionState.id
     readonly property bool collectionWaiting:collectionActive&&collectionState.ready===false
+    readonly property string collectionOrderMode:collectionActive?(collectionState.orderMode||"shuffle"):"shuffle"
+    readonly property bool sequentialCollection:collectionOrderMode==="custom"||collectionOrderMode==="filename"
+    function sequenceOrder(available){
+        return Sequence.effectiveOrder(available,Array.prototype.slice.call(collectionState.imageOrder||[]),available,collectionOrderMode)
+    }
+    function reconcileRotation(available){
+        if(sequentialCollection)Sequence.reconcileRotation(state,sequenceOrder(available),collectionOrderMode)
+        else {
+            Sequence.leaveRotation(state,available)
+            Rotation.reconcile(state,available)
+        }
+    }
+    function advanceRotation(available){
+        if(sequentialCollection)Sequence.advanceRotation(state,sequenceOrder(available),collectionOrderMode)
+        else Rotation.next(state,available)
+    }
     readonly property bool playbackReady: collectionActive ? !collectionWaiting : sourceReady
     readonly property string playbackKey: collectionActive?"collection:"+collectionState.id:folderUrl
     function applyCollectionState(next){
@@ -332,7 +349,7 @@ WallpaperItem {
     PlasmaCore.Action { id: openImageAction; text: qsTr("Open Current Image"); icon.name: "image-x-generic"; enabled: root.currentImage !== ""; onTriggered: Qt.openUrlExternally(root.currentImage) }
     PlasmaCore.Action { id: favouriteAction; text: root.favourites.indexOf(root.currentImage)>=0 ? qsTr("Remove from Favourites") : qsTr("Add to Favourites"); icon.name: "rating"; enabled: root.currentImage !== ""; onTriggered: root.toggleFavourite() }
     PlasmaCore.Action { id: statisticsAction; text: qsTr("View Wallpaper Statistics"); icon.name: "view-statistics"; onTriggered: { root.account(); dashboard.refresh(); dashboard.show(); dashboard.raise(); dashboard.requestActivate() } }
-    PlasmaCore.Action { id: reshuffleAction; text: qsTr("Reshuffle Remaining Wallpapers"); icon.name: "view-refresh"; enabled: root.groupActive ? (root.groupState.queue || []).length>1 : root.linkedRequested ? (root.linkedState.remaining || []).length > 1 : root.state.queue.length > 1; onTriggered: root.reshufflePlayback() }
+    PlasmaCore.Action { id: reshuffleAction; text: qsTr("Reshuffle Remaining Wallpapers"); icon.name: "view-refresh"; enabled: root.groupActive ? (root.groupState.queue || []).length>1 : root.linkedRequested ? (root.linkedState.remaining || []).length > 1 : !root.sequentialCollection && root.state.queue.length > 1; onTriggered: root.reshufflePlayback() }
     PlasmaCore.Action { id: nextAction;
             text: qsTr("Next Wallpaper")
             icon.name: "go-next"
@@ -476,6 +493,7 @@ WallpaperItem {
     function reshufflePlayback() {
         if(groupActive){groupCommand("reshuffle");return}
         if (linkedRequested) { if (linkBridge && linkedState.ready) linkBridge.reshuffle(); return; }
+        if(sequentialCollection)return
         if(sourceMode===0&&(!playbackReady||independentKey!==playbackKey))return
         var before=QueueEditing.snapshot(state,forward)
         Rotation.shuffle(state.queue)
@@ -666,7 +684,13 @@ WallpaperItem {
     function editIndependentQueue(action,item,relative,expected,current){
         if(!initialized||sourceMode!==0||groupActive||linkedRequested||!playbackReady||
             !independentKey||independentKey!==playbackKey)return qsTr("Independent local playback is unavailable.")
-        var available=eligible(),order=QueueEditing.order(state,forward,currentImage,available)
+        var available=eligible()
+        // A catalogue update can arrive before the debounced refresh. Never
+        // apply a queue action to a remainder from a different saved order.
+        if(sequentialCollection?state.sequenceKey!==Sequence.rotationKey(sequenceOrder(available),collectionOrderMode):typeof state.sequenceKey==="string"){
+            sync(false);return qsTr("Playback order changed. Try the queue action again.")
+        }
+        var order=QueueEditing.order(state,forward,currentImage,available)
         var expectedOrder=Array.prototype.slice.call(expected||[])
         if(current!==currentImage||JSON.stringify(expectedOrder)!==JSON.stringify(order))
             return qsTr("Playback changed. Try the queue action again.")
@@ -674,6 +698,7 @@ WallpaperItem {
             if(!canUndoIndependentQueue(available))return qsTr("No queue edit to undo.")
             var old=independentQueueUndo.before
             state={folder:state.folder,current:old.current,queue:old.queue.slice(),seen:old.seen.slice()}
+            if(typeof old.sequenceKey==="string")state.sequenceKey=old.sequenceKey
             forward=old.forward.slice()
             clearIndependentQueueUndo()
         }else{
@@ -743,10 +768,16 @@ WallpaperItem {
         manualOverride="";
         if(url===currentImage)return;
         clearIndependentQueueUndo()
-        Rotation.reconcile(state,eligible());
-        state.queue=state.queue.filter(function(u){return u!==url;});
-        if(state.seen.indexOf(url)<0)state.seen.push(url);
-        state.current=url;
+        var available=eligible()
+        reconcileRotation(available)
+        if(sequentialCollection){
+            state.current=url
+            Sequence.resetRemainder(state,sequenceOrder(available),collectionOrderMode)
+        }else{
+            state.queue=state.queue.filter(function(u){return u!==url;});
+            if(state.seen.indexOf(url)<0)state.seen.push(url);
+            state.current=url;
+        }
         if(currentImage)back=back.concat([currentImage]).slice(-200);
         forward=[]; display(url,false); save(); persistPlayback();
         if(rotationRunning)restartRotationTimer();
@@ -865,12 +896,12 @@ WallpaperItem {
             var restored=Independent.reconcile(Independent.snapshot(state,back,forward,restoredDisplay,wallpaper.configuration.Paused),a)
             state=restored.rotation;back=restored.back;forward=restored.forward;restoredDisplay=restored.display
         }
-        Rotation.reconcile(state,a);
+        reconcileRotation(a);
         if (sourceMode === 0) {
             back = back.filter(function(u) { return a.indexOf(u) >= 0; });
             forward = forward.filter(function(u) { return a.indexOf(u) >= 0; });
         }
-        if(advance || !state.current) Rotation.next(state,a);
+        if(advance || !state.current) advanceRotation(a);
         if(switching||advance || !currentImage || (!manualOverride && a.indexOf(currentImage)<0)) {
             if(!switching&&currentImage && currentImage!==state.current && a.indexOf(currentImage)>=0) back=back.concat([currentImage]).slice(-200);
             var target=(!advance && (switching||!currentImage) && a.indexOf(restoredDisplay)>=0)?restoredDisplay:state.current;

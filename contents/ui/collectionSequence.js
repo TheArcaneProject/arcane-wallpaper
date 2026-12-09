@@ -62,3 +62,43 @@ function move(order,id,before){
     ids.splice(before?ids.indexOf(before):ids.length,0,id);
     return ids;
 }
+
+// A saved order describes the whole cycle, while state.queue may contain
+// temporary user edits. Preserve that remainder across refresh and restart
+// as long as the effective order and mode are unchanged.
+function rotationKey(order,mode){return JSON.stringify([mode,order]);}
+function resetRemainder(state,order,mode){
+    var at=order.indexOf(state.current);
+    if(at<0)state.current="";
+    state.queue=order.slice(at+1);
+    state.seen=order.slice(0,at+1);
+    state.sequenceKey=rotationKey(order,mode);
+    return state;
+}
+function reconcileRotation(state,order,mode){
+    if(state.sequenceKey!==rotationKey(order,mode)||
+       (state.current&&order.indexOf(state.current)<0))
+        return resetRemainder(state,order,mode);
+    state.queue=unique(state.queue).filter(function(u){return order.indexOf(u)>=0&&u!==state.current});
+    state.seen=unique(state.seen).filter(function(u){return order.indexOf(u)>=0});
+    return state;
+}
+function advanceRotation(state,order,mode){
+    reconcileRotation(state,order,mode);
+    if(!order.length)return state;
+    if(!state.queue.length){
+        state.queue=order.slice();
+        state.seen=[];
+    }
+    state.current=state.queue.shift();
+    if(state.seen.indexOf(state.current)<0)state.seen.push(state.current);
+    return state;
+}
+function leaveRotation(state,eligible){
+    if(typeof state.sequenceKey!=="string")return state;
+    delete state.sequenceKey;
+    state.current=eligible.indexOf(state.current)>=0?state.current:"";
+    state.seen=state.current?[state.current]:[];
+    state.queue=[];
+    return state;
+}

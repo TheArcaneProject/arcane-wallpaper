@@ -57,7 +57,7 @@ ColumnLayout {
         QQC.Slider {id:sizeSlider;objectName:"sequenceThumbnailSize";from:180;to:500;stepSize:20;value:view.thumbnailWidth;width:130;onMoved:view.thumbnailWidthRequested(Math.round(value))}
     }
     QQC.Label {
-        text:qsTr("Sequential playback is not enabled in this development build.")+" "+(view.orderMode==="shuffle"?qsTr("Shuffle remains active; custom order is retained."):qsTr("New entries follow the saved sequence in natural name order."))
+        text:(view.forSets?qsTr("Synchronised set ordering is not enabled yet."):qsTr("Independent playback uses the saved order."))+" "+(view.orderMode==="shuffle"?qsTr("Shuffle remains active; custom order is retained."):view.orderMode==="filename"?qsTr("Entries play in natural name order."):qsTr("Each cycle starts at the first saved entry. New entries follow in natural name order."))
         wrapMode:Text.WordWrap;Layout.fillWidth:true;color:"#c9bfd2"
     }
     GridView {

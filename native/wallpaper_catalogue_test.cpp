@@ -328,6 +328,24 @@ int main(int argc,char **argv) {
     const auto finalSequence=reopened.data().value("collections").toMap().value(sequenceId).toMap();
     if(!reopened.error().isEmpty()||finalSequence.value("imageOrder").toList()!=QVariantList{key}||
         finalSequence.value("orderMode").toString()!="filename")return 111;
+    // Publication exposes mode and maps canonical saved sequence identities
+    // to the exact eligible URL spellings without mutating the catalogue.
+    WallpaperCatalogue sequenceStore(dir.filePath("sequence-library.json"));
+    const auto orderedDisplay=sequenceStore.createDisplay("Sequence display","DP-20","sequence-fixture");
+    const auto orderedCollection=sequenceStore.saveCollectionOrdered("",{},"Playback order",{image,other,missing},{},{},{},
+        "custom",{other,missing,image},{});
+    if(orderedDisplay.isEmpty()||orderedCollection.isEmpty()||
+        !sequenceStore.setDisplayCollection(orderedDisplay,"",orderedCollection))return 112;
+    const auto prettyImage=image.toString();
+    const auto otherKey=other.toString(QUrl::FullyEncoded);
+    const auto stateOrder=sequenceStore.displayCollection(orderedDisplay,{prettyImage,otherKey});
+    if(stateOrder.value("orderMode").toString()!="custom"||
+        stateOrder.value("imageOrder").toStringList()!=QStringList{otherKey,prettyImage})return 113;
+    const auto unchangedOrder=sequenceStore.data().value("collections").toMap().value(orderedCollection).toMap();
+    if(unchangedOrder.value("imageOrder").toStringList()!=QStringList{otherKey,missingKey,key})return 114;
+    if(sequenceStore.saveCollectionOrdered(orderedCollection,unchangedOrder,"Filename",{image,other,missing},{},{},{},
+        "filename",{other,missing,image},{})!=orderedCollection||
+        sequenceStore.displayCollection(orderedDisplay,{}).value("orderMode").toString()!="filename")return 115;
     QLockFile lock(path+".lock");
     if (!lock.tryLock() || a.setSetupCompleted(false) ||
         a.saveSetupEdits(a.data(),{{d1,"Locked"}},false,{})) return 18;

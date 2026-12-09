@@ -7,7 +7,9 @@ function order(state,forward,current,eligible){
     return unique(forward.slice().reverse().concat(state.queue).filter(function(id){return id!==current&&eligible.indexOf(id)>=0}))
 }
 function snapshot(state,forward){
-    return {current:state.current,queue:state.queue.slice(),seen:state.seen.slice(),forward:forward.slice()}
+    var saved={current:state.current,queue:state.queue.slice(),seen:state.seen.slice(),forward:forward.slice()};
+    if(typeof state.sequenceKey==="string")saved.sequenceKey=state.sequenceKey;
+    return saved
 }
 function fingerprint(state,forward,current,eligible){
     return JSON.stringify([state.folder,current,snapshot(state,forward),eligible.slice().sort()])
@@ -31,5 +33,7 @@ function edit(state,forward,current,eligible,action,id,relative,expected,expecte
     var seen=unique(state.seen.filter(function(v){return eligible.indexOf(v)>=0&&next.indexOf(v)<0}))
     if(action==="skip"&&seen.indexOf(id)<0)seen.push(id)
     if(anchor&&next.indexOf(anchor)<0&&seen.indexOf(anchor)<0)seen.push(anchor)
-    return {rotation:{folder:state.folder,current:anchor,queue:next,seen:seen},forward:[],playNow:action==="playNow"}
+    var rotation={folder:state.folder,current:anchor,queue:next,seen:seen};
+    if(typeof state.sequenceKey==="string")rotation.sequenceKey=state.sequenceKey;
+    return {rotation:rotation,forward:[],playNow:action==="playNow"}
 }

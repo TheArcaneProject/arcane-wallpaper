@@ -24,8 +24,9 @@ function read(raw) {
     } catch(e){return null;}
 }
 function snapshot(rotation,back,forward,display,paused) {
-    return {rotation:{folder:rotation.folder,current:rotation.current||"",seen:unique(rotation.seen),queue:unique(rotation.queue)},
-        back:back.slice(-200),forward:forward.slice(-200),display:display||"",paused:!!paused};
+    var saved={folder:rotation.folder,current:rotation.current||"",seen:unique(rotation.seen),queue:unique(rotation.queue)};
+    if(typeof rotation.sequenceKey==="string")saved.sequenceKey=rotation.sequenceKey;
+    return {rotation:saved,back:back.slice(-200),forward:forward.slice(-200),display:display||"",paused:!!paused};
 }
 function fresh(key,paused) {
     return snapshot({folder:key,current:"",seen:[],queue:[]},[],[],"",paused);
