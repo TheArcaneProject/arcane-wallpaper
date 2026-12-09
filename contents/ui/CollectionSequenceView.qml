@@ -1,0 +1,138 @@
+import QtQuick
+import QtQuick.Controls as QQC
+import QtQuick.Layouts
+import "libraryLayout.js" as LibraryLayout
+
+// Embedded editor: collection draft and persistence belong to CollectionsPage.
+ColumnLayout {
+    id:view
+    property bool editing:false
+    property bool forSets:false
+    property string orderMode:"shuffle"
+    property var entries:[]
+    property var setRecords:({})
+    property var readableImages:[]
+    property int thumbnailWidth:300
+    property var labelFor:function(id){return id}
+    property var folderFor:function(id){return ""}
+    property string chosen:""
+    readonly property int position:entries.indexOf(chosen)
+    readonly property bool canMove:editing&&orderMode==="custom"&&position>=0
+    signal modeRequested(string mode)
+    signal moveRequested(string id,string where)
+    signal thumbnailWidthRequested(int value)
+    spacing:7
+    function selectFirst(){chosen=entries[0]||""}
+    function select(id){if(entries.indexOf(id)>=0){chosen=id;reveal()}}
+    function reveal(){
+        if(position>=0&&grid.count>position)grid.positionViewAtIndex(position,GridView.Contain)
+    }
+    function requestMove(where){
+        if(!canMove)return
+        if((where==="first"||where==="up")&&position===0)return
+        if((where==="last"||where==="down")&&position===entries.length-1)return
+        if(["first","up","down","last"].indexOf(where)<0)return
+        moveRequested(chosen,where)
+        Qt.callLater(reveal)
+    }
+    onEntriesChanged:{
+        if(entries.indexOf(chosen)<0)selectFirst()
+        Qt.callLater(reveal)
+    }
+    onForSetsChanged:selectFirst()
+    QQC.Label {
+        text:qsTr("Collection sequence");font.pixelSize:19;font.bold:true;color:"#f5e8ef";Layout.fillWidth:true
+    }
+    Flow {
+        Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:6
+        QQC.Label {text:qsTr("Playback order");height:modeBox.height;verticalAlignment:Text.AlignVCenter;color:"#c9bfd2"}
+        QQC.ComboBox {
+            id:modeBox;objectName:"collectionOrderMode"
+            model:[qsTr("Shuffle"),qsTr("Custom sequence"),qsTr("Filename / set name")]
+            currentIndex:view.orderMode==="custom"?1:view.orderMode==="filename"?2:0
+            enabled:view.editing
+            onActivated:view.modeRequested(["shuffle","custom","filename"][currentIndex])
+        }
+        QQC.Label {text:qsTr("Thumbnails");height:sizeSlider.height;verticalAlignment:Text.AlignVCenter;color:"#c9bfd2"}
+        QQC.Slider {id:sizeSlider;objectName:"sequenceThumbnailSize";from:180;to:500;stepSize:20;value:view.thumbnailWidth;width:130;onMoved:view.thumbnailWidthRequested(Math.round(value))}
+    }
+    QQC.Label {
+        text:qsTr("Sequential playback is not enabled in this development build.")+" "+(view.orderMode==="shuffle"?qsTr("Shuffle remains active; custom order is retained."):qsTr("New entries follow the saved sequence in natural name order."))
+        wrapMode:Text.WordWrap;Layout.fillWidth:true;color:"#c9bfd2"
+    }
+    GridView {
+        id:grid;objectName:"collectionSequenceGrid"
+        Layout.fillWidth:true;Layout.fillHeight:true;clip:true;focus:true
+        readonly property var metrics:LibraryLayout.thumbnailMetrics(Math.max(1,width-12),view.thumbnailWidth)
+        cellWidth:Math.max(1,(width-12)/metrics.columns)
+        cellHeight:Math.max(150,Math.ceil(cellWidth*0.57)+54)
+        model:view.entries
+        QQC.ScrollBar.vertical:QQC.ScrollBar {}
+        Keys.onPressed:function(event){
+            var next=view.position
+            if(event.key===Qt.Key_Left)next--
+            else if(event.key===Qt.Key_Right)next++
+            else if(event.key===Qt.Key_Up)next-=grid.metrics.columns
+            else if(event.key===Qt.Key_Down)next+=grid.metrics.columns
+            else return
+            if(view.entries.length)view.select(view.entries[Math.max(0,Math.min(view.entries.length-1,next))])
+            event.accepted=true
+        }
+        delegate:Item {
+            id:tile;required property string modelData;required property int index
+            width:grid.cellWidth;height:grid.cellHeight
+            readonly property bool marked:view.chosen===modelData
+            readonly property var members:view.forSets?((view.setRecords[modelData]||{}).members||{}):({"wallpaper":modelData})
+            Rectangle {anchors.fill:parent;anchors.margins:3;radius:6;color:tile.marked?"#49335d":"#25202e";border.color:tile.marked?"#b486e6":"transparent";border.width:tile.marked?2:1}
+            ColumnLayout {
+                anchors.fill:parent;anchors.margins:9;spacing:5
+                GridLayout {
+                    Layout.fillWidth:true;Layout.fillHeight:true
+                    columns:Math.max(1,Math.min(2,Object.keys(tile.members).length))
+                    Repeater {
+                        model:Object.keys(tile.members).sort()
+                        delegate:Image {
+                            required property string modelData
+                            source:tile.members[modelData]||""
+                            Layout.fillWidth:true;Layout.fillHeight:true
+                            fillMode:Image.PreserveAspectFit;sourceSize.width:Math.ceil(grid.cellWidth*1.5);sourceSize.height:Math.ceil(grid.cellHeight*1.5)
+                            asynchronous:true
+                        }
+                    }
+                }
+                QQC.Label {text:view.labelFor(tile.modelData);textFormat:Text.PlainText;Layout.fillWidth:true;elide:Text.ElideMiddle;color:"#f5e8ef"}
+                QQC.Label {
+                    text:view.forSets?qsTr("%1 displays").arg(Object.keys(tile.members).length):view.readableImages.indexOf(tile.modelData)>=0?view.folderFor(tile.modelData):qsTr("Unavailable or outside current folder membership")
+                    textFormat:Text.PlainText;Layout.fillWidth:true;elide:Text.ElideMiddle;color:"#c9bfd2";font.pixelSize:11
+                }
+            }
+            Rectangle {
+                anchors.top:parent.top;anchors.left:parent.left;anchors.margins:10
+                width:Math.max(34,numberLabel.implicitWidth+14);height:27;radius:4;color:"#e622192d"
+                QQC.Label {id:numberLabel;anchors.centerIn:parent;text:String(tile.index+1).padStart(2,"0");font.bold:true;color:"#f5e8ef"}
+            }
+            QQC.Label {anchors.top:parent.top;anchors.right:parent.right;anchors.margins:12;visible:tile.marked;text:"✓";font.bold:true;color:"#e6ccff";font.pixelSize:22}
+            MouseArea {
+                id:tileMouse;anchors.fill:parent;hoverEnabled:true
+                onClicked:{grid.forceActiveFocus();view.select(tile.modelData)}
+                onDoubleClicked:if(!view.forSets&&view.readableImages.indexOf(tile.modelData)>=0)Qt.openUrlExternally(tile.modelData)
+            }
+            QQC.ToolTip.visible:tileMouse.containsMouse
+            QQC.ToolTip.text:view.labelFor(tile.modelData)+(view.forSets?"":"\n"+view.folderFor(tile.modelData))
+        }
+        QQC.Label {anchors.centerIn:parent;visible:!grid.count;text:view.forSets?qsTr("No sets in this collection"):qsTr("No wallpapers in this collection");color:"#c9bfd2"}
+    }
+    Flow {
+        Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:5
+        QQC.Button {objectName:"sequenceFirst";text:qsTr("First");enabled:view.canMove&&view.position>0;onClicked:view.requestMove("first")}
+        QQC.Button {objectName:"sequenceUp";text:qsTr("Up");enabled:view.canMove&&view.position>0;onClicked:view.requestMove("up")}
+        QQC.Button {objectName:"sequenceDown";text:qsTr("Down");enabled:view.canMove&&view.position<view.entries.length-1;onClicked:view.requestMove("down")}
+        QQC.Button {objectName:"sequenceLast";text:qsTr("Last");enabled:view.canMove&&view.position<view.entries.length-1;onClicked:view.requestMove("last")}
+        QQC.Label {height:28;verticalAlignment:Text.AlignVCenter;text:view.position>=0?qsTr("Selected %1 of %2").arg(view.position+1).arg(view.entries.length):qsTr("%1 entries").arg(view.entries.length);color:"#c9bfd2"}
+    }
+    QQC.Label {
+        text:view.position>=0?qsTr("Selected: %1").arg(view.labelFor(view.chosen)):qsTr("Select a wallpaper or set to reorder.")
+        textFormat:Text.PlainText;Layout.fillWidth:true;elide:Text.ElideMiddle;color:"#e6ccff"
+    }
+    QQC.Label {text:qsTr("Save collection to keep the sequence. Back to collection preserves unsaved edits.");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:"#c9bfd2"}
+}

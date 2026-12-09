@@ -23,3 +23,7 @@ Next: verify CI and desktop persistence/Discard, then integrate independent runt
 ## Deferred concepts
 
 Arcane Chromatics (optional spatial wallpaper colour maps), Arcane Optimiser (non-destructive image preparation), rendering resolution/performance tuning (benchmark first), AUR packaging and donation setup. No implementation in this milestone.
+
+## Inline sequence editor refinement
+
+Desktop feedback identified the blocking modal and tiny thumbnails as usability issues. Sequence editing now occupies the collection workspace itself, using the existing wallpaper/set tabs, adjustable artwork grid, position overlays and explicit move controls. All set members are previewed. Back to collection retains draft edits and the original Save/Discard controls remain available. Drag-and-drop and other modal-dialog behaviour are deferred; no runtime or persistence changes in this refinement.

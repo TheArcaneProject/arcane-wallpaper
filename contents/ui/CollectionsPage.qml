@@ -21,6 +21,8 @@ Item {
     property var selected:[]
     property string anchor:""
     property int thumbnailWidth:240
+    property bool sequenceActive:false
+    property int sequenceThumbnailWidth:300
     readonly property bool setsMode:tabs.currentIndex===1
     readonly property var galleryItems:setsMode?setIds:effectiveImages
     function selectItem(key,modifiers,context){
@@ -78,7 +80,7 @@ Item {
     }
     function browseFallback(){load(collectionList.length?collectionList[0].id:"")}
     function beginEdit(){if(editId){editing=true;clearSelection()}}
-    function finishEdit(){if(!dirty){editing=false;clearSelection()}}
+    function finishEdit(){if(!dirty){sequenceActive=false;editing=false;clearSelection()}}
     property var original:({})
     property var images:[]
     property var setIds:[]
@@ -183,6 +185,7 @@ Item {
         if(JSON.stringify(next)!==JSON.stringify(pool))pool=next
     }
     function load(id){
+        sequenceActive=false
         editing=false
         editId=collections[id]?id:""
         original=editId?JSON.parse(JSON.stringify(collections[id])):({})
@@ -251,79 +254,6 @@ Item {
     onVisibleChanged:if(visible){reload();if(!started){started=true;load(collectionList.length?collectionList[0].id:"")}}
     Component.onCompleted:if(visible&&!started){reload();started=true;load(collectionList.length?collectionList[0].id:"")}
     Timer {interval:2000;repeat:true;running:win.visible;onTriggered:win.reload()}
-    QQC.Dialog {
-        id:sequenceDialog;objectName:"collectionSequenceDialog";title:qsTr("Collection sequence");modal:true;anchors.centerIn:parent
-        width:Math.min(win.width-24,760);height:Math.min(win.height-24,650)
-        standardButtons:QQC.Dialog.Close
-        property string chosen:""
-        property bool forSets:false
-        readonly property var entries:win.sequenceItems(forSets)
-        readonly property int position:entries.indexOf(chosen)
-        onOpened:{forSets=win.setsMode;chosen=entries[0]||""}
-        contentItem:ColumnLayout {
-            spacing:8
-            QQC.Label {text:qsTr("Save the permanent collection order here. Sequential playback is not enabled in this development build.");wrapMode:Text.WordWrap;Layout.fillWidth:true}
-            RowLayout {
-                Layout.fillWidth:true
-                QQC.Label {text:qsTr("Playback order")}
-                QQC.ComboBox {
-                    objectName:"collectionOrderMode"
-                    model:[qsTr("Shuffle"),qsTr("Custom sequence"),qsTr("Filename / set name")]
-                    currentIndex:win.orderMode==="custom"?1:win.orderMode==="filename"?2:0
-                    enabled:win.editing
-                    onActivated:win.setSequenceMode(["shuffle","custom","filename"][currentIndex])
-                }
-                Item {Layout.fillWidth:true}
-            }
-            QQC.TabBar {
-                Layout.fillWidth:true
-                currentIndex:sequenceDialog.forSets?1:0
-                onCurrentIndexChanged:if(sequenceDialog.forSets!==(currentIndex===1)){sequenceDialog.forSets=currentIndex===1;sequenceDialog.chosen=sequenceDialog.entries[0]||""}
-                QQC.TabButton {text:qsTr("Wallpapers")}
-                QQC.TabButton {text:qsTr("Sets")}
-            }
-            QQC.Label {
-                text:win.orderMode==="shuffle"?qsTr("Shuffle remains active. Custom order is retained for later use."):qsTr("New entries follow the saved sequence in natural name order. Unavailable folder entries retain their position.")
-                Layout.fillWidth:true;wrapMode:Text.WordWrap
-            }
-            ListView {
-                id:sequenceList;objectName:"collectionSequenceList";Layout.fillWidth:true;Layout.fillHeight:true;clip:true
-                model:sequenceDialog.entries
-                QQC.ScrollBar.vertical:QQC.ScrollBar {}
-                delegate:Item {
-                    id:sequenceRow;required property string modelData;required property int index
-                    width:sequenceList.width;height:58
-                    Rectangle {anchors.fill:parent;anchors.margins:2;radius:4;color:sequenceDialog.chosen===sequenceRow.modelData?"#49335d":"#25202e"}
-                    RowLayout {
-                        anchors.fill:parent;anchors.margins:7
-                        QQC.Label {text:String(sequenceRow.index+1).padStart(2,"0");color:"#c9bfd2";Layout.preferredWidth:32}
-                        Image {
-                            readonly property var members:((win.sets[sequenceRow.modelData]||{}).members||{})
-                            source:sequenceDialog.forSets?(members[Object.keys(members)[0]]||""):sequenceRow.modelData
-                            Layout.preferredWidth:76;Layout.preferredHeight:42;fillMode:Image.PreserveAspectFit;sourceSize.width:152;sourceSize.height:84;asynchronous:true
-                        }
-                        ColumnLayout {
-                            Layout.fillWidth:true;spacing:2
-                            QQC.Label {text:win.sequenceLabel(sequenceRow.modelData,sequenceDialog.forSets);color:"#f5e8ef";Layout.fillWidth:true;elide:Text.ElideMiddle}
-                            QQC.Label {visible:!sequenceDialog.forSets;text:(win.membership.urls||[]).indexOf(sequenceRow.modelData)>=0?Companions.directory(sequenceRow.modelData):qsTr("Unavailable or outside current folder membership");color:"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideMiddle;font.pixelSize:11}
-                        }
-                    }
-                    MouseArea {anchors.fill:parent;onClicked:sequenceDialog.chosen=sequenceRow.modelData}
-                }
-            }
-            RowLayout {
-                Layout.fillWidth:true
-                enabled:win.editing&&win.orderMode==="custom"&&sequenceDialog.position>=0
-                QQC.Button {text:qsTr("First");enabled:sequenceDialog.position>0;onClicked:win.moveSequence(sequenceDialog.chosen,"first",sequenceDialog.forSets)}
-                QQC.Button {text:qsTr("Up");enabled:sequenceDialog.position>0;onClicked:win.moveSequence(sequenceDialog.chosen,"up",sequenceDialog.forSets)}
-                QQC.Button {text:qsTr("Down");enabled:sequenceDialog.position<sequenceDialog.entries.length-1;onClicked:win.moveSequence(sequenceDialog.chosen,"down",sequenceDialog.forSets)}
-                QQC.Button {text:qsTr("Last");enabled:sequenceDialog.position<sequenceDialog.entries.length-1;onClicked:win.moveSequence(sequenceDialog.chosen,"last",sequenceDialog.forSets)}
-                Item {Layout.fillWidth:true}
-                QQC.Label {text:qsTr("%1 entries").arg(sequenceDialog.entries.length)}
-            }
-            QQC.Label {text:qsTr("Close this window, then Save collection to keep your changes.");wrapMode:Text.WordWrap;Layout.fillWidth:true}
-        }
-    }
     QQC.Dialog {
         id:discard;title:qsTr("Discard unsaved changes?");modal:true;anchors.centerIn:parent
         property string pendingId:""
@@ -625,9 +555,9 @@ Item {
                         QQC.TabButton {text:qsTr("Wallpapers (%1)").arg(win.effectiveImages.length)}
                         QQC.TabButton {text:qsTr("Sets (%1)").arg(win.setIds.length)}
                     }
-                    QQC.Button {visible:win.editing;text:win.setsMode?qsTr("Add sets…"):qsTr("Add wallpapers…");icon.name:"list-add";onClicked:win.setsMode?setPicker.open():picker.open()}
-                    QQC.Button {visible:win.editing;text:qsTr("Sequence…");icon.name:"view-list";onClicked:sequenceDialog.open()}
-                    QQC.Button {visible:win.editing;text:qsTr("Folders (%1)").arg(Object.keys(win.folders).length);icon.name:"folder";onClicked:foldersDialog.open()}
+                    QQC.Button {visible:win.editing&&!win.sequenceActive;text:win.setsMode?qsTr("Add sets…"):qsTr("Add wallpapers…");icon.name:"list-add";onClicked:win.setsMode?setPicker.open():picker.open()}
+                    QQC.Button {objectName:"toggleCollectionSequence";visible:win.editing;text:win.sequenceActive?qsTr("Back to collection"):qsTr("Sequence…");icon.name:win.sequenceActive?"go-previous":"view-list";onClicked:{win.sequenceActive=!win.sequenceActive;if(win.sequenceActive)sequenceView.selectFirst()}}
+                    QQC.Button {visible:win.editing&&!win.sequenceActive;text:qsTr("Folders (%1)").arg(Object.keys(win.folders).length);icon.name:"folder";onClicked:foldersDialog.open()}
                 }
                 RowLayout {
                     Layout.fillWidth:true;visible:win.showingCollection
@@ -648,7 +578,7 @@ Item {
                     color:"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap
                 }
                 Flow {
-                    Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:5;visible:win.showingCollection
+                    Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:5;visible:win.showingCollection&&!win.sequenceActive
                     QQC.ToolButton {visible:win.editing;text:qsTr("Select all");enabled:win.galleryItems.length>0;onClicked:win.selectAll()}
                     QQC.ToolButton {visible:win.editing;text:qsTr("Clear selection");enabled:win.selected.length>0;onClicked:win.clearSelection()}
                     QQC.ToolButton {visible:win.editing;text:qsTr("Remove selected (%1)").arg(win.selected.length);icon.name:"list-remove";enabled:win.selected.length>0;onClicked:win.removeSelected()}
@@ -656,11 +586,11 @@ Item {
                     QQC.Slider {id:thumb;from:120;to:400;stepSize:10;value:win.thumbnailWidth;width:120;onMoved:win.thumbnailWidth=Math.round(value)}
                 }
                 GridView {
-                    id:gallery;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;focus:true
+                    id:gallery;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;focus:visible;visible:!win.sequenceActive
                     readonly property var metrics:LibraryLayout.thumbnailMetrics(Math.max(1,width-12),win.thumbnailWidth)
                     cellWidth:Math.max(1,(width-12)/metrics.columns)
                     cellHeight:Math.max(110,Math.ceil(cellWidth*0.57)+40)
-                    model:win.showingCollection?win.galleryItems:[]
+                    model:win.showingCollection&&!win.sequenceActive?win.galleryItems:[]
                     QQC.ScrollBar.vertical:QQC.ScrollBar {}
                     Keys.onPressed:function(event){
                         if(win.editing&&event.key===Qt.Key_A&&(event.modifiers&Qt.ControlModifier)){win.selectAll();event.accepted=true}
@@ -702,6 +632,24 @@ Item {
                         QQC.ToolTip.text:tile.label+(win.setsMode?"\n"+Object.keys(tile.members).map(function(id){return win.displayLabel(id)}).join(", "):"\n"+Companions.directory(tile.modelData))
                     }
                     QQC.Label {anchors.centerIn:parent;visible:win.showingCollection&&!gallery.count;text:win.setsMode?qsTr("No sets in this collection"):qsTr("No wallpapers in this collection");color:"#c9bfd2"}
+                }
+                CollectionSequenceView {
+                    id:sequenceView
+                    objectName:"collectionSequenceView"
+                    Layout.fillWidth:true;Layout.fillHeight:true
+                    visible:win.showingCollection&&win.sequenceActive
+                    editing:win.editing
+                    forSets:win.setsMode
+                    orderMode:win.orderMode
+                    entries:visible?win.sequenceItems(forSets):[]
+                    setRecords:win.sets
+                    readableImages:Array.prototype.slice.call(win.membership.urls||[])
+                    thumbnailWidth:win.sequenceThumbnailWidth
+                    labelFor:function(id){return win.sequenceLabel(id,win.setsMode)}
+                    folderFor:function(id){return Companions.directory(id)}
+                    onModeRequested:function(mode){win.setSequenceMode(mode)}
+                    onMoveRequested:function(id,where){win.moveSequence(id,where,forSets)}
+                    onThumbnailWidthRequested:function(value){win.sequenceThumbnailWidth=value}
                 }
                 QQC.Label {visible:!!win.notice||!!catalogue.error;text:win.notice||catalogue.error;color:win.problem||catalogue.error?"#ffaaaa":"#a4d8aa";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                 RowLayout {

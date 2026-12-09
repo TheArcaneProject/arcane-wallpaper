@@ -1,0 +1,57 @@
+import QtQuick
+import QtTest
+import "../../contents/ui" as UI
+
+Item {
+    width:1000;height:740
+    UI.CollectionSequenceView {
+        id:editor;anchors.fill:parent
+        editing:true;forSets:true;orderMode:"custom"
+        entries:["a","b","c"]
+        setRecords:({a:{name:"A",members:{}},b:{name:"B",members:{}},c:{name:"C",members:{}}})
+        labelFor:function(id){return (setRecords[id]||{}).name||id}
+    }
+    SignalSpy {id:moveSpy;target:editor;signalName:"moveRequested"}
+    TestCase {
+        name:"CollectionSequenceView"
+        when:windowShown
+        function init(){editor.editing=true;editor.orderMode="custom";editor.entries=["a","b","c"];editor.thumbnailWidth=300;editor.selectFirst();moveSpy.clear()}
+        function test_inlineGridAndMove(){
+            var grid=findChild(editor,"collectionSequenceGrid")
+            verify(!!grid);tryCompare(grid,"count",3)
+            verify(editor.parent!==null)
+            verify(grid.cellWidth>180)
+            verify(grid.cellHeight>150)
+            editor.select("b")
+            compare(editor.position,1)
+            var first=findChild(editor,"sequenceFirst")
+            verify(first.enabled)
+            mouseClick(first)
+            compare(moveSpy.count,1)
+            compare(moveSpy.signalArguments[0][0],"b")
+            compare(moveSpy.signalArguments[0][1],"first")
+            editor.entries=["b","a","c"]
+            compare(editor.chosen,"b")
+            compare(editor.position,0)
+            verify(!first.enabled)
+            editor.entries=["a","c"]
+            compare(editor.chosen,"a")
+        }
+        function test_modesAndSizing(){
+            var grid=findChild(editor,"collectionSequenceGrid")
+            var down=findChild(editor,"sequenceDown")
+            verify(down.enabled)
+            editor.orderMode="filename"
+            verify(!down.enabled)
+            editor.requestMove("down")
+            compare(moveSpy.count,0)
+            editor.orderMode="shuffle"
+            verify(!down.enabled)
+            editor.orderMode="custom";editor.editing=false
+            verify(!down.enabled)
+            var before=grid.cellWidth
+            editor.thumbnailWidth=500
+            tryVerify(function(){return grid.cellWidth>before})
+        }
+    }
+}
