@@ -4,6 +4,7 @@
 #include <QHash>
 #include <QPointer>
 #include <QDebug>
+#include <QRegularExpression>
 
 // Process-wide runtime, owned by the application rather than any wallpaper.
 // A disconnected endpoint cannot destroy or restart a group's timer.
@@ -36,6 +37,44 @@ public:
             if(readable)result.insert(it.key(),row);
         }
         return result;
+    }
+    // Match the collection editor's natural numeric ordering (including
+    // arbitrary-length digit runs, not floating point conversion).
+    static int naturalCompare(QString a,QString b){
+        const auto originalA=a,originalB=b;
+        auto tokens=[](const QString &name){
+            QStringList result;
+            const auto text=QUrl::fromPercentEncoding(name.section('/',-1).toUtf8()).toLower();
+            static const QRegularExpression runs("[0-9]+|[^0-9]+");
+            auto it=runs.globalMatch(text);
+            while(it.hasNext())result.append(it.next().captured());
+            return result;
+        };
+        const auto x=tokens(a),y=tokens(b);
+        for(qsizetype i=0;i<std::min(x.size(),y.size());++i){
+            auto m=x.at(i),n=y.at(i);
+            const auto digit=[](const QString &v){return !v.isEmpty()&&v.at(0)>='0'&&v.at(0)<='9';};
+            if(digit(m)&&digit(n)){
+                while(m.size()>1&&m.startsWith('0'))m.remove(0,1);
+                while(n.size()>1&&n.startsWith('0'))n.remove(0,1);
+                if(m.size()!=n.size())return m.size()<n.size()?-1:1;
+            }
+            const int c=QString::compare(m,n);if(c)return c;
+        }
+        if(x.size()!=y.size())return x.size()<y.size()?-1:1;
+        return QString::compare(originalA,originalB);
+    }
+    static QStringList orderedSets(const QVariantMap &collection,const QVariantMap &eligibleSets,const QVariantMap &sets){
+        const auto mode=collection.value("orderMode","shuffle").toString();
+        if(mode!="custom"&&mode!="filename")return {};
+        QStringList result,remaining=eligibleSets.keys();
+        if(mode=="custom")for(const auto &id:collection.value("setOrder").toStringList())
+            if(remaining.removeAll(id))result.append(id);
+        std::sort(remaining.begin(),remaining.end(),[&](const QString &a,const QString &b){
+            const int c=naturalCompare(sets.value(a).toMap().value("name").toString(),sets.value(b).toMap().value("name").toString());
+            return c?c<0:a<b;
+        });
+        result.append(remaining);return result;
     }
     int remaining(const QString &id)const{
         auto *engine=engines_.value(id,nullptr);
@@ -134,7 +173,9 @@ public:
                 engine=new SetRotation(this);engines_.insert(it.key(),engine);structural=true;
             }
             auto next=eligible(record,sets,collections);accepted_.insert(it.key(),next);
-            engine->configure(record.value("members").toStringList(),next,durationSeconds(record)*1000);
+            const auto collection=collections.value(record.value("collectionId").toString()).toMap();
+            engine->configure(record.value("members").toStringList(),next,durationSeconds(record)*1000,
+                collection.value("orderMode","shuffle").toString(),orderedSets(collection,next,sets));
             if(fresh){
                 if(restoring_)restore(it.key(),record,engine);
                 const auto id=it.key();
@@ -174,7 +215,10 @@ public:
         if(action=="next")engine->next();
         else if(action=="previous")engine->previous();
         else if(action=="pause")engine->setPaused(!engine->state().value("paused").toBool());
-        else if(action=="reshuffle")engine->reshuffle();
+        else if(action=="reshuffle"){
+            if(engine->state().value("orderMode").toString()!="shuffle")return tr("Reshuffle is unavailable in sequential playback.");
+            engine->reshuffle();
+        }
         else if(action=="select"){if(!engine->select(argument))return tr("Set is not eligible for this group.");}
         else return tr("Unknown group playback command.");
         return {};

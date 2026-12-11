@@ -24,7 +24,8 @@ public:
     // Each entry is a saved set ID -> display ID -> image URL. The caller
     // supplies only sets whose image files are valid and permitted. We also
     // enforce exact membership so unrelated or partial sets cannot rotate.
-    bool configure(const QStringList &members,const QVariantMap &sets,int intervalMs) {
+    bool configure(const QStringList &members,const QVariantMap &sets,int intervalMs,
+                   const QString &mode="shuffle",const QStringList &ordered={}) {
         QStringList ids=members;
         ids.removeDuplicates();ids.sort();
         if(ids.size()<2 || ids.size()!=members.size() || ids.contains(QString()) ||
@@ -38,19 +39,42 @@ public:
             for(const auto &id:ids)if(row.value(id).toString().trimmed().isEmpty()){valid=false;break;}
             if(valid)accepted.insert(it.key(),row);
         }
+        const auto nextMode=(mode=="custom"||mode=="filename")?mode:QString("shuffle");
+        QStringList nextOrder;
+        if(nextMode!="shuffle"){
+            for(const auto &id:ordered)if(accepted.contains(id)&&!nextOrder.contains(id))nextOrder.append(id);
+            for(const auto &id:accepted.keys())if(!nextOrder.contains(id))nextOrder.append(id);
+        }
+        const bool orderChanged=nextMode!=mode_||nextOrder!=order_;
+        const bool wasOrdered=orderedMode();
         const bool membershipChanged=ids!=members_;
         const bool periodChanged=intervalMs!=interval_;
         const bool catalogueChanged=accepted!=sets_;
-        if(!membershipChanged && !periodChanged && !catalogueChanged)return true;
-        if(membershipChanged||catalogueChanged)clearQueueUndo();
+        if(!membershipChanged && !periodChanged && !catalogueChanged&&!orderChanged)return true;
+        if(membershipChanged||catalogueChanged||orderChanged)clearQueueUndo();
         const auto oldCurrent=current_;
         const auto oldImages=sets_.value(current_);
         if(membershipChanged) {
-            current_.clear();queue_.clear();seen_.clear();back_.clear();forward_.clear();
+            current_.clear();anchor_.clear();queue_.clear();seen_.clear();back_.clear();forward_.clear();
             online_.intersect(QSet<QString>(ids.cbegin(),ids.cend()));
         }
-        members_=ids;sets_=accepted;interval_=intervalMs;
+        members_=ids;sets_=accepted;interval_=intervalMs;mode_=nextMode;order_=nextOrder;
         prune(queue_);prune(back_);prune(forward_);
+        if(orderedMode()){
+            if(!wasOrdered)anchor_=current_;
+            if(orderChanged||membershipChanged||!sets_.contains(anchor_))resetOrderedRemainder();
+            if(!sets_.contains(current_)){
+                current_.clear();forward_.clear();
+                fillQueue();
+                if(!queue_.isEmpty())consumeOrdered(queue_.takeFirst());
+            }
+            if(membershipChanged||periodChanged||oldCurrent!=current_||oldImages!=sets_.value(current_)||!timer_.isActive())restart();
+            emit changed();return true;
+        }
+        if(wasOrdered){
+            anchor_.clear();queue_.clear();seen_.clear();
+            if(sets_.contains(current_))seen_.insert(current_);
+        }
         for(auto it=seen_.begin();it!=seen_.end();) {
             if(!sets_.contains(*it))it=seen_.erase(it);else ++it;
         }
@@ -91,12 +115,17 @@ public:
                 {"current",current_},{"images",sets_.value(current_)},
                 {"count",sets_.size()},{"queue",queue_},{"paused",paused_},
                 {"interval",interval_},{"timerRunning",timer_.isActive()},
-                {"canNext",sets_.size()>1},{"canPrevious",!back_.isEmpty()}};
+                {"canNext",sets_.size()>1},{"canPrevious",!back_.isEmpty()},
+                {"orderMode",mode_},{"canShuffle",!orderedMode()&&queue_.size()>1}};
     }
     // Serializable session data, deliberately excluding connectivity and timer deadlines.
     QVariantMap session() const {
         auto seen=seen_.values();seen.sort();
-        return {{"current",current_},{"queue",queue_},{"seen",seen},{"back",back_},{"forward",forward_},{"paused",paused_}};
+        QVariantMap result{{"current",current_},{"queue",queue_},{"seen",seen},{"back",back_},{"forward",forward_},{"paused",paused_}};
+        if(orderedMode()){
+            result.insert("orderMode",mode_);result.insert("order",order_);result.insert("anchor",anchor_);
+        }
+        return result;
     }
     // Configure against the current catalogue first. Restore only eligible IDs and
     // preserve the saved order; newly available sets are appended in shuffled order.
@@ -107,6 +136,23 @@ public:
         const auto oldCurrent=saved.value("current").toString();
         const auto savedQueue=saved.value("queue").toStringList();
         const auto savedSeen=saved.value("seen").toStringList();
+        if(orderedMode()){
+            current_=sets_.contains(oldCurrent)?oldCurrent:QString();
+            anchor_=saved.value("anchor",oldCurrent).toString();
+            back_=saved.value("back").toStringList();prune(back_);
+            forward_=saved.value("forward").toStringList();prune(forward_);
+            while(back_.size()>200)back_.removeFirst();
+            while(forward_.size()>200)forward_.removeFirst();
+            if(saved.value("orderMode").toString()==mode_&&saved.value("order").toStringList()==order_&&sets_.contains(anchor_)){
+                queue_=savedQueue;prune(queue_);queue_.removeDuplicates();queue_.removeAll(anchor_);
+                seen_.clear();for(const auto &id:savedSeen)if(sets_.contains(id))seen_.insert(id);
+            }else resetOrderedRemainder();
+            if(current_.isEmpty()){
+                forward_.clear();fillQueue();
+                if(!queue_.isEmpty())consumeOrdered(queue_.takeFirst());
+            }
+            paused_=saved.value("paused").toBool();restart();emit changed();return true;
+        }
         queue_=savedQueue;prune(queue_);queue_.removeDuplicates();
         seen_.clear();
         for(const auto &id:savedSeen)if(sets_.contains(id))seen_.insert(id);
@@ -118,6 +164,9 @@ public:
         if(!current_.isEmpty()){seen_.insert(current_);queue_.removeAll(current_);}
         for(auto it=queue_.begin();it!=queue_.end();) {
             if(seen_.contains(*it))it=queue_.erase(it);else ++it;
+        }
+        if(saved.value("orderMode").toString()=="custom"||saved.value("orderMode").toString()=="filename"){
+            queue_.clear();seen_.clear();if(!current_.isEmpty())seen_.insert(current_);
         }
         QStringList added;
         for(const auto &id:sets_.keys())if(id!=current_&&!seen_.contains(id)&&!queue_.contains(id))added.append(id);
@@ -133,6 +182,21 @@ public:
     }
     void next(bool automatic=false) {
         if((automatic && paused_) || sets_.size()<2)return;
+        if(orderedMode()){
+            while(!forward_.isEmpty()){
+                const auto target=forward_.takeLast();
+                if(target!=current_&&sets_.contains(target)){
+                    clearQueueUndo();pushBack();current_=target;restart();emit changed();return;
+                }
+            }
+            fillQueue();
+            if(!queue_.isEmpty()){
+                clearQueueUndo();const auto target=queue_.takeFirst();
+                if(target!=current_)pushBack();
+                consumeOrdered(target);
+            }
+            restart();emit changed();return;
+        }
         QString target;
         while(!forward_.isEmpty() && target.isEmpty()) {
             const auto id=forward_.takeLast();
@@ -154,20 +218,25 @@ public:
             const auto target=back_.takeLast();
             if(target==current_ || !sets_.contains(target))continue;
             if(!current_.isEmpty())forward_.append(current_);
-            setCurrent(target);restart();emit changed();return;
+            if(orderedMode())current_=target;else setCurrent(target);
+            restart();emit changed();return;
         }
         emit changed();
     }
     bool select(const QString &id) {
         if(!sets_.contains(id))return false;
         if(id==current_)return true;
-        clearQueueUndo();pushBack();forward_.clear();setCurrent(id);restart();emit changed();return true;
+        clearQueueUndo();pushBack();forward_.clear();
+        if(orderedMode()){current_=id;anchor_=id;resetOrderedRemainder();}
+        else setCurrent(id);
+        restart();emit changed();return true;
     }
     void setPaused(bool paused) {
         if(paused_==paused)return;
         paused_=paused;restart();emit changed();
     }
     void reshuffle() {
+        if(orderedMode())return;
         auto next=queue_;shuffle(next);
         if(next!=queue_){queueUndo_=queueSnapshot();queue_=next;}
         emit changed();
@@ -191,6 +260,7 @@ public:
             forward_=queueUndo_.value("forward").toStringList();
             const auto seen=queueUndo_.value("seen").toStringList();
             seen_=QSet<QString>(seen.cbegin(),seen.cend());
+            if(orderedMode())anchor_=queueUndo_.value("anchor").toString();
             clearQueueUndo();emit changed();return {};
         }
         if(!order.contains(id))return tr("This set is no longer upcoming.");
@@ -205,6 +275,7 @@ public:
         if(next==order&&action!="playNow")return {};
         queueUndo_=queueSnapshot();
         forward_.clear();queue_=next;
+        if(orderedMode())anchor_=current_;
         for(const auto &item:queue_)seen_.remove(item);
         if(action=="skip")seen_.insert(id);
         if(!current_.isEmpty())seen_.insert(current_);
@@ -217,7 +288,17 @@ private:
     QStringList members_,queue_,back_,forward_;
     QSet<QString> online_,seen_;
     QMap<QString,QVariantMap> sets_;
-    QString current_;
+    QString current_,anchor_,mode_="shuffle";
+    QStringList order_;
+    bool orderedMode()const{return mode_!="shuffle";}
+    void resetOrderedRemainder(){
+        const auto at=order_.indexOf(anchor_);
+        if(at<0)anchor_.clear();
+        queue_=order_.mid(at+1);
+        seen_.clear();
+        for(qsizetype i=0;i<=at;++i)seen_.insert(order_.at(i));
+    }
+    void consumeOrdered(const QString &id){current_=anchor_=id;seen_.insert(id);}
     QTimer timer_;
     int interval_=300000;
     bool paused_=false;
@@ -225,7 +306,7 @@ private:
     void clearQueueUndo(){queueUndo_.clear();}
     QVariantMap queueSnapshot()const{
         QStringList seen=seen_.values();seen.sort();
-        return {{"queue",queue_},{"forward",forward_},{"seen",seen}};
+        return {{"queue",queue_},{"forward",forward_},{"seen",seen},{"anchor",anchor_}};
     }
     void restart() {
         timer_.stop();
@@ -240,6 +321,7 @@ private:
     void fillQueue() {
         if(!queue_.isEmpty())return;
         seen_.clear();
+        if(orderedMode()){queue_=order_;return;}
         if(!current_.isEmpty())seen_.insert(current_);
         for(const auto &id:sets_.keys())if(id!=current_)queue_.append(id);
         shuffle(queue_);

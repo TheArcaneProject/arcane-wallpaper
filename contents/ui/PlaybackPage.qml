@@ -311,7 +311,7 @@ Item {
                 QQC.Label {text:qsTr("Now displaying");font.bold:true;color:"#f5e8ef"}
                 QQC.Label {text:page.grouped?(page.selected.collectionName||qsTr("All compatible sets")):(page.selected.source||qsTr("Unavailable"));color:"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideRight}
                 QQC.Label {
-                    visible:!page.grouped&&(page.selected.orderMode==="custom"||page.selected.orderMode==="filename")
+                    visible:(page.selected.orderMode==="custom"||page.selected.orderMode==="filename")
                     text:page.selected.orderMode==="custom"?qsTr("Custom sequence"):qsTr("Filename order")
                     color:"#d8c2f0";Layout.fillWidth:true;elide:Text.ElideRight
                 }
@@ -372,7 +372,7 @@ Item {
                     }
                     QQC.Button {
                         text:qsTr("Reshuffle");icon.name:"media-playlist-shuffle"
-                        enabled:page.selected.available&&(page.grouped?(page.selected.queue||[]).length>1:!!page.selected.canShuffle)
+                        enabled:page.selected.available&&!!page.selected.canShuffle
                         onClicked:page.command("reshuffle")
                     }
                 }
@@ -394,7 +394,7 @@ Item {
                 }
                 QQC.Label {
                     visible:!page.showHistory&&page.queueEditable&&page.upcoming.length>0
-                    text:!page.grouped&&(page.selected.orderMode==="custom"||page.selected.orderMode==="filename")?qsTr("Queue edits are temporary. Edit the collection to change its permanent sequence."):qsTr("Drag to reorder, or right-click for playback actions.")
+                    text:(page.selected.orderMode==="custom"||page.selected.orderMode==="filename")?qsTr("Queue edits are temporary. Edit the collection to change its permanent sequence."):qsTr("Drag to reorder, or right-click for playback actions.")
                     color:"#c9bfd2";font.pixelSize:11;Layout.fillWidth:true;wrapMode:Text.WordWrap
                 }
                 ListView {
@@ -498,7 +498,7 @@ Item {
                 }
                 QQC.Label {
                     visible:queueList.count===0;Layout.fillWidth:true;wrapMode:Text.WordWrap;color:"#c9bfd2"
-                    text:page.selected.legacy?qsTr("Legacy duo queue is not exposed. Use the desktop controls."):page.showHistory?qsTr("No recorded history yet."):(!page.grouped&&(page.selected.orderMode==="custom"||page.selected.orderMode==="filename")?qsTr("End of sequence. The next cycle starts at the first eligible saved entry."):qsTr("No remaining items in this cycle. A new shuffled queue is generated when the next cycle starts."))
+                    text:page.selected.legacy?qsTr("Legacy duo queue is not exposed. Use the desktop controls."):page.showHistory?qsTr("No recorded history yet."):((page.selected.orderMode==="custom"||page.selected.orderMode==="filename")?qsTr("End of sequence. The next cycle starts at the first eligible saved entry."):qsTr("No remaining items in this cycle. A new shuffled queue is generated when the next cycle starts."))
                 }
             }
         }

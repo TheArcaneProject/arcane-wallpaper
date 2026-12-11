@@ -349,7 +349,7 @@ WallpaperItem {
     PlasmaCore.Action { id: openImageAction; text: qsTr("Open Current Image"); icon.name: "image-x-generic"; enabled: root.currentImage !== ""; onTriggered: Qt.openUrlExternally(root.currentImage) }
     PlasmaCore.Action { id: favouriteAction; text: root.favourites.indexOf(root.currentImage)>=0 ? qsTr("Remove from Favourites") : qsTr("Add to Favourites"); icon.name: "rating"; enabled: root.currentImage !== ""; onTriggered: root.toggleFavourite() }
     PlasmaCore.Action { id: statisticsAction; text: qsTr("View Wallpaper Statistics"); icon.name: "view-statistics"; onTriggered: { root.account(); dashboard.refresh(); dashboard.show(); dashboard.raise(); dashboard.requestActivate() } }
-    PlasmaCore.Action { id: reshuffleAction; text: qsTr("Reshuffle Remaining Wallpapers"); icon.name: "view-refresh"; enabled: root.groupActive ? (root.groupState.queue || []).length>1 : root.linkedRequested ? (root.linkedState.remaining || []).length > 1 : !root.sequentialCollection && root.state.queue.length > 1; onTriggered: root.reshufflePlayback() }
+    PlasmaCore.Action { id: reshuffleAction; text: qsTr("Reshuffle Remaining Wallpapers"); icon.name: "view-refresh"; enabled: root.groupActive ? !!root.groupState.canShuffle : root.linkedRequested ? (root.linkedState.remaining || []).length > 1 : !root.sequentialCollection && root.state.queue.length > 1; onTriggered: root.reshufflePlayback() }
     PlasmaCore.Action { id: nextAction;
             text: qsTr("Next Wallpaper")
             icon.name: "go-next"

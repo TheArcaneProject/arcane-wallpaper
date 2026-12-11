@@ -7,6 +7,7 @@
 - Independent sequential playback `1a68af9`: CI #58 passed; desktop acceptance reported 62/62 passed (2026-12-11). Accepted on real Plasma hardware, including temporary queue edits, persistence, membership changes, automatic rotation and display isolation.
 - Collection UI refinements `c39d3a3`: CI #60 passed; user confirmed all six desktop checks passed. Additive Shift-click ranges, ordered/numbered gallery, permanent drag/drop and Save left of Discard accepted. No playback engine changes.
 - CI maintenance `90e6dab`: checkout updated; CI #61 passed.
-- Next: synchronised set ordering and direct synchronised collection switching, preserving group membership, pause state and independent bindings. Image-fitting controls remain separate.
+- Current increment: native synchronised custom/filename order, separate history anchor, persisted temporary queue, deterministic wrap, shuffle fallback. CI pending. Direct collection-switching interface remains next.
+- Next: validate ordered native runtime, then explicit in-place collection switching and desktop tests. Image-fitting controls remain separate.
 - Design and deferred concepts: [advanced collection playback](advanced-collection-playback.md).
 - Preserve existing catalogue records, display identities, pause state and session history. No unrelated Arcane changes.

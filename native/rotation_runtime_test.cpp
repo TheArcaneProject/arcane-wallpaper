@@ -127,5 +127,31 @@ int main(int argc,char **argv){
         if(wizard.startSetupSynchronised({a,b},15,fresh).value("ok").toBool()||
             wizard.state(id).value("interval").toInt()!=12000)return 53;
     }
+    const QVariantMap namedSets{{"a",QVariantMap{{"name","Scene 10"}}},{"b",QVariantMap{{"name","Scene 2"}}},{"c",QVariantMap{{"name","Scene 1"}}}};
+    const QVariantMap pool{{"a",true},{"b",true},{"c",true}};
+    if(RotationRuntime::orderedSets({{"orderMode","filename"}},pool,namedSets)!=QStringList{"c","b","a"})return 54;
+    if(RotationRuntime::orderedSets({{"orderMode","custom"},{"setOrder",QStringList{"a","missing"}}},pool,namedSets)!=QStringList{"a","c","b"})return 55;
+    {
+        RotationRuntime ordered(path);
+        if(!catalogue.reload())return 56;
+        const auto groupId=ordered.groupFor(a);
+        const auto collectionId=catalogue.saveCollectionOrdered("",{},"Ordered",{},{first,second},{},{},
+            "custom",{},{second,first});
+        if(collectionId.isEmpty()||!ordered.startSynchronised({a,b},collectionId,12).isEmpty()||
+           ordered.groupFor(a)!=groupId||ordered.state(groupId).value("orderMode").toString()!="custom")return 57;
+        if(!ordered.command(groupId,"select",second).isEmpty()||
+           !ordered.command(groupId,"next").isEmpty()||ordered.state(groupId).value("current").toString()!=first||
+           !ordered.command(groupId,"next").isEmpty()||ordered.state(groupId).value("current").toString()!=second||
+           ordered.command(groupId,"reshuffle").isEmpty())return 58;
+        if(!ordered.command(groupId,"pause").isEmpty())return 59;
+    }
+    {
+        RotationRuntime restoredOrdered(path);
+        const auto id=restoredOrdered.groupFor(a);
+        if(restoredOrdered.state(id).value("orderMode").toString()!="custom"||
+           restoredOrdered.state(id).value("current").toString()!=second||
+           !restoredOrdered.state(id).value("paused").toBool()||
+           restoredOrdered.state(id).value("upcoming").toStringList()!=QStringList{first})return 60;
+    }
     qInfo()<<"Rotation runtime checks passed";return 0;
 }
