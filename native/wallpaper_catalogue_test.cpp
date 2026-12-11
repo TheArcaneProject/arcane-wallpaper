@@ -346,6 +346,70 @@ int main(int argc,char **argv) {
     if(sequenceStore.saveCollectionOrdered(orderedCollection,unchangedOrder,"Filename",{image,other,missing},{},{},{},
         "filename",{other,missing,image},{})!=orderedCollection||
         sequenceStore.displayCollection(orderedDisplay,{}).value("orderMode").toString()!="filename")return 115;
+    // Matrix transactions use an isolated catalogue and real readable fixture files.
+    WallpaperCatalogue matrix(dir.filePath("matrix-library.json")), matrixPeer(dir.filePath("matrix-library.json"));
+    const auto m1=matrix.createDisplay("Left","DP-1","matrix-left");
+    const auto m2=matrix.createDisplay("Right","DP-2","matrix-right");
+    const auto m3=matrix.createDisplay("Extra","DP-3","matrix-extra");
+    const auto ma=QUrl::fromLocalFile(dir.filePath("matrix-a.png"));
+    const auto mb=QUrl::fromLocalFile(dir.filePath("matrix-b.png"));
+    const auto mc=QUrl::fromLocalFile(dir.filePath("matrix-c.png"));
+    for(const auto &url:{ma,mb,mc}){
+        QFile f(url.toLocalFile());if(!f.open(QIODevice::WriteOnly)||f.write("fixture")!=7)return 116;
+    }
+    auto matrixRow=[](const QString &id,const QString &name,const QVariantMap &members){
+        return QVariantMap{{"id",id},{"name",name},{"members",members}};
+    };
+    const QVariantMap pairA{{m1,ma},{m2,mb}}, pairB{{m1,mb},{m2,mc}};
+    const auto matrixId=matrix.saveMonitorMatrix("",{} ,{},"Matrix",{m1,m2},
+        {matrixRow("","Opening",pairA),matrixRow("","Closing",pairB)},"custom");
+    if(matrixId.isEmpty()||!matrixPeer.reload())return 117;
+    auto matrixRecord=[&](){return matrix.data().value("collections").toMap().value(matrixId).toMap();};
+    auto matrixRows=[&](){return matrix.data().value("sets").toMap();};
+    const auto firstRecord=matrixRecord(),firstRows=matrixRows();
+    const auto ids=firstRecord.value("sets").toStringList();
+    if(ids.size()!=2||firstRecord.value("setOrder").toStringList()!=ids||
+        firstRecord.value("orderMode").toString()!="custom"||firstRows.size()!=2)return 118;
+    // Add independent membership to this hybrid record; matrix save must preserve it.
+    if(matrix.saveCollectionOrdered(matrixId,firstRecord,"Matrix",{ma},ids,folders,{},"custom",{ma}, {ids[0],ids[1]})!=matrixId)return 119;
+    const auto hybrid=matrixRecord();
+    const auto reversed=QVariantList{matrixRow(ids[1],"Closing",pairB),matrixRow(ids[0],"Opening",pairA)};
+    if(matrix.saveMonitorMatrix(matrixId,hybrid,firstRows,"Matrix",{m1,m2},reversed,"custom")!=matrixId)return 120;
+    const auto reordered=matrixRecord();
+    const QStringList reverseIds{ids[1],ids[0]};
+    if(reordered.value("setOrder").toStringList()!=reverseIds||matrixRows()!=firstRows||
+        reordered.value("images")!=hybrid.value("images")||reordered.value("folders")!=hybrid.value("folders")||
+        reordered.value("imageOrder")!=hybrid.value("imageOrder"))return 121;
+    auto rejected=[&](const QVariantMap &expected,const QVariantMap &snap,const QVariantList &drafts,const QStringList &cols){
+        const auto before=matrix.data();
+        if(!matrix.saveMonitorMatrix(matrixId,expected,snap,"Matrix",cols,drafts,"custom").isEmpty()||
+            !matrix.reload()||matrix.data()!=before)return false;
+        return true;
+    };
+    if(!rejected(hybrid,firstRows,reversed,{m1,m2})||
+        !rejected(reordered,firstRows,{matrixRow("","Valid",pairA),matrixRow("","Incomplete",{{m1,ma}})},{m1,m2})||
+        !rejected(reordered,firstRows,{matrixRow("","Duplicate",{{m1,ma},{m2,ma}})},{m1,m2})||
+        !rejected(reordered,firstRows,reversed,{m1,m1})||
+        !rejected(reordered,firstRows,reversed,{m1,"unknown"}))return 122;
+    const auto shared=matrix.saveCollection("",{},"Shared",{}, {ids[0]});
+    if(shared.isEmpty()||!rejected(reordered,firstRows,{matrixRow(ids[0],"Edited shared",pairB)},{m1,m2}))return 123;
+    // An unchanged legacy row can be retained even when the selected column layout differs.
+    if(matrix.saveMonitorMatrix(matrixId,reordered,firstRows,"Matrix",{m1,m2,m3},reversed,"custom")!=matrixId||
+        matrixRows()!=firstRows)return 124;
+    // An unshared row can change in place; a stale competing edit is rejected.
+    const auto beforeEdit=matrixRecord();
+    if(matrix.saveMonitorMatrix(matrixId,beforeEdit,firstRows,"Matrix",{m1,m2},
+        {matrixRow(ids[1],"Updated",pairB),matrixRow(ids[0],"Opening",pairA)},"custom")!=matrixId||
+        matrixRows().value(ids[1]).toMap().value("name").toString()!="Updated")return 125;
+    if(!rejected(matrixRecord(),firstRows,reversed,{m1,m2}))return 126;
+    // Keep detached rows globally, and protect a running group from an empty pool.
+    const auto group=matrix.startSynchronisedPlayback({m1,m2},matrixId,5);
+    if(group.isEmpty()||!rejected(matrixRecord(),matrixRows(),{},{m1,m2}))return 127;
+    const auto beforeDetach=matrix.data();
+    if(matrix.saveMonitorMatrix(matrixId,matrixRecord(),matrixRows(),"Matrix",{m1,m2},
+        {matrixRow(ids[0],"Opening",pairA)},"custom")!=matrixId||!matrixPeer.reload()||
+        matrixRows().size()!=2||matrix.data().value("rotationGroups")!=beforeDetach.value("rotationGroups")||
+        matrixPeer.data()!=matrix.data())return 128;
     QLockFile lock(path+".lock");
     if (!lock.tryLock() || a.setSetupCompleted(false) ||
         a.saveSetupEdits(a.data(),{{d1,"Locked"}},false,{})) return 18;

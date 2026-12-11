@@ -466,6 +466,114 @@ public:
         });
         return ok?key:QString();
     }
+    // Matrix save: one locked transaction for row records, collection membership and order.
+    // Existing rows retain their IDs; detaching a row never deletes its global record.
+    // Unchanged legacy rows can have different membership or unavailable files.
+    Q_INVOKABLE QString saveMonitorMatrix(const QString &id,const QVariantMap &expected,
+            const QVariantMap &expectedRows,const QString &name,QStringList columns,
+            const QVariantList &rows,const QString &mode) {
+        if(name.trimmed().isEmpty() || (mode!="shuffle"&&mode!="custom"&&mode!="filename")){
+            fail(tr("Enter a set name and valid playback order."));return {};
+        }
+        const int count=columns.size();columns.removeDuplicates();columns.sort();
+        if(count<2||columns.size()!=count){fail(tr("Choose at least two distinct displays."));return {};}
+        const auto key=id.isEmpty()?QUuid::createUuid().toString(QUuid::WithoutBraces):id;
+        const bool ok=mutate([&](QJsonObject &doc,QString &message){
+            auto collections=doc.value("collections").toObject();
+            auto sets=doc.value("sets").toObject();
+            const auto displays=doc.value("displays").toObject();
+            if(!id.isEmpty()&&(!collections.contains(id)||collections.value(id).toObject()!=QJsonObject::fromVariantMap(expected))){
+                message=tr("Set changed elsewhere. Reload before saving.");return false;
+            }
+            for(const auto &column:columns)if(!displays.contains(column)){
+                message=tr("Unknown registered display.");return false;
+            }
+            auto record=collections.value(key).toObject();
+            const auto oldRefs=record.value("sets").toArray();
+            auto matchesSnapshot=[&](const QString &rowId){
+                return sets.contains(rowId)&&expectedRows.contains(rowId)&&
+                    sets.value(rowId).toObject()==QJsonObject::fromVariantMap(expectedRows.value(rowId).toMap());
+            };
+            for(const auto &ref:oldRefs)if(!matchesSnapshot(ref.toString())){
+                message=tr("A saved monitor row changed elsewhere. Reload before saving.");return false;
+            }
+            QJsonArray refs;
+            for(const auto &entry:rows){
+                const auto row=entry.toMap();
+                auto rowId=row.value("id").toString();
+                const auto label=row.value("name").toString().trimmed();
+                const auto members=row.value("members").toMap();
+                if(!rowId.isEmpty()&&(!matchesSnapshot(rowId)||refs.contains(rowId))){
+                    message=tr("A monitor row changed elsewhere or was selected twice.");return false;
+                }
+                QJsonObject map;
+                for(auto it=members.cbegin();it!=members.cend();++it){
+                    const auto url=imageKey(it.value().toUrl());
+                    if(!displays.contains(it.key())||url.isEmpty()){
+                        message=tr("Invalid display or image in monitor row.");return false;
+                    }
+                    map.insert(it.key(),url);
+                }
+                const auto previous=sets.value(rowId).toObject();
+                const bool unchanged=!rowId.isEmpty()&&previous.value("name").toString()==label&&
+                    previous.value("members").toObject()==map;
+                if(!unchanged){
+                    if(label.isEmpty()||map.keys()!=columns){
+                        message=tr("Complete every display cell before saving a new or edited row.");return false;
+                    }
+                    QSet<QString> used;
+                    for(const auto &value:map){
+                        const auto url=value.toString();
+                        const QFileInfo file(QUrl(url).toLocalFile());
+                        if(used.contains(url)||!file.isFile()||!file.isReadable()){
+                            message=tr("New or edited rows need distinct readable images.");return false;
+                        }
+                        used.insert(url);
+                    }
+                    if(!rowId.isEmpty()){
+                        for(auto it=collections.begin();it!=collections.end();++it)
+                            if(it.key()!=key&&it.value().toObject().value("sets").toArray().contains(rowId)){
+                                message=tr("This monitor row is shared with another set. Add a new row instead.");return false;
+                            }
+                    }else rowId=QUuid::createUuid().toString(QUuid::WithoutBraces);
+                    auto updated=previous;
+                    updated.insert("name",label);updated.insert("members",map);
+                    sets.insert(rowId,updated);
+                }
+                refs.append(rowId);
+            }
+            // Don't remove the final playable row from an enabled arrangement
+            // bound to this collection. Other groups and solo bindings are untouched.
+            for(const auto &value:doc.value("rotationGroups").toObject()){
+                const auto group=value.toObject();
+                if(!group.value("enabled").toBool()||group.value("collectionId").toString()!=key)continue;
+                QStringList members;
+                for(const auto &member:group.value("members").toArray())members.append(member.toString());
+                members.sort();
+                bool playable=false;
+                for(const auto &ref:refs){
+                    const auto map=sets.value(ref.toString()).toObject().value("members").toObject();
+                    if(map.keys()!=members)continue;
+                    bool readable=true;
+                    for(const auto &image:map){
+                        const QFileInfo file(QUrl(image.toString()).toLocalFile());
+                        if(!file.isFile()||!file.isReadable()){readable=false;break;}
+                    }
+                    if(readable){playable=true;break;}
+                }
+                if(!playable){message=tr("This change would leave an active arrangement without a playable row.");return false;}
+            }
+            record.insert("name",name.trimmed());
+            if(!record.contains("images"))record.insert("images",QJsonArray{});
+            record.insert("sets",refs);
+            if(mode=="shuffle")record.remove("orderMode");else record.insert("orderMode",mode);
+            if(refs.isEmpty())record.remove("setOrder");else record.insert("setOrder",refs);
+            collections.insert(key,record);
+            doc.insert("sets",sets);doc.insert("collections",collections);return true;
+        });
+        return ok?key:QString();
+    }
+
     Q_INVOKABLE bool removeCollection(const QString &id,const QVariantMap &expected){
         return mutate([&](QJsonObject &doc,QString &message){
             auto collections=doc.value("collections").toObject();

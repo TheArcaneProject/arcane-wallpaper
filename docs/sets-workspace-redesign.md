@@ -18,3 +18,6 @@ One visible Sets workspace routes the existing editors without changing internal
 
 ## Release gate
 CI #63/#64 passed for synchronised playback and switching, but desktop acceptance has not been submitted. Do not mark it accepted. Verify unified navigation and existing records, then complete combined synchronised and regression tests before release. Main stays unchanged.
+
+## Matrix transaction foundation
+The native saveMonitorMatrix endpoint saves row records, collection membership and order in one locked catalogue transaction. It checks the collection and original row snapshots, retains row IDs, preserves independent images/folders and never deletes detached global monitor rows. Shared rows cannot be edited in place; the editor must offer explicit creation of a separate row. Unchanged legacy rows with different membership or unavailable artwork remain valid and are filtered by existing runtime eligibility. New/edited rows require complete selected columns and distinct readable files; incomplete new rows remain draft-only for this increment (no new persisted incomplete-row schema). An active arrangement bound to this set cannot lose its last complete readable row. No editor, runtime or renderer changes in this foundation. CI must pass before connecting the visual editor.
