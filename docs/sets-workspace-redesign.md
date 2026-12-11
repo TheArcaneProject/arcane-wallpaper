@@ -1,0 +1,20 @@
+# Unified Sets workspace redesign — v1.7 development
+
+## Goal
+Select artwork, arrange it across monitors, press Play. The application handles the existing catalogue/companion relationship internally.
+
+## Agreed direction
+- One visible Sets tab, Single Monitor and Multi-Monitor categories. New set is the consistent creation action; Playback order: Shuffle, Custom order, Name order (A–Z). Avoid exposing collections or pairing terminology as separate management concepts.
+- Multi-Monitor editor: one column per registered participating monitor, numbered playback rows, drag images between cells and drag rows to reorder. Add/remove monitor columns explicitly; incomplete rows flagged and excluded from playback. Preserve existing selection, thumbnail sizing, explicit save/discard, and original files.
+- Visual monitor layout above rows, detected from KDE with manual wallpaper-only placement, orientation, relative geometry, and offline identities. Never change the actual KDE display configuration as a side effect.
+- Duplicate the same image independently or span one continuous image across chosen monitors; distinguish these behaviours explicitly. Spanning requires physical layout/rendering work, including mixed resolutions/scaling and offsets. Duplicate assignment needs separate review of catalogue validation.
+- Library multi-selection can begin a set or synchronised playback; review suggestions using actual saved relationships and filename evidence, not aspect alone. Allow manual placement and review.
+- Right-click set actions Play/Edit/Rename/Delete, explicit confirmation and existing active-binding protection.
+- Fill (legacy), Fit, Centre, blurred background as separate renderer work.
+- Preserve independent and synchronised rotations, history, temporary queue edits/undo, restart/pause, current source switching, folder sources, registered IDs, and existing catalogue records. No destructive migration.
+
+## First increment
+One visible Sets workspace routes the existing editors without changing internal page IDs or catalogue formats. Saved collections filtered by contents; mixed records visible in both categories; empty records visible in both. Existing saved monitor-row editor remains accessible as a transitional tool, not a second main tab. Right-click menu actions operate on the clicked set; deletion uses an optimistic record snapshot and native safeguards. Rename enters the existing editor. No new playback capabilities or renderer changes yet. The full matrix editor will replace the transitional workflow in subsequent increments, after safe atomic row editing is designed.
+
+## Release gate
+CI #63/#64 passed for synchronised playback and switching, but desktop acceptance has not been submitted. Do not mark it accepted. Verify unified navigation and existing records, then complete combined synchronised and regression tests before release. Main stays unchanged.

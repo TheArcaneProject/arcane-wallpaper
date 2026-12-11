@@ -8,7 +8,8 @@
 - Collection UI refinements `c39d3a3`: CI #60 passed; user confirmed all six desktop checks passed. Additive Shift-click ranges, ordered/numbered gallery, permanent drag/drop and Save left of Discard accepted. No playback engine changes.
 - CI maintenance `90e6dab`: checkout updated; CI #61 passed.
 - Synchronised sequence runtime `eb1a738`: CI #63 passed. Desktop validation pending.
-- Current increment: in-place synchronised collection switching from Playback Change and Collections Play on, with atomic expected-group/readable-set checks and membership/pause preservation. CI pending.
-- Next: combined desktop synchronised acceptance, then mixed-monitor compatibility and multiple collections. Image-fitting controls remain separate.
+- Direct synchronised collection switching `c1510f2`: CI #64 passed. Desktop acceptance remains incomplete; user identified major organisational usability issues during testing.
+- Current increment: unified Sets workspace foundation, no runtime/data changes. Single Monitor/Multi-Monitor filters and set context menu; existing monitor-row editor retained as a transitional tool. CI pending.
+- Next: visual Multi-Monitor editor, direct Library-to-set creation, monitor layout, duplication/spanning and rendering options. Finish synchronised acceptance and regression testing before release. See [Sets redesign](sets-workspace-redesign.md).
 - Design and deferred concepts: [advanced collection playback](advanced-collection-playback.md).
 - Preserve existing catalogue records, display identities, pause state and session history. No unrelated Arcane changes.

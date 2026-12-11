@@ -51,14 +51,14 @@ ColumnLayout {
     }
     onForSetsChanged:selectFirst()
     QQC.Label {
-        text:qsTr("Collection sequence");font.pixelSize:19;font.bold:true;color:"#f5e8ef";Layout.fillWidth:true
+        text:qsTr("Playback order");font.pixelSize:19;font.bold:true;color:"#f5e8ef";Layout.fillWidth:true
     }
     Flow {
         Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:6
         QQC.Label {text:qsTr("Playback order");height:modeBox.height;verticalAlignment:Text.AlignVCenter;color:"#c9bfd2"}
         QQC.ComboBox {
             id:modeBox;objectName:"collectionOrderMode"
-            model:[qsTr("Shuffle"),qsTr("Custom sequence"),qsTr("Filename / set name")]
+            model:[qsTr("Shuffle"),qsTr("Custom order"),qsTr("Name order (A–Z)")]
             currentIndex:view.orderMode==="custom"?1:view.orderMode==="filename"?2:0
             enabled:view.editing
             onActivated:view.modeRequested(["shuffle","custom","filename"][currentIndex])
@@ -197,5 +197,5 @@ ColumnLayout {
         textFormat:Text.PlainText;Layout.fillWidth:true;elide:Text.ElideMiddle;color:"#e6ccff"
     }
     QQC.Label {visible:view.dragEnabled;text:qsTr("Drag a tile onto the left or right half of another tile to insert before or after it.");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:"#c9bfd2"}
-    QQC.Label {text:qsTr("Save collection to keep the sequence. Back to collection preserves unsaved edits.");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:"#c9bfd2"}
+    QQC.Label {text:qsTr("Save set to keep the playback order. Back to set preserves unsaved edits.");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:"#c9bfd2"}
 }

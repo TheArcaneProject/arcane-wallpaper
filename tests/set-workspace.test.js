@@ -1,0 +1,10 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),path=require("node:path");
+const c=vm.createContext({});
+vm.runInContext(fs.readFileSync(path.join(__dirname,"../contents/ui/setWorkspace.js"),"utf8").replace(/^\.pragma library\s*/m,""),c);
+const records={solo:{name:"Z",images:["a"]},multi:{name:"B",sets:["x"]},hybrid:{name:"A",images:["b"],sets:["y"]},folder:{name:"C",folders:{"/a":{enabled:false}}},empty:{name:"D"}};
+const before=JSON.stringify(records);
+const ids=mode=>Array.from(c.visibleSets(records,mode),r=>r.id);
+assert.deepEqual(ids("single"),["hybrid","folder","empty","solo"]);
+assert.deepEqual(ids("multi"),["hybrid","multi","empty"]);
+assert.equal(JSON.stringify(records),before);
+console.log("Set workspace classification preserves all legacy records");

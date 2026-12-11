@@ -171,7 +171,10 @@ Window {
             if(error){actionNotice=error;actionError=true}
             refresh()
         }
+        // Preserve the existing internal page IDs used by desktop actions.
+        // IDs 1 and 2 now share one visible Sets workspace.
         property int pageIndex:0
+        readonly property int workspaceIndex:pageIndex>1?pageIndex-1:pageIndex
         function navigate(index){
             if(index<0||index>5||(index>0&&engine.sourceMode!==0))return false
             var loader=[null,collectionsLoader,setsLoader,playbackLoader,displaysLoader,foldersLoader][index]
@@ -182,10 +185,10 @@ Window {
             }
             if(loader&&loader.status!==Loader.Ready){
                 actionError=true;actionNotice=qsTr("Could not open this page. Check the native module installation.")
-                loader.active=false;workspaceTabs.setCurrentIndex(pageIndex);return false
+                loader.active=false;workspaceTabs.setCurrentIndex(workspaceIndex);return false
             }
             pageIndex=index
-            if(workspaceTabs.currentIndex!==index)workspaceTabs.setCurrentIndex(index)
+            if(workspaceTabs.currentIndex!==workspaceIndex)workspaceTabs.setCurrentIndex(workspaceIndex)
             return true
         }
         function openFolders(){navigate(5)}
@@ -286,19 +289,19 @@ Window {
             id:imageMenu
             QQC.MenuItem {
                 visible:engine.sourceMode===0 && library.markedImages().length>0
-                text:qsTr("Create collection…")
+                text:qsTr("Create Single Monitor set…")
                 enabled:!engine.assignmentError
                 onTriggered:library.openCollections(library.markedImages())
             }
             QQC.MenuItem {
                 visible:engine.sourceMode===0 && library.multiSelected
-                text:qsTr("Create set from %1 selected images…").arg(library.marked.length)
+                text:qsTr("Create monitor row from %1 selected images…").arg(library.marked.length)
                 enabled:!engine.assignmentError && Object.keys(engine.assignmentDisplays).length>=library.marked.length
                 onTriggered:library.createSelectedSet()
             }
             QQC.MenuItem {
                 visible:engine.sourceMode===0&&library.multiSelected
-                text:qsTr("Discover companion sets…")
+                text:qsTr("Discover monitor rows…")
                 enabled:!engine.assignmentError&&Object.keys(engine.assignmentDisplays).length>=2
                 onTriggered:library.createBulkSets()
             }
@@ -480,17 +483,17 @@ Window {
             QQC.TabBar {
                 id:workspaceTabs
                 Layout.fillWidth:true
-                currentIndex:library.pageIndex
-                onCurrentIndexChanged:if(currentIndex!==library.pageIndex&&library.visible)library.navigate(currentIndex)
+                objectName:"workspaceTabs"
+                currentIndex:library.workspaceIndex
+                onCurrentIndexChanged:if(currentIndex!==library.workspaceIndex&&library.visible)library.navigate(currentIndex>1?currentIndex+1:currentIndex)
                 QQC.TabButton {text:qsTr("Library")}
-                QQC.TabButton {text:qsTr("Collections");enabled:engine.sourceMode===0}
                 QQC.TabButton {text:qsTr("Sets");enabled:engine.sourceMode===0}
                 QQC.TabButton {text:qsTr("Playback");enabled:engine.sourceMode===0}
                 QQC.TabButton {text:qsTr("Displays");enabled:engine.sourceMode===0}
                 QQC.TabButton {text:qsTr("Sources");enabled:engine.sourceMode===0}
             }
             StackLayout {
-                Layout.fillWidth:true;Layout.fillHeight:true;currentIndex:library.pageIndex
+                Layout.fillWidth:true;Layout.fillHeight:true;currentIndex:library.workspaceIndex
                 ColumnLayout {
                     spacing:8
             RowLayout {
@@ -770,7 +773,7 @@ Window {
             }
             QQC.Label {visible:library.actionNotice!=="";text:library.actionNotice;color:library.actionError?"#ffaaaa":library.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
             Flow { Layout.fillWidth: true; Layout.preferredHeight: childrenRect.height; spacing: 6
-                QQC.Button {text:qsTr("Create collection…");visible:engine.sourceMode===0 && library.multiSelected;enabled:!engine.assignmentError;onClicked:library.openCollections(library.markedImages())}
+                QQC.Button {text:qsTr("Create Single Monitor set…");visible:engine.sourceMode===0 && library.multiSelected;enabled:!engine.assignmentError;onClicked:library.openCollections(library.markedImages())}
                 QQC.Button {text:qsTr("Discover sets…");visible:engine.sourceMode===0&&library.multiSelected;enabled:!engine.assignmentError&&Object.keys(engine.assignmentDisplays).length>=2;onClicked:library.createBulkSets()}
                 QQC.Button {text:qsTr("Create set…");visible:engine.sourceMode===0 && library.multiSelected && library.marked.length<=Object.keys(engine.assignmentDisplays).length;enabled:!engine.assignmentError;onClicked:library.createSelectedSet()}
                 QQC.Button {text:qsTr("Assign to displays… (%1)").arg(library.markedImages().length);visible:engine.sourceMode===0&&library.markedImages().length>0;enabled:library.markedImages().length>0 && Object.keys(engine.assignmentDisplays).length>0 && !engine.assignmentError;onClicked:library.openAssignments()}
@@ -781,11 +784,24 @@ Window {
                 QQC.Button { text: qsTr("Statistics"); onClicked: { engine.account(); dashboard.refresh(); dashboard.show(); dashboard.raise(); dashboard.requestActivate() } }
             }
                 }
-                Loader {id:collectionsLoader;active:false;asynchronous:false
-                    Connections {target:collectionsLoader.item;function onReturnToLibrary(){library.navigate(0)}}
-                }
-                Loader {id:setsLoader;active:false;asynchronous:false
-                    Connections {target:setsLoader.item;function onReturnToLibrary(){library.navigate(0)}}
+                ColumnLayout {
+                    spacing:4
+                    RowLayout {
+                        Layout.fillWidth:true
+                        QQC.ToolButton {visible:library.pageIndex===2;text:qsTr("Back to sets");icon.name:"go-previous";onClicked:library.navigate(1)}
+                        QQC.Label {visible:library.pageIndex===2;text:qsTr("Saved monitor rows");font.bold:true;color:library.muted}
+                        Item {Layout.fillWidth:true}
+                        QQC.ToolButton {visible:library.pageIndex===1;text:qsTr("Manage saved monitor rows…");icon.name:"configure";onClicked:library.navigate(2)}
+                    }
+                    StackLayout {
+                        Layout.fillWidth:true;Layout.fillHeight:true;currentIndex:library.pageIndex===2?1:0
+                        Loader {id:collectionsLoader;active:false;asynchronous:false
+                            Connections {target:collectionsLoader.item;function onReturnToLibrary(){library.navigate(0)}}
+                        }
+                        Loader {id:setsLoader;active:false;asynchronous:false
+                            Connections {target:setsLoader.item;function onReturnToLibrary(){library.navigate(1)}}
+                        }
+                    }
                 }
                 Loader {id:playbackLoader;active:false;asynchronous:false
                     Connections {target:playbackLoader.item;function onReturnToLibrary(){library.navigate(0)}}
