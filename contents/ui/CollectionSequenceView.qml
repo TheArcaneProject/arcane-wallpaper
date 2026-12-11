@@ -20,6 +20,16 @@ ColumnLayout {
     readonly property bool canMove:editing&&orderMode==="custom"&&position>=0
     signal modeRequested(string mode)
     signal moveRequested(string id,string where)
+    signal dropRequested(string id,string target,bool after,var expected)
+    readonly property bool dragEnabled:editing&&orderMode==="custom"
+    function requestDrop(id,target,after,expected,wasSets){
+        if(!dragEnabled||wasSets!==forSets||id===target||
+           entries.indexOf(id)<0||entries.indexOf(target)<0||
+           JSON.stringify(entries)!==JSON.stringify(expected))return
+        chosen=id
+        dropRequested(id,target,after,expected)
+        Qt.callLater(reveal)
+    }
     signal thumbnailWidthRequested(int value)
     spacing:7
     function selectFirst(){chosen=entries[0]||""}
@@ -80,6 +90,7 @@ ColumnLayout {
         }
         delegate:Item {
             id:tile;required property string modelData;required property int index
+            objectName:"sequenceTile"+index
             width:grid.cellWidth;height:grid.cellHeight
             readonly property bool marked:view.chosen===modelData
             readonly property var members:view.forSets?((view.setRecords[modelData]||{}).members||{}):({"wallpaper":modelData})
@@ -112,12 +123,63 @@ ColumnLayout {
                 QQC.Label {id:numberLabel;anchors.centerIn:parent;text:String(tile.index+1).padStart(2,"0");font.bold:true;color:"#f5e8ef"}
             }
             QQC.Label {anchors.top:parent.top;anchors.right:parent.right;anchors.margins:12;visible:tile.marked;text:"✓";font.bold:true;color:"#e6ccff";font.pixelSize:22}
+            Rectangle {
+                id:dragProxy
+                width:Math.min(tile.width-12,180);height:38;radius:5;z:20
+                color:"#654782";opacity:0.9
+                visible:tileMouse.drag.active
+                property var payload:null
+                Drag.active:tileMouse.drag.active
+                Drag.source:dragProxy
+                Drag.keys:["arcane-collection-sequence"]
+                Drag.supportedActions:Qt.MoveAction
+                Drag.hotSpot.x:width/2;Drag.hotSpot.y:height/2
+                QQC.Label {anchors.fill:parent;anchors.margins:7;text:view.labelFor(tile.modelData);color:"white";elide:Text.ElideMiddle;verticalAlignment:Text.AlignVCenter}
+            }
             MouseArea {
                 id:tileMouse;anchors.fill:parent;hoverEnabled:true
+                preventStealing:view.dragEnabled
+                cursorShape:!view.dragEnabled?Qt.ArrowCursor:drag.active?Qt.ClosedHandCursor:Qt.OpenHandCursor
+                drag.target:view.dragEnabled?dragProxy:null
+                drag.axis:Drag.XAndYAxis
+                onPressed:function(mouse){
+                    dragProxy.x=mouse.x-dragProxy.width/2;dragProxy.y=mouse.y-dragProxy.height/2
+                    dragProxy.payload={id:tile.modelData,entries:view.entries.slice(),forSets:view.forSets}
+                    if(view.dragEnabled)view.chosen=tile.modelData
+                }
+                onReleased:{
+                    if(dragProxy.Drag.active)dragProxy.Drag.drop()
+                    dragProxy.payload=null
+                }
+                onCanceled:{dragProxy.Drag.cancel();dragProxy.payload=null}
                 onClicked:{grid.forceActiveFocus();view.select(tile.modelData)}
                 onDoubleClicked:if(!view.forSets&&view.readableImages.indexOf(tile.modelData)>=0)Qt.openUrlExternally(tile.modelData)
             }
-            QQC.ToolTip.visible:tileMouse.containsMouse
+            DropArea {
+                id:dropTarget
+                anchors.fill:parent
+                enabled:view.dragEnabled
+                keys:["arcane-collection-sequence"]
+                property bool insertAfter:false
+                readonly property bool validDrop:containsDrag&&drag.source&&drag.source.payload&&drag.source.payload.id!==tile.modelData
+                onEntered:function(event){insertAfter=event.x>width/2}
+                onPositionChanged:function(event){insertAfter=event.x>width/2}
+                onDropped:function(event){
+                    var payload=event.source?event.source.payload:null
+                    var target=tile.modelData,after=event.x>width/2
+                    if(!payload||payload.id===target)return
+                    event.acceptProposedAction()
+                    // Rebuilding the grid may destroy its drag source; defer
+                    // the model change until the mouse release has completed.
+                    Qt.callLater(function(){view.requestDrop(payload.id,target,after,payload.entries,payload.forSets)})
+                }
+                Rectangle {
+                    visible:dropTarget.validDrop
+                    width:4;height:parent.height-8;y:4;radius:2;color:"#b486e6";z:30
+                    x:dropTarget.insertAfter?parent.width-width:0
+                }
+            }
+            QQC.ToolTip.visible:tileMouse.containsMouse&&!tileMouse.pressed
             QQC.ToolTip.text:view.labelFor(tile.modelData)+(view.forSets?"":"\n"+view.folderFor(tile.modelData))
         }
         QQC.Label {anchors.centerIn:parent;visible:!grid.count;text:view.forSets?qsTr("No sets in this collection"):qsTr("No wallpapers in this collection");color:"#c9bfd2"}
@@ -134,5 +196,6 @@ ColumnLayout {
         text:view.position>=0?qsTr("Selected: %1").arg(view.labelFor(view.chosen)):qsTr("Select a wallpaper or set to reorder.")
         textFormat:Text.PlainText;Layout.fillWidth:true;elide:Text.ElideMiddle;color:"#e6ccff"
     }
+    QQC.Label {visible:view.dragEnabled;text:qsTr("Drag a tile onto the left or right half of another tile to insert before or after it.");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:"#c9bfd2"}
     QQC.Label {text:qsTr("Save collection to keep the sequence. Back to collection preserves unsaved edits.");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:"#c9bfd2"}
 }

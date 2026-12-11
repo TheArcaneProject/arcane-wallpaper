@@ -12,10 +12,11 @@ Item {
         labelFor:function(id){return (setRecords[id]||{}).name||id}
     }
     SignalSpy {id:moveSpy;target:editor;signalName:"moveRequested"}
+    SignalSpy {id:dropSpy;target:editor;signalName:"dropRequested"}
     TestCase {
         name:"CollectionSequenceView"
         when:windowShown
-        function init(){editor.editing=true;editor.orderMode="custom";editor.entries=["a","b","c"];editor.thumbnailWidth=300;editor.selectFirst();moveSpy.clear()}
+        function init(){editor.editing=true;editor.orderMode="custom";editor.entries=["a","b","c"];editor.thumbnailWidth=300;editor.selectFirst();moveSpy.clear();dropSpy.clear()}
         function test_inlineGridAndMove(){
             var grid=findChild(editor,"collectionSequenceGrid")
             verify(!!grid);tryCompare(grid,"count",3)
@@ -36,6 +37,19 @@ Item {
             verify(!first.enabled)
             editor.entries=["a","c"]
             compare(editor.chosen,"a")
+        }
+        function test_dropValidation(){
+            editor.requestDrop("a","c",true,["a","b","c"],true)
+            compare(dropSpy.count,1)
+            compare(dropSpy.signalArguments[0][0],"a")
+            compare(dropSpy.signalArguments[0][1],"c")
+            compare(dropSpy.signalArguments[0][2],true)
+            editor.requestDrop("a","b",false,["b","a","c"],true)
+            editor.requestDrop("a","a",false,["a","b","c"],true)
+            editor.requestDrop("a","b",false,["a","b","c"],false)
+            editor.orderMode="filename"
+            editor.requestDrop("a","b",false,["a","b","c"],true)
+            compare(dropSpy.count,1)
         }
         function test_modesAndSizing(){
             var grid=findChild(editor,"collectionSequenceGrid")

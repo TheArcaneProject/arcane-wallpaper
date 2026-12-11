@@ -22,3 +22,7 @@ assert.deepEqual(plain(c.range(["hidden"],order,"hidden","b",false)),["b"]);
 assert.deepEqual(plain(c.range(["a"],order,"a","hidden",false)),["a"]);
 assert.deepEqual(plain(c.visibleOrder([{header:true,urls:[]},{urls:["a","b"]},{header:true,urls:[]},{urls:["c"]}])),["a","b","c"]);
 console.log("Library selection tests passed (18 checks)");
+
+assert.deepEqual(plain(c.pickerChoice(["hidden","a"],["a","b","c","d"],"a","d",true)),["hidden","a","b","c","d"]);
+assert.deepEqual(plain(c.pickerChoice(["a","b"],["a","b","c"],"a","b",false)),["a"]);
+assert.deepEqual(plain(c.pickerChoice(["hidden"],["a","b"],"hidden","b",true)),["hidden","b"]);

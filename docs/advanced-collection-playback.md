@@ -45,3 +45,7 @@ Follow-up UX findings (not runtime failures):
 - Deliberately mismatched portrait images demonstrated excessive aspect-fill cropping. Consider opt-in Fit, Fit with blurred background and Centre as separate rendering work; retain existing Fill default and never alter original files. Distinguish rendering from collection eligibility filtering.
 
 No code changes in this acceptance checkpoint. Main remains unchanged.
+
+## Collection interface refinement
+
+The Add wallpapers picker now supports inclusive additive Shift-click ranges using the visible search order, while retaining single-click toggling and existing selections. The gallery uses the saved/draft sequence for custom and filename modes with numbered tiles, leaving shuffle order unchanged and retaining offline entries in the editor only. Custom sequence tiles support left/right relative drag/drop with stale-order checks and existing movement controls; Save remains explicit and sits to the left of Discard. No runtime, native catalogue or synchronised playback changes. Desktop gesture verification remains necessary; drag targets are visible tiles (edge autoscroll not included).

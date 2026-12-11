@@ -24,7 +24,7 @@ Item {
     property bool sequenceActive:false
     property int sequenceThumbnailWidth:300
     readonly property bool setsMode:tabs.currentIndex===1
-    readonly property var galleryItems:setsMode?setIds:effectiveImages
+    readonly property var galleryItems:orderMode==="shuffle"?(setsMode?setIds:effectiveImages):sequenceItems(setsMode,false)
     function selectItem(key,modifiers,context){
         if(context){selected=Selection.choose(selected,key,"context");anchor=key;return}
         if(modifiers&Qt.ShiftModifier){
@@ -92,11 +92,11 @@ Item {
     function sequenceLabel(id,forSets){
         return forSets?((sets[id]||{}).name||id):engine.filenameFor(id)
     }
-    function sequenceItems(forSets){
+    function sequenceItems(forSets,includeDormant){
         var active=forSets?setIds.slice():effectiveImages.slice()
         var preferred=forSets?setOrder:imageOrder
         // Show saved folder entries even when a source is unavailable.
-        if(!forSets&&hasFolders)active=Sequence.unique(active.concat(preferred.filter(function(u){return excludedImages.indexOf(u)<0})))
+        if(includeDormant!==false&&!forSets&&hasFolders)active=Sequence.unique(active.concat(preferred.filter(function(u){return excludedImages.indexOf(u)<0})))
         var ordered=Sequence.unique(active).sort(function(a,b){
             return Sequence.naturalCompare(sequenceLabel(a,forSets),sequenceLabel(b,forSets))||Sequence.compareText(a,b)
         })
@@ -120,6 +120,14 @@ Item {
         if(target===i)return
         current.splice(i,1);current.splice(target,0,id)
         if(forSets)setOrder=current;else imageOrder=current
+    }
+    function dropSequence(id,target,after,forSets,expected){
+        if(!editing||orderMode!=="custom"||forSets!==setsMode)return
+        var current=sequenceItems(forSets)
+        if(JSON.stringify(current)!==JSON.stringify(expected))return
+        var next=Sequence.moveRelative(current,id,target,after)
+        if(JSON.stringify(next)===JSON.stringify(current))return
+        if(forSets)setOrder=next;else imageOrder=next
     }
     readonly property bool hasFolders:Object.keys(folders).length>0
     readonly property bool hasEnabledFolders:Object.keys(folders).some(function(path){return folders[path].enabled})
@@ -306,20 +314,25 @@ Item {
         }
     }
     QQC.Dialog {
-        id:picker;title:qsTr("Add wallpapers");modal:true;anchors.centerIn:parent
+        id:picker;objectName:"addWallpapersPicker";title:qsTr("Add wallpapers");modal:true;anchors.centerIn:parent
         width:Math.min(win.width-24,940);height:Math.min(win.height-24,640)
         property var chosen:[]
         readonly property var candidates:win.pool.filter(function(u){return !win.images.some(function(v){return catalogue.canonicalImage(v)===catalogue.canonicalImage(u)})&&(engine.filenameFor(u)+" "+u).toLowerCase().indexOf(pickerSearch.text.toLowerCase())>=0})
-        function toggle(url){chosen=chosen.indexOf(url)>=0?chosen.filter(function(u){return u!==url}):chosen.concat([url])}
-        onOpened:{chosen=[];pickerSearch.text="";win.reload()}
+        property string rangeAnchor:""
+        function select(url,modifiers){
+            chosen=Selection.pickerChoice(chosen,candidates,rangeAnchor,url,!!(modifiers&Qt.ShiftModifier))
+            if(!(modifiers&Qt.ShiftModifier)||candidates.indexOf(rangeAnchor)<0)rangeAnchor=url
+        }
+        onOpened:{chosen=[];rangeAnchor="";pickerSearch.text="";win.reload()}
         contentItem:ColumnLayout {
-            QQC.TextField {id:pickerSearch;Layout.fillWidth:true;placeholderText:qsTr("Search library…")}
+            QQC.TextField {id:pickerSearch;Layout.fillWidth:true;placeholderText:qsTr("Search library…");onTextChanged:picker.rangeAnchor=""}
+            QQC.Label {text:qsTr("Click to toggle individual images. Shift-click to add a range.");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:"#c9bfd2"}
             RowLayout {
                 Layout.fillWidth:true
                 QQC.Label {text:qsTr("%1 selected").arg(picker.chosen.length)}
                 Item {Layout.fillWidth:true}
                 QQC.Button {text:qsTr("Select all shown");onClicked:picker.chosen=win.uniqueImages(picker.chosen.concat(picker.candidates))}
-                QQC.Button {text:qsTr("Clear");onClicked:picker.chosen=[]}
+                QQC.Button {text:qsTr("Clear");onClicked:{picker.chosen=[];picker.rangeAnchor=""}}
             }
             GridView {
                 id:pickerGrid;Layout.fillWidth:true;Layout.fillHeight:true;clip:true
@@ -335,7 +348,7 @@ Item {
                         Image {source:tile.modelData;Layout.fillWidth:true;Layout.fillHeight:true;fillMode:Image.PreserveAspectFit;sourceSize.width:220;sourceSize.height:130;asynchronous:true}
                         QQC.Label {text:engine.filenameFor(tile.modelData);Layout.fillWidth:true;elide:Text.ElideMiddle;font.pixelSize:11;color:"#f5e8ef"}
                     }
-                    MouseArea {anchors.fill:parent;onClicked:picker.toggle(tile.modelData)}
+                    MouseArea {anchors.fill:parent;onClicked:function(mouse){picker.select(tile.modelData,mouse.modifiers)}}
                 }
             }
             RowLayout {
@@ -597,7 +610,7 @@ Item {
                         else if(event.key===Qt.Key_Escape){win.clearSelection();event.accepted=true}
                     }
                     delegate:Item {
-                        id:tile;required property string modelData
+                        id:tile;required property string modelData;required property int index
                         width:gallery.cellWidth;height:gallery.cellHeight
                         readonly property var members:win.setsMode?((win.sets[modelData]||{}).members||{}):({"wallpaper":modelData})
                         readonly property string label:win.setsMode?((win.sets[modelData]||{}).name||modelData):engine.filenameFor(modelData)
@@ -621,6 +634,12 @@ Item {
                             }
                             QQC.Label {text:tile.label;Layout.fillWidth:true;elide:Text.ElideMiddle;color:"#f5e8ef"}
                             QQC.Label {visible:win.setsMode||win.hasFolders;text:win.setsMode?qsTr("%1 displays").arg(Object.keys(tile.members).length):win.origin(tile.modelData);font.pixelSize:11;color:"#c9bfd2"}
+                        }
+                        Rectangle {
+                            visible:win.orderMode!=="shuffle"
+                            anchors.top:parent.top;anchors.left:parent.left;anchors.margins:10
+                            width:Math.max(34,galleryNumber.implicitWidth+14);height:27;radius:4;color:"#e622192d"
+                            QQC.Label {id:galleryNumber;anchors.centerIn:parent;text:String(tile.index+1).padStart(2,"0");font.bold:true;color:"#f5e8ef"}
                         }
                         QQC.Label {visible:tile.marked;anchors.top:parent.top;anchors.right:parent.right;anchors.margins:9;text:"✓";font.bold:true;color:"#e6ccff"}
                         MouseArea {
@@ -649,14 +668,15 @@ Item {
                     folderFor:function(id){return Companions.directory(id)}
                     onModeRequested:function(mode){win.setSequenceMode(mode)}
                     onMoveRequested:function(id,where){win.moveSequence(id,where,forSets)}
+                    onDropRequested:function(id,target,after,expected){win.dropSequence(id,target,after,forSets,expected)}
                     onThumbnailWidthRequested:function(value){win.sequenceThumbnailWidth=value}
                 }
                 QQC.Label {visible:!!win.notice||!!catalogue.error;text:win.notice||catalogue.error;color:win.problem||catalogue.error?"#ffaaaa":"#a4d8aa";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                 RowLayout {
                     Layout.fillWidth:true
                     QQC.Label {text:win.dirty?qsTr("Unsaved changes"):qsTr("%1 wallpapers · %2 sets").arg(win.effectiveImages.length).arg(win.setIds.length);color:win.dirty?"#f0cc83":"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideRight}
-                    QQC.Button {objectName:"discardCollection";visible:win.editing;text:win.dirty?qsTr("Discard changes"):qsTr("Done");onClicked:if(win.editId)win.load(win.editId);else win.browseFallback()}
                     QQC.Button {objectName:"saveCollection";visible:win.editing;text:qsTr("Save collection");enabled:win.dirty&&!!nameField.text.trim();onClicked:win.save()}
+                    QQC.Button {objectName:"discardCollection";visible:win.editing;text:win.dirty?qsTr("Discard changes"):qsTr("Done");onClicked:if(win.editId)win.load(win.editId);else win.browseFallback()}
                 }
             }
         }

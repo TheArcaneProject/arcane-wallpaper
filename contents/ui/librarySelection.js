@@ -27,3 +27,10 @@ function range(current,order,anchor,target,add) {
     chosen.forEach(function(u){if(result.indexOf(u)<0)result.push(u);});
     return result;
 }
+
+// The Add wallpapers picker is additive by design. Shift adds an inclusive
+// visible range without discarding earlier picks (including filtered picks).
+function pickerChoice(current,order,anchor,target,shift){
+    if(order.indexOf(target)<0)return current.slice();
+    return shift?range(current,order,anchor,target,true):choose(current,target,"toggle");
+}

@@ -102,3 +102,12 @@ function leaveRotation(state,eligible){
     state.queue=[];
     return state;
 }
+
+// Reorder relative to a visible target, keeping every other entry intact.
+function moveRelative(order,id,target,after){
+    var ids=unique(order);
+    if(id===target||ids.indexOf(id)<0||ids.indexOf(target)<0)return ids;
+    ids.splice(ids.indexOf(id),1);
+    ids.splice(ids.indexOf(target)+(after?1:0),0,id);
+    return ids;
+}

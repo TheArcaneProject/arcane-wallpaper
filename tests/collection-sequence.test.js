@@ -29,3 +29,8 @@ let anchor="",played=[];
 for(let i=0;i<7;i++){anchor=c.next([z,a,b],anchor);played.push(anchor)}
 assert.deepEqual(played,[z,a,b,z,a,b,z]);
 console.log("Collection sequence foundation passed (23 checks)");
+
+assert.deepEqual(plain(c.moveRelative(["a","b","c","d"],"a","c",true)),["b","c","a","d"]);
+assert.deepEqual(plain(c.moveRelative(["a","b","c","d"],"d","b",false)),["a","d","b","c"]);
+assert.deepEqual(plain(c.moveRelative(["a","b"],"a","b",false)),["a","b"]);
+assert.deepEqual(plain(c.moveRelative(["a","b"],"a","missing",true)),["a","b"]);
