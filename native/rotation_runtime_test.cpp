@@ -153,5 +153,29 @@ int main(int argc,char **argv){
            !restoredOrdered.state(id).value("paused").toBool()||
            restoredOrdered.state(id).value("upcoming").toStringList()!=QStringList{first})return 60;
     }
+    {
+        RotationRuntime switching(path);
+        if(!catalogue.reload())return 61;
+        const auto id=switching.groupFor(a);
+        const auto old=switching.records().value(id).toMap();
+        const auto target=catalogue.saveCollectionOrdered("",{},"New order",{},{first},{},{},
+            "custom",{},{first});
+        const auto bad=catalogue.saveCollection("",{},"Wrong displays",{url},{wrong});
+        if(target.isEmpty()||bad.isEmpty()||!catalogue.reload())return 62;
+        const auto bindings=catalogue.data().value("displayCollections");
+        if(switching.switchSynchronised(id,old,bad,12).isEmpty()||switching.records().value(id).toMap()!=old)return 63;
+        if(!switching.switchSynchronised(id,old,target,12).isEmpty()||switching.groupFor(a)!=id||
+           switching.groupFor(b)!=id||switching.state(id).value("collectionId").toString()!=target||
+           switching.state(id).value("current").toString()!=first||
+           !switching.state(id).value("paused").toBool()||
+           switching.state(id).value("interval").toInt()!=12000)return 64;
+        if(switching.switchSynchronised(id,old,"",12).isEmpty()||
+           switching.state(id).value("collectionId").toString()!=target)return 65;
+        if(!catalogue.reload()||catalogue.data().value("displayCollections")!=bindings)return 66;
+        const auto updated=switching.records().value(id).toMap();
+        if(!switching.switchSynchronised(id,updated,"",12).isEmpty()||
+           switching.state(id).value("orderMode").toString()!="shuffle"||
+           !switching.state(id).value("paused").toBool())return 67;
+    }
     qInfo()<<"Rotation runtime checks passed";return 0;
 }

@@ -642,7 +642,17 @@ public:
             if(a.value(key)!=b.value(key))return false;
         return true;
     }
-    QString startSynchronisedImpl(QStringList members,const QString &collectionId,int seconds,const QVariantMap *expected){
+    // Change an active arrangement in place, checking the original group
+    // under the same lock as readable-set validation and the final write.
+    QString switchSynchronisedCollection(const QString &id,const QVariantMap &expected,
+                                         const QString &collectionId,int seconds){
+        if(id.isEmpty()||!expected.value("enabled").toBool()){
+            fail(tr("Synchronised playback is no longer active."));return {};
+        }
+        return startSynchronisedImpl(expected.value("members").toStringList(),collectionId,seconds,nullptr,id,&expected);
+    }
+    QString startSynchronisedImpl(QStringList members,const QString &collectionId,int seconds,const QVariantMap *expected,
+                                  const QString &switchId={},const QVariantMap *expectedGroup=nullptr){
         const int count=members.size();members.removeDuplicates();members.sort();
         if(count<2||members.size()!=count||seconds<5||seconds>86400){
             fail(tr("Choose at least two distinct displays and a valid interval."));return {};
@@ -679,6 +689,11 @@ public:
             }
             if(!hasReadable){message=tr("No complete readable wallpaper sets match these displays and the chosen collection.");return false;}
             auto groups=doc.value("rotationGroups").toObject();
+            if(expectedGroup&&(!groups.contains(switchId)||
+                groups.value(switchId).toObject()!=QJsonObject::fromVariantMap(*expectedGroup)||
+                !groups.value(switchId).toObject().value("enabled").toBool())){
+                message=tr("Arrangement changed elsewhere. Reopen the playback dialog.");return false;
+            }
             for(auto it=groups.begin();it!=groups.end();++it){
                 const auto old=it.value().toObject().value("members").toArray();
                 auto oldIds=old.toVariantList();
@@ -687,6 +702,9 @@ public:
                 for(const auto &id:members)if(old.contains(id)){
                     message=tr("A display belongs to another saved synchronised arrangement. Edit or remove that arrangement in Advanced playback first.");return false;
                 }
+            }
+            if(expectedGroup&&key!=switchId){
+                message=tr("Arrangement membership changed. Reopen the playback dialog.");return false;
             }
             if(key.isEmpty())key=QUuid::createUuid().toString(QUuid::WithoutBraces);
             auto record=groups.value(key).toObject();

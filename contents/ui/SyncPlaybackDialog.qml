@@ -5,12 +5,15 @@ import Arcane.Wallpaper.Native 1.0 as Native
 
 QQC.Dialog {
     id:dialog
-    title:qsTr("Synchronised playback")
+    title:switching?qsTr("Change synchronised collection"):qsTr("Synchronised playback")
     modal:true
     property var selectedIds:[]
     property string collectionId:""
     property var displays:[]
     property string notice:""
+    property string groupId:""
+    property var expectedGroup:({})
+    readonly property bool switching:!!groupId
     signal started()
     Native.WallpaperCatalogue {id:catalogue}
     Native.DisplayControl {id:control}
@@ -21,8 +24,18 @@ QQC.Dialog {
         return (!collectionId||(saved[collectionId]&&Array.prototype.indexOf.call(saved[collectionId].sets||[],id)>=0))&&
             JSON.stringify(Object.keys(sets[id].members||{}).sort())===JSON.stringify(selectedIds.slice().sort())
     })
-    function openFor(id,members,seconds){
+    function openFor(id,members,seconds,arrangementId){
+        groupId=arrangementId||""
+        expectedGroup=({})
+        notice=""
         if(!catalogue.reload()){notice=catalogue.error;open();return}
+        if(switching){
+            var record=(catalogue.data.rotationGroups||{})[groupId]
+            if(!record||!record.enabled){notice=qsTr("Synchronised playback is no longer active.");open();return}
+            expectedGroup=JSON.parse(JSON.stringify(record))
+            members=record.members
+            seconds=record.seconds||(record.minutes||5)*60
+        }
         displays=control.libraryDisplays(catalogue.data.displays||({}))
         collectionId=id||""
         selectedIds=Array.prototype.slice.call(members||[])
@@ -41,13 +54,14 @@ QQC.Dialog {
         else if(!value)selectedIds=selectedIds.filter(function(v){return v!==id})
     }
     function start(){
-        var error=control.startSynchronisedPlayback(selectedIds,collectionId,duration.seconds)
+        var error=switching?control.switchSynchronisedCollection(groupId,expectedGroup,collectionId,duration.seconds):
+            control.startSynchronisedPlayback(selectedIds,collectionId,duration.seconds)
         if(error){notice=error;return}
         close();started()
     }
     contentItem:ColumnLayout {
         spacing:10
-        QQC.Label {text:qsTr("Choose the displays that should change together. Arcane manages the synchronised arrangement automatically.");Layout.fillWidth:true;wrapMode:Text.WordWrap}
+        QQC.Label {text:dialog.switching?qsTr("Choose a collection for this existing arrangement. Display membership, pause state and independent sources are retained."):qsTr("Choose the displays that should change together. Arcane manages the synchronised arrangement automatically.");Layout.fillWidth:true;wrapMode:Text.WordWrap}
         QQC.Label {text:qsTr("Collection");font.bold:true}
         QQC.ComboBox {
             Layout.fillWidth:true;model:dialog.choices;textRole:"label"
@@ -64,7 +78,7 @@ QQC.Dialog {
                 width:Math.max(1,list.width-16)
                 text:modelData.label+(!modelData.available?qsTr(" (offline)"):modelData.linked||!modelData.local?qsTr(" (incompatible mode)"):"")
                 checked:dialog.selectedIds.indexOf(modelData.id)>=0
-                enabled:!modelData.available||(modelData.local&&!modelData.linked)
+                enabled:!dialog.switching&&(!modelData.available||(modelData.local&&!modelData.linked))
                 onToggled:dialog.toggle(modelData.id,checked)
             }
         }
@@ -75,7 +89,7 @@ QQC.Dialog {
         RowLayout {
             Item {Layout.fillWidth:true}
             QQC.Button {text:qsTr("Cancel");onClicked:dialog.close()}
-            QQC.Button {text:qsTr("Start synchronised playback");enabled:dialog.selectedIds.length>=2&&dialog.matching.length>0;onClicked:dialog.start()}
+            QQC.Button {text:dialog.switching?qsTr("Apply to arrangement"):qsTr("Start synchronised playback");enabled:dialog.selectedIds.length>=2&&dialog.matching.length>0&&(!dialog.switching||!!dialog.expectedGroup.enabled);onClicked:dialog.start()}
         }
     }
 }

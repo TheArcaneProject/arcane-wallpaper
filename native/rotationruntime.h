@@ -103,6 +103,10 @@ public:
         if(catalogue_.startSynchronisedPlayback(members,collectionId,seconds).isEmpty())return catalogue_.error();
         refresh();return {};
     }
+    QString switchSynchronised(const QString &id,const QVariantMap &expected,const QString &collectionId,int seconds){
+        if(catalogue_.switchSynchronisedCollection(id,expected,collectionId,seconds).isEmpty())return catalogue_.error();
+        refresh();return {};
+    }
     QVariantMap startSetupSynchronised(const QStringList &members,int seconds,const QVariantMap &expected){
         const auto id=catalogue_.startSetupSynchronisedPlayback(members,seconds,expected);
         if(id.isEmpty())return {{"ok",false},{"error",catalogue_.error()}};

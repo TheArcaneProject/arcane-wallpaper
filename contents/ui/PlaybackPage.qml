@@ -86,7 +86,7 @@ Item {
     }
     function startSync(row){
         if(intervalDirty){notice=qsTr("Apply your interval edit before changing playback mode.");return}
-        synchronise.openFor(row?row.collectionId||"":"",row?row.members:[],row&&row.interval?row.interval/1000:300)
+        synchronise.openFor(row?row.collectionId||"":"",row?row.members:[],row&&row.interval?row.interval/1000:300,row?row.id:"")
     }
     function chooseArrangement(action){
         if(intervalDirty){notice=qsTr("Apply your interval edit before changing playback mode.");return}

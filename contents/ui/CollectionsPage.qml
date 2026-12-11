@@ -59,10 +59,24 @@ Item {
         Object.keys(groups).forEach(function(g){var row=groups[g];if(row.enabled&&row.collectionId===id)labels.push(row.name+qsTr(" (synchronised)"))})
         return labels
     }
+    readonly property var compatibleArrangements:Object.keys(groups).filter(function(id){
+        var row=groups[id]
+        if(!row.enabled)return false
+        var members=Array.prototype.slice.call(row.members||[]).sort()
+        return setIds.some(function(key){
+            return JSON.stringify(Object.keys((sets[key]||{}).members||{}).sort())===JSON.stringify(members)
+        })
+    })
     function openSync(){
-        var existing=Object.keys(groups).find(function(id){return groups[id].enabled&&groups[id].collectionId===editId})
-        var row=existing?groups[existing]:null
-        syncDialog.openFor(editId,row?row.members:[],row?(row.seconds||(row.minutes||5)*60):300)
+        reload()
+        if(compatibleArrangements.length===1){switchArrangement(compatibleArrangements[0]);return}
+        if(compatibleArrangements.length>1){arrangementChoice.open();return}
+        syncDialog.openFor(editId,[],300,"")
+    }
+    function switchArrangement(id){
+        var row=groups[id]
+        if(!row||!row.enabled)return
+        syncDialog.openFor(editId,row.members,row.seconds||(row.minutes||5)*60,id)
     }
     readonly property var collections:catalogue.data.collections||({})
     readonly property var sets:catalogue.data.sets||({})
@@ -278,6 +292,25 @@ Item {
         onAccepted:win.remove()
         QQC.Label {text:qsTr("Only the collection is removed, not wallpapers or sets. A collection used by a saved synchronised arrangement must be detached first.")}
     }
+    QQC.Dialog {
+        id:arrangementChoice;title:qsTr("Choose synchronised arrangement");modal:true;anchors.centerIn:parent
+        width:Math.min(win.width-24,600);height:Math.min(win.height-24,360)
+        contentItem:ColumnLayout {
+            QQC.Label {text:qsTr("Use this collection on an existing arrangement without stopping synchronised playback.");Layout.fillWidth:true;wrapMode:Text.WordWrap}
+            ListView {
+                id:arrangementList;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:5
+                model:win.compatibleArrangements
+                QQC.ScrollBar.vertical:QQC.ScrollBar {}
+                delegate:QQC.Button {
+                    required property string modelData
+                    width:Math.max(1,arrangementList.width-12)
+                    text:(win.groups[modelData]||{}).name||modelData
+                    onClicked:{arrangementChoice.close();win.switchArrangement(modelData)}
+                }
+            }
+            QQC.Button {text:qsTr("Cancel");Layout.alignment:Qt.AlignRight;onClicked:arrangementChoice.close()}
+        }
+    }
     SyncPlaybackDialog {
         id:syncDialog;anchors.centerIn:parent;width:Math.min(win.width-24,620);height:Math.min(win.height-24,530)
         onStarted:{win.reload();engine.reloadAssignments();win.announce(qsTr("Synchronised playback started."),false)}
@@ -482,7 +515,8 @@ Item {
     QQC.Menu {
         id:playMenu
         QQC.MenuItem {text:qsTr("Independent displays…");icon.name:"video-display";enabled:win.canPlayIndependent;onTriggered:displayDialog.open()}
-        QQC.MenuItem {text:qsTr("Synchronised displays…");icon.name:"view-grid";enabled:win.setIds.length>0;onTriggered:win.openSync()}
+        QQC.MenuItem {text:win.compatibleArrangements.length?qsTr("Switch synchronised collection…"):qsTr("Synchronised displays…");icon.name:"view-grid";enabled:win.setIds.length>0;onTriggered:win.openSync()}
+        QQC.MenuItem {text:qsTr("New synchronised arrangement…");visible:win.compatibleArrangements.length>0;enabled:win.setIds.length>0;onTriggered:syncDialog.openFor(win.editId,[],300,"")}
         QQC.MenuSeparator {}
         QQC.MenuItem {text:qsTr("Manage independent playback…");onTriggered:displayDialog.open()}
     }

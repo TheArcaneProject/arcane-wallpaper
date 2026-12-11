@@ -391,6 +391,17 @@ public:
         }
         return runtime()->startSynchronised(members,collectionId,seconds);
     }
+    Q_INVOKABLE QString switchSynchronisedCollection(const QString &id,const QVariantMap &expected,
+                                                      const QString &collectionId,int seconds){
+        runtime()->refresh();
+        if(!runtime()->error().isEmpty())return runtime()->error();
+        const auto registered=runtime()->registered();
+        for(const auto &member:expected.value("members").toStringList()){
+            auto *client=libraryClient(member,registered);
+            if(client&&!groupCompatible(client))return tr("A group member is not in compatible local playback mode.");
+        }
+        return runtime()->switchSynchronised(id,expected,collectionId,seconds);
+    }
     Q_INVOKABLE QString stopSynchronisedPlayback(const QString &id){
         runtime()->refresh();
         if(!runtime()->error().isEmpty())return runtime()->error();
