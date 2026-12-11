@@ -31,3 +31,17 @@ Desktop feedback identified the blocking modal and tiny thumbnails as usability 
 ## Independent sequential playback
 
 The native collection endpoint publishes the mode and available saved-image order, mapped to the exact playable URL spellings. Independent playback derives a deterministic eligible order, preserving the current eligible anchor and history on preference changes. A new session starts at the first entry; the remainder is rebuilt from the current anchor if the effective order or mode changes. Temporary queue edits (including skip and play now) are persisted with the session and retained until the cycle completes or the effective order/mode changes. Previous/forward history does not rewrite the saved collection. Selecting an eligible image explicitly starts the remainder after that image. Cycle completion restores the complete saved order, starting at its first eligible entry. Reshuffle is disabled in sequential modes; changing back to Shuffle retains the current eligible anchor and rebuilds a normal random remainder. Existing group, folder and Wallhaven playback remain unchanged. No catalogue membership changes. Synchronised set order is still pending.
+
+## Desktop acceptance — independent sequence
+
+CI #58 passed on `1a68af9`; desktop acceptance reported 62/62 passed on 2026-12-11. The accepted scope covers independent custom and filename rotation, deterministic repetition, previous/forward history, temporary queue edits and undo, saved order changes, restart/pause persistence, shuffle compatibility, membership changes, timed rotation and display isolation.
+
+Follow-up UX findings (not runtime failures):
+- Add wallpapers picker needs Shift-click range selection consistent with the Library, retaining individual and Ctrl selection.
+- Collection browsing gallery should show the effective saved custom/filename order and sequence numbers for wallpapers and sets, without altering membership or the normal shuffle view. Unavailable entries remain retained in the saved sequence.
+- Permanent sequence editor should support drag-and-drop, retaining First/Up/Down/Last and explicit Save/Discard.
+- Put Save collection to the left of Discard/Done.
+- Directly switching a synchronised group's collection should not require stopping synchronisation; integrate with group ordering, preserving group identity, membership, timer/pause and previous independent bindings. Validate availability before switching.
+- Deliberately mismatched portrait images demonstrated excessive aspect-fill cropping. Consider opt-in Fit, Fit with blurred background and Centre as separate rendering work; retain existing Fill default and never alter original files. Distinguish rendering from collection eligibility filtering.
+
+No code changes in this acceptance checkpoint. Main remains unchanged.
