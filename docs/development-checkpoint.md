@@ -5,7 +5,8 @@
 - Verified sequence persistence/editor commit `f80191d`, CI #56 passed. Desktop testing completed; reported usability concerns were tiny thumbnails and a blocking modal sequence editor. No detailed pass/fail checklist returned.
 - Inline editor `5ed0f1b` passed CI #57; user indicated approval. Detailed retest checklist was not submitted.
 - Independent sequential playback `1a68af9`: CI #58 passed; desktop acceptance reported 62/62 passed (2026-12-11). Accepted on real Plasma hardware, including temporary queue edits, persistence, membership changes, automatic rotation and display isolation.
-- Current increment: collection UI refinements only — additive Shift-click ranges, ordered and numbered collection gallery, permanent drag/drop with existing movement controls, Save left of Discard. CI pending; no playback engine changes.
-- Next: verify desktop UI, then synchronised set ordering and direct synchronised collection switching. Image-fitting controls remain separate.
+- Collection UI refinements `c39d3a3`: CI #60 passed; user confirmed all six desktop checks passed. Additive Shift-click ranges, ordered/numbered gallery, permanent drag/drop and Save left of Discard accepted. No playback engine changes.
+- CI maintenance `90e6dab`: checkout updated; CI #61 passed.
+- Next: synchronised set ordering and direct synchronised collection switching, preserving group membership, pause state and independent bindings. Image-fitting controls remain separate.
 - Design and deferred concepts: [advanced collection playback](advanced-collection-playback.md).
 - Preserve existing catalogue records, display identities, pause state and session history. No unrelated Arcane changes.
