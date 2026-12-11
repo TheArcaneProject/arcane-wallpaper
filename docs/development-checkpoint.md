@@ -9,7 +9,7 @@
 - CI maintenance `90e6dab`: checkout updated; CI #61 passed.
 - Synchronised sequence runtime `eb1a738`: CI #63 passed. Desktop validation pending.
 - Direct synchronised collection switching `c1510f2`: CI #64 passed. Desktop acceptance remains incomplete; user identified major organisational usability issues during testing.
-- Current increment: unified Sets workspace foundation, no runtime/data changes. Single Monitor/Multi-Monitor filters and set context menu; existing monitor-row editor retained as a transitional tool. CI pending.
+- Unified Sets workspace foundation `a5f07f6`: [CI #65](https://github.com/TheArcaneProject/arcane-wallpaper/actions/runs/48690099556) passed; desktop acceptance 12/12 passed (2026-12-11). Single/Multi-Monitor navigation, classification including mixed records, set creation/context actions, transitional monitor-row editor, existing playback/assignments and editor controls verified. No runtime/data changes. Synchronised playback and direct switching still require their own combined desktop acceptance.
 - Next: visual Multi-Monitor editor, direct Library-to-set creation, monitor layout, duplication/spanning and rendering options. Finish synchronised acceptance and regression testing before release. See [Sets redesign](sets-workspace-redesign.md).
 - Design and deferred concepts: [advanced collection playback](advanced-collection-playback.md).
 - Preserve existing catalogue records, display identities, pause state and session history. No unrelated Arcane changes.
