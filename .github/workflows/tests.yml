@@ -12,6 +12,6 @@ jobs:
     steps:
       - name: Install build and test dependencies
         run: pacman -Syu --noconfirm --needed git cmake qt6-base qt6-declarative qt6-svg libkscreen nodejs
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Run all tests
         run: bash scripts/test-all.sh
