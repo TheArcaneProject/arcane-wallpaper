@@ -432,6 +432,35 @@ int main(int argc,char **argv) {
     if(!matrix.applyDisplayCollection(m2,matrixId,solo,group,expectedSync)||!matrixPeer.reload())return 134;
     const auto soloBindings=matrixPeer.data().value("displayCollections").toMap();
     if(soloBindings.value(m1).toString()!=matrixId||soloBindings.value(m2).toString()!=solo)return 135;
+    // Stopped arrangements still reference their set. A stale confirmation
+    // must never detach a newly active group or clear a new display binding.
+    const auto beforeDelete=matrix.data();
+    const auto deleteRecord=matrixRecord();
+    expectedSync.insert("enabled",false);
+    if(matrix.removeCollection(matrixId,deleteRecord)||
+       matrix.removeReviewedCollection(matrixId,deleteRecord,{}, {m1})||
+       matrix.removeReviewedCollection(matrixId,deleteRecord,{{group,expectedSync}}, {})||
+       !matrixPeer.reload()||matrixPeer.data()!=beforeDelete)return 136;
+    if(!matrixPeer.setRotationGroupEnabled(group,expectedSync,true)||
+       matrix.removeReviewedCollection(matrixId,deleteRecord,{{group,expectedSync}},{m1}))return 137;
+    expectedSync.insert("enabled",true);
+    if(!matrixPeer.setRotationGroupEnabled(group,expectedSync,false))return 138;
+    expectedSync.insert("enabled",false);
+    if(!matrix.removeReviewedCollection(matrixId,deleteRecord,{{group,expectedSync}},{m1})||
+       !matrixPeer.reload())return 139;
+    expectedSync.remove("collectionId");
+    const auto afterDelete=matrixPeer.data();
+    if(afterDelete.value("collections").toMap().contains(matrixId)||
+       afterDelete.value("rotationGroups").toMap().value(group).toMap()!=expectedSync||
+       afterDelete.value("sets")!=beforeDelete.value("sets")||
+       afterDelete.value("displayCollections").toMap().contains(m1)||
+       afterDelete.value("displayCollections").toMap().value(m2).toString()!=solo)return 140;
+    const auto activeGroup=matrix.startSynchronisedPlayback({m1,m2},shared,10);
+    const auto activeSource=matrix.data().value("collections").toMap().value(shared).toMap();
+    auto activeSnapshot=matrix.data().value("rotationGroups").toMap().value(group).toMap();
+    if(activeGroup!=group||!matrix.removeReviewedCollection(shared,activeSource,{{group,activeSnapshot}},{}))return 141;
+    activeSnapshot.remove("collectionId");
+    if(matrix.data().value("rotationGroups").toMap().value(group).toMap()!=activeSnapshot)return 142;
     QLockFile lock(path+".lock");
     if (!lock.tryLock() || a.setSetupCompleted(false) ||
         a.saveSetupEdits(a.data(),{{d1,"Locked"}},false,{})) return 18;

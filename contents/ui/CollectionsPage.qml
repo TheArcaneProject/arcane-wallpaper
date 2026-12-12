@@ -264,12 +264,26 @@ Item {
     }
     function requestDelete(id){
         if(editing||dirty||!collections[id])return
+        if(!catalogue.reload()){announce(catalogue.error,true);return}
+        if(!collections[id]){announce(qsTr("This set no longer exists."),true);return}
+        var links=Workspace.deletionLinks(id,groups,bindings)
         confirmDelete.targetId=id
         confirmDelete.expected=JSON.parse(JSON.stringify(collections[id]))
+        confirmDelete.links=links
+        var lines=[qsTr("Delete “%1”?").arg(collections[id].name)]
+        var names=Object.keys(links.groups).map(function(key){
+            var g=links.groups[key]
+            return g.name+(g.enabled?qsTr(" (active)"):qsTr(" (inactive)"))
+        })
+        if(names.length)lines.push(qsTr("These arrangements will use All compatible sets. Active arrangements will keep playing and inactive ones will stay off.")+"\n• "+names.join("\n• "))
+        if(links.displays.length)lines.push(qsTr("Independent playback will return to folder rotation on %1.").arg(links.displays.map(function(key){return win.displayLabel(key)}).join(", ")))
+        lines.push(qsTr("Original images and saved monitor rows will be kept."))
+        confirmDelete.prompt=lines.join("\n\n")
         confirmDelete.open()
     }
-    function remove(id,expected){
-        if(!catalogue.removeCollection(id,expected)){announce(catalogue.error,true);return}
+    function remove(id,expected,links){
+        if(!catalogue.removeReviewedCollection(id,expected,links.groups,links.displays)){announce(catalogue.error,true);return}
+        engine.reloadAssignments()
         reload()
         if(editId===id)browseFallback()
         announce(qsTr("Set deleted. Original wallpapers and saved monitor rows are unchanged."),false)
@@ -308,9 +322,30 @@ Item {
         id:confirmDelete;title:qsTr("Delete set?");modal:true;anchors.centerIn:parent
         property string targetId:""
         property var expected:({})
-        standardButtons:QQC.Dialog.Yes|QQC.Dialog.No
-        onAccepted:win.remove(targetId,expected)
-        QQC.Label {text:qsTr("Delete '%1'? Original wallpapers and saved monitor rows are retained. A set used by a saved synchronised arrangement must be detached first.").arg(confirmDelete.expected.name||"");wrapMode:Text.WordWrap;width:Math.min(win.width-80,440)}
+        property var links:({groups:{},displays:[]})
+        property string prompt:""
+        width:Math.min(win.width-24,500)
+        height:Math.min(win.height-24,deleteText.implicitHeight+150)
+        onAccepted:win.remove(targetId,expected,links)
+        contentItem:QQC.ScrollView {
+            id:deleteScroll
+            clip:true
+            contentWidth:availableWidth
+            QQC.Label {
+                id:deleteText
+                width:deleteScroll.availableWidth
+                text:confirmDelete.prompt
+                textFormat:Text.PlainText
+                wrapMode:Text.Wrap
+            }
+        }
+        footer:QQC.DialogButtonBox {
+            QQC.Button {text:qsTr("Cancel");QQC.DialogButtonBox.buttonRole:QQC.DialogButtonBox.RejectRole}
+            QQC.Button {
+                text:Object.keys(confirmDelete.links.groups).length?qsTr("Detach and delete"):qsTr("Delete set")
+                QQC.DialogButtonBox.buttonRole:QQC.DialogButtonBox.AcceptRole
+            }
+        }
     }
     QQC.Dialog {
         id:arrangementChoice;title:qsTr("Choose synchronised arrangement");modal:true;anchors.centerIn:parent

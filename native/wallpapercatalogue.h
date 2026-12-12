@@ -575,25 +575,51 @@ public:
     }
 
     Q_INVOKABLE bool removeCollection(const QString &id,const QVariantMap &expected){
+        return removeCollectionImpl(id,expected,{},nullptr);
+    }
+    Q_INVOKABLE bool removeReviewedCollection(const QString &id,const QVariantMap &expected,
+                                             const QVariantMap &reviewedGroups,QStringList reviewedDisplays){
+        reviewedDisplays.sort();
+        return removeCollectionImpl(id,expected,reviewedGroups,&reviewedDisplays);
+    }
+private:
+    bool removeCollectionImpl(const QString &id,const QVariantMap &expected,
+                              const QVariantMap &reviewedGroups,const QStringList *reviewedDisplays){
         return mutate([&](QJsonObject &doc,QString &message){
             auto collections=doc.value("collections").toObject();
             if(!collections.contains(id)||collections.value(id).toObject()!=QJsonObject::fromVariantMap(expected)){
-                message=tr("Collection changed elsewhere. Reload before deleting.");return false;
+                message=tr("Set changed elsewhere. Reload before deleting.");return false;
             }
-            const auto groups=doc.value("rotationGroups").toObject();
-            for(const auto &v:groups)if(v.toObject().value("collectionId").toString()==id){
-                message=tr("This collection is used by a rotation group. Select another collection or all compatible sets before removing it.");return false;
+            auto groups=doc.value("rotationGroups").toObject();
+            QJsonObject affected;
+            for(auto it=groups.constBegin();it!=groups.constEnd();++it)
+                if(it.value().toObject().value("collectionId").toString()==id)affected.insert(it.key(),it.value());
+            auto bindings=doc.value("displayCollections").toObject();
+            QStringList displays;
+            for(const auto &key:bindings.keys())if(bindings.value(key).toString()==id)displays.append(key);
+            displays.sort();
+            // Legacy callers cannot implicitly detach a group. Reviewed callers
+            // must confirm every reference, including disabled arrangements.
+            if(!reviewedDisplays&&!affected.isEmpty()){
+                message=tr("This set is used by a saved synchronised arrangement.");return false;
             }
+            if(affected!=QJsonObject::fromVariantMap(reviewedGroups)||(reviewedDisplays&&*reviewedDisplays!=displays)){
+                message=tr("Playback settings changed. Review the set again before deleting.");return false;
+            }
+            for(const auto &key:affected.keys()){
+                auto record=affected.value(key).toObject();
+                record.remove("collectionId"); // All compatible sets, retaining enabled state and interval.
+                groups.insert(key,record);
+            }
+            if(!affected.isEmpty())doc.insert("rotationGroups",groups);
+            for(const auto &key:displays)bindings.remove(key);
+            if(!displays.isEmpty())doc.insert("displayCollections",bindings);
             collections.remove(id);doc.insert("collections",collections);
-            if(doc.contains("displayCollections")){
-                auto bindings=doc.value("displayCollections").toObject();
-                for(const auto &display:bindings.keys())if(bindings.value(display).toString()==id)bindings.remove(display);
-                doc.insert("displayCollections",bindings);
-            }
             return true;
         });
     }
 
+public:
     Q_INVOKABLE bool setDisplayCollection(const QString &display,const QString &expected,const QString &id){
         return applyDisplayCollection(display,expected,id,{},{});
     }

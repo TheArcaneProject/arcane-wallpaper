@@ -11,3 +11,13 @@ function visibleSets(records,mode){
         .map(function(id){return {id:id,label:records[id].name}})
         .sort(function(a,b){return a.label.localeCompare(b.label)||a.id.localeCompare(b.id)});
 }
+
+// Keep the confirmation independent of the workspace's periodic refresh.
+function deletionLinks(id,groups,bindings){
+    var linked={}
+    Object.keys(groups).forEach(function(key){
+        if(groups[key].collectionId===id)linked[key]=groups[key]
+    })
+    return {groups:JSON.parse(JSON.stringify(linked)),
+            displays:Object.keys(bindings).filter(function(key){return bindings[key]===id})}
+}
