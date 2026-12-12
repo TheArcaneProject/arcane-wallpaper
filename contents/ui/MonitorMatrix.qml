@@ -1,0 +1,414 @@
+import QtQuick
+import QtQuick.Controls as QQC
+import QtQuick.Layouts
+import QtQuick.Dialogs as Dialogs
+import Arcane.Wallpaper.Native 1.0 as Native
+import "monitorMatrix.js" as Matrix
+import "companionDiscovery.js" as Companions
+import "libraryLayout.js" as LibraryLayout
+
+Item {
+    id: root
+    required property var engine
+    required property var playback
+    signal cancelled()
+    signal saved(string setId, bool play, string error)
+    property string setId: ""
+    property var original: ({})
+    property var snapshots: ({})
+    property var groups: ({})
+    property var displays: []
+    property var columns: []
+    property var rows: []
+    property var unmatched: []
+    property string folder: ""
+    property string phase: ""
+    property string error: ""
+    property string mode: "shuffle"
+    property bool advanced: false
+    property int thumbnail: 145
+    readonly property string groupId: Matrix.arrangement(groups, columns)
+    readonly property var playable: rows.filter(function(r) { return r.included && Matrix.complete(r, columns) })
+    // Preserve saved rows for other layouts on edits. A new folder import only
+    // includes the selected layout, even if the folder contains several.
+    readonly property var selected: rows.filter(function(r) {
+        return r.included && ((!!setId && !!r.id) || Matrix.complete(r, columns))
+    })
+    // An incomplete replacement must never silently detach an existing row.
+    readonly property bool incompleteEdit: !!setId && rows.some(function(r) {
+        return r.included && !r.id && !Matrix.complete(r, columns)
+    })
+    readonly property bool ready: !incompleteEdit && phase === "review" && columns.length >= 2
+        && !!titleField.text.trim() && selected.length > 0
+    readonly property var monitors: displays.filter(function(d) { return columns.indexOf(d.id) >= 0 })
+    Native.WallpaperCatalogue { id: catalogue }
+    Native.LibrarySourceScanner {
+        id: scanner
+        folders: root.phase === "scan" ? ({[root.folder]:{enabled:true,recursive:true}}) : ({})
+        onChanged: Qt.callLater(root.finishScan)
+    }
+    Native.LibraryImageIndex {
+        id: metadata
+        onChanged: Qt.callLater(root.finishIndex)
+    }
+    property var files: []
+    function begin(path, id) {
+        folder = path
+        setId = id
+        engine.reloadAssignments()
+        if (!catalogue.reload() || engine.assignmentError) {
+            error = catalogue.error || engine.assignmentError
+            return
+        }
+        displays = engine.centralDisplays()
+        if (displays.length < 2) {
+            error = qsTr("Register at least two monitors first.")
+            return
+        }
+        snapshots = JSON.parse(JSON.stringify(catalogue.data.sets || {}))
+        groups = JSON.parse(JSON.stringify(catalogue.data.rotationGroups || {}))
+        if (id) {
+            var record = (catalogue.data.collections || {})[id]
+            if (!record) { error = qsTr("This set no longer exists."); return }
+            original = JSON.parse(JSON.stringify(record))
+            titleField.text = original.name
+            mode = original.orderMode || "shuffle"
+            var refs = original.sets || []
+            var order = (original.setOrder || []).filter(function(k) { return refs.indexOf(k) >= 0 })
+            order = order.concat(refs.filter(function(k) { return order.indexOf(k) < 0 }))
+            if (order.some(function(k) { return !snapshots[k] })) {
+                error = qsTr("Missing saved row. Reload the set before editing.")
+                return
+            }
+            review(order.map(function(k) { return Matrix.savedRow(k, snapshots[k]) }))
+        } else {
+            titleField.text = path.split("/").pop() || qsTr("New set")
+            phase = "scan"
+        }
+    }
+    function finishScan() {
+        if (phase !== "scan" || scanner.scanning || !scanner.status[folder]) return
+        if (scanner.status[folder] !== "ready") {
+            phase = "failed"
+            error = qsTr("Cannot read this folder.")
+            return
+        }
+        files = Array.prototype.slice.call(scanner.files)
+        phase = "index"
+        metadata.request(files)
+        Qt.callLater(finishIndex)
+    }
+    function finishIndex() {
+        if (phase !== "index" || metadata.indexing) return
+        var result = Matrix.folderRows(files, snapshots, function(u) { return catalogue.canonicalImage(u) },
+            function(urls) {
+                return Companions.bulkProposals(urls, displays, snapshots,
+                    function(u) { return catalogue.assignmentIds(u) }, metadata.details,
+                    LibraryLayout.bestFit, function(u) { return catalogue.canonicalImage(u) })
+            })
+        unmatched = result.unmatched
+        review(result.rows)
+    }
+    function review(items) {
+        rows = items
+        var ids = items.length ? Object.keys(items[0].members) : displays.map(function(d) { return d.id })
+        choose(ids)
+        phase = "review"
+        advanced = !items.length || items.some(function(r) { return !Matrix.complete(r, ids) })
+    }
+    function choose(ids) {
+        columns = ids
+        var g = groups[groupId]
+        interval.load(g ? (g.seconds || (g.minutes || 5)*60) : 300)
+    }
+    function update(i, changes) {
+        var next = rows.slice()
+        next[i] = Object.assign({}, next[i], changes)
+        rows = next
+    }
+    function assign(i, column, url) {
+        if (!rows[i] || rows[i].id) return
+        var map = Object.assign({}, rows[i].members)
+        if (url) map[column] = String(url)
+        else delete map[column]
+        update(i, {members:map})
+    }
+    function move(i, j) {
+        if (i === j || j < 0 || j >= rows.length) return
+        var next = rows.slice()
+        next.splice(j, 0, next.splice(i, 1)[0])
+        mode = "custom"
+        rows = next
+    }
+    function commit(play) {
+        if (!ready || (play && !playable.length)) return
+        var expected = {}
+        ;(original.sets || []).forEach(function(id) { expected[id] = snapshots[id] })
+        selected.forEach(function(r) { if (r.id) expected[r.id] = snapshots[r.id] })
+        var key = catalogue.saveMonitorMatrix(setId, original, expected, titleField.text, columns, selected, mode)
+        if (!key) { error = catalogue.error; return }
+        var problem = ""
+        if (play) {
+            problem = groupId ? playback.switchSynchronisedCollection(groupId, groups[groupId], key, interval.seconds)
+                              : playback.startSynchronisedPlayback(columns, key, interval.seconds)
+        }
+        saved(key, play, problem)
+    }
+    Dialogs.FileDialog {
+        id: picker
+        property int targetRow: -1
+        property string column
+        nameFilters: [qsTr("Wallpapers (*.png *.jpg *.jpeg *.webp *.bmp *.avif)"), qsTr("All files (*)")]
+        onAccepted: root.assign(targetRow, column, selectedFile)
+    }
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: 12
+        spacing: 8
+        RowLayout {
+            QQC.Label { text: qsTr("Multi-Monitor"); font.pixelSize: 21; font.bold: true }
+            QQC.TextField { id: titleField; Layout.fillWidth: true; placeholderText: qsTr("Set name") }
+            QQC.Button { text: qsTr("Advanced"); checkable: true; checked: root.advanced; onClicked: root.advanced = checked }
+        }
+        QQC.Label {
+            Layout.fillWidth: true
+            elide: Text.ElideMiddle
+            text: root.phase === "scan" ? qsTr("Scanning folder and subfolders…")
+                : root.phase === "index" ? qsTr("Checking %1 images…").arg(root.files.length)
+                : root.folder ? qsTr("%1 images including subfolders • %2").arg(root.files.length).arg(root.folder)
+                : qsTr("Untick a row to detach it from this set. Saved rows remain available.")
+        }
+        Flow {
+            visible: root.advanced
+            Layout.fillWidth: true
+            Layout.preferredHeight: childrenRect.height
+            Repeater {
+                model: root.displays
+                QQC.CheckBox {
+                    required property var modelData
+                    text: modelData.label + (modelData.available ? "" : qsTr(" (offline)"))
+                    checked: root.columns.indexOf(modelData.id) >= 0
+                    onToggled: root.choose(checked ? root.columns.concat([modelData.id])
+                        : root.columns.filter(function(k) { return k !== modelData.id }))
+                }
+            }
+        }
+        RowLayout {
+            visible: root.advanced
+            QQC.ComboBox {
+                model: [qsTr("Shuffle"), qsTr("Custom order"), qsTr("Name order (A–Z)")]
+                currentIndex: ["shuffle","custom","filename"].indexOf(root.mode)
+                onActivated: root.mode = ["shuffle","custom","filename"][currentIndex]
+            }
+            DurationEditor { id: interval }
+            QQC.Slider { Layout.fillWidth: true; from: 88; to: 280; value: root.thumbnail; onMoved: root.thumbnail = Math.round(value); Accessible.name: qsTr("Thumbnail height") }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            Item { Layout.preferredWidth: 164 }
+            Repeater {
+                model: root.monitors
+                QQC.Label {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    horizontalAlignment: Text.AlignHCenter
+                    font.bold: true
+                    elide: Text.ElideRight
+                    text: modelData.label + (modelData.monitorTag ? " · " + modelData.monitorTag : "") + (modelData.available ? "" : qsTr(" (offline)"))
+                }
+            }
+            Item { Layout.preferredWidth: 16 }
+        }
+        ListView {
+            id: list
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            spacing: 6
+            model: root.rows
+            QQC.ScrollBar.vertical: QQC.ScrollBar {}
+            delegate: Rectangle {
+                id: line
+                required property var modelData
+                required property int index
+                readonly property bool complete: Matrix.complete(modelData, root.columns)
+                width: list.width - 16
+                height: Math.max(128, root.thumbnail + 32)
+                color: "#26202f"
+                radius: 6
+                RowLayout {
+                    anchors.fill: parent
+                    ColumnLayout {
+                        Layout.preferredWidth: 164
+                        Layout.maximumWidth: 164
+                        QQC.CheckBox {
+                            text: qsTr("Row %1").arg(line.index + 1)
+                            checked: line.modelData.included
+                            onToggled: root.update(line.index, {included:checked})
+                        }
+                        QQC.Label {
+                            Layout.fillWidth: true
+                            elide: Text.ElideMiddle
+                            text: line.modelData.name
+                            QQC.ToolTip.visible: nameHover.hovered
+                            QQC.ToolTip.text: text
+                            HoverHandler { id: nameHover }
+                        }
+                        QQC.Label {
+                            color: line.complete ? "#a4d8aa" : "#f0cc83"
+                            text: !line.complete ? (line.modelData.id ? qsTr("Other layout") : qsTr("Incomplete"))
+                                : line.modelData.id ? qsTr("Saved row") : qsTr("Ready")
+                        }
+                        RowLayout {
+                            QQC.ToolButton {
+                                text: "↕"
+                                Accessible.name: qsTr("Drag to reorder")
+                                MatrixDrag { rowNumber: line.index }
+                            }
+                            QQC.ToolButton {
+                                visible: !!line.modelData.id
+                                text: qsTr("Edit copy")
+                                enabled: line.complete
+                                onClicked: root.update(line.index, {id:"",included:true})
+                                QQC.ToolTip.visible: hovered
+                                QQC.ToolTip.text: qsTr("Replace this reference with a separate editable row. Other sets keep the original.")
+                            }
+                        }
+                    }
+                    Repeater {
+                        model: root.monitors
+                        delegate: Rectangle {
+                            id: cell
+                            required property var modelData
+                            readonly property string url: line.modelData.members[modelData.id] || ""
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 1
+                            Layout.fillHeight: true
+                            color: drop.containsDrag ? "#604379" : "#19151f"
+                            opacity: line.modelData.included ? 1 : 0.5
+                            Image {
+                                anchors.fill: parent
+                                anchors.bottomMargin: 24
+                                source: cell.url
+                                sourceSize.width: 640
+                                sourceSize.height: 320
+                                asynchronous: true
+                                fillMode: Image.PreserveAspectFit
+                            }
+                            QQC.Label {
+                                anchors.bottom: parent.bottom
+                                width: parent.width
+                                horizontalAlignment: Text.AlignHCenter
+                                elide: Text.ElideMiddle
+                                text: cell.url ? root.engine.filenameFor(cell.url) : line.modelData.id ? "—" : qsTr("Choose image…")
+                            }
+                            MatrixDrag {
+                                enabled: !line.modelData.id
+                                rowNumber: line.index
+                                columnId: cell.modelData.id
+                                onClicked: {
+                                    picker.targetRow = line.index
+                                    picker.column = cell.modelData.id
+                                    picker.open()
+                                }
+                            }
+                            DropArea {
+                                id: drop
+                                anchors.fill: parent
+                                keys: ["matrixCell"]
+                                enabled: !line.modelData.id
+                                onDropped: function(event) {
+                                    var next = Matrix.swap(root.rows, event.source.rowNumber, event.source.columnId, line.index, cell.modelData.id)
+                                    Qt.callLater(function() { root.rows = next })
+                                }
+                            }
+                        }
+                    }
+                }
+                DropArea {
+                    anchors.fill: parent
+                    keys: ["matrixRow"]
+                    onDropped: function(event) { Qt.callLater(root.move, event.source.rowNumber, line.index) }
+                }
+            }
+            QQC.Label {
+                anchors.centerIn: parent
+                visible: !list.count && root.phase === "review"
+                text: qsTr("No automatic matches. Add a row and choose an image for each monitor.")
+            }
+        }
+        QQC.Label {
+            visible: root.unmatched.length > 0
+            Layout.fillWidth: true
+            elide: Text.ElideRight
+            text: qsTr("%1 unmatched images skipped • %2").arg(root.unmatched.length).arg(root.unmatched.slice(0,5).map(function(u) { return root.engine.filenameFor(u) }).join(", "))
+            color: "#f0cc83"
+        }
+        QQC.Label {
+            visible: !!root.error
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            color: "#ffaaaa"
+            text: root.error
+        }
+        QQC.Label {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            text: root.incompleteEdit ? qsTr("Complete or untick each edited row before saving.") : qsTr("%1 of %2 rows to save • %3 matching this layout • %4 s").arg(root.selected.length).arg(root.rows.length).arg(root.playable.length).arg(interval.seconds)
+                + (root.groupId ? qsTr(" • Switch existing arrangement") : "")
+                + (root.selected.length < root.rows.length ? qsTr(" • Unselected and incomplete drafts will be skipped") : "")
+        }
+        RowLayout {
+            QQC.Button {
+                text: qsTr("Add row")
+                enabled: root.phase === "review"
+                onClicked: {
+                    root.rows = root.rows.concat([{id:"",name:qsTr("Row %1").arg(root.rows.length+1),members:{},included:true}])
+                    Qt.callLater(function() { list.positionViewAtEnd() })
+                }
+            }
+            Item { Layout.fillWidth: true }
+            QQC.Button { text: qsTr("Discard"); onClicked: root.cancelled() }
+            QQC.Button { text: qsTr("Save"); enabled: root.ready; onClicked: root.commit(false) }
+            QQC.Button {
+                objectName: "matrixPlay"
+                text: qsTr("Play")
+                icon.name: "media-playback-start"
+                highlighted: true
+                enabled: root.ready && root.playable.length > 0
+                onClicked: root.commit(true)
+                QQC.ToolTip.visible: hovered
+                QQC.ToolTip.text: qsTr("Save this set and start synchronised playback")
+            }
+        }
+    }
+    component MatrixDrag: MouseArea {
+        id: handle
+        required property int rowNumber
+        property string columnId: ""
+        anchors.fill: parent
+        cursorShape: Qt.OpenHandCursor
+        drag.target: ghost
+        onPressed: function(mouse) {
+            var p = mapToItem(root, mouse.x, mouse.y)
+            ghost.x = p.x
+            ghost.y = p.y
+        }
+        onReleased: if (ghost.Drag.active) ghost.Drag.drop()
+        Rectangle {
+            id: ghost
+            parent: root
+            width: 32
+            height: 32
+            z: 10
+            radius: 6
+            color: "#aa82cc"
+            visible: handle.drag.active
+            Drag.active: handle.drag.active
+            Drag.source: handle
+            Drag.keys: [handle.columnId ? "matrixCell" : "matrixRow"]
+            QQC.Label { anchors.centerIn: parent; text: handle.rowNumber + 1 }
+        }
+    }
+}

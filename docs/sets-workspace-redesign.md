@@ -21,3 +21,10 @@ CI #63/#64 passed for synchronised playback and switching, but desktop acceptanc
 
 ## Matrix transaction foundation
 The native saveMonitorMatrix endpoint saves row records, collection membership and order in one locked catalogue transaction. It checks the collection and original row snapshots, retains row IDs, preserves independent images/folders and never deletes detached global monitor rows. Shared rows cannot be edited in place; the editor must offer explicit creation of a separate row. Unchanged legacy rows with different membership or unavailable artwork remain valid and are filtered by existing runtime eligibility. New/edited rows require complete selected columns and distinct readable files; incomplete new rows remain draft-only for this increment (no new persisted incomplete-row schema). An active arrangement bound to this set cannot lose its last complete readable row. No editor, runtime or renderer changes in this foundation. CI must pass before connecting the visual editor.
+
+## Folder review and desktop checks
+
+- In Multi-Monitor, Add folder starts a new set named after the folder. The scan includes subfolders and is a one-time import. Check that existing saved mappings are reused, fresh tagged pairs are selected and ambiguous files are skipped. Discard should leave the catalogue and playback untouched.
+- Verify each monitor heading against its artwork. Click a draft cell to choose a file, drag to swap, or drag the row handle for custom order. Use Edit copy for a saved row. Check that changing a copy leaves other sets untouched. Advanced exposes monitor selection, order, interval and thumbnail size.
+- Save writes the reviewed rows together. Play saves first, then starts playback or switches the matching active arrangement at its existing interval unless edited. If playback fails, the saved set remains available. Verify pause, previous/next, switching, restart and independent display isolation on Plasma.
+- Edit rows reopens the grid. Check that mixed records keep independent sources and rows for other monitor layouts. Uncheck a saved row only to detach it. Original files and global rows remain intact.

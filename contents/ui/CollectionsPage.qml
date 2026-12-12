@@ -555,7 +555,41 @@ Item {
         QQC.MenuItem {text:qsTr("Select all");visible:win.editing;onTriggered:win.selectAll()}
         QQC.MenuItem {text:qsTr("Remove selected from set (%1)").arg(win.selected.length);visible:win.editing;enabled:win.selected.length>0;onTriggered:win.removeSelected()}
     }
+    Dialogs.FolderDialog {
+        id: matrixFolder
+        title: qsTr("Add a Multi-Monitor folder")
+        onAccepted: {
+            var path = folderScanner.localPath(selectedFolder)
+            if (path) win.openMatrix(path, "")
+            else win.announce(qsTr("Choose a local wallpaper folder."), true)
+        }
+    }
+    function openMatrix(path, id) {
+        if (editing || dirty || matrix.active) return
+        matrix.active = true
+        matrix.item.begin(path, id)
+    }
+    Loader {
+        id: matrix
+        anchors.fill: parent
+        active: false
+        sourceComponent: MonitorMatrix {
+            engine: win.engine
+            playback: control
+            onCancelled: matrix.active = false
+            onSaved: function(key, play, error) {
+                matrix.active = false
+                win.engine.reloadAssignments()
+                win.reload()
+                win.monitorMode = "multi"
+                win.load(key)
+                win.announce(error ? qsTr("Set saved. Playback could not start. %1").arg(error)
+                                   : play ? qsTr("Synchronised set applied.") : qsTr("Set saved."), !!error)
+            }
+        }
+    }
     ColumnLayout {
+        visible: !matrix.active
         anchors.fill:parent;anchors.margins:12;spacing:10
         RowLayout {
             Layout.fillWidth:true
@@ -563,6 +597,15 @@ Item {
             QQC.Button {objectName:"singleMonitorSets";text:qsTr("Single Monitor");checkable:true;checked:win.monitorMode==="single";enabled:!win.editing&&!win.dirty;onClicked:win.chooseMonitorMode("single")}
             QQC.Button {objectName:"multiMonitorSets";text:qsTr("Multi-Monitor");checkable:true;checked:win.monitorMode==="multi";enabled:!win.editing&&!win.dirty;onClicked:win.chooseMonitorMode("multi")}
             Item {Layout.fillWidth:true}
+            QQC.Button {
+                objectName: "addMonitorFolder"
+                visible: win.monitorMode === "multi"
+                enabled: !win.editing && !win.dirty
+                text: qsTr("Add folder…")
+                icon.name: "folder-new"
+                highlighted: true
+                onClicked: matrixFolder.open()
+            }
             QQC.Button {objectName:"newCollection";text:qsTr("New set");icon.name:"list-add";onClicked:win.requestLoad("",true)}
             
         }
@@ -619,6 +662,11 @@ Item {
                     QQC.Label {visible:!win.editing;text:nameField.text;font.pixelSize:22;font.bold:true;color:"#f5e8ef";Layout.fillWidth:true;elide:Text.ElideRight}
                     QQC.TextField {id:nameField;objectName:"collectionName";visible:win.editing;Layout.fillWidth:true;placeholderText:qsTr("Name your set");font.pixelSize:19}
                     QQC.Button {text:qsTr("Play on…");icon.name:"media-playback-start";visible:!win.editing;enabled:!!win.editId&&!win.dirty&&(win.canPlayIndependent||win.setIds.length>0);onClicked:playMenu.popup()}
+                    QQC.Button {
+                        visible: win.monitorMode === "multi" && !win.editing && !!win.editId
+                        text: qsTr("Edit rows…")
+                        onClicked: win.openMatrix("", win.editId)
+                    }
                     QQC.Button {objectName:"editCollection";text:qsTr("Edit");icon.name:"document-edit";visible:!win.editing&&!!win.editId;onClicked:win.beginEdit()}
                     QQC.ToolButton {
                         visible:!!win.editId&&!win.editing;text:"⋮";Accessible.name:qsTr("Set actions");onClicked:collectionMenu.open()

@@ -16,6 +16,10 @@ Item {
         property var displays: []
         property int reloads: 0
         property string playbackMarker: "unchanged"
+        function startSynchronisedPlayback(columns, key, seconds) {
+            playbackMarker = key
+            return ""
+        }
         function reloadAssignments() { reloads++ }
         function centralDisplays() { return displays }
         function filenameFor(u) { return String(u).split("/").pop() }
@@ -28,6 +32,17 @@ Item {
         height: 780
         x: 30
         y: 30
+    }
+    Component {
+        id: reviewComponent
+        UI.MonitorMatrix {
+            width: 1100
+            height: 780
+            engine: fakeEngine
+            playback: fakeEngine
+            property string result: ""
+            onSaved: function(key, play, error) { result = key }
+        }
     }
     SignalSpy { id: savedSpy; target: dialog; signalName: "saved" }
     SignalSpy { id: reviewSpy; target: dialog; signalName: "reviewRequested" }
@@ -143,6 +158,34 @@ Item {
             mouseClick(control("cancelCompanions"))
             tryCompare(dialog,"visible",false)
             compare(countSets(),2)
+
+            // Direct folder review reuses both mappings without modifying the
+            // source collection. No manual discovery or destination step.
+            var matrix = createTemporaryObject(reviewComponent, host)
+            verify(matrix)
+            matrix.begin(testFixture.folder, "")
+            tryCompare(matrix, "phase", "review", 10000)
+            compare(matrix.playable.length, 2)
+            compare(matrix.unmatched.length, 10)
+            compare(matrix.ready, true)
+            compare(fakeEngine.playbackMarker, "unchanged")
+            matrix.update(0, {included:false})
+            compare(matrix.selected.length, 1)
+            matrix.commit(true)
+            verify(matrix.result !== "", matrix.error)
+            compare(fakeEngine.playbackMarker, matrix.result)
+            compare(countSets(), 2)
+            compare(catalogue.data.collections[collection].sets.length, 2)
+            compare(catalogue.data.collections[matrix.result].sets.length, 1)
+            var edit = createTemporaryObject(reviewComponent, host)
+            edit.begin("", matrix.result)
+            compare(edit.playable.length, 1)
+            edit.update(0, {id:""})
+            edit.assign(0, a, "")
+            compare(edit.ready, false)
+            edit.commit(false)
+            compare(edit.result, "")
+            compare(countSets(), 2)
         }
     }
 }
