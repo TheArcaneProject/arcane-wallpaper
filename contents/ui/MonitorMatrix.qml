@@ -21,6 +21,14 @@ Item {
     property var columns: []
     property var rows: []
     property var unmatched: []
+    property bool showUnmatched: false
+    readonly property var remaining: {
+        var placed = Object.create(null)
+        rows.forEach(function(r) {
+            if (r.included) Object.keys(r.members).forEach(function(k) { placed[r.members[k]] = true })
+        })
+        return unmatched.filter(function(u) { return !placed[u] })
+    }
     property string folder: ""
     property string phase: ""
     property string error: ""
@@ -226,12 +234,13 @@ Item {
             Layout.fillHeight: true
             clip: true
             spacing: 6
-            model: root.rows
+            // Keep delegates and the scroll position when a checkbox or cell changes.
+            model: root.rows.length
             QQC.ScrollBar.vertical: QQC.ScrollBar {}
             delegate: Rectangle {
                 id: line
-                required property var modelData
                 required property int index
+                readonly property var modelData: root.rows[index]
                 readonly property bool complete: Matrix.complete(modelData, root.columns)
                 width: list.width - 16
                 height: Math.max(128, root.thumbnail + 32)
@@ -316,9 +325,13 @@ Item {
                             DropArea {
                                 id: drop
                                 anchors.fill: parent
-                                keys: ["matrixCell"]
+                                keys: ["matrixCell","unmatchedImage"]
                                 enabled: !line.modelData.id
                                 onDropped: function(event) {
+                                    if (event.source.imageUrl) {
+                                        Qt.callLater(root.assign, line.index, cell.modelData.id, event.source.imageUrl)
+                                        return
+                                    }
                                     var next = Matrix.swap(root.rows, event.source.rowNumber, event.source.columnId, line.index, cell.modelData.id)
                                     Qt.callLater(function() { root.rows = next })
                                 }
@@ -338,12 +351,49 @@ Item {
                 text: qsTr("No automatic matches. Add a row and choose an image for each monitor.")
             }
         }
-        QQC.Label {
-            visible: root.unmatched.length > 0
+        QQC.ToolButton {
+            visible: root.remaining.length > 0
+            text: root.showUnmatched ? qsTr("Hide unmatched images") : qsTr("Review %1 unmatched images…").arg(root.remaining.length)
+            onClicked: root.showUnmatched = !root.showUnmatched
+        }
+        ListView {
+            id: tray
+            visible: root.showUnmatched && count > 0
             Layout.fillWidth: true
-            elide: Text.ElideRight
-            text: qsTr("%1 unmatched images skipped • %2").arg(root.unmatched.length).arg(root.unmatched.slice(0,5).map(function(u) { return root.engine.filenameFor(u) }).join(", "))
-            color: "#f0cc83"
+            Layout.preferredHeight: 112
+            orientation: ListView.Horizontal
+            clip: true
+            spacing: 6
+            model: root.remaining
+            QQC.ScrollBar.horizontal: QQC.ScrollBar {}
+            delegate: Item {
+                id: candidate
+                required property string modelData
+                required property int index
+                width: 160
+                height: 98
+                Image {
+                    width: parent.width
+                    height: 74
+                    source: candidate.modelData
+                    sourceSize.width: 240
+                    asynchronous: true
+                    fillMode: Image.PreserveAspectFit
+                }
+                QQC.Label {
+                    anchors.bottom: parent.bottom
+                    width: parent.width
+                    elide: Text.ElideMiddle
+                    text: root.engine.filenameFor(candidate.modelData)
+                }
+                MatrixDrag {
+                    rowNumber: candidate.index
+                    imageUrl: candidate.modelData
+                    hoverEnabled: true
+                    QQC.ToolTip.visible: containsMouse && !drag.active
+                    QQC.ToolTip.text: qsTr("Drag onto an editable cell to assign this image.\n%1").arg(imageUrl)
+                }
+            }
         }
         QQC.Label {
             visible: !!root.error
@@ -387,9 +437,11 @@ Item {
         id: handle
         required property int rowNumber
         property string columnId: ""
+        property string imageUrl: ""
         anchors.fill: parent
         cursorShape: Qt.OpenHandCursor
         drag.target: ghost
+        preventStealing: true
         onPressed: function(mouse) {
             var p = mapToItem(root, mouse.x, mouse.y)
             ghost.x = p.x
@@ -407,7 +459,7 @@ Item {
             visible: handle.drag.active
             Drag.active: handle.drag.active
             Drag.source: handle
-            Drag.keys: [handle.columnId ? "matrixCell" : "matrixRow"]
+            Drag.keys: [handle.imageUrl ? "unmatchedImage" : handle.columnId ? "matrixCell" : "matrixRow"]
             QQC.Label { anchors.centerIn: parent; text: handle.rowNumber + 1 }
         }
     }

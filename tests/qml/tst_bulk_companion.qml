@@ -87,6 +87,28 @@ Item {
             var collection = catalogue.saveCollection("",{},"Test collection",[],[])
             verify(collection !== "",catalogue.error)
 
+            // A fresh folder should need no manual discovery or catalogue writes.
+            var fresh = createTemporaryObject(reviewComponent, host)
+            verify(fresh)
+            fresh.begin(testFixture.folder, "")
+            tryCompare(fresh, "phase", "review", 10000)
+            compare(fresh.playable.length, 2)
+            compare(fresh.remaining.length, 10)
+            compare(fresh.playable[0].id, "")
+            fresh.showUnmatched = true
+            var first = fresh.remaining[0]
+            var before = fresh.rows[0].members[a]
+            fresh.assign(0, a, first)
+            compare(fresh.remaining.length, 9)
+            fresh.assign(0, a, before)
+            compare(fresh.remaining.length, 10)
+            fresh.move(0, 1)
+            compare(fresh.mode, "custom")
+            compare(fresh.rows[1].members[a], before)
+            fresh.destroy()
+            compare(countSets(), 0)
+            compare(fakeEngine.playbackMarker, "unchanged")
+
             // Selection scope, cancellation and explicit approval.
             start(false)
             ready()
