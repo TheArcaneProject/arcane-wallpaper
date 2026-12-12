@@ -380,31 +380,31 @@ int main(int argc,char **argv) {
     if(reordered.value("setOrder").toStringList()!=reverseIds||matrixRows()!=firstRows||
         reordered.value("images")!=hybrid.value("images")||reordered.value("folders")!=hybrid.value("folders")||
         reordered.value("imageOrder")!=hybrid.value("imageOrder"))return 121;
-    auto rejected=[&](const QVariantMap &expected,const QVariantMap &snap,const QVariantList &drafts,const QStringList &cols){
+    auto matrixRejected=[&](const QVariantMap &expected,const QVariantMap &snap,const QVariantList &drafts,const QStringList &cols){
         const auto before=matrix.data();
         if(!matrix.saveMonitorMatrix(matrixId,expected,snap,"Matrix",cols,drafts,"custom").isEmpty()||
             !matrix.reload()||matrix.data()!=before)return false;
         return true;
     };
-    if(!rejected(hybrid,firstRows,reversed,{m1,m2})||
-        !rejected(reordered,firstRows,{matrixRow("","Valid",pairA),matrixRow("","Incomplete",{{m1,ma}})},{m1,m2})||
-        !rejected(reordered,firstRows,{matrixRow("","Duplicate",{{m1,ma},{m2,ma}})},{m1,m2})||
-        !rejected(reordered,firstRows,reversed,{m1,m1})||
-        !rejected(reordered,firstRows,reversed,{m1,"unknown"}))return 122;
+    if(!matrixRejected(hybrid,firstRows,reversed,{m1,m2})||
+        !matrixRejected(reordered,firstRows,{matrixRow("","Valid",pairA),matrixRow("","Incomplete",{{m1,ma}})},{m1,m2})||
+        !matrixRejected(reordered,firstRows,{matrixRow("","Duplicate",{{m1,ma},{m2,ma}})},{m1,m2})||
+        !matrixRejected(reordered,firstRows,reversed,{m1,m1})||
+        !matrixRejected(reordered,firstRows,reversed,{m1,"unknown"}))return 122;
     const auto shared=matrix.saveCollection("",{},"Shared",{}, {ids[0]});
-    if(shared.isEmpty()||!rejected(reordered,firstRows,{matrixRow(ids[0],"Edited shared",pairB)},{m1,m2}))return 123;
+    if(shared.isEmpty()||!matrixRejected(reordered,firstRows,{matrixRow(ids[0],"Edited shared",pairB)},{m1,m2}))return 123;
     // An unchanged legacy row can be retained even when the selected column layout differs.
     if(matrix.saveMonitorMatrix(matrixId,reordered,firstRows,"Matrix",{m1,m2,m3},reversed,"custom")!=matrixId||
         matrixRows()!=firstRows)return 124;
-    // An unshared row can change in place; a stale competing edit is rejected.
+    // An unshared row can change in place; a stale competing edit is matrixRejected.
     const auto beforeEdit=matrixRecord();
     if(matrix.saveMonitorMatrix(matrixId,beforeEdit,firstRows,"Matrix",{m1,m2},
         {matrixRow(ids[1],"Updated",pairB),matrixRow(ids[0],"Opening",pairA)},"custom")!=matrixId||
         matrixRows().value(ids[1]).toMap().value("name").toString()!="Updated")return 125;
-    if(!rejected(matrixRecord(),firstRows,reversed,{m1,m2}))return 126;
+    if(!matrixRejected(matrixRecord(),firstRows,reversed,{m1,m2}))return 126;
     // Keep detached rows globally, and protect a running group from an empty pool.
     const auto group=matrix.startSynchronisedPlayback({m1,m2},matrixId,5);
-    if(group.isEmpty()||!rejected(matrixRecord(),matrixRows(),{},{m1,m2}))return 127;
+    if(group.isEmpty()||!matrixRejected(matrixRecord(),matrixRows(),{},{m1,m2}))return 127;
     const auto beforeDetach=matrix.data();
     if(matrix.saveMonitorMatrix(matrixId,matrixRecord(),matrixRows(),"Matrix",{m1,m2},
         {matrixRow(ids[0],"Opening",pairA)},"custom")!=matrixId||!matrixPeer.reload()||
