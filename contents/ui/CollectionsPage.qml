@@ -336,11 +336,48 @@ Item {
         onStarted:{win.reload();engine.reloadAssignments();win.announce(qsTr("Synchronised playback started."),false)}
     }
     QQC.Dialog {
+        id:confirmIndependent
+        title:qsTr("Switch to independent playback?")
+        modal:true
+        anchors.centerIn:parent
+        width:Math.min(win.width-24,520)
+        property string displayId:""
+        property string previous:""
+        property string collectionId:""
+        property string groupId:""
+        property var snapshot:({})
+        property string prompt:""
+        function ask(row,current){
+            var group=win.groups[row.group]
+            if(!group||!group.enabled){win.reload();win.announce(qsTr("Playback changed. Check the displays again."),true);return}
+            displayId=row.id
+            previous=current
+            collectionId=win.editId
+            groupId=row.group
+            snapshot=JSON.parse(JSON.stringify(group))
+            var others=snapshot.members.filter(function(k){return k!==row.id}).map(function(k){return win.displayLabel(k)})
+            prompt=qsTr("Use “%1” on %2 and stop synchronised playback for “%3”?").arg(nameField.text).arg(row.label).arg(group.name)
+                +"\n\n"+qsTr("These monitors will return to their own sets or folders — %1. The arrangement will stay saved.").arg(others.join(", "))
+            open()
+        }
+        onAccepted:{
+            var error=control.switchToIndependent(displayId,previous,collectionId,groupId,snapshot)
+            win.engine.reloadAssignments()
+            win.reload()
+            win.announce(error||qsTr("Independent playback selected. Resume the slideshow if paused."),!!error)
+        }
+        contentItem:QQC.Label {text:confirmIndependent.prompt;textFormat:Text.PlainText;wrapMode:Text.WordWrap}
+        footer:QQC.DialogButtonBox {
+            QQC.Button {text:qsTr("Cancel");QQC.DialogButtonBox.buttonRole:QQC.DialogButtonBox.RejectRole}
+            QQC.Button {text:qsTr("Switch to independent");QQC.DialogButtonBox.buttonRole:QQC.DialogButtonBox.AcceptRole}
+        }
+    }
+    QQC.Dialog {
         id:displayDialog;title:qsTr("Independent display playback");modal:true;anchors.centerIn:parent
         width:Math.min(win.width-24,620);height:Math.min(win.height-24,410)
         onOpened:win.reload()
         contentItem:ColumnLayout {
-            QQC.Label {text:qsTr("Use this collection on a display, or clear its active collection to restore folder rotation. Synchronised playback takes precedence.");Layout.fillWidth:true;wrapMode:Text.WordWrap}
+            QQC.Label {text:qsTr("Choose a monitor for this set. Switching a synchronised monitor will ask for confirmation first. Clear restores folder rotation.");Layout.fillWidth:true;wrapMode:Text.WordWrap}
             ListView {
                 id:displayList;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:6
                 model:win.displays
@@ -354,10 +391,19 @@ Item {
                         ColumnLayout {
                             Layout.fillWidth:true
                             QQC.Label {text:displayRow.modelData.label;color:"#f5e8ef";font.bold:true;Layout.fillWidth:true;elide:Text.ElideRight}
-                            QQC.Label {text:displayRow.modelData.group?qsTr("Synchronised playback active"):displayRow.currentId && win.collections[displayRow.currentId]?win.collections[displayRow.currentId].name:qsTr("Folder rotation");color:"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideRight}
+                            QQC.Label {text:displayRow.modelData.group?qsTr("Synchronised • %1").arg((win.groups[displayRow.modelData.group]||{}).name||qsTr("Active")):displayRow.currentId && win.collections[displayRow.currentId]?win.collections[displayRow.currentId].name:qsTr("Folder rotation");color:"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideRight}
                             QQC.Label {visible:!displayRow.modelData.available;text:qsTr("Offline — applies when available");color:"#f0cc83";font.pixelSize:11}
                         }
-                        QQC.Button {text:displayRow.currentId===win.editId?qsTr("Selected"):qsTr("Use collection");enabled:win.canPlayIndependent&&displayRow.currentId!==win.editId&&!displayRow.modelData.group&&(!displayRow.modelData.available||(displayRow.modelData.local&&!displayRow.modelData.linked));onClicked:win.setDisplay(displayRow.modelData.id,win.editId)}
+                        QQC.Button {
+                            text:displayRow.modelData.group?qsTr("Use independently…"):
+                                displayRow.currentId===win.editId?qsTr("Selected"):qsTr("Use collection")
+                            enabled:win.canPlayIndependent&&(!!displayRow.modelData.group||displayRow.currentId!==win.editId)
+                                &&(!displayRow.modelData.available||(displayRow.modelData.local&&!displayRow.modelData.linked))
+                            onClicked:{
+                                if(displayRow.modelData.group)confirmIndependent.ask(displayRow.modelData,displayRow.currentId)
+                                else win.setDisplay(displayRow.modelData.id,win.editId)
+                            }
+                        }
                         QQC.Button {text:qsTr("Clear");enabled:!!displayRow.currentId&&!displayRow.modelData.group;onClicked:win.setDisplay(displayRow.modelData.id,"")}
                     }
                 }

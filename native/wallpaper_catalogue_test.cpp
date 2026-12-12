@@ -403,6 +403,7 @@ int main(int argc,char **argv) {
         matrixRows().value(ids[1]).toMap().value("name").toString()!="Updated")return 125;
     if(!matrixRejected(matrixRecord(),firstRows,reversed,{m1,m2}))return 126;
     // Keep detached rows globally, and protect a running group from an empty pool.
+    if(!matrix.setDisplayCollection(m1,"",matrixId)||!matrix.setDisplayCollection(m2,"",matrixId))return 129;
     const auto group=matrix.startSynchronisedPlayback({m1,m2},matrixId,5);
     if(group.isEmpty()||!matrixRejected(matrixRecord(),matrixRows(),{},{m1,m2}))return 127;
     const auto beforeDetach=matrix.data();
@@ -410,6 +411,27 @@ int main(int argc,char **argv) {
         {matrixRow(ids[0],"Opening",pairA)},"custom")!=matrixId||!matrixPeer.reload()||
         matrixRows().size()!=2||matrix.data().value("rotationGroups")!=beforeDetach.value("rotationGroups")||
         matrixPeer.data()!=matrix.data())return 128;
+    const auto syncBefore=matrix.data();
+    auto expectedSync=syncBefore.value("rotationGroups").toMap().value(group).toMap();
+    auto staleSync=expectedSync;
+    staleSync.insert("seconds",40);
+    if(matrix.setDisplayCollection(m2,matrixId,matrixId)||
+       matrix.applyDisplayCollection(m2,matrixId,matrixId,group,staleSync)||
+       matrix.applyDisplayCollection(m2,"",matrixId,group,expectedSync)||
+       matrix.applyDisplayCollection(m3,"",matrixId,group,expectedSync)||
+       matrix.applyDisplayCollection(m2,matrixId,shared,group,expectedSync)||
+       !matrixPeer.reload()||matrixPeer.data()!=syncBefore)return 130;
+    // The independent binding already exists, but synchronisation overrides it.
+    if(!matrix.applyDisplayCollection(m2,matrixId,matrixId,group,expectedSync)||!matrixPeer.reload())return 131;
+    expectedSync.insert("enabled",false);
+    if(matrixPeer.data().value("rotationGroups").toMap().value(group).toMap()!=expectedSync||
+       matrixPeer.data().value("displayCollections")!=syncBefore.value("displayCollections"))return 132;
+    const auto solo=matrix.saveCollection("",{},"Solo",{mb},{});
+    if(solo.isEmpty()||!matrix.setRotationGroupEnabled(group,expectedSync,true))return 133;
+    expectedSync.insert("enabled",true);
+    if(!matrix.applyDisplayCollection(m2,matrixId,solo,group,expectedSync)||!matrixPeer.reload())return 134;
+    const auto soloBindings=matrixPeer.data().value("displayCollections").toMap();
+    if(soloBindings.value(m1).toString()!=matrixId||soloBindings.value(m2).toString()!=solo)return 135;
     QLockFile lock(path+".lock");
     if (!lock.tryLock() || a.setSetupCompleted(false) ||
         a.saveSetupEdits(a.data(),{{d1,"Locked"}},false,{})) return 18;

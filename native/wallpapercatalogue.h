@@ -595,6 +595,11 @@ public:
     }
 
     Q_INVOKABLE bool setDisplayCollection(const QString &display,const QString &expected,const QString &id){
+        return applyDisplayCollection(display,expected,id,{},{});
+    }
+    // A confirmed switch must either change both records or leave both intact.
+    bool applyDisplayCollection(const QString &display,const QString &expected,const QString &id,
+                                const QString &groupId,const QVariantMap &expectedGroup){
         return mutate([&](QJsonObject &doc,QString &message){
             auto bindings=doc.value("displayCollections").toObject();
             if(!doc.value("displays").toObject().contains(display)){
@@ -602,6 +607,18 @@ public:
             }
             if(bindings.value(display).toString()!=expected){
                 message=tr("Display collection changed elsewhere. Reload before applying.");return false;
+            }
+            if(!groupId.isEmpty()){
+                auto groups=doc.value("rotationGroups").toObject();
+                auto group=groups.value(groupId).toObject();
+                if(id.isEmpty()||!group.value("enabled").toBool()||
+                   !group.value("members").toArray().contains(display)||
+                   group!=QJsonObject::fromVariantMap(expectedGroup)){
+                    message=tr("Synchronised playback changed. Review the displays again.");return false;
+                }
+                group.insert("enabled",false);
+                groups.insert(groupId,group);
+                doc.insert("rotationGroups",groups);
             }
             if(!id.isEmpty()){
                 const auto collection=doc.value("collections").toObject().value(id).toObject();

@@ -103,6 +103,13 @@ public:
         if(catalogue_.startSynchronisedPlayback(members,collectionId,seconds).isEmpty())return catalogue_.error();
         refresh();return {};
     }
+    QString switchToIndependent(const QString &display,const QString &previous,const QString &collection,
+                                const QString &groupId,const QVariantMap &expected){
+        if(groupId.isEmpty())return tr("No synchronised arrangement selected.");
+        if(!catalogue_.applyDisplayCollection(display,previous,collection,groupId,expected))return catalogue_.error();
+        refresh();
+        return {};
+    }
     QString switchSynchronised(const QString &id,const QVariantMap &expected,const QString &collectionId,int seconds){
         if(catalogue_.switchSynchronisedCollection(id,expected,collectionId,seconds).isEmpty())return catalogue_.error();
         refresh();return {};

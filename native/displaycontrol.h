@@ -402,6 +402,14 @@ public:
         }
         return runtime()->switchSynchronised(id,expected,collectionId,seconds);
     }
+    Q_INVOKABLE QString switchToIndependent(const QString &display,const QString &previous,const QString &collection,
+                                            const QString &groupId,const QVariantMap &expected){
+        runtime()->refresh();
+        if(!runtime()->error().isEmpty())return runtime()->error();
+        auto *client=libraryClient(display,runtime()->registered());
+        if(client&&!groupCompatible(client))return tr("Switch this display to local independent playback first.");
+        return runtime()->switchToIndependent(display,previous,collection,groupId,expected);
+    }
     Q_INVOKABLE QString stopSynchronisedPlayback(const QString &id){
         runtime()->refresh();
         if(!runtime()->error().isEmpty())return runtime()->error();
