@@ -23,7 +23,9 @@ Item {
         else lastIndependent=targetKey
     }
     function inspectSession(kind){
-        if(intervalDirty||kind===sessionView)return
+        if(intervalDirty)return
+        refresh()
+        if(kind===sessionView)return
         sessionView=kind
         var remembered=kind==="group"?lastSynchronised:lastIndependent
         var row=sessionTargets.find(function(t){return targetId(t)===remembered})||sessionTargets[0]
@@ -38,7 +40,7 @@ Item {
     property int remainingMs:-1
     property var renderedQueue:[]
     property bool queueDragging:false
-    readonly property bool queueEditable:!!selected.id&&selected.available&&!selected.waiting&&!selected.legacy&&(grouped||selected.local)
+    readonly property bool queueEditable:!!selected.id&&!!selected.available&&!selected.waiting&&!selected.legacy&&(grouped||!!selected.local)
     function syncQueueRows(){
         if(queueDragging||(queueMenu&&queueMenu.visible))return
         var rows=(showHistory?previous:upcoming)||[]
@@ -78,7 +80,7 @@ Item {
         function pad(n){return n<10?"0"+n:String(n)}
         return h?pad(h)+":"+pad(m)+":"+pad(sec):pad(m)+":"+pad(sec)
     }
-    readonly property bool countdownActive:selected.available&&!selected.paused&&selected.timerRunning&&!selected.legacy&&remainingMs>=0&&selected.interval>0
+    readonly property bool countdownActive:!!selected.available&&!selected.paused&&!!selected.timerRunning&&!selected.legacy&&remainingMs>=0&&selected.interval>0
     readonly property real rotationProgress:countdownActive?Math.max(0,Math.min(1,1-remainingMs/selected.interval)):0
     readonly property var workspaceWindow:page.Window.window
     function followWindow(){
@@ -382,9 +384,9 @@ Item {
                 PlaybackTransport {
                     Layout.fillWidth:true
                     paused:!!page.selected.paused
-                    canPrevious:page.selected.available&&!!page.selected.canPrevious
-                    canPause:page.selected.available&&(page.grouped?page.selected.count>0:page.selected.local&&!page.selected.legacy)
-                    canNext:page.selected.available&&!!page.selected.canNext
+                    canPrevious:!!page.selected.available&&!!page.selected.canPrevious
+                    canPause:!!page.selected.available&&(page.grouped?page.selected.count>0:!!page.selected.local&&!page.selected.legacy)
+                    canNext:!!page.selected.available&&!!page.selected.canNext
                     onCommand:function(action){page.command(action)}
                 }
                 Rectangle {Layout.fillWidth:true;Layout.preferredHeight:1;color:Native.Appearance.colors.border}
@@ -392,7 +394,7 @@ Item {
                 ClockDurationEditor {
                     id:duration;objectName:"playbackInterval"
                     Layout.fillWidth:true
-                    enabled:page.selected.available&&(page.grouped||page.selected.local&&!page.selected.legacy)
+                    enabled:!!page.selected.available&&(page.grouped||page.selected.local&&!page.selected.legacy)
                     onEdited:function(value){page.intervalDirty=true}
                 }
                 RowLayout {
@@ -418,7 +420,7 @@ Item {
                     Item {Layout.fillWidth:true}
                     ArcaneToolButton {
                         objectName:"reshuffleQueue";text:qsTr("Reshuffle");icon.name:"media-playlist-shuffle"
-                        enabled:page.selected.available&&!!page.selected.canShuffle
+                        enabled:!!page.selected.available&&!!page.selected.canShuffle
                         onClicked:page.command("reshuffle")
                     }
                     ArcaneToolButton {
