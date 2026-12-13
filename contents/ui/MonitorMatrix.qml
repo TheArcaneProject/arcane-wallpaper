@@ -49,6 +49,9 @@ Item {
     readonly property bool ready: !incompleteEdit && phase === "review" && columns.length >= 2
         && !!titleField.text.trim() && selected.length > 0
     readonly property var monitors: displays.filter(function(d) { return columns.indexOf(d.id) >= 0 })
+    readonly property bool canLinkFolder: !!folder && columns.length>=2 && monitors.length===columns.length &&
+        monitors.every(function(d,i){var t=String(d.monitorTag||"").trim().toLowerCase();return !!t&&monitors.findIndex(function(m){return String(m.monitorTag||"").trim().toLowerCase()===t})===i})
+    property bool linkFolder: true
     Native.WallpaperCatalogue { id: catalogue }
     Native.LibrarySourceScanner {
         id: scanner
@@ -163,8 +166,12 @@ Item {
         var tags = {}
         columns.forEach(function(id){var row=displays.find(function(d){return d.id===id});tags[id]=row?String(row.monitorTag||"").trim():""})
         var tagValues=Object.keys(tags).map(function(id){return tags[id].toLowerCase()})
-        var live=!!folder&&tagValues.every(function(t,i){return !!t&&tagValues.indexOf(t)===i})
-        var key = live ? catalogue.saveMonitorMatrixFromFolder(setId, original, expected, titleField.text, columns, selected, mode, folder, tags)
+        var live=linkFolder&&canLinkFolder&&tagValues.every(function(t,i){return !!t&&tagValues.indexOf(t)===i})
+        var ignored = []
+        rows.filter(function(r){return !r.included&&Matrix.complete(r,columns)}).forEach(function(r){
+            Object.keys(r.members).forEach(function(id){ignored.push(r.members[id])})
+        })
+        var key = live ? catalogue.saveMonitorMatrixFromFolder(setId, original, expected, titleField.text, columns, selected, mode, folder, tags, ignored)
                        : catalogue.saveMonitorMatrix(setId, original, expected, titleField.text, columns, selected, mode)
         if (!key) { error = catalogue.error; return }
         var problem = play ? Matrix.playSet(playback, groups, columns, key, interval.seconds) : ""
@@ -194,6 +201,14 @@ Item {
                 : root.folder ? qsTr("%1 images including subfolders • %2").arg(root.files.length).arg(root.folder)
                 : !root.setId ? qsTr("%1 selected wallpapers").arg(root.files.length)
                 : qsTr("Untick a row to detach it from this set. Saved rows remain available.")
+        }
+        QQC.CheckBox {
+            visible: !!root.folder && root.phase === "review"
+            enabled: root.canLinkFolder
+            checked: root.linkFolder && root.canLinkFolder
+            text: root.canLinkFolder ? qsTr("Keep folder linked — automatically add complete new monitor rows")
+                : qsTr("Live linking requires a distinct tag for each selected monitor")
+            onToggled: root.linkFolder=checked
         }
         Flow {
             visible: root.advanced

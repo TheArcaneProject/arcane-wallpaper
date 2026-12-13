@@ -480,16 +480,16 @@ public:
     Q_INVOKABLE QString saveMonitorMatrix(const QString &id,const QVariantMap &expected,
             const QVariantMap &expectedRows,const QString &name,QStringList columns,
             const QVariantList &rows,const QString &mode) {
-        return saveMonitorMatrixImpl(id,expected,expectedRows,name,columns,rows,mode,{}, {});
+        return saveMonitorMatrixImpl(id,expected,expectedRows,name,columns,rows,mode,{}, {}, {});
     }
     Q_INVOKABLE QString saveMonitorMatrixFromFolder(const QString &id,const QVariantMap &expected,
             const QVariantMap &expectedRows,const QString &name,QStringList columns,
-            const QVariantList &rows,const QString &mode,const QString &folder,const QVariantMap &tags) {
-        return saveMonitorMatrixImpl(id,expected,expectedRows,name,columns,rows,mode,folder,tags);
+            const QVariantList &rows,const QString &mode,const QString &folder,const QVariantMap &tags,const QVariantList &ignored) {
+        return saveMonitorMatrixImpl(id,expected,expectedRows,name,columns,rows,mode,folder,tags,ignored);
     }
     QString saveMonitorMatrixImpl(const QString &id,const QVariantMap &expected,
             const QVariantMap &expectedRows,const QString &name,QStringList columns,
-            const QVariantList &rows,const QString &mode,const QString &folder,const QVariantMap &tags) {
+            const QVariantList &rows,const QString &mode,const QString &folder,const QVariantMap &tags,const QVariantList &ignored) {
         if(name.trimmed().isEmpty() || (mode!="shuffle"&&mode!="custom"&&mode!="filename")){
             fail(tr("Enter a set name and valid playback order."));return {};
         }
@@ -587,7 +587,9 @@ public:
             if(mode=="shuffle")record.remove("orderMode");else record.insert("orderMode",mode);
             if(refs.isEmpty())record.remove("setOrder");else record.insert("setOrder",refs);
             if(!folder.isEmpty()){
-                QJsonObject rule{{"path",folder},{"tags",QJsonObject::fromVariantMap(tags)},{"seen",QJsonArray{}}};
+                QJsonArray seen;
+                for(const auto &entry:ignored){const auto url=imageKey(entry.toUrl());if(!url.isEmpty()&&!seen.contains(url))seen.append(url);}
+                QJsonObject rule{{"path",folder},{"tags",QJsonObject::fromVariantMap(tags)},{"seen",seen}};
                 if(!validMonitorFolder(rule,displays)||tags.keys()!=columns){
                     message=tr("Choose a distinct monitor tag for each display before linking a folder.");return false;
                 }

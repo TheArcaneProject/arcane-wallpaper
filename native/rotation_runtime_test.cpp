@@ -209,6 +209,16 @@ int main(int argc,char **argv){
         if(!QFile::remove(nested+"/16x9-new.png"))return 77;
         live.refresh();
         if(live.state(groupId).value("count").toInt()!=1)return 78;
+        // A reviewed but deliberately omitted pair must not be imported.
+        const auto p=duo+"/21x9-excluded.png",r=duo+"/16x9-excluded.png";
+        if(!write(p)||!write(r)||!cat.reload())return 79;
+        const auto existing=cat.data().value("sets").toMap().value(initial).toMap();
+        const QVariantList rows{QVariantMap{{"id",initial},{"name","Initial"},{"members",existing.value("members")}}};
+        const auto fresh=cat.saveMonitorMatrixFromFolder("",{},{{initial,existing}},"Reviewed",{left,right},rows,
+            "shuffle",duo,{{left,"21x9"},{right,"16x9"}},{QUrl::fromLocalFile(p),QUrl::fromLocalFile(r)});
+        if(fresh.isEmpty())return 80;
+        const auto rule=cat.data().value("collections").toMap().value(fresh).toMap().value("monitorFolder").toMap();
+        if(!WallpaperCatalogue::monitorFolderRows(rule,{QUrl::fromLocalFile(p).toString(),QUrl::fromLocalFile(r).toString()}).isEmpty())return 81;
     }
     qInfo()<<"Rotation runtime checks passed";return 0;
 }
