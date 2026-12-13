@@ -84,6 +84,10 @@ int main(int argc,char **argv) {
         !a.reload()||a.data().value("rotationGroups").toMap().contains(g)||
         !a.data().value("displays").toMap().contains(d1))return 42;
     if(!a.saveLibrarySidebarWidth(340)||a.saveLibrarySidebarWidth(100)||!a.saveLibraryPreferences(4,0,196)||!b.reload()||b.data().value("libraryPreferences").toMap().value("sidebarWidth").toInt()!=340)return 43;
+    if(!a.saveLibrarySidebarOpen(false)||!a.saveLibrarySidebarWidth(320)||!b.reload()||
+       b.data().value("libraryPreferences").toMap().value("sidebarOpen",true).toBool()||
+       b.data().value("libraryPreferences").toMap().value("sidebarWidth").toInt()!=320)return 201;
+    if(!a.saveLibrarySidebarOpen(true)||!b.reload()||!b.data().value("libraryPreferences").toMap().value("sidebarOpen",false).toBool())return 202;
     if(!a.saveLibrarySectionOptions(true,2,true)||a.saveLibrarySectionOptions(true,4,true)||!a.saveLibraryPreferences(1,0,196)||!b.reload()||b.data().value("libraryPreferences").toMap().value("sectionSort").toInt()!=2||!b.data().value("libraryPreferences").toMap().value("compactSections").toBool())return 44;
     const auto collectionSet=a.saveSet("","Collection fixture",{{d1,image},{d2,other}});
     const auto collection=a.saveCollection("",{},"WoW",{image,other,image},{collectionSet,collectionSet});

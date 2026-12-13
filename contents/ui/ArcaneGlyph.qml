@@ -32,6 +32,12 @@ Canvas {
             c.strokeRect(2,4,20,13);path([12,17,12,21]);path([7,21,17,21]);break
         case "sources":
             path([3,19,3,5,10,5,13,8,21,8,19,19],true);path([3,10,22,10]);break
+        case "sidebar-close":
+        case "sidebar-open":
+            c.strokeRect(3,4,18,16);path([9,4,9,20]);
+            if(glyph==="sidebar-close")path([16,8,12,12,16,16]);else path([12,8,16,12,12,16]);break
+        case "filter":
+            path([3,5,21,5,14,13,14,19,10,21,10,13],true);break
         case "wizard":
             path([3,20,15,8,19,12,7,24],true);path([13,10,17,14]);path([6,2,6,8]);path([3,5,9,5]);path([18,1,18,7]);path([15,4,21,4]);path([21,16,21,22]);path([18,19,24,19]);break
         }

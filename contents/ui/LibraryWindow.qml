@@ -197,6 +197,17 @@ Window {
             return {heading:engine.filenameFor(url),rows:rows}
         }
         property bool sidebarOpen: true
+        function toggleSidebar() {
+            sidebarOpen=!sidebarOpen
+            var error=engine.saveLibrarySidebarOpen(sidebarOpen)
+            if(error){actionNotice=error;actionError=true}
+        }
+        function folderDepthColour(depth,selected) {
+            if(selected)return Native.Appearance.colors.text
+            var p=Native.Appearance.colors
+            var a=p.accentText,b=p.muted,t=Math.min(1,Math.max(0,depth)/3)
+            return Qt.rgba(a.r+(b.r-a.r)*t,a.g+(b.g-a.g)*t,a.b+(b.b-a.b)*t,1)
+        }
         property color accent:Native.Appearance.colors.accent
         property color panel:Native.Appearance.colors.panel
         property color muted: Native.Appearance.colors.muted
@@ -264,6 +275,7 @@ Window {
             sorting.currentIndex=p.sorting===undefined?0:p.sorting
             thumbnail.value=LibraryLayout.thumbnailWidth(p.thumbnail)
             sidebarWidth=p.sidebarWidth===undefined?260:p.sidebarWidth
+            sidebarOpen=p.sidebarOpen===undefined?true:p.sidebarOpen
             sections.checked=!!p.sections
             sectionSort.currentIndex=p.sectionSort===undefined?2:p.sectionSort
             compactSections.checked=p.compactSections===undefined?true:p.compactSections
@@ -618,12 +630,12 @@ Window {
                 Layout.fillWidth:true
                 Item {
                     Layout.preferredWidth:filter.implicitWidth;Layout.preferredHeight:36
-                    ArcaneToolButton {visible:library.navigationMode!==0;text:qsTr("Folders");icon.name:"view-list-tree";checkable:true;checked:library.sidebarOpen;onClicked:library.sidebarOpen=checked;QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Toggle navigation")}
+                    ArcaneSidebarToggle {objectName:"librarySidebarToggle";visible:library.navigationMode!==0;expanded:library.sidebarOpen;sidebarName:qsTr("library sidebar");onClicked:library.toggleSidebar()}
                 }
                 Item {Layout.fillWidth:true;Layout.preferredWidth:1}
                 ArcaneTextField {id:search;objectName:"librarySearch";placeholderText:qsTr("Search wallpapers…");Layout.fillWidth:true;Layout.preferredWidth:720;Layout.minimumWidth:100;Layout.maximumWidth:720;onTextChanged:if(library.visible)library.refresh()}
                 Item {Layout.fillWidth:true;Layout.preferredWidth:1}
-                ArcaneComboBox {id:filter;enabled:!library.assignmentMode;model:[qsTr("All wallpapers"),qsTr("Favourites"),qsTr("Unseen (this display)"),qsTr("Excluded (this display)"),qsTr("Paired (this display)")];onActivated:library.refresh()}
+                ArcaneLibraryFilter {id:filter;objectName:"libraryFilter";enabled:!library.assignmentMode;onActivated:library.refresh()}
             }
             Flow {
                 Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:8
@@ -690,19 +702,26 @@ Window {
                 color:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap
             }
             RowLayout {
-                Layout.fillWidth:true;Layout.fillHeight:true;spacing:12
-                Rectangle {
-                    visible:library.navigationMode!==0 && library.sidebarOpen
-                    Layout.preferredWidth:library.effectiveSidebarWidth
-                    Layout.minimumWidth:library.effectiveSidebarWidth;Layout.maximumWidth:library.effectiveSidebarWidth
-                    Layout.fillHeight:true;radius:0;color:"transparent"
+                Layout.fillWidth:true;Layout.fillHeight:true;spacing:12*librarySidebar.reveal
+                ArcaneSidebarPanel {
+                    id:librarySidebar
+                    objectName:"librarySidebar"
+                    expanded:library.navigationMode!==0 && library.sidebarOpen
+                    expandedWidth:library.effectiveSidebarWidth
+                    animate:!library.loadingPreferences && library.visible
                     ColumnLayout {
                         anchors.fill:parent;anchors.margins:4;spacing:2
-                        QQC.Label {text:library.navigationMode===1?qsTr("Folders"):library.navigationMode===2?qsTr("Favourites"):library.navigationMode===4?qsTr("Aspect ratios"):qsTr("Assignments");color:library.muted;font.bold:true;font.pixelSize:13;Layout.leftMargin:8;Layout.bottomMargin:6}
+                        QQC.Label {text:library.navigationMode===1?qsTr("Library folders"):library.navigationMode===2?qsTr("Favourites"):library.navigationMode===4?qsTr("Aspect ratios"):qsTr("Assignments");color:Native.Appearance.colors.muted;font.bold:true;font.pixelSize:13;Layout.leftMargin:8;Layout.bottomMargin:6}
                         QQC.ItemDelegate {
                             id:allFolders
-                            Layout.fillWidth:true;implicitHeight:32;text:qsTr("All wallpapers")+" ("+library.baseEntries.length+")";highlighted:library.navigationKey===null
-                            palette.text:Native.Appearance.colors.text;palette.highlightedText:Native.Appearance.colors.text
+                            Layout.fillWidth:true;implicitHeight:34;text:qsTr("All wallpapers");highlighted:library.navigationKey===null
+                            Accessible.name:text+" ("+library.baseEntries.length+")"
+                            contentItem:RowLayout {
+                                spacing:6
+                                ArcaneGlyph {glyph:"library";color:Native.Appearance.colors.accent;Layout.preferredWidth:19;Layout.preferredHeight:19}
+                                QQC.Label {text:allFolders.text;color:Native.Appearance.colors.text;font.bold:true;Layout.fillWidth:true;elide:Text.ElideRight}
+                                QQC.Label {text:String(library.baseEntries.length);color:Native.Appearance.colors.muted}
+                            }
                             background:ArcaneSelectionSurface {selected:allFolders.highlighted;hovered:allFolders.hovered}
                             onClicked:library.chooseGroup(null)
                         }
@@ -725,11 +744,11 @@ Window {
                                         onClicked:library.toggleFolderBranch(navItem.modelData.key)
                                     }
                                     Item {visible:library.navigationMode===1&&!navItem.modelData.branch;Layout.preferredWidth:18}
-                                    ArcaneGlyph {glyph:library.navigationMode===1?"sources":"library";color:navItem.highlighted?library.accent:library.muted;Layout.preferredWidth:16;Layout.preferredHeight:16}
-                                    QQC.Label {text:library.navigationMode===1?navItem.modelData.label:library.groupLabel(navItem.modelData.key);color:Native.Appearance.colors.text;elide:Text.ElideRight;Layout.fillWidth:true}
+                                    ArcaneGlyph {glyph:library.navigationMode===1?"sources":"library";color:library.navigationMode===1?library.folderDepthColour(navItem.modelData.depth||0,navItem.highlighted):navItem.highlighted?library.accent:library.muted;Layout.preferredWidth:16;Layout.preferredHeight:16}
+                                    QQC.Label {text:library.navigationMode===1?navItem.modelData.label:library.groupLabel(navItem.modelData.key);color:library.navigationMode===1?library.folderDepthColour(navItem.modelData.depth||0,navItem.highlighted):Native.Appearance.colors.text;font.weight:library.navigationMode===1&&(navItem.modelData.depth||0)===0?Font.DemiBold:Font.Normal;elide:Text.ElideRight;Layout.fillWidth:true}
                                     QQC.Label {text:String(navItem.modelData.count||navItem.modelData.total||0);color:library.muted}
                                 }
-                                background:ArcaneSelectionSurface {selected:navItem.highlighted;hovered:navItem.hovered;selectedFill:engine.nightshade?Native.Appearance.colors.selection:Native.Appearance.colors.selection;hoverFill:engine.nightshade?Native.Appearance.colors.hover:Native.Appearance.colors.hover}
+                                background:ArcaneSelectionSurface {selected:navItem.highlighted;hovered:navItem.hovered;selectedFill:Native.Appearance.colors.selection;hoverFill:Native.Appearance.colors.hover}
                                 onClicked:if(library.navigationMode===1&&!modelData.count){if(modelData.branch)library.toggleFolderBranch(modelData.key)}else library.chooseGroup(modelData.key)
                                 QQC.ToolTip.visible:hovered
                                 QQC.ToolTip.text:library.navigationMode===1?modelData.key:library.groupLabel(modelData.key)
@@ -738,8 +757,9 @@ Window {
                     }
                 }
                 Rectangle {
-                    visible:library.navigationMode!==0 && library.sidebarOpen
-                    Layout.preferredWidth:6;Layout.fillHeight:true
+                    visible:librarySidebar.visible
+                    Layout.preferredWidth:6*librarySidebar.reveal;Layout.fillHeight:true
+                    opacity:librarySidebar.reveal;enabled:library.sidebarOpen && librarySidebar.reveal>=0.999
                     radius:3;color:sideHandle.containsMouse||sideHandle.pressed?library.accent:Native.Appearance.colors.border
                     MouseArea {
                         id:sideHandle;anchors.fill:parent;hoverEnabled:true;cursorShape:Qt.SplitHCursor

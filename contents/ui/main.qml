@@ -126,6 +126,11 @@ WallpaperItem {
         var store=displayEndpoint.catalogue
         return store.saveLibrarySidebarWidth(width)?"":store.error
     }
+    function saveLibrarySidebarOpen(open) {
+        if(!displayEndpoint || !displayEndpoint.catalogue)return qsTr("Library catalogue unavailable.")
+        var store=displayEndpoint.catalogue
+        return store.saveLibrarySidebarOpen(open)?"":store.error
+    }
     function saveLibrarySectionOptions(sections,sort,compact) {
         if(!displayEndpoint || !displayEndpoint.catalogue)return qsTr("Library catalogue unavailable.")
         var store=displayEndpoint.catalogue
