@@ -192,7 +192,7 @@ Window {
             row(qsTr("Companion"),engine.companionFor(url)?engine.filenameFor(engine.companionFor(url)):"")
             row(qsTr("Relationship"),relationText(relationFor(url)))
             var saved=Object.keys(knownSets).filter(function(id){var m=knownSets[id].members||{};return Object.keys(m).some(function(d){return Companions.key(m[d])===Companions.key(url)})}).map(function(id){return knownSets[id].name})
-            if(saved.length)row(qsTr("Saved sets"),saved.join(", "))
+            if(saved.length)row(qsTr("Saved scenes"),saved.join(", "))
             if(engine.sourceMode===0)row(qsTr("Folder"),folderLabel(LibraryLayout.folder(url)))
             return {heading:engine.filenameFor(url),rows:rows}
         }
@@ -339,7 +339,7 @@ Window {
             return related.urls.some(function(u){return Companions.key(u)===Companions.key(url)})?related.kind:""
         }
         function relationText(kind) {
-            return kind==="saved"?qsTr("Saved set member"):kind==="detected"?qsTr("Detected companion"):kind==="suggested"?qsTr("Same-folder suggestion"):""
+            return kind==="saved"?qsTr("Saved scene member"):kind==="detected"?qsTr("Detected companion"):kind==="suggested"?qsTr("Same-folder suggestion"):""
         }
         function relationColour(kind) {return kind==="suggested"?"#e0bb75":"#89d5b1"}
         function showRelated() {
@@ -416,13 +416,13 @@ Window {
             }
             QQC.MenuItem {
                 visible:engine.sourceMode===0 && library.multiSelected
-                text:qsTr("Create monitor row from %1 selected images…").arg(library.marked.length)
+                text:qsTr("Create scene from %1 selected images…").arg(library.marked.length)
                 enabled:!engine.assignmentError && Object.keys(engine.assignmentDisplays).length>=library.marked.length
                 onTriggered:library.createSelectedSet()
             }
             QQC.MenuItem {
                 visible:engine.sourceMode===0&&library.multiSelected
-                text:qsTr("Discover monitor rows…")
+                text:qsTr("Discover scenes…")
                 enabled:!engine.assignmentError&&Object.keys(engine.assignmentDisplays).length>=2
                 onTriggered:library.createBulkSets()
             }
@@ -446,7 +446,7 @@ Window {
             }
             QQC.MenuItem {
                 visible:engine.sourceMode===0 && !library.multiSelected
-                text:library.related.setIds.length===1?qsTr("Open saved set…"):qsTr("Create set from related images…")
+                text:library.related.setIds.length===1?qsTr("Open scene…"):qsTr("Create scene from related images…")
                 enabled:visible && Object.keys(engine.assignmentDisplays).length>=2 && !engine.assignmentError && (library.related.urls.length>0 || library.related.setIds.length>0)
                 onTriggered:library.createRelatedSet()
             }
@@ -914,11 +914,11 @@ Window {
                 Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:6
                 visible:!library.multiSelected && library.selected!=="" && (library.related.urls.length>0 || library.related.setIds.length>0)
                 QQC.Label {
-                    text:library.related.kind==="saved"?qsTr("%1 available companions in saved set(s)").arg(library.related.urls.length):qsTr("%1 %2").arg(library.related.urls.length).arg(library.related.kind==="detected"?qsTr("detected companions"):qsTr("same-folder suggestions"))
+                    text:library.related.kind==="saved"?qsTr("%1 available companions in saved scenes").arg(library.related.urls.length):qsTr("%1 %2").arg(library.related.urls.length).arg(library.related.kind==="detected"?qsTr("detected companions"):qsTr("same-folder suggestions"))
                     color:library.relationColour(library.related.kind);padding:6
                 }
                 ArcaneButton {text:qsTr("Show related in library");enabled:library.related.urls.some(function(u){return library.entries.indexOf(u)<0});onClicked:library.showRelated()}
-                ArcaneButton {text:library.related.setIds.length===1?qsTr("Open saved set…"):qsTr("Create set…");enabled:!engine.assignmentError && Object.keys(engine.assignmentDisplays).length>=2;onClicked:library.createRelatedSet()}
+                ArcaneButton {text:library.related.setIds.length===1?qsTr("Open scene…"):qsTr("Create scene…");enabled:!engine.assignmentError && Object.keys(engine.assignmentDisplays).length>=2;onClicked:library.createRelatedSet()}
             }
             QQC.Label {visible:library.actionNotice!=="";text:library.actionNotice;color:library.actionError?Native.Appearance.colors.danger:library.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
             RowLayout {
@@ -932,8 +932,8 @@ Window {
                     QQC.Menu {
                         id:selectionActions
                             QQC.MenuItem {text:qsTr("Create Single Monitor set…");visible:engine.sourceMode===0 && library.multiSelected;enabled:!engine.assignmentError;onTriggered:library.openCollections(library.markedImages())}
-                            QQC.MenuItem {text:qsTr("Discover sets…");visible:engine.sourceMode===0&&library.multiSelected;enabled:!engine.assignmentError&&Object.keys(engine.assignmentDisplays).length>=2;onTriggered:library.createBulkSets()}
-                            QQC.MenuItem {text:qsTr("Create set…");visible:engine.sourceMode===0 && library.multiSelected && library.marked.length<=Object.keys(engine.assignmentDisplays).length;enabled:!engine.assignmentError;onTriggered:library.createSelectedSet()}
+                            QQC.MenuItem {text:qsTr("Discover scenes…");visible:engine.sourceMode===0&&library.multiSelected;enabled:!engine.assignmentError&&Object.keys(engine.assignmentDisplays).length>=2;onTriggered:library.createBulkSets()}
+                            QQC.MenuItem {text:qsTr("Create scene…");visible:engine.sourceMode===0 && library.multiSelected && library.marked.length<=Object.keys(engine.assignmentDisplays).length;enabled:!engine.assignmentError;onTriggered:library.createSelectedSet()}
                             QQC.MenuItem { text: engine.favourites.indexOf(library.selected)>=0 ? qsTr("Remove favourite") : qsTr("Add favourite"); visible:library.selected!==""&&!library.multiSelected; enabled: !library.multiSelected && library.selected!=="" && engine.files().indexOf(library.selected)>=0; onTriggered: engine.toggleLibraryFavourite(library.selected) }
                             QQC.MenuItem { text: engine.excluded.indexOf(library.selected)>=0 ? qsTr("Include in solo rotation") : qsTr("Exclude from solo rotation"); visible:library.selected!==""&&!library.multiSelected; enabled: !library.multiSelected && library.selected!=="" && engine.files().indexOf(library.selected)>=0; onTriggered: engine.toggleExcluded(library.selected) }
                             QQC.MenuItem {text:qsTr("Preview");visible:library.selected!==""&&!library.multiSelected;onTriggered:library.openImagePreview(library.selected)}
@@ -948,7 +948,7 @@ Window {
                     RowLayout {
                         Layout.fillWidth:true;visible:library.pageIndex===2
                         ArcaneToolButton {visible:library.pageIndex===2;text:qsTr("Back to sets");icon.name:"go-previous";onClicked:library.navigate(1)}
-                        QQC.Label {visible:library.pageIndex===2;text:qsTr("Saved monitor rows");font.bold:true;color:library.muted}
+                        QQC.Label {visible:library.pageIndex===2;text:qsTr("Saved scenes");font.bold:true;color:library.muted}
                         Item {Layout.fillWidth:true}
                     }
                     StackLayout {

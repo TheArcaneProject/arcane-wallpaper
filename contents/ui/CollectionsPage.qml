@@ -131,7 +131,7 @@ Item {
     }
     function toggleSetsSidebar(){setsSidebarOpen=!setsSidebarOpen;saveSidebarPreferences()}
     readonly property bool hasMultiCategory:sidebarSets.some(function(r){return r.category==="multi"})
-    readonly property string setContentSummary:mixedSet?qsTr("%1 wallpapers · %2 groups").arg(effectiveImages.length).arg(setIds.length):setsMode?qsTr("%1 wallpaper groups").arg(setIds.length):qsTr("%1 wallpapers").arg(effectiveImages.length)
+    readonly property string setContentSummary:mixedSet?qsTr("%1 wallpapers · %2 scenes").arg(effectiveImages.length).arg(setIds.length):setsMode?qsTr("%1 scenes").arg(setIds.length):qsTr("%1 wallpapers").arg(effectiveImages.length)
     readonly property string setManagementSummary:original.monitorFolder?qsTr("Linked folder"):hasFolders?qsTr("Folder-backed set"):qsTr("Manually managed")
     readonly property var sidebarSets:Workspace.sidebarSets(collections)
     property var collapsedCategories:[]
@@ -367,7 +367,7 @@ Item {
         })
         if(names.length)lines.push(qsTr("These arrangements will use All compatible sets. Active arrangements will keep playing and inactive ones will stay off.")+"\n• "+names.join("\n• "))
         if(links.displays.length)lines.push(qsTr("Independent playback will return to folder rotation on %1.").arg(links.displays.map(function(key){return win.displayLabel(key)}).join(", ")))
-        lines.push(qsTr("Original images and saved monitor rows will be kept."))
+        lines.push(qsTr("Original images and saved scenes will be kept."))
         confirmDelete.prompt=lines.join("\n\n")
         confirmDelete.open()
     }
@@ -376,7 +376,7 @@ Item {
         engine.reloadAssignments()
         reload()
         if(editId===id)browseFallback()
-        announce(qsTr("Set deleted. Original wallpapers and saved monitor rows are unchanged."),false)
+        announce(qsTr("Set deleted. Original wallpapers and saved scenes are unchanged."),false)
     }
     function setDisplay(id,collection){
         var expected=bindings[id]||""
@@ -589,13 +589,13 @@ Item {
         }
     }
     QQC.Dialog {
-        id:setPicker;title:qsTr("Add saved monitor rows");modal:true;anchors.centerIn:parent
+        id:setPicker;title:qsTr("Add saved scenes");modal:true;anchors.centerIn:parent
         width:Math.min(win.width-24,720);height:Math.min(win.height-24,560)
         property var chosen:[]
         readonly property var candidates:win.setList.filter(function(r){return win.setIds.indexOf(r.id)<0})
         onOpened:{win.reload();chosen=[]}
         contentItem:ColumnLayout {
-            QQC.Label {text:qsTr("Select saved monitor rows to add.");Layout.fillWidth:true;wrapMode:Text.WordWrap}
+            QQC.Label {text:qsTr("Select saved scenes to add.");Layout.fillWidth:true;wrapMode:Text.WordWrap}
             ListView {
                 id:setChoices;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:5
                 model:setPicker.candidates
@@ -626,7 +626,7 @@ Item {
                     }
                 }
             }
-            QQC.Label {visible:!setChoices.count;text:qsTr("No additional saved monitor rows available.");Layout.fillWidth:true;wrapMode:Text.WordWrap}
+            QQC.Label {visible:!setChoices.count;text:qsTr("No additional saved scenes available.");Layout.fillWidth:true;wrapMode:Text.WordWrap}
             RowLayout {
                 Item {Layout.fillWidth:true}
                 ArcaneButton {text:qsTr("Cancel");onClicked:setPicker.close()}
@@ -768,7 +768,7 @@ Item {
     }
     QQC.Action {
         id:manageGroupsAction
-        text:qsTr("Manage saved wallpaper groups…")
+        text:qsTr("Manage scenes…")
         icon.name:"view-grid"
         enabled:win.embeddedWorkspace&&!win.editing&&!win.dirty
         onTriggered:win.manageSavedGroups()
@@ -879,17 +879,6 @@ Item {
         visible: !matrix.active
         anchors.fill:parent;anchors.margins:12;spacing:10
         RowLayout {
-            Layout.fillWidth:true
-            ArcaneButton {objectName:"newCollection";action:newSetAction;highlighted:true}
-            Item {Layout.fillWidth:true}
-            ArcaneButton {
-                objectName:"manageGroupsFallback"
-                visible:win.embeddedWorkspace&&(!win.setsSidebarOpen||!win.hasMultiCategory)
-                action:manageGroupsAction
-                text:qsTr("Saved groups…")
-            }
-        }
-        RowLayout {
             Layout.fillWidth:true;Layout.fillHeight:true;spacing:6+6*setsSidebar.reveal
             ArcaneSidebarPanel {
                 id:setsSidebar;objectName:"setsSidebar"
@@ -970,7 +959,7 @@ Item {
                             ColumnLayout {
                                 id:collectionText;anchors.left:cover.right;anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter;anchors.margins:8;spacing:3
                                 QQC.Label {text:collectionRow.modelData.label;color:Native.Appearance.colors.text;font.bold:true;Layout.fillWidth:true;elide:Text.ElideRight}
-                                QQC.Label {text:collectionRow.modelData.category==="multi"?qsTr("%1 wallpaper groups").arg((collectionRow.record.sets||[]).length):collectionRow.modelData.category==="single"?(Object.keys(collectionRow.record.folders||{}).length?qsTr("%1 folders · %2 manual").arg(Object.keys(collectionRow.record.folders).length).arg((collectionRow.record.images||[]).length):qsTr("%1 wallpapers").arg((collectionRow.record.images||[]).length)):qsTr("%1 wallpapers · %2 groups").arg((collectionRow.record.images||[]).length).arg((collectionRow.record.sets||[]).length);color:Native.Appearance.colors.muted;font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideRight}
+                                QQC.Label {text:collectionRow.modelData.category==="multi"?qsTr("%1 scenes").arg((collectionRow.record.sets||[]).length):collectionRow.modelData.category==="single"?(Object.keys(collectionRow.record.folders||{}).length?qsTr("%1 folders · %2 manual").arg(Object.keys(collectionRow.record.folders).length).arg((collectionRow.record.images||[]).length):qsTr("%1 wallpapers").arg((collectionRow.record.images||[]).length)):qsTr("%1 wallpapers · %2 scenes").arg((collectionRow.record.images||[]).length).arg((collectionRow.record.sets||[]).length);color:Native.Appearance.colors.muted;font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideRight}
                                 QQC.Label {visible:collectionRow.active.length>0;text:qsTr("Active · %1").arg(collectionRow.active.join(", "));color:Native.Appearance.colors.success;font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideRight}
                             }
                             MouseArea {
@@ -1004,22 +993,32 @@ Item {
             }
             ColumnLayout {
                 Layout.fillWidth:true;Layout.fillHeight:true;spacing:7
-                RowLayout {
-                    Layout.fillWidth:true;visible:win.showingCollection
+                GridLayout {
+                    id:setHeader
+                    Layout.fillWidth:true;columns:width>=650?2:1
+                    columnSpacing:12;rowSpacing:6
+                    RowLayout {
+                        Layout.fillWidth:true
                     ArcaneGlyph {
-                        visible:!win.editing;glyph:win.monitorMode==="multi"?"sets":"library"
+                        visible:!win.editing;glyph:win.showingCollection&&win.monitorMode==="multi"?"sets":"library"
                         color:Native.Appearance.colors.accent;Layout.preferredWidth:32;Layout.preferredHeight:32
                     }
                     ColumnLayout {
                         visible:!win.editing;Layout.fillWidth:true;spacing:3
-                        QQC.Label {text:nameField.text;font.pixelSize:24;font.bold:true;color:Native.Appearance.colors.text;Layout.fillWidth:true;elide:Text.ElideRight}
-                        QQC.Label {objectName:"setSummary";visible:!win.mixedSet;text:win.setContentSummary+" · "+win.setManagementSummary;color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight}
-                        QQC.Label {visible:win.mixedSet;text:win.setManagementSummary;color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight}
+                        QQC.Label {text:win.showingCollection?nameField.text:qsTr("Your sets");font.pixelSize:24;font.bold:true;color:Native.Appearance.colors.text;Layout.fillWidth:true;elide:Text.ElideRight}
+                        QQC.Label {objectName:"setSummary";visible:win.showingCollection&&!win.mixedSet;text:win.setContentSummary+" · "+win.setManagementSummary;color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight}
+                        QQC.Label {visible:win.showingCollection&&win.mixedSet;text:win.setManagementSummary;color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight}
                     }
                     ArcaneTextField {id:nameField;objectName:"collectionName";visible:win.editing;Layout.fillWidth:true;placeholderText:qsTr("Name your set");font.pixelSize:19}
+                    }
+                    RowLayout {
+                        objectName:"setHeaderActions"
+                        Layout.alignment:Qt.AlignRight
+                        spacing:6
+                        ArcaneButton {objectName:"newCollection";action:newSetAction;highlighted:!win.showingCollection}
                     ArcaneButton {
                         objectName:"playSavedSet"
-                        visible:!win.editing
+                        visible:win.showingCollection&&!win.editing
                         text:qsTr("Play set")
                         icon.name:"media-playback-start"
                         highlighted:true
@@ -1028,22 +1027,25 @@ Item {
                     }
                     ArcaneButton {objectName:"editCollection";text:qsTr("Edit set");icon.name:"document-edit";visible:!win.editing&&!!win.editId;onClicked:win.editSelected()}
                     ArcaneToolButton {
-                        visible:!!win.editId&&!win.editing;text:"⋮";Accessible.name:qsTr("Set actions");onClicked:collectionMenu.open()
-                        QQC.Menu {id:collectionMenu
-                             QQC.MenuItem {text:qsTr("Play on…");enabled:!win.dirty&&(win.canPlayIndependent||win.setIds.length>0);onTriggered:Qt.callLater(function(){playMenu.popup()})}
-                             QQC.MenuItem {text:qsTr("Edit wallpaper groups…");visible:win.setIds.length>0;onTriggered:win.openMatrix("",win.editId)}
-                             QQC.MenuItem {text:qsTr("Edit set details and membership…");onTriggered:win.beginEdit()}
-                             QQC.MenuSeparator {}
-                            QQC.MenuItem {text:qsTr("Reload set");onTriggered:{win.reload();win.requestLoad(win.editId)}}
-                            QQC.MenuItem {text:qsTr("Unlink live folder");visible:!!win.original.monitorFolder;onTriggered:{
-                                if(catalogue.linkMonitorFolder(win.editId,win.original,"",{})){win.reload();win.load(win.editId);win.announce(qsTr("Live folder unlinked; saved monitor rows retained."),false)}
+                        objectName:"setActionsMenuButton"
+                        visible:(!!win.editId&&!win.editing)||win.embeddedWorkspace;text:"⋮";Accessible.name:qsTr("Set actions");onClicked:collectionMenu.open()
+                        QQC.Menu {id:collectionMenu;objectName:"setActionsMenu"
+                             QQC.MenuItem {objectName:"manageScenesAction";action:manageGroupsAction;visible:win.embeddedWorkspace}
+                             QQC.MenuSeparator {visible:win.embeddedWorkspace&&!!win.editId&&!win.editing}
+                             QQC.MenuItem {text:qsTr("Play on…");visible:!!win.editId&&!win.editing;enabled:!win.dirty&&(win.canPlayIndependent||win.setIds.length>0);onTriggered:Qt.callLater(function(){playMenu.popup()})}
+                             QQC.MenuItem {text:qsTr("Edit scenes…");visible:!!win.editId&&!win.editing&&win.setIds.length>0;onTriggered:win.openMatrix("",win.editId)}
+                             QQC.MenuItem {text:qsTr("Edit set details and membership…");visible:!!win.editId&&!win.editing;onTriggered:win.beginEdit()}
+                             QQC.MenuSeparator {visible:!!win.editId&&!win.editing}
+                            QQC.MenuItem {text:qsTr("Reload set");visible:!!win.editId&&!win.editing;onTriggered:{win.reload();win.requestLoad(win.editId)}}
+                            QQC.MenuItem {text:qsTr("Unlink live folder");visible:!!win.editId&&!win.editing&&!!win.original.monitorFolder;onTriggered:{
+                                if(catalogue.linkMonitorFolder(win.editId,win.original,"",{})){win.reload();win.load(win.editId);win.announce(qsTr("Live folder unlinked; saved scenes retained."),false)}
                                 else win.announce(catalogue.error,true)
                             }}
-                            QQC.MenuItem {text:qsTr("Delete set…");onTriggered:win.requestDelete(win.editId)}
+                            QQC.MenuItem {text:qsTr("Delete set…");visible:!!win.editId&&!win.editing;onTriggered:win.requestDelete(win.editId)}
                         }
                     }
+                    }
                 }
-                QQC.Label {visible:!win.showingCollection;text:qsTr("Your sets");font.pixelSize:22;font.bold:true;color:Native.Appearance.colors.text}
                 QQC.Label {visible:!win.showingCollection;text:qsTr("Choose a saved set or create one to organise your artwork.");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:Native.Appearance.colors.muted}
                 QQC.Label {visible:win.activeLabels(win.editId).length>0;text:qsTr("Active on: %1").arg(win.activeLabels(win.editId).join(", "));color:Native.Appearance.colors.success;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                 RowLayout {
@@ -1053,9 +1055,9 @@ Item {
                          visible:win.editing||win.mixedSet
                          onCurrentIndexChanged:win.clearSelection()
                         QQC.TabButton {text:qsTr("Wallpapers (%1)").arg(win.effectiveImages.length)}
-                        QQC.TabButton {text:qsTr("Wallpaper groups (%1)").arg(win.setIds.length)}
+                        QQC.TabButton {text:qsTr("Scenes (%1)").arg(win.setIds.length)}
                     }
-                     ArcaneButton {visible:win.editing&&!win.sequenceActive;text:win.setsMode?qsTr("Add saved rows…"):qsTr("Add wallpapers…");icon.name:"list-add";onClicked:win.setsMode?setPicker.open():picker.open()}
+                     ArcaneButton {visible:win.editing&&!win.sequenceActive;text:win.setsMode?qsTr("Add saved scenes…"):qsTr("Add wallpapers…");icon.name:"list-add";onClicked:win.setsMode?setPicker.open():picker.open()}
                     ArcaneButton {objectName:"toggleCollectionSequence";visible:win.editing;text:win.sequenceActive?qsTr("Back to set"):qsTr("Arrange wallpapers…");icon.name:win.sequenceActive?"go-previous":"view-list";onClicked:{win.sequenceActive=!win.sequenceActive;if(win.sequenceActive)sequenceView.selectFirst()}}
                     ArcaneButton {visible:win.editing&&!win.sequenceActive;text:(win.monitorMode==="multi"?qsTr("Single-monitor folders (%1)"):qsTr("Folders (%1)")).arg(Object.keys(win.folders).length);icon.name:"folder";onClicked:foldersDialog.open()}
                 }
@@ -1155,7 +1157,7 @@ Item {
                         QQC.ToolTip.visible:tileMouse.containsMouse&&!itemMenu.visible
                         QQC.ToolTip.text:tile.label+(win.setsMode?"\n"+Object.keys(tile.members).map(function(id){return win.displayLabel(id)}).join(", "):"\n"+Companions.directory(tile.modelData))
                     }
-                    QQC.Label {anchors.centerIn:parent;visible:win.showingCollection&&!gallery.count;text:win.setsMode?qsTr("No wallpaper groups in this set"):qsTr("No wallpapers in this collection");color:Native.Appearance.colors.muted}
+                    QQC.Label {anchors.centerIn:parent;visible:win.showingCollection&&!gallery.count;text:win.setsMode?qsTr("No scenes in this set"):qsTr("No wallpapers in this collection");color:Native.Appearance.colors.muted}
                 }
                 CollectionSequenceView {
                     id:sequenceView
@@ -1179,7 +1181,7 @@ Item {
                 QQC.Label {visible:!!win.notice||!!catalogue.error;text:win.notice||catalogue.error;color:win.problem||catalogue.error?Native.Appearance.colors.danger:Native.Appearance.colors.success;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                 RowLayout {
                     Layout.fillWidth:true
-                    QQC.Label {text:win.dirty?qsTr("Unsaved changes"):win.mixedSet?qsTr("%1 wallpapers · %2 groups").arg(win.effectiveImages.length).arg(win.setIds.length):win.setsMode?qsTr("%1 wallpaper groups").arg(win.setIds.length):qsTr("%1 wallpapers").arg(win.effectiveImages.length);color:win.dirty?Native.Appearance.colors.warning:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight}
+                    QQC.Label {text:win.dirty?qsTr("Unsaved changes"):win.mixedSet?qsTr("%1 wallpapers · %2 scenes").arg(win.effectiveImages.length).arg(win.setIds.length):win.setsMode?qsTr("%1 scenes").arg(win.setIds.length):qsTr("%1 wallpapers").arg(win.effectiveImages.length);color:win.dirty?Native.Appearance.colors.warning:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight}
                     ArcaneButton {
                         objectName:"saveAndPlaySingle"
                         visible:win.editing&&!win.editId&&win.monitorMode==="single"

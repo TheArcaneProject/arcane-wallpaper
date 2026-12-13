@@ -199,7 +199,7 @@ Item {
                             Layout.fillWidth:true
                             QQC.Label {text:arrangementRow.modelData.label;Layout.fillWidth:true;font.bold:true;color:Native.Appearance.colors.text;elide:Text.ElideRight}
                             QQC.Label {text:page.groupMembers(arrangementRow.modelData);Layout.fillWidth:true;wrapMode:Text.WordWrap;color:Native.Appearance.colors.muted}
-                            QQC.Label {text:arrangementRow.modelData.collectionName||qsTr("All compatible sets");Layout.fillWidth:true;elide:Text.ElideRight;color:Native.Appearance.colors.muted}
+                            QQC.Label {text:arrangementRow.modelData.collectionName||qsTr("All compatible scenes");Layout.fillWidth:true;elide:Text.ElideRight;color:Native.Appearance.colors.muted}
                         }
                         ArcaneButton {
                             text:arrangementPicker.action==="stop"?qsTr("Return to independent"):qsTr("Change…")
@@ -271,7 +271,7 @@ Item {
                 ColumnLayout {
                     id:syncCard;anchors.fill:parent;anchors.margins:7;spacing:3
                     QQC.Label {text:qsTr("Synchronised playback");font.bold:true;color:Native.Appearance.colors.text}
-                    QQC.Label {text:qsTr("Displays rotate together through coordinated wallpaper sets.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {text:qsTr("Displays rotate together through coordinated wallpaper scenes.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {
                         text:page.activeGroups.length===1?page.groupMembers(page.activeGroups[0]):page.activeGroups.length?qsTr("%1 active arrangements").arg(page.activeGroups.length):qsTr("Not active")
                         color:page.activeGroups.length?Native.Appearance.colors.success:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap
@@ -310,7 +310,7 @@ Item {
             ColumnLayout {
                 Layout.fillWidth:true;Layout.fillHeight:true;Layout.preferredWidth:1.4;spacing:5
                 QQC.Label {text:qsTr("Now displaying");font.bold:true;color:Native.Appearance.colors.text}
-                QQC.Label {text:page.grouped?(page.selected.collectionName||qsTr("All compatible sets")):(page.selected.source||qsTr("Unavailable"));color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight}
+                QQC.Label {text:page.grouped?(page.selected.collectionName||qsTr("All compatible scenes")):(page.selected.source||qsTr("Unavailable"));color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight}
                 QQC.Label {
                     visible:(page.selected.orderMode==="custom"||page.selected.orderMode==="filename")
                     text:page.selected.orderMode==="custom"?qsTr("Custom sequence"):qsTr("Filename order")

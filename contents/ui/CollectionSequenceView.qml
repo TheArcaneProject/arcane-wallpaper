@@ -68,7 +68,7 @@ ColumnLayout {
         ArcaneSlider {id:sizeSlider;objectName:"sequenceThumbnailSize";from:180;to:500;stepSize:20;value:view.thumbnailWidth;width:130;onMoved:view.thumbnailWidthRequested(Math.round(value))}
     }
     QQC.Label {
-        text:(view.forSets?qsTr("Synchronised playback uses the saved set order."):qsTr("Independent playback uses the saved order."))+" "+(view.orderMode==="shuffle"?qsTr("Shuffle remains active; custom order is retained."):view.orderMode==="filename"?qsTr("Entries play in natural name order."):qsTr("Each cycle starts at the first saved entry. New entries follow in natural name order."))
+        text:(view.forSets?qsTr("Synchronised playback uses the saved scene order."):qsTr("Independent playback uses the saved order."))+" "+(view.orderMode==="shuffle"?qsTr("Shuffle remains active; custom order is retained."):view.orderMode==="filename"?qsTr("Entries play in natural name order."):qsTr("Each cycle starts at the first saved entry. New entries follow in natural name order."))
         wrapMode:Text.WordWrap;Layout.fillWidth:true;color:Native.Appearance.colors.muted
     }
     GridView {
@@ -183,7 +183,7 @@ ColumnLayout {
             QQC.ToolTip.visible:tileMouse.containsMouse&&!tileMouse.pressed
             QQC.ToolTip.text:view.labelFor(tile.modelData)+(view.forSets?"":"\n"+view.folderFor(tile.modelData))
         }
-        QQC.Label {anchors.centerIn:parent;visible:!grid.count;text:view.forSets?qsTr("No sets in this collection"):qsTr("No wallpapers in this collection");color:Native.Appearance.colors.muted}
+        QQC.Label {anchors.centerIn:parent;visible:!grid.count;text:view.forSets?qsTr("No scenes in this set"):qsTr("No wallpapers in this collection");color:Native.Appearance.colors.muted}
     }
     Flow {
         Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:5
@@ -194,7 +194,7 @@ ColumnLayout {
         QQC.Label {height:28;verticalAlignment:Text.AlignVCenter;text:view.position>=0?qsTr("Selected %1 of %2").arg(view.position+1).arg(view.entries.length):qsTr("%1 entries").arg(view.entries.length);color:Native.Appearance.colors.muted}
     }
     QQC.Label {
-        text:view.position>=0?qsTr("Selected: %1").arg(view.labelFor(view.chosen)):qsTr("Select a wallpaper or set to reorder.")
+        text:view.position>=0?qsTr("Selected: %1").arg(view.labelFor(view.chosen)):qsTr("Select a wallpaper or scene to reorder.")
         textFormat:Text.PlainText;Layout.fillWidth:true;elide:Text.ElideMiddle;color:Native.Appearance.colors.accentText
     }
     QQC.Label {visible:view.dragEnabled;text:qsTr("Drag a tile onto the left or right half of another tile to insert before or after it.");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:Native.Appearance.colors.muted}

@@ -12,7 +12,7 @@ QQC.Dialog {
     signal saved(int count)
     signal reviewRequested(var urls,string name)
     signal existingRequested(string id)
-    title:qsTr("Bulk companion sets")
+    title:qsTr("Discover wallpaper scenes")
     modal:true
     property var selectedScope:[]
     property string folderPath:""
@@ -65,14 +65,14 @@ QQC.Dialog {
         engine.reloadAssignments()
         if(!catalogue.reload()||engine.assignmentError){notice=catalogue.error||engine.assignmentError;problem=true;return}
         displays=engine.centralDisplays()
-        if(displays.length<2){notice=qsTr("Register at least two displays before discovering sets.");problem=true;return}
+        if(displays.length<2){notice=qsTr("Register at least two displays before discovering scenes.");problem=true;return}
         if(folderPath&&scanner.status[folderPath]!=="ready"){notice=qsTr("Wait for a readable folder scan.");problem=true;return}
         var rows=Companions.bulkProposals(scope,displays,catalogue.data.sets||{},
             function(u){return catalogue.assignmentIds(u)},metadata.details,LibraryLayout.bestFit,
             function(u){return catalogue.canonicalImage(u)})
         proposals=rows
         analysed=true
-        notice=rows.length?qsTr("Review the previews and tick the sets you want to create."):qsTr("No companion candidates found.")
+        notice=rows.length?qsTr("Review the previews and tick the scenes you want to create."):qsTr("No companion candidates found.")
     }
     function toggle(id,checked){
         if(checked&&approved.indexOf(id)<0)approved=approved.concat([id])
@@ -93,7 +93,7 @@ QQC.Dialog {
         var row=destinations[destination.currentIndex]
         if(!row){notice=qsTr("Choose a destination.");problem=true;return}
         var ids=catalogue.saveCompanionBatch(drafts,row.id)
-        if(!ids.length){notice=catalogue.error||qsTr("No sets saved.");problem=true;return}
+        if(!ids.length){notice=catalogue.error||qsTr("No scenes saved.");problem=true;return}
         engine.reloadAssignments()
         close();saved(ids.length)
     }
@@ -161,7 +161,7 @@ QQC.Dialog {
                         }
                         QQC.Button {
                             visible:row.modelData.status!=="ready"
-                            text:row.modelData.status==="existing"?qsTr("Open set"):qsTr("Review manually…")
+                            text:row.modelData.status==="existing"?qsTr("Open scene"):qsTr("Review manually…")
                             onClicked:{
                                 var proposal=row.modelData
                                 win.close()
@@ -207,7 +207,7 @@ QQC.Dialog {
         RowLayout {
             Item {Layout.fillWidth:true}
             QQC.Button {objectName:"cancelCompanions";text:qsTr("Cancel");onClicked:win.close()}
-            QQC.Button {objectName:"createCompanions";text:qsTr("Create %1 approved sets").arg(win.approved.length);enabled:win.approved.length>0&&win.chosenDrafts().every(function(p){return !!p.name.trim()});onClicked:win.save()}
+            QQC.Button {objectName:"createCompanions";text:qsTr("Create %1 approved scenes").arg(win.approved.length);enabled:win.approved.length>0&&win.chosenDrafts().every(function(p){return !!p.name.trim()});onClicked:win.save()}
         }
     }
 }

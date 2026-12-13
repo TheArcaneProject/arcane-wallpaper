@@ -10,7 +10,7 @@ import "librarySelection.js" as Selection
 Window {
     id: win
     required property var engine
-    title: qsTr("Arcane Wallpaper Sets")
+    title: qsTr("Arcane Wallpaper Scenes")
     width: 940; height: 680; minimumWidth: 540; minimumHeight: 400
     color: engine.nightshade ? Native.Appearance.colors.background : Native.Appearance.colors.background
     function requestDraft(urls,name,explicit){page.requestDraft(urls,name,explicit)}

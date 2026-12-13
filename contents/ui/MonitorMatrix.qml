@@ -103,7 +103,7 @@ Item {
             var order = (original.setOrder || []).filter(function(k) { return refs.indexOf(k) >= 0 })
             order = order.concat(refs.filter(function(k) { return order.indexOf(k) < 0 }))
             if (order.some(function(k) { return !snapshots[k] })) {
-                error = qsTr("Missing saved row. Reload the set before editing.")
+                error = qsTr("Missing saved scene. Reload the set before editing.")
                 return
             }
             review(order.map(function(k) { return Matrix.savedRow(k, snapshots[k]) }))
@@ -208,7 +208,7 @@ Item {
         anchors.margins: 12
         spacing: 8
         RowLayout {
-            QQC.Label { text: qsTr("Wallpaper groups"); font.pixelSize: 21; font.bold: true }
+            QQC.Label { text: qsTr("Scenes"); font.pixelSize: 21; font.bold: true }
             ArcaneTextField { id: titleField; Layout.fillWidth: true; placeholderText: qsTr("Set name") }
             ArcaneButton { text: root.showDesktopPreview ? qsTr("Hide preview") : qsTr("Desktop preview"); checkable: true; checked: root.showDesktopPreview; enabled: root.phase === "review"; onClicked: root.showDesktopPreview = checked }
             ArcaneButton { text: qsTr("Layout and playback options"); checkable: true; checked: root.advanced; onClicked: root.advanced = checked }
@@ -226,7 +226,7 @@ Item {
             visible: !!root.folder && root.phase === "review"
             enabled: root.canLinkFolder
             checked: root.linkFolder && root.canLinkFolder
-            text: root.canLinkFolder ? qsTr("Keep folder linked — automatically add complete new monitor rows")
+            text: root.canLinkFolder ? qsTr("Keep folder linked — automatically add complete new scenes")
                 : qsTr("Live linking requires a distinct tag for each selected monitor")
             onToggled: root.linkFolder=checked
         }
@@ -269,7 +269,7 @@ Item {
             QQC.Label {text:qsTr("Thumbnail size");color:Native.Appearance.colors.muted}
             ArcaneSlider {from:72;to:280;stepSize:4;value:root.thumbnail;Layout.preferredWidth:150;onMoved:root.thumbnail=Math.round(value);Accessible.name:qsTr("Thumbnail height")}
             Item {Layout.fillWidth:true}
-            QQC.Label {text:qsTr("%1 groups").arg(root.rows.length);color:Native.Appearance.colors.muted}
+            QQC.Label {text:qsTr("%1 scenes").arg(root.rows.length);color:Native.Appearance.colors.muted}
         }
         RowLayout {
             Layout.fillWidth: true
@@ -331,9 +331,9 @@ Item {
                         RowLayout {
                             ArcaneToolButton {
                                 icon.name:"view-preview"
-                                Accessible.name:qsTr("Preview group")
+                                Accessible.name:qsTr("Preview scene")
                                 QQC.ToolTip.visible:hovered
-                                QQC.ToolTip.text:qsTr("Preview group")
+                                QQC.ToolTip.text:qsTr("Preview scene")
                                 checkable: true
                                 checked: root.showDesktopPreview && root.previewRow === line.index
                                 onClicked: { root.previewRow = line.index; root.showDesktopPreview = true }
@@ -418,7 +418,7 @@ Item {
             QQC.Label {
                 anchors.centerIn: parent
                 visible: !list.count && root.phase === "review"
-                text: qsTr("No automatic matches. Add a row and choose an image for each monitor.")
+                text: qsTr("No automatic matches. Add a scene and choose an image for each monitor.")
             }
         }
         ArcaneToolButton {
@@ -475,16 +475,16 @@ Item {
         QQC.Label {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            text: root.incompleteEdit ? qsTr("Complete or untick each edited row before saving.") : qsTr("%1 of %2 rows to save • %3 matching this layout • %4 s").arg(root.selected.length).arg(root.rows.length).arg(root.playable.length).arg(interval.seconds)
+            text: root.incompleteEdit ? qsTr("Complete or untick each edited scene before saving.") : qsTr("%1 of %2 scenes to save • %3 matching this layout • %4 s").arg(root.selected.length).arg(root.rows.length).arg(root.playable.length).arg(interval.seconds)
                 + (root.groupId ? qsTr(" • Switch existing arrangement") : "")
                 + (root.selected.length < root.rows.length ? qsTr(" • Unselected and incomplete drafts will be skipped") : "")
         }
         RowLayout {
             ArcaneButton {
-                text: qsTr("Add row")
+                text: qsTr("Add scene")
                 enabled: root.phase === "review"
                 onClicked: {
-                    root.rows = root.rows.concat([{id:"",name:qsTr("Row %1").arg(root.rows.length+1),members:{},included:true}])
+                    root.rows = root.rows.concat([{id:"",name:qsTr("Scene %1").arg(root.rows.length+1),members:{},included:true}])
                     Qt.callLater(function() { list.positionViewAtEnd() })
                 }
             }

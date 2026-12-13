@@ -92,7 +92,7 @@ Item {
         suggestionCropLimit=explicitSelection?0.10:0.05
         members=Companions.draftMembers(suggestedUrls,displays,function(u){return engine.assignmentIds(u)},engine.libraryImageMetadata,
             explicitSelection?function(w,h,d){return LibraryLayout.bestFit(w,h,d,suggestionCropLimit)}:LibraryLayout.bestFit)
-        announce(explicitSelection?qsTr("Assign every selected image to a display, then save."):qsTr("Review the suggested display assignments. Choose any missing images, then save the set."),false)
+        announce(explicitSelection?qsTr("Assign every selected image to a display, then save."):qsTr("Review the suggested display assignments. Choose any missing images, then save the scene."),false)
     }
     function setImage(id,url) {
         if(!editing)return
@@ -104,12 +104,12 @@ Item {
         if(!editing)return
         refreshData()
         if(engine.assignmentError){announce(engine.assignmentError,true);return}
-        if(editId && signature(sets[editId])!==original){announce(qsTr("This set changed elsewhere. Reload it before saving."),true);return}
+        if(editId && signature(sets[editId])!==original){announce(qsTr("This scene changed elsewhere. Reload it before saving."),true);return}
         if(unplacedImages.length){announce(qsTr("Assign every selected image before saving."),true);return}
         if(memberCount<2 || !nameField.text.trim()){announce(qsTr("Enter a name and choose images for at least two displays."),true);return}
         var result=engine.saveWallpaperSet(editId,nameField.text.trim(),members)
         if(result.error){announce(result.error,true);return}
-        refreshData();load(result.id);announce(qsTr("Wallpaper set saved."),false)
+        refreshData();load(result.id);announce(qsTr("wallpaper scene saved."),false)
     }
     function activateFromGallery(id){
         if(editing||dirty)return
@@ -125,22 +125,22 @@ Item {
     }
     function activate() {
         refreshData()
-        if(dirty || !editId || signature(sets[editId])!==original) {announce(qsTr("Save or reload the set before activating it."),true);return}
+        if(dirty || !editId || signature(sets[editId])!==original) {announce(qsTr("Save or reload the scene before activating it."),true);return}
         var error=engine.activateWallpaperSet(editId)
-        announce(error || qsTr("Wallpaper set requested on all member displays."),!!error)
+        announce(error || qsTr("wallpaper scene requested on all member displays."),!!error)
     }
     function remove() {
         refreshData()
-        if(signature(sets[editId])!==original){announce(qsTr("This set changed elsewhere. Reload before deleting."),true);return}
+        if(signature(sets[editId])!==original){announce(qsTr("This scene changed elsewhere. Reload before deleting."),true);return}
         var error=engine.deleteWallpaperSet(editId)
         if(error){announce(error,true);return}
-        refreshData();load("");announce(qsTr("Set deleted. Original wallpapers are unchanged."),false)
+        refreshData();load("");announce(qsTr("Scene deleted. Original wallpapers are unchanged."),false)
     }
     function openBulk(urls){bulk.openFor(urls||[])}
     BulkCompanionDialog {
         id:bulk;engine:win.engine;anchors.centerIn:parent
         width:Math.min(win.width-24,1020);height:Math.min(win.height-24,760)
-        onSaved:function(count){win.refreshData();win.announce(qsTr("%1 companion sets created.").arg(count),false)}
+        onSaved:function(count){win.refreshData();win.announce(qsTr("%1 scenes created.").arg(count),false)}
         onReviewRequested:function(urls,name){win.requestDraft(urls,name,false)}
         onExistingRequested:function(id){win.requestLoad(id)}
     }
@@ -170,13 +170,13 @@ Item {
         standardButtons:QQC.Dialog.Yes|QQC.Dialog.No
         onAccepted:{if(leaveEditor){win.load("");win.editing=false}else if(draftUrls.length)win.loadDraft(draftUrls,draftName,explicitDraft);else{win.load(pendingId);win.editing=true}draftUrls=[];leaveEditor=false}
         onRejected:{draftUrls=[];leaveEditor=false}
-        QQC.Label {text:qsTr("Your unsaved set edits will be lost.")}
+        QQC.Label {text:qsTr("Your unsaved scene edits will be lost.")}
     }
     QQC.Dialog {
-        id:confirmDelete;title:qsTr("Delete wallpaper set?");modal:true;anchors.centerIn:parent
+        id:confirmDelete;title:qsTr("Delete wallpaper scene?");modal:true;anchors.centerIn:parent
         standardButtons:QQC.Dialog.Yes|QQC.Dialog.No
         onAccepted:win.remove()
-        QQC.Label {text:qsTr("Only the saved set is removed, not its image files.")}
+        QQC.Label {text:qsTr("Only the saved scene is removed, not its image files.")}
     }
     QQC.Dialog {
         id:picker;title:qsTr("Choose wallpaper");modal:true;anchors.centerIn:parent
@@ -224,15 +224,15 @@ Item {
         RowLayout {
             Layout.fillWidth:true
             ArcaneToolButton {objectName:"backToSets";visible:win.editing;text:qsTr("Back");icon.name:"go-previous";onClicked:win.backToGallery()}
-            QQC.Label {text:win.editing?(win.editId?qsTr("Edit wallpaper set"):qsTr("New wallpaper set")):qsTr("Wallpaper sets");font.pixelSize:22;font.bold:true;color:Native.Appearance.colors.text;Layout.fillWidth:true;elide:Text.ElideRight}
-            ArcaneButton {objectName:"discoverSets";visible:!win.editing;text:qsTr("Discover sets…");icon.name:"view-grid";onClicked:win.openBulk([])}
-            ArcaneButton {objectName:"newSet";visible:!win.editing;text:qsTr("New set");icon.name:"list-add";onClicked:win.requestLoad("")}
+            QQC.Label {text:win.editing?(win.editId?qsTr("Edit wallpaper scene"):qsTr("New wallpaper scene")):qsTr("wallpaper scenes");font.pixelSize:22;font.bold:true;color:Native.Appearance.colors.text;Layout.fillWidth:true;elide:Text.ElideRight}
+            ArcaneButton {objectName:"discoverSets";visible:!win.editing;text:qsTr("Discover scenes…");icon.name:"view-grid";onClicked:win.openBulk([])}
+            ArcaneButton {objectName:"newSet";visible:!win.editing;text:qsTr("New scene");icon.name:"list-add";onClicked:win.requestLoad("")}
         }
         QQC.Label {visible:!win.editing;text:qsTr("Coordinated wallpapers for your displays.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
         RowLayout {
             visible:!win.editing;Layout.fillWidth:true
-            ArcaneTextField {objectName:"setSearch";Layout.fillWidth:true;placeholderText:qsTr("Search saved sets…");text:win.galleryQuery;onTextChanged:win.galleryQuery=text}
-            QQC.Label {text:qsTr("%1 sets").arg(win.gallerySets.length);color:Native.Appearance.colors.muted}
+            ArcaneTextField {objectName:"setSearch";Layout.fillWidth:true;placeholderText:qsTr("Search saved scenes…");text:win.galleryQuery;onTextChanged:win.galleryQuery=text}
+            QQC.Label {text:qsTr("%1 scenes").arg(win.gallerySets.length);color:Native.Appearance.colors.muted}
         }
         GridView {
             id:gallery;objectName:"setGallery";visible:!win.editing;Layout.fillWidth:true;Layout.fillHeight:true;clip:true
@@ -263,19 +263,19 @@ Item {
                     RowLayout {
                         Layout.fillWidth:true
                         QQC.Label {text:qsTr("%1 displays").arg(Object.keys(card.memberMap).length);color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight}
-                        ArcaneButton {text:qsTr("Activate");icon.name:"media-playback-start";enabled:!engine.assignmentError;onClicked:win.activateFromGallery(card.modelData.id);QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Activate on member displays; offline activation requires a matching synchronised group.")}
+                        ArcaneButton {text:qsTr("Activate");icon.name:"media-playback-start";enabled:!engine.assignmentError;onClicked:win.activateFromGallery(card.modelData.id);QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Activate on member displays; offline activation requires a matching synchronised arrangement.")}
                         ArcaneToolButton {text:qsTr("Edit");icon.name:"document-edit";onClicked:win.requestLoad(card.modelData.id)}
-                        ArcaneToolButton {text:"⋮";Accessible.name:qsTr("Set actions");onClicked:cardMenu.open()
-                            QQC.Menu {id:cardMenu;QQC.MenuItem {text:qsTr("Delete set…");enabled:!engine.assignmentError;onTriggered:win.deleteFromGallery(card.modelData.id)}}
+                        ArcaneToolButton {text:"⋮";Accessible.name:qsTr("Scene actions");onClicked:cardMenu.open()
+                            QQC.Menu {id:cardMenu;QQC.MenuItem {text:qsTr("Delete scene…");enabled:!engine.assignmentError;onTriggered:win.deleteFromGallery(card.modelData.id)}}
                         }
                     }
                 }
             }
-            QQC.Label {anchors.centerIn:parent;visible:!gallery.count;text:win.setList.length?qsTr("No sets match your search."):qsTr("No saved sets. Create one or discover companions.");color:Native.Appearance.colors.muted;wrapMode:Text.WordWrap;width:Math.max(1,parent.width-20);horizontalAlignment:Text.AlignHCenter}
+            QQC.Label {anchors.centerIn:parent;visible:!gallery.count;text:win.setList.length?qsTr("No scenes match your search."):qsTr("No saved scenes. Create one or discover companions.");color:Native.Appearance.colors.muted;wrapMode:Text.WordWrap;width:Math.max(1,parent.width-20);horizontalAlignment:Text.AlignHCenter}
         }
         RowLayout {
             visible:win.editing;Layout.fillWidth:true
-            QQC.Label {text:qsTr("Set name");color:Native.Appearance.colors.text}
+            QQC.Label {text:qsTr("Scene name");color:Native.Appearance.colors.text}
             ArcaneTextField {id:nameField;objectName:"setName";Layout.fillWidth:true;placeholderText:qsTr("e.g. Star Wars")}
         }
         QQC.Label {visible:win.editing;text:qsTr("%1 displays selected · at least 2 required").arg(win.memberCount);color:Native.Appearance.colors.muted}
@@ -317,10 +317,10 @@ Item {
                     }
                     QQC.Label {text:displayCard.modelData.label;font.bold:true;color:Native.Appearance.colors.text;Layout.fillWidth:true;elide:Text.ElideRight}
                     QQC.Label {
-                        text:(displayCard.modelData.width>0&&displayCard.modelData.height>0?displayCard.modelData.width+" × "+displayCard.modelData.height+" · ":"")+(!displayCard.modelData.available?qsTr("Offline or unavailable"):displayCard.modelData.group?qsTr("Named-set rotation"):displayCard.modelData.linked?qsTr("Legacy duo active"):displayCard.modelData.local&&displayCard.modelData.ready?qsTr("Ready"):qsTr("Local source not ready"))
+                        text:(displayCard.modelData.width>0&&displayCard.modelData.height>0?displayCard.modelData.width+" × "+displayCard.modelData.height+" · ":"")+(!displayCard.modelData.available?qsTr("Offline or unavailable"):displayCard.modelData.group?qsTr("Synchronised rotation"):displayCard.modelData.linked?qsTr("Legacy duo active"):displayCard.modelData.local&&displayCard.modelData.ready?qsTr("Ready"):qsTr("Local source not ready"))
                         color:displayCard.modelData.available&&displayCard.modelData.local&&displayCard.modelData.ready&&!displayCard.modelData.linked?Native.Appearance.colors.success:Native.Appearance.colors.warning;Layout.fillWidth:true;elide:Text.ElideRight
                     }
-                    QQC.Label {text:displayCard.imageUrl?engine.filenameFor(displayCard.imageUrl):qsTr("Not included in set");color:Native.Appearance.colors.accentText;Layout.fillWidth:true;elide:Text.ElideMiddle}
+                    QQC.Label {text:displayCard.imageUrl?engine.filenameFor(displayCard.imageUrl):qsTr("Not included in scene");color:Native.Appearance.colors.accentText;Layout.fillWidth:true;elide:Text.ElideMiddle}
                     QQC.Label {
                         readonly property var loss:win.cropFor(displayCard.imageUrl,displayCard.modelData)
                         visible:!!displayCard.imageUrl&&loss!==null
@@ -342,7 +342,7 @@ Item {
             QQC.Label {visible:win.editing;text:win.dirty?qsTr("Unsaved changes"):qsTr("No unsaved changes");color:win.dirty?Native.Appearance.colors.warning:Native.Appearance.colors.muted;Layout.fillWidth:true}
             Item {visible:!win.editing;Layout.fillWidth:true}
             ArcaneButton {visible:win.editing;text:qsTr("Discard");onClicked:win.backToGallery()}
-            ArcaneButton {objectName:"saveSet";visible:win.editing;text:qsTr("Save set");enabled:win.memberCount>=2&&win.unplacedImages.length===0&&nameField.text.trim()!==""&&!engine.assignmentError&&win.dirty;onClicked:win.save()}
+            ArcaneButton {objectName:"saveSet";visible:win.editing;text:qsTr("Save scene");enabled:win.memberCount>=2&&win.unplacedImages.length===0&&nameField.text.trim()!==""&&!engine.assignmentError&&win.dirty;onClicked:win.save()}
             ArcaneButton {visible:!win.embedded&&!win.editing;text:qsTr("Close");onClicked:win.returnToLibrary()}
         }
     }
