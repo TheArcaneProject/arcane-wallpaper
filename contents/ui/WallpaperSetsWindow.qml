@@ -1,4 +1,5 @@
 import QtQuick
+import Arcane.Wallpaper.Native 1.0 as Native
 import QtQuick.Controls as QQC
 import QtQuick.Layouts
 import QtQuick.Window
@@ -11,7 +12,7 @@ Window {
     required property var engine
     title: qsTr("Arcane Wallpaper Sets")
     width: 940; height: 680; minimumWidth: 540; minimumHeight: 400
-    color: engine.nightshade ? "#210e15" : "#19151f"
+    color: engine.nightshade ? Native.Appearance.colors.background : Native.Appearance.colors.background
     function requestDraft(urls,name,explicit){page.requestDraft(urls,name,explicit)}
     function requestLoad(id){page.requestLoad(id)}
     WallpaperSetsPage {id:page;anchors.fill:parent;engine:win.engine;onReturnToLibrary:win.close()}

@@ -10,7 +10,7 @@ Window {
     required property var engine
     title:qsTr("Arcane Collections")
     width:840;height:640;minimumWidth:520;minimumHeight:440
-    color:engine.nightshade?"#210e15":"#19151f"
+    color:engine.nightshade?Native.Appearance.colors.background:Native.Appearance.colors.background
     function requestDraft(urls){page.requestDraft(urls)}
     CollectionsPage {id:page;anchors.fill:parent;engine:win.engine;onReturnToLibrary:win.close()}
 }

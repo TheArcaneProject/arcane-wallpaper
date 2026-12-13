@@ -1,4 +1,5 @@
 import QtQuick
+import Arcane.Wallpaper.Native 1.0 as Native
 import QtQuick.Controls as QQC
 import QtQuick.Layouts
 
@@ -35,6 +36,6 @@ RowLayout {
     QQC.Label {
         visible:editor.draftSeconds<5||editor.draftSeconds>86400
         text:editor.draftSeconds<5?qsTr("Minimum 5 s"):qsTr("Maximum 24 h")
-        color:"#f0cc83";font.pixelSize:11
+        color:Native.Appearance.colors.warning;font.pixelSize:11
     }
 }

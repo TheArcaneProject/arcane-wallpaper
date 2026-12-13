@@ -1,4 +1,5 @@
 import QtQuick
+import Arcane.Wallpaper.Native 1.0 as Native
 import QtQuick.Controls as QQC
 import QtQuick.Layouts
 
@@ -7,11 +8,11 @@ Item {
     implicitWidth:900;implicitHeight:80
     property int currentIndex:0
     property bool localMode:true
-    property color accent:"#b486e6"
-    property color muted:"#c9bfd2"
+    property color accent:Native.Appearance.colors.accent
+    property color muted:Native.Appearance.colors.muted
     signal requested(int index)
     function tabAt(index){return buttons.itemAt(index)}
-    Rectangle {anchors.bottom:parent.bottom;width:parent.width;height:1;color:"#382e43"}
+    Rectangle {anchors.bottom:parent.bottom;width:parent.width;height:1;color:Native.Appearance.colors.border}
     RowLayout {
         id:navRow;objectName:"centredNavigation"
         anchors.horizontalCenter:parent.horizontalCenter
@@ -36,7 +37,7 @@ Item {
                 onClicked:root.requested(index)
                 background:Rectangle {
                     radius:8
-                    color:tab.active?"#30253b":tab.hovered||tab.activeFocus?"#272130":"transparent"
+                    color:tab.active?Native.Appearance.colors.selection:tab.hovered||tab.activeFocus?Native.Appearance.colors.hover:"transparent"
                     border.color:tab.activeFocus&&tab.focusReason!==Qt.MouseFocusReason?root.accent:"transparent"
                     Rectangle {
                         objectName:"activeUnderline"
@@ -58,7 +59,7 @@ Item {
                     }
                     Text {
                         objectName:"navigationLabel"
-                        text:tab.text;color:tab.active?"#f0dfff":root.muted
+                        text:tab.text;color:tab.active?Native.Appearance.colors.text:root.muted
                         opacity:tab.enabled?1:0.4
                         font.pixelSize:14;font.weight:tab.active?Font.DemiBold:Font.Normal
                         horizontalAlignment:Text.AlignHCenter;elide:Text.ElideRight

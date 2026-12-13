@@ -44,7 +44,7 @@ Item {
         return Object.keys(counts).sort().map(function(k){return {label:k,count:counts[k]}})
     }
     function ratioColour(label){
-        var colours={"16:9":"#9665c9","21:9":"#557ca6","32:9":"#b96d91","16:10":"#76a78a","4:3":"#ceab70","3:2":"#8a86c1","1:1":"#b2b778","9:16":"#5eaca9","Other ultrawide":"#a9668b","Other landscape":"#7f93a4","Other portrait":"#b48a6f","Unknown":"#696571"}
+        var colours={"16:9":Native.Appearance.colors.accent,"21:9":"#557ca6","32:9":"#b96d91","16:10":"#76a78a","4:3":"#ceab70","3:2":"#8a86c1","1:1":"#b2b778","9:16":"#5eaca9","Other ultrawide":"#a9668b","Other landscape":"#7f93a4","Other portrait":"#b48a6f","Unknown":"#696571"}
         return colours[label]||"#696571"
     }
     property string notice:""
@@ -90,7 +90,7 @@ Item {
         anchors.fill:parent;anchors.margins:16;spacing:10
         RowLayout {
             Layout.fillWidth:true
-            QQC.Label {text:qsTr("Library sources");font.pixelSize:22;font.bold:true;color:"#f5e8ef"}
+            QQC.Label {text:qsTr("Library folders");font.pixelSize:22;font.bold:true;color:Native.Appearance.colors.text}
             Item {Layout.fillWidth:true}
             ArcaneButton {text:qsTr("Add folder…");icon.name:"folder-new";highlighted:true;onClicked:chooser.open()}
             ArcaneToolButton {
@@ -103,7 +103,7 @@ Item {
         RowLayout {
             Layout.fillWidth:true;spacing:8
             Repeater {
-                model:[{label:qsTr("Saved sources"),value:String(Object.keys(win.committed).length)},
+                model:[{label:qsTr("Saved folders"),value:String(Object.keys(win.committed).length)},
                     {label:qsTr("Unique wallpapers"),value:String(win.scanner?win.scanner.files.length:0)},
                     {label:qsTr("Total size"),value:win.sizeText(win.scanner?win.scanner.uniqueBytes:0)}]
                 delegate:Rectangle {
@@ -111,15 +111,15 @@ Item {
                     Layout.fillWidth:true;Layout.preferredWidth:1;implicitHeight:68;radius:6;color:"transparent"
                     ColumnLayout {
                         anchors.fill:parent;anchors.margins:10;spacing:2
-                        QQC.Label {text:modelData.label;color:"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideRight}
-                        QQC.Label {text:modelData.value;color:"#f5e8ef";font.pixelSize:20;font.bold:true;Layout.fillWidth:true;elide:Text.ElideRight}
+                        QQC.Label {text:modelData.label;color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight}
+                        QQC.Label {text:modelData.value;color:Native.Appearance.colors.text;font.pixelSize:20;font.bold:true;Layout.fillWidth:true;elide:Text.ElideRight}
                     }
                 }
             }
         }
         QQC.Label {
             text:win.managed?qsTr("Choose which folders appear in the central library."):qsTr("Existing folders from active local displays are listed below. Apply to adopt them as central sources; add any missing offline display folders first.")
-            color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap
+            color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap
         }
         ListView {
             id:list;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:6
@@ -135,11 +135,11 @@ Item {
                 ColumnLayout {
                     id:sourceColumn;anchors.fill:parent;anchors.margins:10;spacing:5
                     RowLayout {
-                        ArcaneGlyph {glyph:"sources";color:"#b486e6";Layout.preferredWidth:24;Layout.preferredHeight:24;Accessible.ignored:true}
+                        ArcaneGlyph {glyph:"sources";color:Native.Appearance.colors.accent;Layout.preferredWidth:24;Layout.preferredHeight:24;Accessible.ignored:true}
                         ColumnLayout {
                             Layout.fillWidth:true;spacing:2
-                            QQC.Label {text:folderRow.modelData.split("/").filter(function(v){return !!v}).pop()||"/";color:"#f5e8ef";font.bold:true;Layout.fillWidth:true;elide:Text.ElideRight}
-                            QQC.Label {text:folderRow.modelData;color:"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideMiddle;QQC.ToolTip.visible:sourceHover.hovered;QQC.ToolTip.text:folderRow.modelData;HoverHandler{id:sourceHover}}
+                            QQC.Label {text:folderRow.modelData.split("/").filter(function(v){return !!v}).pop()||"/";color:Native.Appearance.colors.text;font.bold:true;Layout.fillWidth:true;elide:Text.ElideRight}
+                            QQC.Label {text:folderRow.modelData;color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideMiddle;QQC.ToolTip.visible:sourceHover.hovered;QQC.ToolTip.text:folderRow.modelData;HoverHandler{id:sourceHover}}
                         }
                         ArcaneToolButton {
                             text:"⋮";Accessible.name:qsTr("Source actions")
@@ -155,12 +155,12 @@ Item {
                             onClicked:win.browseSource(folderRow.modelData,folderRow.info.files)
                             QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Browse wallpapers from this source in Library")
                         }
-                        QQC.Label {visible:folderRow.info.count!==undefined;text:qsTr("%1 subfolders · %2").arg(folderRow.info.subfolders||0).arg(win.sizeText(folderRow.info.bytes||0));color:"#c9bfd2"}
+                        QQC.Label {visible:folderRow.info.count!==undefined;text:qsTr("%1 subfolders · %2").arg(folderRow.info.subfolders||0).arg(win.sizeText(folderRow.info.bytes||0));color:Native.Appearance.colors.muted}
                         Item {Layout.fillWidth:true}
-                        QQC.Label {visible:folderRow.info.count!==undefined;text:win.scanTime(folderRow.info.scannedAt);color:"#c9bfd2"}
+                        QQC.Label {visible:folderRow.info.count!==undefined;text:win.scanTime(folderRow.info.scannedAt);color:Native.Appearance.colors.muted}
                     }
                     Rectangle {
-                        visible:folderRow.ratioTotal>0;Layout.fillWidth:true;Layout.preferredHeight:8;radius:3;color:"#44394f";clip:true
+                        visible:folderRow.ratioTotal>0;Layout.fillWidth:true;Layout.preferredHeight:8;radius:3;color:Native.Appearance.colors.border;clip:true
                         Row {
                             anchors.fill:parent
                             Repeater {
@@ -181,7 +181,7 @@ Item {
                                 required property var modelData
                                 spacing:4
                                 Rectangle {width:8;height:8;radius:2;color:win.ratioColour(modelData.label);anchors.verticalCenter:parent.verticalCenter}
-                                QQC.Label {text:(modelData.label==="Unknown"?qsTr("Unknown"):modelData.label)+" · "+modelData.count;color:"#c9bfd2";font.pixelSize:11}
+                                QQC.Label {text:(modelData.label==="Unknown"?qsTr("Unknown"):modelData.label)+" · "+modelData.count;color:Native.Appearance.colors.muted;font.pixelSize:11}
                             }
                         }
                     }
@@ -191,13 +191,13 @@ Item {
                         Item {Layout.fillWidth:true}
                         QQC.Label {
                             text:!win.unchanged(folderRow.modelData)?qsTr("Unsaved"):!win.folders[folderRow.modelData].enabled?qsTr("Disabled"):win.scanning?qsTr("Scanning"):win.statuses[folderRow.modelData]==="unavailable"?qsTr("Unavailable"):win.statuses[folderRow.modelData]==="ready"?qsTr("Ready"):qsTr("Pending")
-                            color:win.statuses[folderRow.modelData]==="unavailable"?"#f0cc83":"#c9bfd2"
+                            color:win.statuses[folderRow.modelData]==="unavailable"?Native.Appearance.colors.warning:Native.Appearance.colors.muted
                         }
                     }
                 }
             }
         }
-        QQC.Label {visible:!list.count;text:qsTr("No folders selected. Applying will create an empty central library.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+        QQC.Label {visible:!list.count;text:qsTr("No folders selected. Applying will create an empty central library.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
         Rectangle {
             objectName:"pendingSourceChanges"
             visible:win.dirty||!win.managed
@@ -205,10 +205,10 @@ Item {
             radius:8;color:"#342b29";border.color:"#927449"
             RowLayout {
                 id:pendingRow;anchors.fill:parent;anchors.margins:10;spacing:10
-                QQC.Label {text:"!";font.pixelSize:22;font.bold:true;color:"#f0cc83"}
+                QQC.Label {text:"!";font.pixelSize:22;font.bold:true;color:Native.Appearance.colors.warning}
                 ColumnLayout {
                     Layout.fillWidth:true;spacing:3
-                    QQC.Label {text:qsTr("Unsaved source changes");font.bold:true;color:"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {text:qsTr("Unsaved source changes");font.bold:true;color:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {
                         text:(win.addedCount||win.removedCount?qsTr("%1 to add · %2 to remove. ").arg(win.addedCount).arg(win.removedCount):"")+qsTr("Apply changes to save them. Closing or restarting without applying will discard the draft.")
                         color:"#e0d5c3";Layout.fillWidth:true;wrapMode:Text.WordWrap
@@ -216,8 +216,8 @@ Item {
                 }
             }
         }
-        QQC.Label {text:qsTr("Removing a library source never deletes artwork, saved sets or assignments. Collection folders and display rotation folders are managed separately.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
-        QQC.Label {visible:win.notice!=="";text:win.notice;color:win.problem?"#ffaaaa":"#a4d8aa";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+        QQC.Label {text:qsTr("Removing a library source never deletes artwork, saved sets or assignments. Collection folders and display rotation folders are managed separately.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+        QQC.Label {visible:win.notice!=="";text:win.notice;color:win.problem?Native.Appearance.colors.danger:Native.Appearance.colors.success;Layout.fillWidth:true;wrapMode:Text.WordWrap}
         RowLayout {
             Item {Layout.fillWidth:true}
             ArcaneButton {text:qsTr("Discard changes");visible:win.dirty;onClicked:win.reload()}
@@ -232,12 +232,12 @@ Item {
                 implicitHeight:36
                 background:Rectangle {
                     radius:8
-                    color:applySources.down?"#634881":applySources.hovered?"#62447c":"#503768"
-                    border.color:"#b486e6"
+                    color:applySources.down?Native.Appearance.colors.primary:applySources.hovered?Native.Appearance.colors.primary:Native.Appearance.colors.primary
+                    border.color:Native.Appearance.colors.accent
                 }
                 contentItem:Text {
                     text:applySources.text
-                    color:"#f5e8ef"
+                    color:Native.Appearance.colors.text
                     font.bold:true
                     horizontalAlignment:Text.AlignHCenter
                     verticalAlignment:Text.AlignVCenter

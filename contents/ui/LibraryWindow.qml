@@ -8,13 +8,14 @@ import "libraryLayout.js" as LibraryLayout
 import "companionDiscovery.js" as Companions
 import "librarySelection.js" as Selection
 Window {
-        id: library; title: qsTr("Arcane Wallpaper Engine"); width: 1180; height: 780; minimumWidth: 700; minimumHeight: 580; color: (engine && engine.nightshade ? "#210e15" : "#19151f")
+        id: library; title: qsTr("Arcane Wallpaper Engine"); width: 1180; height: 780; minimumWidth: 700; minimumHeight: 580; color:Native.Appearance.colors.background
         SystemPalette { id: systemPalette }
         property var engine
         property var dashboard
         property var setupWizard:null
         Native.WindowIdentity {id:windowIdentity}
-        Component.onCompleted:windowIdentity.apply(library,Qt.resolvedUrl("icons/arcane-wallpaper.svg"))
+        Component.onCompleted:{windowIdentity.apply(library,Qt.resolvedUrl("icons/arcane-wallpaper.svg"));Native.Appearance.setLegacyTheme(!!engine&&engine.nightshade)}
+        Connections {target:library.engine;ignoreUnknownSignals:true;function onNightshadeChanged(){Native.Appearance.setLegacyTheme(!!library.engine&&library.engine.nightshade)}}
         function openImagePreview(url) {
             if(!url)return
             imagePreview.urls=visibleImages().slice()
@@ -49,7 +50,7 @@ Window {
                 context:Qt.WindowShortcut
                 onActivated:imagePreview.fitImage()
             }
-            background:Rectangle {color:"#15121a";radius:10;border.color:library.accent}
+            background:Rectangle {color:Native.Appearance.colors.background;radius:10;border.color:library.accent}
             contentItem:FocusScope {
                 focus:true
                 Keys.onLeftPressed:imagePreview.move(-1)
@@ -59,7 +60,7 @@ Window {
                     anchors.fill:parent;spacing:8
                     RowLayout {
                         Layout.fillWidth:true
-                        QQC.Label {text:imagePreview.url?engine.filenameFor(imagePreview.url):"";font.bold:true;elide:Text.ElideMiddle;Layout.fillWidth:true;color:"#f5e8ef"}
+                        QQC.Label {text:imagePreview.url?engine.filenameFor(imagePreview.url):"";font.bold:true;elide:Text.ElideMiddle;Layout.fillWidth:true;color:Native.Appearance.colors.text}
                         QQC.Label {text:(imagePreview.position+1)+" / "+imagePreview.urls.length;color:library.muted}
                         ArcaneToolButton {text:qsTr("Info");checkable:true;checked:imagePreview.showInfo;onClicked:imagePreview.showInfo=checked}
                         ArcaneToolButton {text:qsTr("Close");icon.name:"window-close";onClicked:imagePreview.close()}
@@ -87,7 +88,7 @@ Window {
                                         required property var modelData
                                         Layout.fillWidth:true
                                         QQC.Label {text:modelData.label;color:library.muted;Layout.fillWidth:true}
-                                        QQC.Label {text:modelData.value;wrapMode:Text.WrapAnywhere;Layout.fillWidth:true;color:"#f5e8ef"}
+                                        QQC.Label {text:modelData.value;wrapMode:Text.WrapAnywhere;Layout.fillWidth:true;color:Native.Appearance.colors.text}
                                     }
                                 }
                             }
@@ -196,9 +197,9 @@ Window {
             return {heading:engine.filenameFor(url),rows:rows}
         }
         property bool sidebarOpen: true
-        property color accent: engine && engine.nightshade ? "#d45b73" : "#b486e6"
-        property color panel: engine && engine.nightshade ? "#2b151d" : "#211c29"
-        property color muted: "#b9afc4"
+        property color accent:Native.Appearance.colors.accent
+        property color panel:Native.Appearance.colors.panel
+        property color muted: Native.Appearance.colors.muted
         readonly property int navigationMode: engine && engine.sourceMode===0 && grouping ? grouping.currentIndex : 0
         function chooseGroup(key) {navigationKey=key;applyNavigation();grid.positionViewAtBeginning()}
         function applyNavigation() {
@@ -521,7 +522,7 @@ Window {
                     text:qsTr("Explicit assignments override filename tags in independent playback. Existing duo mode still uses tags. Offline registered displays can also be selected.")
                     Layout.fillWidth:true;wrapMode:Text.WordWrap
                 }
-                QQC.Label {visible:assignmentDialog.problem!=="";text:assignmentDialog.problem;color:"#d54b60";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                QQC.Label {visible:assignmentDialog.problem!=="";text:assignmentDialog.problem;color:Native.Appearance.colors.danger;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                 ArcaneButton {
                     text:qsTr("Clear assignments — use filename rules")
                     Layout.fillWidth:true
@@ -584,10 +585,11 @@ Window {
                 Image {source:Qt.resolvedUrl("icons/arcane-wallpaper.svg");Layout.preferredWidth:52;Layout.preferredHeight:52;fillMode:Image.PreserveAspectFit}
                 ColumnLayout {
                     spacing:1
-                    QQC.Label {text:qsTr("ARCANE");font.pixelSize:25;font.letterSpacing:4;color:"#ead7ff";font.weight:Font.DemiBold}
+                    QQC.Label {text:qsTr("ARCANE");font.pixelSize:25;font.letterSpacing:4;color:Native.Appearance.colors.text;font.weight:Font.DemiBold}
                     QQC.Label {text:qsTr("WALLPAPER ENGINE");font.pixelSize:11;font.letterSpacing:2;color:library.muted}
                 }
                 Item {Layout.fillWidth:true}
+                ArcaneAppearanceButton {}
                 ArcaneWizardButton {accent:library.accent;enabled:engine.sourceMode===0;onClicked:library.openSetupWizard()}
                 ArcaneToolButton {text:qsTr("Refresh");icon.name:"view-refresh";onClicked:{engine.reloadAssignments();engine.rescanLibraryFolders();engine.refreshLibraryImageIndex();library.refresh();if(displaysLoader.item)displaysLoader.item.refresh()}}
             }
@@ -649,7 +651,7 @@ Window {
                         closePolicy:QQC.Popup.CloseOnEscape|QQC.Popup.CloseOnPressOutside
                         contentItem:ColumnLayout {
                             spacing:8
-                            QQC.Label {text:qsTr("Library view");font.bold:true;color:"#f5e8ef"}
+                            QQC.Label {text:qsTr("Library view");font.bold:true;color:Native.Appearance.colors.text}
                             Flow {
                                 Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:5
                                 QQC.CheckBox {id:sections;visible:library.navigationMode!==0;enabled:library.navigationKey===null;text:qsTr("Sections");onToggled:library.sectionPreferencesChanged()}
@@ -685,7 +687,7 @@ Window {
             QQC.Label {
                 visible:engine.assignmentError!=="" || (engine.sourceMode===0 && engine.assignmentDisplayId==="") || (engine.sourceMode===0 && engine.recursiveError!=="")
                 text:engine.assignmentError || engine.recursiveError || qsTr("Register this display in Display Manager to use explicit assignments.")
-                color:"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap
+                color:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap
             }
             RowLayout {
                 Layout.fillWidth:true;Layout.fillHeight:true;spacing:12
@@ -700,7 +702,7 @@ Window {
                         QQC.ItemDelegate {
                             id:allFolders
                             Layout.fillWidth:true;implicitHeight:32;text:qsTr("All wallpapers")+" ("+library.baseEntries.length+")";highlighted:library.navigationKey===null
-                            palette.text:"#eee7f2";palette.highlightedText:"#eee7f2"
+                            palette.text:Native.Appearance.colors.text;palette.highlightedText:Native.Appearance.colors.text
                             background:ArcaneSelectionSurface {selected:allFolders.highlighted;hovered:allFolders.hovered}
                             onClicked:library.chooseGroup(null)
                         }
@@ -724,10 +726,10 @@ Window {
                                     }
                                     Item {visible:library.navigationMode===1&&!navItem.modelData.branch;Layout.preferredWidth:18}
                                     ArcaneGlyph {glyph:library.navigationMode===1?"sources":"library";color:navItem.highlighted?library.accent:library.muted;Layout.preferredWidth:16;Layout.preferredHeight:16}
-                                    QQC.Label {text:library.navigationMode===1?navItem.modelData.label:library.groupLabel(navItem.modelData.key);color:"#eee7f2";elide:Text.ElideRight;Layout.fillWidth:true}
+                                    QQC.Label {text:library.navigationMode===1?navItem.modelData.label:library.groupLabel(navItem.modelData.key);color:Native.Appearance.colors.text;elide:Text.ElideRight;Layout.fillWidth:true}
                                     QQC.Label {text:String(navItem.modelData.count||navItem.modelData.total||0);color:library.muted}
                                 }
-                                background:ArcaneSelectionSurface {selected:navItem.highlighted;hovered:navItem.hovered;selectedFill:engine.nightshade?"#552535":"#30253b";hoverFill:engine.nightshade?"#39202a":"#272130"}
+                                background:ArcaneSelectionSurface {selected:navItem.highlighted;hovered:navItem.hovered;selectedFill:engine.nightshade?Native.Appearance.colors.selection:Native.Appearance.colors.selection;hoverFill:engine.nightshade?Native.Appearance.colors.hover:Native.Appearance.colors.hover}
                                 onClicked:if(library.navigationMode===1&&!modelData.count){if(modelData.branch)library.toggleFolderBranch(modelData.key)}else library.chooseGroup(modelData.key)
                                 QQC.ToolTip.visible:hovered
                                 QQC.ToolTip.text:library.navigationMode===1?modelData.key:library.groupLabel(modelData.key)
@@ -738,7 +740,7 @@ Window {
                 Rectangle {
                     visible:library.navigationMode!==0 && library.sidebarOpen
                     Layout.preferredWidth:6;Layout.fillHeight:true
-                    radius:3;color:sideHandle.containsMouse||sideHandle.pressed?library.accent:"#382e43"
+                    radius:3;color:sideHandle.containsMouse||sideHandle.pressed?library.accent:Native.Appearance.colors.border
                     MouseArea {
                         id:sideHandle;anchors.fill:parent;hoverEnabled:true;cursorShape:Qt.SplitHCursor
                         property real originX:0
@@ -752,7 +754,7 @@ Window {
                     Layout.fillWidth:true;Layout.fillHeight:true;spacing:4
                     RowLayout {
                         Layout.fillWidth:true
-                        QQC.Label {text:library.navigationKey===null?qsTr("All wallpapers"):library.groupLabel(library.navigationKey);font.pixelSize:16;font.bold:true;color:"#f5e8ef";elide:Text.ElideMiddle;Layout.fillWidth:true}
+                        QQC.Label {text:library.navigationKey===null?qsTr("All wallpapers"):library.groupLabel(library.navigationKey);font.pixelSize:16;font.bold:true;color:Native.Appearance.colors.text;elide:Text.ElideMiddle;Layout.fillWidth:true}
                         QQC.Label {text:engine.libraryImageIndexing?qsTr("Reading image dimensions…"):qsTr("%1 images").arg(library.entries.length);color:library.muted}
                         ArcaneToolButton {visible:engine.sourceMode===0;text:qsTr("Select all");icon.name:"edit-select-all";enabled:library.visibleImages().length>0;onClicked:library.selectVisible();QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Select all shown (Ctrl+A)")}
                         ArcaneToolButton {visible:library.marked.length>0;text:qsTr("Clear");icon.name:"edit-clear";onClicked:library.setSelection([],"");QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Clear selection (Esc)")}
@@ -778,7 +780,7 @@ Window {
                         RowLayout {
                             anchors.fill:parent;anchors.leftMargin:8;anchors.rightMargin:8
                             QQC.Label {text:library.collapsed.indexOf(line.modelData.key)>=0?"▸":"▾";color:library.accent}
-                            QQC.Label {text:library.groupLabel(line.modelData.key);color:"#eee7f2";font.bold:true;elide:Text.ElideMiddle;Layout.maximumWidth:parent.width*0.7}
+                            QQC.Label {text:library.groupLabel(line.modelData.key);color:Native.Appearance.colors.text;font.bold:true;elide:Text.ElideMiddle;Layout.maximumWidth:parent.width*0.7}
                             QQC.Label {text:line.modelData.count===undefined?"":String(line.modelData.count);color:library.muted}
                             Rectangle {Layout.fillWidth:true;height:1;color:library.panel}
                         }
@@ -794,7 +796,7 @@ Window {
                             RowLayout {
                                 anchors.fill:parent;anchors.leftMargin:7;anchors.rightMargin:7;spacing:4
                                 QQC.Label {text:"▾";color:library.accent}
-                                QQC.Label {text:library.groupLabel(packedHeader.modelData.key);font.bold:true;color:"#eee7f2";elide:Text.ElideMiddle;Layout.fillWidth:true}
+                                QQC.Label {text:library.groupLabel(packedHeader.modelData.key);font.bold:true;color:Native.Appearance.colors.text;elide:Text.ElideMiddle;Layout.fillWidth:true}
                                 QQC.Label {text:String(packedHeader.modelData.count);color:library.muted}
                             }
                             MouseArea {anchors.fill:parent;hoverEnabled:true;onClicked:library.toggleGroup(packedHeader.modelData.key);QQC.ToolTip.visible:containsMouse;QQC.ToolTip.text:library.groupLabel(packedHeader.modelData.key)}
@@ -815,7 +817,7 @@ Window {
                                 readonly property bool selectedTile:library.selected===modelData||library.marked.indexOf(modelData)>=0
                                 readonly property string displayingOn:library.displayNames(modelData)
                                 readonly property bool currentTile:displayingOn!==""||engine.currentImage===modelData
-                    ArcaneSelectionSurface { anchors.fill: parent; anchors.margins: 3; selected:tile.selectedTile;hovered:tileMouse.containsMouse;selectedFill:engine.nightshade?"#552535":"#30253b";hoverFill:engine.nightshade?"#39202a":"#272130";border.color:tile.selectedTile?library.accent:tile.relation?library.relationColour(tile.relation):"transparent";border.width:tile.selectedTile||tile.relation?2:0 }
+                    ArcaneSelectionSurface { anchors.fill: parent; anchors.margins: 3; selected:tile.selectedTile;hovered:tileMouse.containsMouse;selectedFill:engine.nightshade?Native.Appearance.colors.selection:Native.Appearance.colors.selection;hoverFill:engine.nightshade?Native.Appearance.colors.hover:Native.Appearance.colors.hover;border.color:tile.selectedTile?library.accent:tile.relation?library.relationColour(tile.relation):"transparent";border.width:tile.selectedTile||tile.relation?2:0 }
                     ColumnLayout { anchors.fill: parent; anchors.margins: library.compactTiles?4:5; spacing: library.compactTiles?1:3
                         Item {
                             Layout.fillWidth:true;Layout.fillHeight:true
@@ -828,16 +830,16 @@ Window {
                                 accent:library.accent
                             }
                         }
-                        QQC.Label { text: engine.filenameFor(tile.modelData); font.pixelSize:library.compactTiles?10:12; Layout.fillWidth: true; elide: Text.ElideMiddle; color: library.selected===tile.modelData ? "#ffffff" : (engine && engine.nightshade ? "#f5e0e6" : "#e8e0ef") }
-                        QQC.Label { visible:library.showTileDetails &&  engine.sourceMode === 0 && !library.compactTiles && !library.mediumTiles && library.navigationKey===null; text: library.folderLabel(LibraryLayout.folder(tile.modelData)); Layout.fillWidth: true; elide: Text.ElideMiddle; color: "#c9bfd2"; font.pixelSize: 11 }
-                        QQC.Label { visible:library.showTileDetails &&  !library.compactTiles && !library.mediumTiles && engine.companionFor(tile.modelData)!==""; text: qsTr("Companion: %1").arg(engine.filenameFor(engine.companionFor(tile.modelData))); Layout.fillWidth: true; elide: Text.ElideMiddle; color: engine.nightshade ? "#e5bdca" : "#d8c2f0"; font.pixelSize: 11 }
+                        QQC.Label { text: engine.filenameFor(tile.modelData); font.pixelSize:library.compactTiles?10:12; Layout.fillWidth: true; elide: Text.ElideMiddle; color: library.selected===tile.modelData ? "#ffffff" : (engine && engine.nightshade ? Native.Appearance.colors.text : Native.Appearance.colors.text) }
+                        QQC.Label { visible:library.showTileDetails &&  engine.sourceMode === 0 && !library.compactTiles && !library.mediumTiles && library.navigationKey===null; text: library.folderLabel(LibraryLayout.folder(tile.modelData)); Layout.fillWidth: true; elide: Text.ElideMiddle; color: Native.Appearance.colors.muted; font.pixelSize: 11 }
+                        QQC.Label { visible:library.showTileDetails &&  !library.compactTiles && !library.mediumTiles && engine.companionFor(tile.modelData)!==""; text: qsTr("Companion: %1").arg(engine.filenameFor(engine.companionFor(tile.modelData))); Layout.fillWidth: true; elide: Text.ElideMiddle; color: engine.nightshade ? Native.Appearance.colors.accentText : Native.Appearance.colors.accentText; font.pixelSize: 11 }
                         QQC.Label {
                             visible:library.showTileDetails && engine.sourceMode===0 && !library.compactTiles && !library.mediumTiles
                             text:engine.assignmentLabel(tile.modelData) ? qsTr("Assigned: %1").arg(engine.assignmentLabel(tile.modelData)) : qsTr("Automatic filename rules")
-                            color:"#d8c2f0";font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideRight
+                            color:Native.Appearance.colors.accentText;font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideRight
                         }
-                        QQC.Label { visible:library.showTileUsage&&!library.compactTiles; text: qsTr("%1 views · %2 min").arg(Math.floor((library.usage[tile.modelData]||{}).views||0)).arg(Math.floor(((library.usage[tile.modelData]||{}).seconds||0)/60));color:"#c9bfd2";font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideRight }
-                        QQC.Label { visible:library.showTileDetails && !library.compactTiles && !library.mediumTiles; Layout.fillWidth:true;elide:Text.ElideRight; text: (engine.favourites.indexOf(tile.modelData)>=0 ? "★ · " : "")+(engine.excluded.indexOf(tile.modelData)>=0 ? "Excluded" : engine.eligible().indexOf(tile.modelData)<0 ? qsTr("Not in this display’s rotation") : qsTr("In this display’s rotation")); color: library.selected===tile.modelData ? "#ffffff" : (engine && engine.nightshade ? "#f5e0e6" : "#e8e0ef") }
+                        QQC.Label { visible:library.showTileUsage&&!library.compactTiles; text: qsTr("%1 views · %2 min").arg(Math.floor((library.usage[tile.modelData]||{}).views||0)).arg(Math.floor(((library.usage[tile.modelData]||{}).seconds||0)/60));color:Native.Appearance.colors.muted;font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideRight }
+                        QQC.Label { visible:library.showTileDetails && !library.compactTiles && !library.mediumTiles; Layout.fillWidth:true;elide:Text.ElideRight; text: (engine.favourites.indexOf(tile.modelData)>=0 ? "★ · " : "")+(engine.excluded.indexOf(tile.modelData)>=0 ? "Excluded" : engine.eligible().indexOf(tile.modelData)<0 ? qsTr("Not in this display’s rotation") : qsTr("In this display’s rotation")); color: library.selected===tile.modelData ? "#ffffff" : (engine && engine.nightshade ? Native.Appearance.colors.text : Native.Appearance.colors.text) }
                     }
                     MouseArea {
                         id:tileMouse
@@ -882,7 +884,7 @@ Window {
             Rectangle {Layout.fillWidth:true;height:1;color:library.panel}
             RowLayout {
                 Layout.fillWidth:true
-                QQC.Label {text:library.multiSelected?qsTr("%1 images selected (%2 outside this view)").arg(library.marked.length).arg(library.marked.filter(function(u){return library.entries.indexOf(u)<0}).length):library.selected?engine.filenameFor(library.selected):qsTr("Ctrl-click individual images · Shift-click a range");color:"#f5e8ef";elide:Text.ElideMiddle;Layout.fillWidth:true}
+                QQC.Label {text:library.multiSelected?qsTr("%1 images selected (%2 outside this view)").arg(library.marked.length).arg(library.marked.filter(function(u){return library.entries.indexOf(u)<0}).length):library.selected?engine.filenameFor(library.selected):qsTr("Ctrl-click individual images · Shift-click a range");color:Native.Appearance.colors.text;elide:Text.ElideMiddle;Layout.fillWidth:true}
                 QQC.Label {text:engine.groupActive?qsTr("Group: %1").arg(engine.groupState.name):engine.collectionActive?qsTr("%1 · %2 eligible").arg(engine.collectionState.name).arg(engine.eligible().length):engine.linkedRequested?qsTr("Duo: %1").arg(engine.linkedState.status):qsTr("%1 in this display’s rotation").arg(engine.eligible().length);color:library.muted;elide:Text.ElideRight;Layout.maximumWidth:library.width*0.4}
             }
             Flow {
@@ -895,7 +897,7 @@ Window {
                 ArcaneButton {text:qsTr("Show related in library");enabled:library.related.urls.some(function(u){return library.entries.indexOf(u)<0});onClicked:library.showRelated()}
                 ArcaneButton {text:library.related.setIds.length===1?qsTr("Open saved set…"):qsTr("Create set…");enabled:!engine.assignmentError && Object.keys(engine.assignmentDisplays).length>=2;onClicked:library.createRelatedSet()}
             }
-            QQC.Label {visible:library.actionNotice!=="";text:library.actionNotice;color:library.actionError?"#ffaaaa":library.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+            QQC.Label {visible:library.actionNotice!=="";text:library.actionNotice;color:library.actionError?Native.Appearance.colors.danger:library.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
             RowLayout {
                 Layout.fillWidth:true;spacing:8
                 Item {Layout.fillWidth:true}

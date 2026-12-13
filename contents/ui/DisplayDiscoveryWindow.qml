@@ -10,7 +10,7 @@ Window {
     id: win
     title: qsTr("Arcane Display Manager")
     width: 900; height: 760; minimumWidth: 500; minimumHeight: 430
-    color: "#19151f"
+    color: Native.Appearance.colors.background
     DisplayDiscoveryPage {id:page;anchors.fill:parent;onReturnToLibrary:win.close();onShowGroups:legacyGroups.show()}
     RotationGroupsWindow {id:legacyGroups;transientParent:win}
 }

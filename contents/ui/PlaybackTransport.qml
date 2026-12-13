@@ -1,4 +1,5 @@
 import QtQuick
+import Arcane.Wallpaper.Native 1.0 as Native
 import QtQuick.Controls as QQC
 import QtQuick.Layouts
 
@@ -45,7 +46,7 @@ Item {
                     onPaint:{
                         var ctx=getContext("2d")
                         ctx.clearRect(0,0,width,height)
-                        ctx.strokeStyle="#ffffff"
+                        ctx.strokeStyle=Native.Appearance.colors.onPrimary
                         ctx.lineWidth=2
                         ctx.lineCap="round"
                         ctx.lineJoin="round"
@@ -68,7 +69,7 @@ Item {
                             ctx.strokeStyle=surface.toString()
                             ctx.lineWidth=5
                             ctx.stroke()
-                            ctx.strokeStyle="#ffffff"
+                            ctx.strokeStyle=Native.Appearance.colors.onPrimary
                             ctx.lineWidth=2
                             ctx.stroke()
                         }
@@ -81,9 +82,9 @@ Item {
             Layout.preferredWidth:48;Layout.preferredHeight:48
             background:Rectangle {
                 radius:width/2
-                color:!parent.enabled?"#44394f":root.paused?(parent.down?"#39303f":parent.hovered?"#6b5b76":"#514456"):(parent.down?"#684399":parent.hovered?"#ad81dd":"#9665c9")
+                color:!parent.enabled?Native.Appearance.colors.border:root.paused?(parent.down?Native.Appearance.colors.hover:parent.hovered?Native.Appearance.colors.border:Native.Appearance.colors.border):(parent.down?Native.Appearance.colors.primary:parent.hovered?Native.Appearance.colors.accent:Native.Appearance.colors.accent)
                 border.width:parent.activeFocus?2:0
-                border.color:"#f5e8ef"
+                border.color:Native.Appearance.colors.text
             }
             onClicked:root.command("pause")
             QQC.ToolTip.visible:hovered;QQC.ToolTip.text:text

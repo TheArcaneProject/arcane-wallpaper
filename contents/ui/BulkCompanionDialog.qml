@@ -106,13 +106,13 @@ QQC.Dialog {
         spacing:7
         QQC.Label {
             text:qsTr("Find companion candidates in the selected images or a folder. Nothing is created until you approve and save. Aspect ratio can suggest a display, but never establishes a companion relationship.")
-            Layout.fillWidth:true;wrapMode:Text.WordWrap;color:"#c9bfd2"
+            Layout.fillWidth:true;wrapMode:Text.WordWrap;color:Native.Appearance.colors.muted
         }
         RowLayout {
             Layout.fillWidth:true
             QQC.Label {
                 text:win.folderPath||qsTr("%1 selected library images").arg(win.selectedScope.length)
-                Layout.fillWidth:true;elide:Text.ElideMiddle;color:"#f5e8ef"
+                Layout.fillWidth:true;elide:Text.ElideMiddle;color:Native.Appearance.colors.text
             }
             QQC.Button {text:qsTr("Choose folder…");onClicked:chooseFolder.open()}
             QQC.Button {text:qsTr("Use selection");visible:!!win.folderPath&&win.selectedScope.length>0;onClicked:win.folderPath=""}
@@ -123,13 +123,13 @@ QQC.Dialog {
             QQC.Label {
                 Layout.fillWidth:true;elide:Text.ElideRight
                 text:scanner.scanning?qsTr("Scanning…"):metadata.indexing?qsTr("Reading image sizes…"):win.folderPath&&scanner.status[win.folderPath]==="unavailable"?qsTr("Folder unavailable"):qsTr("%1 images in scope").arg(win.scope.length)
-                color:"#c9bfd2"
+                color:Native.Appearance.colors.muted
             }
             QQC.Button {objectName:"discoverCompanions";text:qsTr("Discover companions");enabled:win.scope.length>1&&!scanner.scanning&&!metadata.indexing;onClicked:win.analyse()}
         }
         RowLayout {
             Layout.fillWidth:true
-            QQC.Label {text:qsTr("%1 ready · %2 need review · %3 existing").arg(win.readyCount).arg(win.reviewCount).arg(win.existingCount);Layout.fillWidth:true;color:"#c9bfd2";elide:Text.ElideRight}
+            QQC.Label {text:qsTr("%1 ready · %2 need review · %3 existing").arg(win.readyCount).arg(win.reviewCount).arg(win.existingCount);Layout.fillWidth:true;color:Native.Appearance.colors.muted;elide:Text.ElideRight}
             QQC.Button {objectName:"approveAllReady";text:qsTr("Approve all ready");enabled:win.readyCount>0;onClicked:win.approved=win.proposals.filter(function(p){return p.status==="ready"}).map(function(p){return p.id})}
             QQC.Button {objectName:"clearApprovals";text:qsTr("Clear");enabled:win.approved.length>0;onClicked:win.approved=[]}
         }
@@ -140,7 +140,7 @@ QQC.Dialog {
             delegate:Rectangle {
                 id:row;required property var modelData
                 width:Math.max(1,results.width-12)
-                height:rowDetails.implicitHeight+16;radius:6;color:"#25202e"
+                height:rowDetails.implicitHeight+16;radius:6;color:Native.Appearance.colors.panel
                 ColumnLayout {
                     id:rowDetails
                     anchors.left:parent.left;anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter;anchors.margins:8;spacing:5
@@ -154,10 +154,10 @@ QQC.Dialog {
                             text:win.names[row.modelData.id]===undefined?row.modelData.name:win.names[row.modelData.id]
                             onTextEdited:win.setName(row.modelData.id,text)
                         }
-                        QQC.Label {visible:row.modelData.status!=="ready";text:row.modelData.name;Layout.fillWidth:true;elide:Text.ElideRight;font.bold:true;color:"#f5e8ef"}
+                        QQC.Label {visible:row.modelData.status!=="ready";text:row.modelData.name;Layout.fillWidth:true;elide:Text.ElideRight;font.bold:true;color:Native.Appearance.colors.text}
                         QQC.Label {
                             text:row.modelData.status==="existing"?qsTr("Already saved"):row.modelData.status==="ready"?qsTr("Ready for approval"):qsTr("Needs review")
-                            color:row.modelData.status==="review"?"#f0cc83":"#a4d8aa"
+                            color:row.modelData.status==="review"?Native.Appearance.colors.warning:Native.Appearance.colors.success
                         }
                         QQC.Button {
                             visible:row.modelData.status!=="ready"
@@ -172,12 +172,12 @@ QQC.Dialog {
                     }
                     QQC.Label {
                         text:(row.modelData.evidence==="stem"?qsTr("Matching filename stem"):row.modelData.evidence==="folder"?qsTr("Explicit companion folder"):qsTr("No reliable match"))+" · "+row.modelData.folder
-                        color:"#c9bfd2";font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideMiddle
+                        color:Native.Appearance.colors.muted;font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideMiddle
                     }
                     QQC.Label {
                         visible:row.modelData.status==="review"&&row.modelData.urls.length>8
                         text:qsTr("Showing 8 of %1 candidates; open manual review for the full selection.").arg(row.modelData.urls.length)
-                        color:"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap
+                        color:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap
                     }
                     GridLayout {
                         Layout.fillWidth:true
@@ -189,19 +189,19 @@ QQC.Dialog {
                                 readonly property string mapped:Object.keys(row.modelData.members).find(function(id){return row.modelData.members[id]===modelData})||""
                                 Layout.fillWidth:true;Layout.preferredWidth:1
                                 Image {source:modelData;Layout.fillWidth:true;Layout.preferredHeight:90;fillMode:Image.PreserveAspectFit;sourceSize.width:240;sourceSize.height:140;asynchronous:true}
-                                QQC.Label {text:mapped?win.displayName(mapped):qsTr("Unassigned");color:mapped?"#c9bfd2":"#f0cc83";Layout.fillWidth:true;elide:Text.ElideRight}
-                                QQC.Label {text:engine.filenameFor(modelData);color:"#c9bfd2";font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideMiddle}
+                                QQC.Label {text:mapped?win.displayName(mapped):qsTr("Unassigned");color:mapped?Native.Appearance.colors.muted:Native.Appearance.colors.warning;Layout.fillWidth:true;elide:Text.ElideRight}
+                                QQC.Label {text:engine.filenameFor(modelData);color:Native.Appearance.colors.muted;font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideMiddle}
                             }
                         }
                     }
                 }
             }
-            QQC.Label {anchors.centerIn:parent;visible:!results.count;text:win.analysed?qsTr("No proposals"):qsTr("Choose a scope and discover companions");color:"#c9bfd2"}
+            QQC.Label {anchors.centerIn:parent;visible:!results.count;text:win.analysed?qsTr("No proposals"):qsTr("Choose a scope and discover companions");color:Native.Appearance.colors.muted}
         }
-        QQC.Label {visible:!!win.notice;text:win.notice;color:win.problem?"#ffaaaa":"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+        QQC.Label {visible:!!win.notice;text:win.notice;color:win.problem?Native.Appearance.colors.danger:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
         RowLayout {
             Layout.fillWidth:true
-            QQC.Label {text:qsTr("Add to collection");color:"#c9bfd2"}
+            QQC.Label {text:qsTr("Add to collection");color:Native.Appearance.colors.muted}
             QQC.ComboBox {id:destination;objectName:"collectionDestination";Layout.fillWidth:true;model:win.destinations;textRole:"label"}
         }
         RowLayout {

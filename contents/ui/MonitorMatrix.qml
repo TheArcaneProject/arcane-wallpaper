@@ -266,10 +266,10 @@ Item {
         }
         RowLayout {
             Layout.fillWidth:true
-            QQC.Label {text:qsTr("Thumbnail size");color:"#c9bfd2"}
+            QQC.Label {text:qsTr("Thumbnail size");color:Native.Appearance.colors.muted}
             ArcaneSlider {from:72;to:280;stepSize:4;value:root.thumbnail;Layout.preferredWidth:150;onMoved:root.thumbnail=Math.round(value);Accessible.name:qsTr("Thumbnail height")}
             Item {Layout.fillWidth:true}
-            QQC.Label {text:qsTr("%1 groups").arg(root.rows.length);color:"#c9bfd2"}
+            QQC.Label {text:qsTr("%1 groups").arg(root.rows.length);color:Native.Appearance.colors.muted}
         }
         RowLayout {
             Layout.fillWidth: true
@@ -325,7 +325,7 @@ Item {
                             onToggled: root.update(line.index, {included:checked})
                         }
                         QQC.Label {
-                            color: line.complete ? "#a4d8aa" : "#f0cc83"
+                            color: line.complete ? Native.Appearance.colors.success : Native.Appearance.colors.warning
                             text: (line.index+1)+" · "+(!line.complete ? (line.modelData.id ? qsTr("Other layout") : qsTr("Incomplete")) : line.modelData.id ? qsTr("Saved") : qsTr("Editable"))
                         }
                         RowLayout {
@@ -364,7 +364,7 @@ Item {
                             Layout.minimumWidth: 0
                             Layout.maximumWidth: root.columnWidth(modelData)
                             Layout.fillHeight: true
-                            color: drop.containsDrag ? "#604379" : "#19151f"
+                            color: drop.containsDrag ? "#604379" : Native.Appearance.colors.background
                             opacity: line.modelData.included ? 1 : 0.5
                             Image {
                                 anchors.fill: parent
@@ -469,7 +469,7 @@ Item {
             visible: !!root.error
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            color: "#ffaaaa"
+            color: Native.Appearance.colors.danger
             text: root.error
         }
         QQC.Label {

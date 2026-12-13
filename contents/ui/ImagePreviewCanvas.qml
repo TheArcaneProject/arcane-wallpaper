@@ -1,4 +1,5 @@
 import QtQuick
+import Arcane.Wallpaper.Native 1.0 as Native
 import QtQuick.Controls as QQC
 
 Item {
@@ -102,12 +103,12 @@ Item {
         anchors.centerIn:parent
         visible:art.status===Image.Loading
         text:qsTr("Loading wallpaper…")
-        color:"#c9bfd2"
+        color:Native.Appearance.colors.muted
     }
     QQC.Label {
         anchors.centerIn:parent
         visible:art.status===Image.Error
         text:qsTr("Image could not be loaded")
-        color:"#f0cc83"
+        color:Native.Appearance.colors.warning
     }
 }

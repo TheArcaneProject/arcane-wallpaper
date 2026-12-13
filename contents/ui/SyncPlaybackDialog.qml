@@ -84,8 +84,8 @@ QQC.Dialog {
         }
         QQC.Label {text:qsTr("Rotation interval");font.bold:true}
         DurationEditor {id:duration}
-        QQC.Label {text:qsTr("%1 compatible saved sets").arg(dialog.matching.length);color:dialog.matching.length?"#a4d8aa":"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap}
-        QQC.Label {visible:!!dialog.notice;text:dialog.notice;color:"#ffaaaa";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+        QQC.Label {text:qsTr("%1 compatible saved sets").arg(dialog.matching.length);color:dialog.matching.length?Native.Appearance.colors.success:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+        QQC.Label {visible:!!dialog.notice;text:dialog.notice;color:Native.Appearance.colors.danger;Layout.fillWidth:true;wrapMode:Text.WordWrap}
         RowLayout {
             Item {Layout.fillWidth:true}
             QQC.Button {text:qsTr("Cancel");onClicked:dialog.close()}

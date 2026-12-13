@@ -1,9 +1,10 @@
 import QtQuick
+import Arcane.Wallpaper.Native 1.0 as Native
 
 Canvas {
     id:root
     property string glyph:"library"
-    property color color:"#d9b9f8"
+    property color color:Native.Appearance.colors.accent
     onGlyphChanged:requestPaint()
     onColorChanged:requestPaint()
     onWidthChanged:requestPaint()

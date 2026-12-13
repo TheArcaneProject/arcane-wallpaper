@@ -1,4 +1,5 @@
 import QtQuick
+import Arcane.Wallpaper.Native 1.0 as Native
 import QtQuick.Controls as QQC
 import QtQuick.Layouts
 import "libraryLayout.js" as LibraryLayout
@@ -51,11 +52,11 @@ ColumnLayout {
     }
     onForSetsChanged:selectFirst()
     QQC.Label {
-        text:qsTr("Playback order");font.pixelSize:19;font.bold:true;color:"#f5e8ef";Layout.fillWidth:true
+        text:qsTr("Playback order");font.pixelSize:19;font.bold:true;color:Native.Appearance.colors.text;Layout.fillWidth:true
     }
     Flow {
         Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:6
-        QQC.Label {text:qsTr("Playback order");height:modeBox.height;verticalAlignment:Text.AlignVCenter;color:"#c9bfd2"}
+        QQC.Label {text:qsTr("Playback order");height:modeBox.height;verticalAlignment:Text.AlignVCenter;color:Native.Appearance.colors.muted}
         ArcaneComboBox {
             id:modeBox;objectName:"collectionOrderMode"
             model:[qsTr("Shuffle"),qsTr("Custom order"),qsTr("Name order (A–Z)")]
@@ -63,12 +64,12 @@ ColumnLayout {
             enabled:view.editing
             onActivated:view.modeRequested(["shuffle","custom","filename"][currentIndex])
         }
-        QQC.Label {text:qsTr("Thumbnails");height:sizeSlider.height;verticalAlignment:Text.AlignVCenter;color:"#c9bfd2"}
+        QQC.Label {text:qsTr("Thumbnails");height:sizeSlider.height;verticalAlignment:Text.AlignVCenter;color:Native.Appearance.colors.muted}
         ArcaneSlider {id:sizeSlider;objectName:"sequenceThumbnailSize";from:180;to:500;stepSize:20;value:view.thumbnailWidth;width:130;onMoved:view.thumbnailWidthRequested(Math.round(value))}
     }
     QQC.Label {
         text:(view.forSets?qsTr("Synchronised playback uses the saved set order."):qsTr("Independent playback uses the saved order."))+" "+(view.orderMode==="shuffle"?qsTr("Shuffle remains active; custom order is retained."):view.orderMode==="filename"?qsTr("Entries play in natural name order."):qsTr("Each cycle starts at the first saved entry. New entries follow in natural name order."))
-        wrapMode:Text.WordWrap;Layout.fillWidth:true;color:"#c9bfd2"
+        wrapMode:Text.WordWrap;Layout.fillWidth:true;color:Native.Appearance.colors.muted
     }
     GridView {
         id:grid;objectName:"collectionSequenceGrid"
@@ -94,7 +95,7 @@ ColumnLayout {
             width:grid.cellWidth;height:grid.cellHeight
             readonly property bool marked:view.chosen===modelData
             readonly property var members:view.forSets?((view.setRecords[modelData]||{}).members||{}):({"wallpaper":modelData})
-            Rectangle {anchors.fill:parent;anchors.margins:3;radius:6;color:tile.marked?"#49335d":"#25202e";border.color:tile.marked?"#b486e6":"transparent";border.width:tile.marked?2:1}
+            Rectangle {anchors.fill:parent;anchors.margins:3;radius:6;color:tile.marked?Native.Appearance.colors.selection:Native.Appearance.colors.panel;border.color:tile.marked?Native.Appearance.colors.accent:"transparent";border.width:tile.marked?2:1}
             ColumnLayout {
                 anchors.fill:parent;anchors.margins:9;spacing:5
                 GridLayout {
@@ -111,18 +112,18 @@ ColumnLayout {
                         }
                     }
                 }
-                QQC.Label {text:view.labelFor(tile.modelData);textFormat:Text.PlainText;Layout.fillWidth:true;elide:Text.ElideMiddle;color:"#f5e8ef"}
+                QQC.Label {text:view.labelFor(tile.modelData);textFormat:Text.PlainText;Layout.fillWidth:true;elide:Text.ElideMiddle;color:Native.Appearance.colors.text}
                 QQC.Label {
                     text:view.forSets?qsTr("%1 displays").arg(Object.keys(tile.members).length):view.readableImages.indexOf(tile.modelData)>=0?view.folderFor(tile.modelData):qsTr("Unavailable or outside current folder membership")
-                    textFormat:Text.PlainText;Layout.fillWidth:true;elide:Text.ElideMiddle;color:"#c9bfd2";font.pixelSize:11
+                    textFormat:Text.PlainText;Layout.fillWidth:true;elide:Text.ElideMiddle;color:Native.Appearance.colors.muted;font.pixelSize:11
                 }
             }
             Rectangle {
                 anchors.top:parent.top;anchors.left:parent.left;anchors.margins:10
                 width:Math.max(34,numberLabel.implicitWidth+14);height:27;radius:4;color:"#e622192d"
-                QQC.Label {id:numberLabel;anchors.centerIn:parent;text:String(tile.index+1).padStart(2,"0");font.bold:true;color:"#f5e8ef"}
+                QQC.Label {id:numberLabel;anchors.centerIn:parent;text:String(tile.index+1).padStart(2,"0");font.bold:true;color:Native.Appearance.colors.text}
             }
-            QQC.Label {anchors.top:parent.top;anchors.right:parent.right;anchors.margins:12;visible:tile.marked;text:"✓";font.bold:true;color:"#e6ccff";font.pixelSize:22}
+            QQC.Label {anchors.top:parent.top;anchors.right:parent.right;anchors.margins:12;visible:tile.marked;text:"✓";font.bold:true;color:Native.Appearance.colors.accentText;font.pixelSize:22}
             Rectangle {
                 id:dragProxy
                 width:Math.min(tile.width-12,180);height:38;radius:5;z:20
@@ -175,14 +176,14 @@ ColumnLayout {
                 }
                 Rectangle {
                     visible:dropTarget.validDrop
-                    width:4;height:parent.height-8;y:4;radius:2;color:"#b486e6";z:30
+                    width:4;height:parent.height-8;y:4;radius:2;color:Native.Appearance.colors.accent;z:30
                     x:dropTarget.insertAfter?parent.width-width:0
                 }
             }
             QQC.ToolTip.visible:tileMouse.containsMouse&&!tileMouse.pressed
             QQC.ToolTip.text:view.labelFor(tile.modelData)+(view.forSets?"":"\n"+view.folderFor(tile.modelData))
         }
-        QQC.Label {anchors.centerIn:parent;visible:!grid.count;text:view.forSets?qsTr("No sets in this collection"):qsTr("No wallpapers in this collection");color:"#c9bfd2"}
+        QQC.Label {anchors.centerIn:parent;visible:!grid.count;text:view.forSets?qsTr("No sets in this collection"):qsTr("No wallpapers in this collection");color:Native.Appearance.colors.muted}
     }
     Flow {
         Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:5
@@ -190,12 +191,12 @@ ColumnLayout {
         ArcaneButton {objectName:"sequenceUp";text:qsTr("Up");enabled:view.canMove&&view.position>0;onClicked:view.requestMove("up")}
         ArcaneButton {objectName:"sequenceDown";text:qsTr("Down");enabled:view.canMove&&view.position<view.entries.length-1;onClicked:view.requestMove("down")}
         ArcaneButton {objectName:"sequenceLast";text:qsTr("Last");enabled:view.canMove&&view.position<view.entries.length-1;onClicked:view.requestMove("last")}
-        QQC.Label {height:28;verticalAlignment:Text.AlignVCenter;text:view.position>=0?qsTr("Selected %1 of %2").arg(view.position+1).arg(view.entries.length):qsTr("%1 entries").arg(view.entries.length);color:"#c9bfd2"}
+        QQC.Label {height:28;verticalAlignment:Text.AlignVCenter;text:view.position>=0?qsTr("Selected %1 of %2").arg(view.position+1).arg(view.entries.length):qsTr("%1 entries").arg(view.entries.length);color:Native.Appearance.colors.muted}
     }
     QQC.Label {
         text:view.position>=0?qsTr("Selected: %1").arg(view.labelFor(view.chosen)):qsTr("Select a wallpaper or set to reorder.")
-        textFormat:Text.PlainText;Layout.fillWidth:true;elide:Text.ElideMiddle;color:"#e6ccff"
+        textFormat:Text.PlainText;Layout.fillWidth:true;elide:Text.ElideMiddle;color:Native.Appearance.colors.accentText
     }
-    QQC.Label {visible:view.dragEnabled;text:qsTr("Drag a tile onto the left or right half of another tile to insert before or after it.");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:"#c9bfd2"}
-    QQC.Label {text:qsTr("Save set to keep the playback order. Back to set preserves unsaved edits.");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:"#c9bfd2"}
+    QQC.Label {visible:view.dragEnabled;text:qsTr("Drag a tile onto the left or right half of another tile to insert before or after it.");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:Native.Appearance.colors.muted}
+    QQC.Label {text:qsTr("Save set to keep the playback order. Back to set preserves unsaved edits.");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:Native.Appearance.colors.muted}
 }

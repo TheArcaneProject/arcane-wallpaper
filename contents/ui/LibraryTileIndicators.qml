@@ -1,4 +1,5 @@
 import QtQuick
+import Arcane.Wallpaper.Native 1.0 as Native
 import QtQuick.Controls as QQC
 
 // Independent, non-interactive indicators. Never use playback status as selection.
@@ -7,13 +8,13 @@ Item {
     property bool selected:false
     property bool current:false
     property string displays:""
-    property color accent:"#b486e6"
+    property color accent:Native.Appearance.colors.accent
     Rectangle {
         objectName:"selectionIndicator"
         visible:root.selected
         anchors.top:parent.top;anchors.right:parent.right;anchors.margins:3
         width:22;height:22;radius:5;color:root.accent
-        QQC.Label {anchors.centerIn:parent;text:"✓";font.bold:true;color:"#19151f";font.pixelSize:15}
+        QQC.Label {anchors.centerIn:parent;text:"✓";font.bold:true;color:Native.Appearance.colors.background;font.pixelSize:15}
     }
     Rectangle {
         objectName:"currentIndicator"
@@ -26,7 +27,7 @@ Item {
             anchors.fill:parent;anchors.leftMargin:6;anchors.rightMargin:6
             verticalAlignment:Text.AlignVCenter
             text:root.displays?qsTr("Showing: %1").arg(root.displays):qsTr("Showing now")
-            color:"#a4d8aa";font.pixelSize:10;elide:Text.ElideRight
+            color:Native.Appearance.colors.success;font.pixelSize:10;elide:Text.ElideRight
         }
     }
 }

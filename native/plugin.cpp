@@ -10,6 +10,9 @@
 #include "libraryimageinfo.h"
 #include "setupapplycontroller.h"
 #include "windowidentity.h"
+#include "appearance.h"
+#include <QQmlEngine>
+#include <QJSEngine>
 
 class ArcaneContextMenuPlugin : public QQmlExtensionPlugin
 {
@@ -28,6 +31,7 @@ public:
         qmlRegisterType<LibraryImageIndex>(uri, 1, 0, "LibraryImageIndex");
         qmlRegisterType<SetupApplyController>(uri, 1, 0, "SetupApplyController");
         qmlRegisterType<WindowIdentity>(uri, 1, 0, "WindowIdentity");
+        qmlRegisterSingletonType<Appearance>(uri,1,0,"Appearance",[](QQmlEngine*,QJSEngine*)->QObject*{return new Appearance;});
     }
 };
 

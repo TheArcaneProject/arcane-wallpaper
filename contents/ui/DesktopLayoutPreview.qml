@@ -1,4 +1,5 @@
 import QtQuick
+import Arcane.Wallpaper.Native 1.0 as Native
 import QtQuick.Controls as QQC
 import QtQuick.Layouts
 import "monitorMatrix.js" as Matrix
@@ -14,7 +15,7 @@ Rectangle {
     readonly property var known: displays.filter(function(d){return d.positioned})
     readonly property var unknown: displays.filter(function(d){return !d.positioned})
     readonly property var bounds: Matrix.desktopBounds(displays)
-    color: "#211c29"
+    color: Native.Appearance.colors.panel
     radius: 6
     ColumnLayout {
         anchors.fill: parent
@@ -23,7 +24,7 @@ Rectangle {
         QQC.Label {
             text: root.heading
             font.bold: true
-            color: "#f5e8ef"
+            color: Native.Appearance.colors.text
             Layout.fillWidth: true
             elide: Text.ElideRight
         }
@@ -44,8 +45,8 @@ Rectangle {
                     y: canvas.offsetY+(modelData.y-root.bounds.y)*canvas.factor
                     width: modelData.width*canvas.factor
                     height: modelData.height*canvas.factor
-                    color: "#15121a"
-                    border.color: root.selectedId===modelData.id?"#e5c6ff":modelData.primary?"#b486e6":"#6e607c"
+                    color: Native.Appearance.colors.background
+                    border.color: root.selectedId===modelData.id?Native.Appearance.colors.accentText:modelData.primary?Native.Appearance.colors.accent:Native.Appearance.colors.border
                     border.width: root.selectedId===modelData.id?3:2
                     clip: true
                     Image {
@@ -70,7 +71,7 @@ Rectangle {
                             horizontalAlignment: Text.AlignHCenter
                             elide: Text.ElideRight
                             font.pixelSize: 11
-                            color: "#f5e8ef"
+                            color: Native.Appearance.colors.text
                             text: screenCard.modelData.label+(screenCard.modelData.primary?qsTr(" · Primary"):"")
                         }
                     }
@@ -84,7 +85,7 @@ Rectangle {
                 anchors.centerIn: parent
                 visible: !root.known.length
                 text: qsTr("No verified desktop positions available")
-                color: "#c9bfd2"
+                color: Native.Appearance.colors.muted
             }
         }
         QQC.Label {
@@ -92,12 +93,12 @@ Rectangle {
             Layout.fillWidth: true
             elide: Text.ElideRight
             text: qsTr("Position unavailable: %1").arg(root.unknown.map(function(d){return d.label}).join(", "))
-            color: "#f0cc83"
+            color: Native.Appearance.colors.warning
         }
         QQC.Label {
             Layout.fillWidth: true
             text: qsTr("Preview follows the detected desktop layout; actual crop depends on display settings.")
-            color: "#c9bfd2"
+            color: Native.Appearance.colors.muted
             elide: Text.ElideRight
             font.pixelSize: 11
         }
