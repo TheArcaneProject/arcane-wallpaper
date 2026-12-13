@@ -92,8 +92,8 @@ Item {
             Layout.fillWidth:true
             QQC.Label {text:qsTr("Library sources");font.pixelSize:22;font.bold:true;color:"#f5e8ef"}
             Item {Layout.fillWidth:true}
-            QQC.Button {text:qsTr("Add folder…");icon.name:"folder-new";highlighted:true;onClicked:chooser.open()}
-            QQC.ToolButton {
+            ArcaneButton {text:qsTr("Add folder…");icon.name:"folder-new";highlighted:true;onClicked:chooser.open()}
+            ArcaneToolButton {
                 icon.name:"view-refresh";enabled:!win.scanning
                 onClicked:{if(!win.dirty)win.reload();if(win.scanner)win.scanner.rescan();metadata.refresh()}
                 QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Rescan saved sources")
@@ -108,7 +108,7 @@ Item {
                     {label:qsTr("Total size"),value:win.sizeText(win.scanner?win.scanner.uniqueBytes:0)}]
                 delegate:Rectangle {
                     required property var modelData
-                    Layout.fillWidth:true;Layout.preferredWidth:1;implicitHeight:68;radius:6;color:"#25202e"
+                    Layout.fillWidth:true;Layout.preferredWidth:1;implicitHeight:68;radius:6;color:"transparent"
                     ColumnLayout {
                         anchors.fill:parent;anchors.margins:10;spacing:2
                         QQC.Label {text:modelData.label;color:"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideRight}
@@ -131,17 +131,17 @@ Item {
                 readonly property var info:win.unchanged(modelData)?win.details[modelData]||({}):({})
                 readonly property var ratioRows:win.ratioCounts(info)
                 readonly property int ratioTotal:ratioRows.reduce(function(n,r){return n+r.count},0)
-                width:Math.max(1,list.width-12);height:sourceColumn.implicitHeight+20;radius:5;color:"#25202e"
+                width:Math.max(1,list.width-12);height:sourceColumn.implicitHeight+20;radius:5;color:"transparent"
                 ColumnLayout {
                     id:sourceColumn;anchors.fill:parent;anchors.margins:10;spacing:5
                     RowLayout {
-                        QQC.Label {text:"▣";color:"#b486e6";font.pixelSize:22;Accessible.ignored:true}
+                        ArcaneGlyph {glyph:"sources";color:"#b486e6";Layout.preferredWidth:24;Layout.preferredHeight:24;Accessible.ignored:true}
                         ColumnLayout {
                             Layout.fillWidth:true;spacing:2
                             QQC.Label {text:folderRow.modelData.split("/").filter(function(v){return !!v}).pop()||"/";color:"#f5e8ef";font.bold:true;Layout.fillWidth:true;elide:Text.ElideRight}
                             QQC.Label {text:folderRow.modelData;color:"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideMiddle;QQC.ToolTip.visible:sourceHover.hovered;QQC.ToolTip.text:folderRow.modelData;HoverHandler{id:sourceHover}}
                         }
-                        QQC.ToolButton {
+                        ArcaneToolButton {
                             text:"⋮";Accessible.name:qsTr("Source actions")
                             onClicked:sourceMenu.open()
                             QQC.Menu {id:sourceMenu;QQC.MenuItem {text:qsTr("Remove source");onTriggered:win.remove(folderRow.modelData)}}
@@ -149,7 +149,7 @@ Item {
                     }
                     RowLayout {
                         Layout.fillWidth:true
-                        QQC.Button {
+                        ArcaneButton {
                             flat:true;text:folderRow.info.count!==undefined?qsTr("%1 wallpapers").arg(folderRow.info.count):qsTr("Not scanned")
                             enabled:!!folderRow.info.count&&win.managed
                             onClicked:win.browseSource(folderRow.modelData,folderRow.info.files)
@@ -220,8 +220,8 @@ Item {
         QQC.Label {visible:win.notice!=="";text:win.notice;color:win.problem?"#ffaaaa":"#a4d8aa";Layout.fillWidth:true;wrapMode:Text.WordWrap}
         RowLayout {
             Item {Layout.fillWidth:true}
-            QQC.Button {text:qsTr("Discard changes");visible:win.dirty;onClicked:win.reload()}
-            QQC.Button {
+            ArcaneButton {text:qsTr("Discard changes");visible:win.dirty;onClicked:win.reload()}
+            ArcaneButton {
                 id:applySources
                 objectName:"applySourceChanges"
                 text:qsTr("Apply changes")
@@ -243,7 +243,7 @@ Item {
                     verticalAlignment:Text.AlignVCenter
                 }
             }
-            QQC.Button {text:qsTr("Close");visible:!win.embedded;onClicked:win.returnToLibrary()}
+            ArcaneButton {text:qsTr("Close");visible:!win.embedded;onClicked:win.returnToLibrary()}
         }
     }
 }

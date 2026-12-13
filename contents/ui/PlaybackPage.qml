@@ -200,7 +200,7 @@ Item {
                             QQC.Label {text:page.groupMembers(arrangementRow.modelData);Layout.fillWidth:true;wrapMode:Text.WordWrap;color:"#c9bfd2"}
                             QQC.Label {text:arrangementRow.modelData.collectionName||qsTr("All compatible sets");Layout.fillWidth:true;elide:Text.ElideRight;color:"#c9bfd2"}
                         }
-                        QQC.Button {
+                        ArcaneButton {
                             text:arrangementPicker.action==="stop"?qsTr("Return to independent"):qsTr("Change…")
                             onClicked:{
                                 var row=arrangementRow.modelData
@@ -213,7 +213,7 @@ Item {
                 }
             }
             QQC.Label {visible:!arrangements.count;text:qsTr("No active synchronised arrangements.");Layout.fillWidth:true}
-            QQC.Button {text:qsTr("Cancel");Layout.alignment:Qt.AlignRight;onClicked:arrangementPicker.close()}
+            ArcaneButton {text:qsTr("Cancel");Layout.alignment:Qt.AlignRight;onClicked:arrangementPicker.close()}
         }
     }
     QQC.Dialog {
@@ -233,14 +233,14 @@ Item {
             Layout.fillWidth:true
             QQC.Label {text:qsTr("Now Displaying");font.pixelSize:22;font.bold:true;color:"#f5e8ef"}
             Item {Layout.fillWidth:true}
-            QQC.ToolButton {text:qsTr("Advanced playback…");icon.name:"configure";onClicked:advanced.open();QQC.ToolTip.visible:hovered;QQC.ToolTip.text:text}
+            ArcaneToolButton {text:qsTr("Advanced playback…");icon.name:"configure";onClicked:advanced.open();QQC.ToolTip.visible:hovered;QQC.ToolTip.text:text}
         }
         RowLayout {
             Layout.fillWidth:true;spacing:8
             Rectangle {
                 Layout.fillWidth:true;Layout.preferredWidth:1
                 Layout.preferredHeight:Math.max(independentCard.implicitHeight,syncCard.implicitHeight)+14
-                color:"#25202e";radius:6
+                color:"#211c29";radius:8
                 border.color:page.independentTargets.length?"#9665c9":"#44394f"
                 ColumnLayout {
                     id:independentCard;anchors.fill:parent;anchors.margins:7;spacing:3
@@ -251,7 +251,7 @@ Item {
                         color:page.independentTargets.length?"#a4d8aa":"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap
                     }
                     Item {Layout.fillHeight:true}
-                    QQC.Button {
+                    ArcaneButton {
                         text:qsTr("Return to independent")
                         visible:page.activeGroups.length>0
                         icon.name:"video-display"
@@ -265,7 +265,7 @@ Item {
             Rectangle {
                 Layout.fillWidth:true;Layout.preferredWidth:1
                 Layout.preferredHeight:Math.max(independentCard.implicitHeight,syncCard.implicitHeight)+14
-                color:"#25202e";radius:6
+                color:"#211c29";radius:8
                 border.color:page.activeGroups.length?"#9665c9":"#44394f"
                 ColumnLayout {
                     id:syncCard;anchors.fill:parent;anchors.margins:7;spacing:3
@@ -278,8 +278,8 @@ Item {
                     Item {Layout.fillHeight:true}
                     Flow {
                         Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:5
-                        QQC.Button {text:page.activeGroups.length?qsTr("New arrangement…"):qsTr("Start synchronised playback…");enabled:!page.intervalDirty;onClicked:page.startSync(null)}
-                        QQC.Button {text:qsTr("Change…");visible:page.activeGroups.length>0;enabled:!page.intervalDirty;onClicked:page.chooseArrangement("change")}
+                        ArcaneButton {text:page.activeGroups.length?qsTr("New arrangement…"):qsTr("Start synchronised playback…");enabled:!page.intervalDirty;onClicked:page.startSync(null)}
+                        ArcaneButton {text:qsTr("Change…");visible:page.activeGroups.length>0;enabled:!page.intervalDirty;onClicked:page.chooseArrangement("change")}
                     }
                 }
             }
@@ -290,7 +290,7 @@ Item {
         RowLayout {
             Layout.fillWidth:true
             QQC.Label {text:qsTr("Display or arrangement");color:"#c9bfd2"}
-            QQC.ComboBox {
+            ArcaneComboBox {
                 id:choice;Layout.fillWidth:true
                 model:page.targets.map(function(t){return {key:t.kind+":"+t.id,label:t.label+(t.kind==="group"?qsTr(" (synchronised)"):!t.available?qsTr(" (offline)"):"")}})
                 textRole:"label"
@@ -316,7 +316,7 @@ Item {
                     color:"#d8c2f0";Layout.fillWidth:true;elide:Text.ElideRight
                 }
                 Rectangle {
-                    Layout.fillWidth:true;Layout.fillHeight:true;Layout.minimumHeight:96;radius:6;color:"#25202e"
+                    Layout.fillWidth:true;Layout.fillHeight:true;Layout.minimumHeight:96;radius:6;color:"transparent"
                     GridLayout {
                         anchors.fill:parent;anchors.margins:8;columns:Math.max(1,Math.min(2,Object.keys(page.currentImages).length))
                         Repeater {
@@ -363,14 +363,14 @@ Item {
                         id:duration;enabled:page.selected.available&&(page.grouped||page.selected.local&&!page.selected.legacy)
                         onEdited:function(value){page.intervalDirty=true}
                     }
-                    QQC.Button {
+                    ArcaneButton {
                         text:qsTr("Apply")
                         enabled:duration.enabled&&page.intervalDirty
                         onClicked:page.applyInterval()
                         QQC.ToolTip.visible:hovered
                         QQC.ToolTip.text:qsTr("Apply rotation interval")
                     }
-                    QQC.Button {
+                    ArcaneButton {
                         text:qsTr("Reshuffle");icon.name:"media-playlist-shuffle"
                         enabled:page.selected.available&&!!page.selected.canShuffle
                         onClicked:page.command("reshuffle")
@@ -380,10 +380,10 @@ Item {
             ColumnLayout {
                 Layout.fillWidth:true;Layout.fillHeight:true;Layout.preferredWidth:1
                 RowLayout {
-                    QQC.Button {text:qsTr("Up next (%1)").arg(page.upcoming.length);checkable:true;checked:!page.showHistory;onClicked:page.showHistory=false}
-                    QQC.Button {text:qsTr("History (%1)").arg(page.previous.length);checkable:true;checked:page.showHistory;onClicked:page.showHistory=true}
+                    ArcaneButton {text:qsTr("Up next (%1)").arg(page.upcoming.length);checkable:true;checked:!page.showHistory;onClicked:page.showHistory=false}
+                    ArcaneButton {text:qsTr("History (%1)").arg(page.previous.length);checkable:true;checked:page.showHistory;onClicked:page.showHistory=true}
                     Item {Layout.fillWidth:true}
-                    QQC.ToolButton {
+                    ArcaneToolButton {
                         visible:!page.showHistory&&page.queueEditable
                         enabled:!!page.selected.canUndoQueue&&!page.queueDragging
                         icon.name:"edit-undo";text:qsTr("Undo")
@@ -403,7 +403,7 @@ Item {
                     QQC.ScrollBar.vertical:QQC.ScrollBar {}
                     delegate:Rectangle {
                         id:queueRow;required property var modelData;required property int index
-                        width:Math.max(1,queueList.width-16);height:100;radius:5;color:"#25202e"
+                        width:Math.max(1,queueList.width-16);height:100;radius:7;color:"transparent"
                         readonly property bool editable:page.queueEditable&&!page.showHistory
                         RowLayout {
                             anchors.fill:parent;anchors.margins:6;spacing:6
@@ -457,7 +457,7 @@ Item {
                                 }
                             }
                             QQC.Label {text:queueRow.modelData.name||"";color:"#f5e8ef";Layout.fillWidth:true;wrapMode:Text.WordWrap;maximumLineCount:3;elide:Text.ElideRight}
-                            QQC.ToolButton {
+                            ArcaneToolButton {
                                 visible:queueRow.editable
                                 icon.name:"view-more-symbolic"
                                 onClicked:page.openQueueMenu(queueRow.modelData.id)

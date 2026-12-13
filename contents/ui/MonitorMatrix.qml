@@ -209,9 +209,9 @@ Item {
         spacing: 8
         RowLayout {
             QQC.Label { text: qsTr("Wallpaper groups"); font.pixelSize: 21; font.bold: true }
-            QQC.TextField { id: titleField; Layout.fillWidth: true; placeholderText: qsTr("Set name") }
-            QQC.Button { text: root.showDesktopPreview ? qsTr("Hide preview") : qsTr("Desktop preview"); checkable: true; checked: root.showDesktopPreview; enabled: root.phase === "review"; onClicked: root.showDesktopPreview = checked }
-            QQC.Button { text: qsTr("Layout and playback options"); checkable: true; checked: root.advanced; onClicked: root.advanced = checked }
+            ArcaneTextField { id: titleField; Layout.fillWidth: true; placeholderText: qsTr("Set name") }
+            ArcaneButton { text: root.showDesktopPreview ? qsTr("Hide preview") : qsTr("Desktop preview"); checkable: true; checked: root.showDesktopPreview; enabled: root.phase === "review"; onClicked: root.showDesktopPreview = checked }
+            ArcaneButton { text: qsTr("Layout and playback options"); checkable: true; checked: root.advanced; onClicked: root.advanced = checked }
         }
         QQC.Label {
             Layout.fillWidth: true
@@ -256,7 +256,7 @@ Item {
         }
         RowLayout {
             visible: root.advanced
-            QQC.ComboBox {
+            ArcaneComboBox {
                 model: [qsTr("Shuffle"), qsTr("Custom order"), qsTr("Name order (A–Z)")]
                 currentIndex: ["shuffle","custom","filename"].indexOf(root.mode)
                 onActivated: root.mode = ["shuffle","custom","filename"][currentIndex]
@@ -267,7 +267,7 @@ Item {
         RowLayout {
             Layout.fillWidth:true
             QQC.Label {text:qsTr("Thumbnail size");color:"#c9bfd2"}
-            QQC.Slider {from:72;to:280;stepSize:4;value:root.thumbnail;Layout.preferredWidth:150;onMoved:root.thumbnail=Math.round(value);Accessible.name:qsTr("Thumbnail height")}
+            ArcaneSlider {from:72;to:280;stepSize:4;value:root.thumbnail;Layout.preferredWidth:150;onMoved:root.thumbnail=Math.round(value);Accessible.name:qsTr("Thumbnail height")}
             Item {Layout.fillWidth:true}
             QQC.Label {text:qsTr("%1 groups").arg(root.rows.length);color:"#c9bfd2"}
         }
@@ -329,7 +329,7 @@ Item {
                             text: (line.index+1)+" · "+(!line.complete ? (line.modelData.id ? qsTr("Other layout") : qsTr("Incomplete")) : line.modelData.id ? qsTr("Saved") : qsTr("Editable"))
                         }
                         RowLayout {
-                            QQC.ToolButton {
+                            ArcaneToolButton {
                                 icon.name:"view-preview"
                                 Accessible.name:qsTr("Preview group")
                                 QQC.ToolTip.visible:hovered
@@ -338,12 +338,12 @@ Item {
                                 checked: root.showDesktopPreview && root.previewRow === line.index
                                 onClicked: { root.previewRow = line.index; root.showDesktopPreview = true }
                             }
-                            QQC.ToolButton {
+                            ArcaneToolButton {
                                 text: "↕"
                                 Accessible.name: qsTr("Drag to reorder")
                                 MatrixDrag { rowNumber: line.index }
                             }
-                            QQC.ToolButton {
+                            ArcaneToolButton {
                                 visible: !!line.modelData.id
                                 icon.name:"document-edit"
                                 Accessible.name:qsTr("Edit images")
@@ -421,7 +421,7 @@ Item {
                 text: qsTr("No automatic matches. Add a row and choose an image for each monitor.")
             }
         }
-        QQC.ToolButton {
+        ArcaneToolButton {
             visible: root.remaining.length > 0
             text: root.showUnmatched ? qsTr("Hide unmatched images") : qsTr("Review %1 unmatched images…").arg(root.remaining.length)
             onClicked: root.showUnmatched = !root.showUnmatched
@@ -480,7 +480,7 @@ Item {
                 + (root.selected.length < root.rows.length ? qsTr(" • Unselected and incomplete drafts will be skipped") : "")
         }
         RowLayout {
-            QQC.Button {
+            ArcaneButton {
                 text: qsTr("Add row")
                 enabled: root.phase === "review"
                 onClicked: {
@@ -489,9 +489,9 @@ Item {
                 }
             }
             Item { Layout.fillWidth: true }
-            QQC.Button { text: qsTr("Cancel"); onClicked: root.cancelled() }
-            QQC.Button { text: qsTr("Save set"); enabled: root.ready; onClicked: root.commit(false) }
-            QQC.Button {
+            ArcaneButton { text: qsTr("Cancel"); onClicked: root.cancelled() }
+            ArcaneButton { text: qsTr("Save set"); enabled: root.ready; onClicked: root.commit(false) }
+            ArcaneButton {
                 objectName: "matrixPlay"
                 text: qsTr("Save and play")
                 icon.name: "media-playback-start"

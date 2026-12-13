@@ -56,7 +56,7 @@ ColumnLayout {
     Flow {
         Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:6
         QQC.Label {text:qsTr("Playback order");height:modeBox.height;verticalAlignment:Text.AlignVCenter;color:"#c9bfd2"}
-        QQC.ComboBox {
+        ArcaneComboBox {
             id:modeBox;objectName:"collectionOrderMode"
             model:[qsTr("Shuffle"),qsTr("Custom order"),qsTr("Name order (A–Z)")]
             currentIndex:view.orderMode==="custom"?1:view.orderMode==="filename"?2:0
@@ -64,7 +64,7 @@ ColumnLayout {
             onActivated:view.modeRequested(["shuffle","custom","filename"][currentIndex])
         }
         QQC.Label {text:qsTr("Thumbnails");height:sizeSlider.height;verticalAlignment:Text.AlignVCenter;color:"#c9bfd2"}
-        QQC.Slider {id:sizeSlider;objectName:"sequenceThumbnailSize";from:180;to:500;stepSize:20;value:view.thumbnailWidth;width:130;onMoved:view.thumbnailWidthRequested(Math.round(value))}
+        ArcaneSlider {id:sizeSlider;objectName:"sequenceThumbnailSize";from:180;to:500;stepSize:20;value:view.thumbnailWidth;width:130;onMoved:view.thumbnailWidthRequested(Math.round(value))}
     }
     QQC.Label {
         text:(view.forSets?qsTr("Synchronised playback uses the saved set order."):qsTr("Independent playback uses the saved order."))+" "+(view.orderMode==="shuffle"?qsTr("Shuffle remains active; custom order is retained."):view.orderMode==="filename"?qsTr("Entries play in natural name order."):qsTr("Each cycle starts at the first saved entry. New entries follow in natural name order."))
@@ -186,10 +186,10 @@ ColumnLayout {
     }
     Flow {
         Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:5
-        QQC.Button {objectName:"sequenceFirst";text:qsTr("First");enabled:view.canMove&&view.position>0;onClicked:view.requestMove("first")}
-        QQC.Button {objectName:"sequenceUp";text:qsTr("Up");enabled:view.canMove&&view.position>0;onClicked:view.requestMove("up")}
-        QQC.Button {objectName:"sequenceDown";text:qsTr("Down");enabled:view.canMove&&view.position<view.entries.length-1;onClicked:view.requestMove("down")}
-        QQC.Button {objectName:"sequenceLast";text:qsTr("Last");enabled:view.canMove&&view.position<view.entries.length-1;onClicked:view.requestMove("last")}
+        ArcaneButton {objectName:"sequenceFirst";text:qsTr("First");enabled:view.canMove&&view.position>0;onClicked:view.requestMove("first")}
+        ArcaneButton {objectName:"sequenceUp";text:qsTr("Up");enabled:view.canMove&&view.position>0;onClicked:view.requestMove("up")}
+        ArcaneButton {objectName:"sequenceDown";text:qsTr("Down");enabled:view.canMove&&view.position<view.entries.length-1;onClicked:view.requestMove("down")}
+        ArcaneButton {objectName:"sequenceLast";text:qsTr("Last");enabled:view.canMove&&view.position<view.entries.length-1;onClicked:view.requestMove("last")}
         QQC.Label {height:28;verticalAlignment:Text.AlignVCenter;text:view.position>=0?qsTr("Selected %1 of %2").arg(view.position+1).arg(view.entries.length):qsTr("%1 entries").arg(view.entries.length);color:"#c9bfd2"}
     }
     QQC.Label {

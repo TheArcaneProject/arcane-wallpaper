@@ -188,7 +188,7 @@ Item {
         })
         contentItem:ColumnLayout {
             spacing:8
-            QQC.TextField {id:imageSearch;Layout.fillWidth:true;placeholderText:qsTr("Search the central library…")}
+            ArcaneTextField {id:imageSearch;Layout.fillWidth:true;placeholderText:qsTr("Search the central library…")}
             QQC.CheckBox {id:suggestedOnly;visible:win.suggestedUrls.length>0 && !win.explicitSelection;text:qsTr("Suggested images only")}
             QQC.Label {text:qsTr("%1 images").arg(picker.filtered.length)}
             GridView {
@@ -213,8 +213,8 @@ Item {
             }
             RowLayout {
                 QQC.Label {text:picker.chosen?engine.filenameFor(picker.chosen):qsTr("Select an image");Layout.fillWidth:true;elide:Text.ElideMiddle}
-                QQC.Button {text:qsTr("Cancel");onClicked:picker.close()}
-                QQC.Button {text:qsTr("Choose");enabled:picker.chosen!=="";onClicked:{win.setImage(picker.displayId,picker.chosen);picker.close()}}
+                ArcaneButton {text:qsTr("Cancel");onClicked:picker.close()}
+                ArcaneButton {text:qsTr("Choose");enabled:picker.chosen!=="";onClicked:{win.setImage(picker.displayId,picker.chosen);picker.close()}}
             }
         }
     }
@@ -222,15 +222,15 @@ Item {
         anchors.fill:parent;anchors.margins:12;spacing:10
         RowLayout {
             Layout.fillWidth:true
-            QQC.ToolButton {objectName:"backToSets";visible:win.editing;text:qsTr("Back");icon.name:"go-previous";onClicked:win.backToGallery()}
+            ArcaneToolButton {objectName:"backToSets";visible:win.editing;text:qsTr("Back");icon.name:"go-previous";onClicked:win.backToGallery()}
             QQC.Label {text:win.editing?(win.editId?qsTr("Edit wallpaper set"):qsTr("New wallpaper set")):qsTr("Wallpaper sets");font.pixelSize:22;font.bold:true;color:"#f5e8ef";Layout.fillWidth:true;elide:Text.ElideRight}
-            QQC.Button {objectName:"discoverSets";visible:!win.editing;text:qsTr("Discover sets…");icon.name:"view-grid";onClicked:win.openBulk([])}
-            QQC.Button {objectName:"newSet";visible:!win.editing;text:qsTr("New set");icon.name:"list-add";onClicked:win.requestLoad("")}
+            ArcaneButton {objectName:"discoverSets";visible:!win.editing;text:qsTr("Discover sets…");icon.name:"view-grid";onClicked:win.openBulk([])}
+            ArcaneButton {objectName:"newSet";visible:!win.editing;text:qsTr("New set");icon.name:"list-add";onClicked:win.requestLoad("")}
         }
         QQC.Label {visible:!win.editing;text:qsTr("Coordinated wallpapers for your displays.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
         RowLayout {
             visible:!win.editing;Layout.fillWidth:true
-            QQC.TextField {objectName:"setSearch";Layout.fillWidth:true;placeholderText:qsTr("Search saved sets…");text:win.galleryQuery;onTextChanged:win.galleryQuery=text}
+            ArcaneTextField {objectName:"setSearch";Layout.fillWidth:true;placeholderText:qsTr("Search saved sets…");text:win.galleryQuery;onTextChanged:win.galleryQuery=text}
             QQC.Label {text:qsTr("%1 sets").arg(win.gallerySets.length);color:"#c9bfd2"}
         }
         GridView {
@@ -243,7 +243,7 @@ Item {
                 readonly property var record:win.sets[modelData.id]||({})
                 readonly property var memberMap:record.members||({})
                 width:gallery.cellWidth;height:gallery.cellHeight
-                Rectangle {anchors.fill:parent;anchors.margins:4;radius:7;color:"#25202e"}
+                Rectangle {anchors.fill:parent;anchors.margins:4;radius:7;color:"transparent"}
                 ColumnLayout {
                     anchors.fill:parent;anchors.margins:12;spacing:6
                     GridLayout {
@@ -262,9 +262,9 @@ Item {
                     RowLayout {
                         Layout.fillWidth:true
                         QQC.Label {text:qsTr("%1 displays").arg(Object.keys(card.memberMap).length);color:"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideRight}
-                        QQC.Button {text:qsTr("Activate");icon.name:"media-playback-start";enabled:!engine.assignmentError;onClicked:win.activateFromGallery(card.modelData.id);QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Activate on member displays; offline activation requires a matching synchronised group.")}
-                        QQC.ToolButton {text:qsTr("Edit");icon.name:"document-edit";onClicked:win.requestLoad(card.modelData.id)}
-                        QQC.ToolButton {text:"⋮";Accessible.name:qsTr("Set actions");onClicked:cardMenu.open()
+                        ArcaneButton {text:qsTr("Activate");icon.name:"media-playback-start";enabled:!engine.assignmentError;onClicked:win.activateFromGallery(card.modelData.id);QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Activate on member displays; offline activation requires a matching synchronised group.")}
+                        ArcaneToolButton {text:qsTr("Edit");icon.name:"document-edit";onClicked:win.requestLoad(card.modelData.id)}
+                        ArcaneToolButton {text:"⋮";Accessible.name:qsTr("Set actions");onClicked:cardMenu.open()
                             QQC.Menu {id:cardMenu;QQC.MenuItem {text:qsTr("Delete set…");enabled:!engine.assignmentError;onTriggered:win.deleteFromGallery(card.modelData.id)}}
                         }
                     }
@@ -275,20 +275,20 @@ Item {
         RowLayout {
             visible:win.editing;Layout.fillWidth:true
             QQC.Label {text:qsTr("Set name");color:"#f5e8ef"}
-            QQC.TextField {id:nameField;objectName:"setName";Layout.fillWidth:true;placeholderText:qsTr("e.g. Star Wars")}
+            ArcaneTextField {id:nameField;objectName:"setName";Layout.fillWidth:true;placeholderText:qsTr("e.g. Star Wars")}
         }
         QQC.Label {visible:win.editing;text:qsTr("%1 displays selected · at least 2 required").arg(win.memberCount);color:"#c9bfd2"}
         QQC.Label {visible:win.editing&&win.explicitSelection;text:qsTr("%1 of %2 selected images assigned").arg(win.suggestedUrls.length-win.unplacedImages.length).arg(win.suggestedUrls.length);color:win.unplacedImages.length?"#f0cc83":"#a4d8aa"}
         RowLayout {
             visible:win.editing&&win.suggestedUrls.length>0;Layout.fillWidth:true
             QQC.Label {text:qsTr("Suggestion crop limit");color:"#c9bfd2"}
-            QQC.ComboBox {
+            ArcaneComboBox {
                 objectName:"setCropTolerance"
                 model:[qsTr("Strict (5%)"),qsTr("Balanced (10%)"),qsTr("Relaxed (20%)")]
                 currentIndex:win.suggestionCropLimit<=0.05?0:win.suggestionCropLimit<=0.10?1:2
                 onActivated:win.suggestionCropLimit=[0.05,0.10,0.20][currentIndex]
             }
-            QQC.Button {text:qsTr("Suggest missing");onClicked:win.suggestMissing()}
+            ArcaneButton {text:qsTr("Suggest missing");onClicked:win.suggestMissing()}
             Item {Layout.fillWidth:true}
         }
         GridView {
@@ -328,8 +328,8 @@ Item {
                     }
                     RowLayout {
                         Layout.fillWidth:true
-                        QQC.Button {text:displayCard.imageUrl?qsTr("Change image…"):qsTr("Choose image…");onClicked:win.chooseImage(displayCard.modelData.id)}
-                        QQC.ToolButton {text:qsTr("Remove");visible:!!displayCard.imageUrl;onClicked:win.setImage(displayCard.modelData.id,"")}
+                        ArcaneButton {text:displayCard.imageUrl?qsTr("Change image…"):qsTr("Choose image…");onClicked:win.chooseImage(displayCard.modelData.id)}
+                        ArcaneToolButton {text:qsTr("Remove");visible:!!displayCard.imageUrl;onClicked:win.setImage(displayCard.modelData.id,"")}
                     }
                 }
             }
@@ -340,9 +340,9 @@ Item {
             Layout.fillWidth:true;visible:win.editing||!win.embedded
             QQC.Label {visible:win.editing;text:win.dirty?qsTr("Unsaved changes"):qsTr("No unsaved changes");color:win.dirty?"#f0cc83":"#c9bfd2";Layout.fillWidth:true}
             Item {visible:!win.editing;Layout.fillWidth:true}
-            QQC.Button {visible:win.editing;text:qsTr("Discard");onClicked:win.backToGallery()}
-            QQC.Button {objectName:"saveSet";visible:win.editing;text:qsTr("Save set");enabled:win.memberCount>=2&&win.unplacedImages.length===0&&nameField.text.trim()!==""&&!engine.assignmentError&&win.dirty;onClicked:win.save()}
-            QQC.Button {visible:!win.embedded&&!win.editing;text:qsTr("Close");onClicked:win.returnToLibrary()}
+            ArcaneButton {visible:win.editing;text:qsTr("Discard");onClicked:win.backToGallery()}
+            ArcaneButton {objectName:"saveSet";visible:win.editing;text:qsTr("Save set");enabled:win.memberCount>=2&&win.unplacedImages.length===0&&nameField.text.trim()!==""&&!engine.assignmentError&&win.dirty;onClicked:win.save()}
+            ArcaneButton {visible:!win.embedded&&!win.editing;text:qsTr("Close");onClicked:win.returnToLibrary()}
         }
     }
 }

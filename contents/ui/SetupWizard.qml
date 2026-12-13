@@ -377,13 +377,13 @@ QQC.Dialog {
         readonly property bool serial:!!targetRow.uniqueHardware&&!!targetRow.hardwareKey
         contentItem:ColumnLayout {
             QQC.Label {text:registrationDialog.targetRow.connector||"";font.bold:true}
-            QQC.TextField {id:registrationName;Layout.fillWidth:true;placeholderText:qsTr("Display name")}
+            ArcaneTextField {id:registrationName;Layout.fillWidth:true;placeholderText:qsTr("Display name")}
             QQC.Label {text:registrationDialog.serial?qsTr("Use the unique hardware identity for this display."):qsTr("This monitor cannot be uniquely recognised. You can identify it by its connection instead; another monitor plugged into that port may be treated as the same display.");Layout.fillWidth:true;wrapMode:Text.WordWrap}
             QQC.CheckBox {id:portConsent;visible:!registrationDialog.serial;text:qsTr("Remember this display by its connection")}
             RowLayout {
                 Item {Layout.fillWidth:true}
-                QQC.Button {text:qsTr("Cancel");onClicked:registrationDialog.close()}
-                QQC.Button {
+                ArcaneButton {text:qsTr("Cancel");onClicked:registrationDialog.close()}
+                ArcaneButton {
                     text:qsTr("Use this display")
                     enabled:!!Draft.registration(registrationDialog.targetRow,registrationName.text,portConsent.checked)
                     onClicked:{
@@ -407,7 +407,7 @@ QQC.Dialog {
                 Repeater {
                     id:sectionRepeater
                     model:root.stages
-                    delegate:QQC.Button {
+                    delegate:ArcaneButton {
                         id:sectionCard
                         required property int index
                         required property string modelData
@@ -468,14 +468,14 @@ QQC.Dialog {
                     }
                     QQC.Label {text:root.existingManaged?qsTr("Your existing wallpaper library has been found. You can keep your current folders."):qsTr("Any folders already used by your displays will be available to review.");color:"#a4d8aa";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {text:qsTr("No wallpaper settings will be saved until you select Apply settings.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                    QQC.Button {visible:!root.firstRun;text:qsTr("Review current settings");enabled:!root.inventoryError;onClicked:root.navigateTo(5)}
+                    ArcaneButton {visible:!root.firstRun;text:qsTr("Review current settings");enabled:!root.inventoryError;onClicked:root.navigateTo(5)}
                     Item {Layout.fillHeight:true}
                 }
                 ColumnLayout {
                     RowLayout {
                         Layout.fillWidth:true
                         QQC.Label {text:root.displays.length===0?qsTr("No displays found yet"):root.readyDisplayCount===root.displays.length?"✓ "+root.readyDisplayText(root.readyDisplayCount):qsTr("%1 found · %2 ready").arg(root.displays.length).arg(root.readyDisplayCount);color:root.displays.length&&root.readyDisplayCount===root.displays.length?"#a4d8aa":"#f0cc83";font.bold:true;font.pixelSize:16;Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                        QQC.ToolButton {text:qsTr("Refresh");icon.name:"view-refresh";onClicked:{discovery.refresh();root.refreshDisplays()}}
+                        ArcaneToolButton {text:qsTr("Refresh");icon.name:"view-refresh";onClicked:{discovery.refresh();root.refreshDisplays()}}
                     }
                     QQC.Label {text:qsTr("Give each screen a name that makes sense to you. Select Identify to see which physical screen it is.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     DesktopLayoutPreview {
@@ -496,25 +496,25 @@ QQC.Dialog {
                                 RowLayout {
                                     Layout.fillWidth:true
                                     QQC.Label {text:modelData.connector||qsTr("Unknown display");font.bold:true;color:"#f5e8ef";Layout.fillWidth:true;elide:Text.ElideRight}
-                                    QQC.Button {text:qsTr("Identify");enabled:!!modelData.uniqueConnector;onClicked:root.identifyDisplay(displayCard.modelData)}
+                                    ArcaneButton {text:qsTr("Identify");enabled:!!modelData.uniqueConnector;onClicked:root.identifyDisplay(displayCard.modelData)}
                                 }
                                 QQC.Label {text:modelData.width+" × "+modelData.height+" · "+LibraryLayout.exactRatio(modelData.width,modelData.height);color:"#c9bfd2"}
                                 QQC.Label {text:modelData.status==="matched"&&modelData.uniqueConnector?qsTr("Ready"):root.registrations.some(function(r){return r.connector===modelData.connector&&Draft.current(r,root.displays)})?qsTr("Ready to add"):qsTr("Needs setup");color:modelData.status==="matched"&&modelData.uniqueConnector?"#a4d8aa":"#f0cc83"}
                                 RowLayout {
                                     visible:displayCard.modelData.status!=="matched"
                                     Layout.fillWidth:true
-                                    QQC.Button {
+                                    ArcaneButton {
                                         text:qsTr("Set up display…")
                                         enabled:!!Draft.registration(displayCard.modelData,"preview",true)
                                         onClicked:root.requestRegistration(displayCard.modelData)
                                     }
-                                    QQC.ToolButton {
+                                    ArcaneToolButton {
                                         text:qsTr("Undo setup")
                                         visible:root.registrations.some(function(r){return r.connector===displayCard.modelData.connector})
                                         onClicked:root.removeRegistration(displayCard.modelData.connector)
                                     }
                                 }
-                                QQC.TextField {
+                                ArcaneTextField {
                                     visible:displayCard.modelData.status==="matched"
                                     Layout.fillWidth:true
                                     placeholderText:qsTr("Display name")
@@ -533,7 +533,7 @@ QQC.Dialog {
                     RowLayout {
                         Layout.fillWidth:true
                         QQC.Label {text:scanner.scanning?qsTr("Finding your wallpapers…"):root.sourceIssues.length?qsTr("Some folders need attention"):qsTr("%1 wallpapers found across %2 %3").arg(scanner.files.length).arg(root.enabledSourceCount).arg(root.enabledSourceCount===1?qsTr("source"):qsTr("sources"));color:root.sourceReady?"#a4d8aa":"#c9bfd2";font.bold:true;Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                        QQC.Button {text:qsTr("Add folder…");icon.name:"folder-new";highlighted:true;onClicked:folderPicker.open()}
+                        ArcaneButton {text:qsTr("Add folder…");icon.name:"folder-new";highlighted:true;onClicked:folderPicker.open()}
                     }
                     QQC.Label {text:qsTr("Choose the folders where you keep your wallpapers. Include subfolders to discover artwork inside them too.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     ListView {
@@ -564,7 +564,7 @@ QQC.Dialog {
                                     QQC.CheckBox {text:qsTr("Enabled");checked:root.folders[modelData].enabled;onToggled:root.changeFolder(modelData,"enabled",checked)}
                                     QQC.CheckBox {text:qsTr("Include subfolders");checked:root.folders[modelData].recursive;onToggled:root.changeFolder(modelData,"recursive",checked)}
                                     Item {Layout.fillWidth:true}
-                                    QQC.ToolButton {icon.name:"edit-delete";text:qsTr("Remove");Accessible.name:qsTr("Remove source");onClicked:root.removeFolder(modelData)}
+                                    ArcaneToolButton {icon.name:"edit-delete";text:qsTr("Remove");Accessible.name:qsTr("Remove source");onClicked:root.removeFolder(modelData)}
                                 }
                             }
                         }
@@ -627,7 +627,7 @@ QQC.Dialog {
                     RowLayout {
                         Layout.fillWidth:true
                         QQC.Label {text:qsTr("%1 wallpapers · %2 available displays").arg(scanner.files.length).arg(root.companionDisplays.length);Layout.fillWidth:true;color:"#c9bfd2";elide:Text.ElideRight}
-                        QQC.Button {text:qsTr("Find companion sets");enabled:root.sourceReady&&root.companionDisplays.length>=2&&scanner.files.length>=2&&!root.inventoryError;onClicked:root.analyseCompanions()}
+                        ArcaneButton {text:qsTr("Find companion sets");enabled:root.sourceReady&&root.companionDisplays.length>=2&&scanner.files.length>=2&&!root.inventoryError;onClicked:root.analyseCompanions()}
                     }
                     QQC.Label {visible:root.analysed;text:qsTr("%1 selected · %2 need a closer look · %3 already saved").arg(root.chosenSets.length).arg(root.proposals.filter(function(p){return p.status==="review"}).length).arg(root.proposals.filter(function(p){return p.status==="existing"}).length);Layout.fillWidth:true;color:root.accent;wrapMode:Text.WordWrap}
                     ListView {
@@ -770,7 +770,7 @@ QQC.Dialog {
                             text:root.reviewIssueLabel(modelData);color:"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap
                         }
                     }
-                    QQC.Button {objectName:"wizardRefreshReview";visible:!root.reviewCurrent||root.reviewIssues.length>0||!!root.catalogueApplyError;text:qsTr("Check again");enabled:!root.catalogueApplying;onClicked:root.refreshReview()}
+                    ArcaneButton {objectName:"wizardRefreshReview";visible:!root.reviewCurrent||root.reviewIssues.length>0||!!root.catalogueApplyError;text:qsTr("Check again");enabled:!root.catalogueApplying;onClicked:root.refreshReview()}
                     QQC.Label {visible:!!root.catalogueApplyError;text:root.catalogueApplyError;color:"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {text:root.catalogueApplying?qsTr("Checking your choices…"):qsTr("Select Apply settings to save your choices. If rotation cannot start, we will show you what needs attention.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     }
@@ -823,20 +823,20 @@ QQC.Dialog {
                         columns:root.width<830?1:3
                         Layout.fillWidth:true
                         visible:!!root.playbackHandoffPlan&&root.playbackHandoffPlan.ok&&!root.playbackHandoffComplete
-                        QQC.Button {objectName:"wizardRetryPlayback";text:qsTr("Try again");Layout.fillWidth:true;onClicked:root.attemptReviewedPlayback()}
-                        QQC.Button {objectName:"wizardRenewPlayback";text:qsTr("Check display settings");Layout.fillWidth:true;onClicked:root.prepareRenewal()}
-                        QQC.Button {objectName:"wizardConfirmRenewal";visible:root.renewalReview.length>0;text:qsTr("Confirm and retry");Layout.fillWidth:true;onClicked:root.confirmRenewal()}
+                        ArcaneButton {objectName:"wizardRetryPlayback";text:qsTr("Try again");Layout.fillWidth:true;onClicked:root.attemptReviewedPlayback()}
+                        ArcaneButton {objectName:"wizardRenewPlayback";text:qsTr("Check display settings");Layout.fillWidth:true;onClicked:root.prepareRenewal()}
+                        ArcaneButton {objectName:"wizardConfirmRenewal";visible:root.renewalReview.length>0;text:qsTr("Confirm and retry");Layout.fillWidth:true;onClicked:root.confirmRenewal()}
                     }
                 }
             }
             QQC.Label {visible:!!root.completionError;text:root.completionError;color:"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap}
             RowLayout {
                 Layout.fillWidth:true
-                QQC.Button {objectName:"wizardCancel";visible:!root.committed;text:qsTr("Cancel");onClicked:root.close()}
-                QQC.Button {objectName:"wizardSkip";visible:root.step===0&&root.firstRun;text:qsTr("Skip setup");onClicked:root.skipSetup()}
+                ArcaneButton {objectName:"wizardCancel";visible:!root.committed;text:qsTr("Cancel");onClicked:root.close()}
+                ArcaneButton {objectName:"wizardSkip";visible:root.step===0&&root.firstRun;text:qsTr("Skip setup");onClicked:root.skipSetup()}
                 Item {Layout.fillWidth:true}
-                QQC.Button {objectName:"wizardBack";visible:!root.committed;text:qsTr("Back");enabled:root.step>0&&!root.catalogueApplying;onClicked:root.back()}
-                QQC.Button {
+                ArcaneButton {objectName:"wizardBack";visible:!root.committed;text:qsTr("Back");enabled:root.step>0&&!root.catalogueApplying;onClicked:root.back()}
+                ArcaneButton {
                     objectName:"wizardNext"
                     text:root.step===6?(root.playbackHandoffComplete?qsTr("Finish"):qsTr("Close and finish later")):root.step===5?qsTr("Apply settings"):qsTr("Next")
                     enabled:root.step===5?root.canApply:!root.catalogueApplying&&(root.step!==4||root.playbackValid)

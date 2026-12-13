@@ -138,21 +138,21 @@ Item {
             spacing:8
             QQC.Label {text:qsTr("Local wallpaper folder")}
             RowLayout {
-                QQC.TextField {id:folderField;Layout.fillWidth:true}
-                QQC.Button {text:qsTr("Browse…");onClicked:folderPicker.open()}
+                ArcaneTextField {id:folderField;Layout.fillWidth:true}
+                ArcaneButton {text:qsTr("Browse…");onClicked:folderPicker.open()}
             }
             QQC.CheckBox {id:scanField;text:qsTr("Include subfolders")}
             QQC.Label {text:qsTr("Monitor tag (optional)")}
-            QQC.TextField {id:monitorField;Layout.fillWidth:true;placeholderText:qsTr("e.g. 21x9")}
+            ArcaneTextField {id:monitorField;Layout.fillWidth:true;placeholderText:qsTr("e.g. 21x9")}
             QQC.Label {text:qsTr("Companion tag (optional)")}
-            QQC.TextField {id:companionField;Layout.fillWidth:true;placeholderText:qsTr("Automatic for 21x9 / 16x9")}
+            ArcaneTextField {id:companionField;Layout.fillWidth:true;placeholderText:qsTr("Automatic for 21x9 / 16x9")}
             QQC.Label {text:qsTr("Rotation interval")}
             DurationEditor {id:durationField}
             QQC.Label {visible:settingsDialog.problem!=="";text:settingsDialog.problem;color:"#d54b60";wrapMode:Text.WordWrap;Layout.fillWidth:true}
             RowLayout {
                 Item {Layout.fillWidth:true}
-                QQC.Button {text:qsTr("Cancel");onClicked:settingsDialog.close()}
-                QQC.Button {text:qsTr("Apply");onClicked:settingsDialog.save()}
+                ArcaneButton {text:qsTr("Cancel");onClicked:settingsDialog.close()}
+                ArcaneButton {text:qsTr("Apply");onClicked:settingsDialog.save()}
             }
         }
     }
@@ -237,7 +237,7 @@ Item {
                 text: [registration.target.connector,registration.target.manufacturer,registration.target.model].filter(function(v){return v}).join(" · ")
                 wrapMode: Text.WordWrap; Layout.fillWidth: true
             }
-            QQC.ComboBox {
+            ArcaneComboBox {
                 id: choice
                 visible: !registration.renameOnly
                 Layout.fillWidth: true
@@ -249,7 +249,7 @@ Item {
                 }
             }
             QQC.Label {text: qsTr("Permanent display name")}
-            QQC.TextField {id: nameField; Layout.fillWidth: true}
+            ArcaneTextField {id: nameField; Layout.fillWidth: true}
             QQC.Label {
                 visible: !registration.renameOnly && !registration.target.uniqueHardware
                 text: qsTr("No unique serial number. This registration will follow the connector and model, not the physical panel if identical monitors swap ports.")
@@ -263,10 +263,10 @@ Item {
             }
             QQC.Label {visible: registration.problem!=="";text: registration.problem;color:"#d54b60";wrapMode: Text.WordWrap;Layout.fillWidth:true}
             RowLayout {
-                QQC.Button {text:qsTr("Identify");onClicked:win.identify(registration.target)}
+                ArcaneButton {text:qsTr("Identify");onClicked:win.identify(registration.target)}
                 Item {Layout.fillWidth:true}
-                QQC.Button {text:qsTr("Cancel");onClicked:registration.close()}
-                QQC.Button {
+                ArcaneButton {text:qsTr("Cancel");onClicked:registration.close()}
+                ArcaneButton {
                     text:qsTr("Save")
                     enabled:nameField.text.trim()!=="" && (registration.renameOnly ||
                         (registration.target.uniqueConnector && (registration.target.uniqueHardware ||
@@ -283,12 +283,12 @@ Item {
             QQC.Label {text:qsTr("Displays");font.pixelSize:22;font.bold:true;color:"#f5e8ef"}
             Item {Layout.fillWidth:true}
             QQC.Label {text:qsTr("%1 connected · %2 registered").arg(discovery.screens.length).arg(win.resolved.registered.length);color:"#c9bfd2"}
-            QQC.ToolButton {visible:!win.embedded;text:qsTr("Refresh displays");icon.name:"view-refresh";onClicked:win.refresh()}
+            ArcaneToolButton {visible:!win.embedded;text:qsTr("Refresh displays");icon.name:"view-refresh";onClicked:win.refresh()}
         }
         RowLayout {
             Layout.fillWidth:true
             QQC.Label {text:qsTr("Manage display identities and wallpaper settings.");color:"#c9bfd2";wrapMode:Text.WordWrap;Layout.fillWidth:true}
-            QQC.Button {text:qsTr("Now Displaying…");icon.name:"media-playback-start";onClicked:win.showGroups()}
+            ArcaneButton {text:qsTr("Now Displaying…");icon.name:"media-playback-start";onClicked:win.showGroups()}
         }
         QQC.Label { visible: catalogue.error !== ""; text: catalogue.error; color: "#ffaaaa"; wrapMode: Text.WordWrap; Layout.fillWidth: true }
         QQC.Label {
@@ -313,7 +313,7 @@ Item {
                 RowLayout {
                     Layout.fillWidth:true
                     QQC.Label {text:qsTr("Selected display");color:"#c9bfd2"}
-                    QQC.ComboBox {
+                    ArcaneComboBox {
                         Layout.fillWidth:true;model:win.desktopScreens;textRole:"label";valueRole:"id"
                         currentIndex:win.desktopScreens.findIndex(function(s){return s.id===win.effectiveInspected})
                         onActivated:win.inspectedScreen=currentValue
@@ -329,7 +329,7 @@ Item {
                         property var endpoint: win.endpoints[modelData.connector] || ({})
                         readonly property var playback:win.liveDisplays.find(function(r){return r.id===modelData.displayId})||({})
                         Layout.fillWidth: true; implicitHeight: liveColumn.implicitHeight+20
-                        radius: 5; color: "#25202e"
+                        radius: 7; color: "#211c29"
                         ColumnLayout {
                             id:liveColumn
                             anchors.fill:parent;anchors.margins:12;spacing:8
@@ -358,9 +358,9 @@ Item {
                                 ColumnLayout {
                                     Layout.columnSpan:1
                                     Layout.alignment:Qt.AlignRight|Qt.AlignTop;Layout.preferredWidth:200;Layout.minimumWidth:200;Layout.maximumWidth:200;spacing:5
-                                    QQC.Button {text:qsTr("Identify");icon.name:"video-display";Layout.fillWidth:true;enabled:modelData.uniqueConnector;onClicked:win.identify(modelData)}
-                                    QQC.Button {text:qsTr("Configure…");icon.name:"configure";Layout.fillWidth:true;enabled:win.selectable(modelData)&&!displayCard.endpoint.linked;onClicked:win.openSettings(modelData)}
-                                    QQC.Button {
+                                    ArcaneButton {text:qsTr("Identify");icon.name:"video-display";Layout.fillWidth:true;enabled:modelData.uniqueConnector;onClicked:win.identify(modelData)}
+                                    ArcaneButton {text:qsTr("Configure…");icon.name:"configure";Layout.fillWidth:true;enabled:win.selectable(modelData)&&!displayCard.endpoint.linked;onClicked:win.openSettings(modelData)}
+                                    ArcaneButton {
                                         text:modelData.status==="matched"?qsTr("Rename"):qsTr("Remember display…")
                                         icon.name:modelData.status==="matched"?"edit-rename":"list-add"
                                         Layout.fillWidth:true;enabled:modelData.uniqueConnector&&(modelData.status==="matched"||modelData.uniqueHardware||!!modelData.portKey)
@@ -368,7 +368,7 @@ Item {
                                     }
                                 }
                             }
-                            QQC.ToolButton {
+                            ArcaneToolButton {
                                 id:details;checkable:true;checked:false
                                 text:qsTr("Advanced details");icon.name:checked?"go-down":"go-next"
                             }
@@ -408,13 +408,13 @@ Item {
                 id:legacyContent;anchors.fill:parent;anchors.margins:10;spacing:6
                 QQC.Label {text:qsTr("Legacy playback detected");font.bold:true;color:"#f0cc83"}
                 QQC.Label {text:qsTr("Legacy duo is retired for new configurations. Disable it on connected displays before starting modern synchronised playback.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                QQC.Button {text:qsTr("Return legacy displays to independent playback…");objectName:"disableLegacyPlayback";onClicked:win.requestLegacyExit()}
+                ArcaneButton {text:qsTr("Return legacy displays to independent playback…");objectName:"disableLegacyPlayback";onClicked:win.requestLegacyExit()}
             }
         }
         RowLayout {
             visible:!win.embedded
             Item { Layout.fillWidth: true }
-            QQC.Button { visible:!win.embedded;text: qsTr("Close"); onClicked:win.returnToLibrary() }
+            ArcaneButton { visible:!win.embedded;text: qsTr("Close"); onClicked:win.returnToLibrary() }
         }
     }
 }

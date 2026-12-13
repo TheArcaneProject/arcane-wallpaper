@@ -116,6 +116,8 @@ Item {
     readonly property var sets:catalogue.data.sets||({})
     property string monitorMode:"single"
     readonly property var collectionList:Workspace.visibleSets(collections,monitorMode)
+    property real setSidebarWidth:0
+    readonly property real effectiveSetSidebarWidth:Math.max(160,Math.min(setSidebarWidth>0?setSidebarWidth:Math.min(265,width*0.23),Math.max(160,width-340)))
     readonly property var sidebarSets:Workspace.sidebarSets(collections)
     property var collapsedCategories:[]
     readonly property var visibleSidebarSets:sidebarSets.filter(function(r,i){return collapsedCategories.indexOf(r.category)<0||i===0||sidebarSets[i-1].category!==r.category})
@@ -413,8 +415,8 @@ Item {
             }
         }
         footer:QQC.DialogButtonBox {
-            QQC.Button {text:qsTr("Cancel");QQC.DialogButtonBox.buttonRole:QQC.DialogButtonBox.RejectRole}
-            QQC.Button {
+            ArcaneButton {text:qsTr("Cancel");QQC.DialogButtonBox.buttonRole:QQC.DialogButtonBox.RejectRole}
+            ArcaneButton {
                 text:Object.keys(confirmDelete.links.groups).length?qsTr("Detach and delete"):qsTr("Delete set")
                 QQC.DialogButtonBox.buttonRole:QQC.DialogButtonBox.AcceptRole
             }
@@ -429,14 +431,14 @@ Item {
                 id:arrangementList;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:5
                 model:win.compatibleArrangements
                 QQC.ScrollBar.vertical:QQC.ScrollBar {}
-                delegate:QQC.Button {
+                delegate:ArcaneButton {
                     required property string modelData
                     width:Math.max(1,arrangementList.width-12)
                     text:(win.groups[modelData]||{}).name||modelData
                     onClicked:{arrangementChoice.close();win.switchArrangement(modelData)}
                 }
             }
-            QQC.Button {text:qsTr("Cancel");Layout.alignment:Qt.AlignRight;onClicked:arrangementChoice.close()}
+            ArcaneButton {text:qsTr("Cancel");Layout.alignment:Qt.AlignRight;onClicked:arrangementChoice.close()}
         }
     }
     SyncPlaybackDialog {
@@ -476,8 +478,8 @@ Item {
         }
         contentItem:QQC.Label {text:confirmIndependent.prompt;textFormat:Text.PlainText;wrapMode:Text.WordWrap}
         footer:QQC.DialogButtonBox {
-            QQC.Button {text:qsTr("Cancel");QQC.DialogButtonBox.buttonRole:QQC.DialogButtonBox.RejectRole}
-            QQC.Button {text:qsTr("Switch to independent");QQC.DialogButtonBox.buttonRole:QQC.DialogButtonBox.AcceptRole}
+            ArcaneButton {text:qsTr("Cancel");QQC.DialogButtonBox.buttonRole:QQC.DialogButtonBox.RejectRole}
+            ArcaneButton {text:qsTr("Switch to independent");QQC.DialogButtonBox.buttonRole:QQC.DialogButtonBox.AcceptRole}
         }
     }
     QQC.Dialog {
@@ -507,7 +509,7 @@ Item {
                             QQC.Label {text:displayRow.modelData.group?qsTr("Synchronised • %1").arg((win.groups[displayRow.modelData.group]||{}).name||qsTr("Active")):displayRow.currentId && win.collections[displayRow.currentId]?win.collections[displayRow.currentId].name:qsTr("Folder rotation");color:"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideRight}
                             QQC.Label {visible:!displayRow.modelData.available;text:qsTr("Offline — applies when available");color:"#f0cc83";font.pixelSize:11}
                         }
-                        QQC.Button {
+                        ArcaneButton {
                             text:displayRow.modelData.group?qsTr("Use independently…"):
                                 displayDialog.quick?qsTr("Play"):
                                 displayRow.currentId===win.editId?qsTr("Selected"):qsTr("Use collection")
@@ -518,12 +520,12 @@ Item {
                                 win.playOnDisplay(displayRow.modelData)
                             }
                         }
-                        QQC.Button {visible:!displayDialog.quick;text:qsTr("Clear");enabled:!!displayRow.currentId&&!displayRow.modelData.group;onClicked:win.setDisplay(displayRow.modelData.id,"")}
+                        ArcaneButton {visible:!displayDialog.quick;text:qsTr("Clear");enabled:!!displayRow.currentId&&!displayRow.modelData.group;onClicked:win.setDisplay(displayRow.modelData.id,"")}
                     }
                 }
             }
             QQC.Label {visible:!!win.notice;text:win.notice;color:win.problem?"#ffaaaa":"#a4d8aa";Layout.fillWidth:true;wrapMode:Text.WordWrap}
-            QQC.Button {text:displayDialog.quick?qsTr("Cancel"):qsTr("Done");Layout.alignment:Qt.AlignRight;onClicked:displayDialog.close()}
+            ArcaneButton {text:displayDialog.quick?qsTr("Cancel"):qsTr("Done");Layout.alignment:Qt.AlignRight;onClicked:displayDialog.close()}
         }
     }
     QQC.Dialog {
@@ -538,14 +540,14 @@ Item {
         }
         onOpened:{chosen=[];rangeAnchor="";pickerSearch.text="";win.reload()}
         contentItem:ColumnLayout {
-            QQC.TextField {id:pickerSearch;Layout.fillWidth:true;placeholderText:qsTr("Search library…");onTextChanged:picker.rangeAnchor=""}
+            ArcaneTextField {id:pickerSearch;Layout.fillWidth:true;placeholderText:qsTr("Search library…");onTextChanged:picker.rangeAnchor=""}
             QQC.Label {text:qsTr("Click to toggle individual images. Shift-click to add a range.");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:"#c9bfd2"}
             RowLayout {
                 Layout.fillWidth:true
                 QQC.Label {text:qsTr("%1 selected").arg(picker.chosen.length)}
                 Item {Layout.fillWidth:true}
-                QQC.Button {text:qsTr("Select all shown");onClicked:picker.chosen=win.uniqueImages(picker.chosen.concat(picker.candidates))}
-                QQC.Button {text:qsTr("Clear");onClicked:{picker.chosen=[];picker.rangeAnchor=""}}
+                ArcaneButton {text:qsTr("Select all shown");onClicked:picker.chosen=win.uniqueImages(picker.chosen.concat(picker.candidates))}
+                ArcaneButton {text:qsTr("Clear");onClicked:{picker.chosen=[];picker.rangeAnchor=""}}
             }
             GridView {
                 id:pickerGrid;Layout.fillWidth:true;Layout.fillHeight:true;clip:true
@@ -566,8 +568,8 @@ Item {
             }
             RowLayout {
                 Item {Layout.fillWidth:true}
-                QQC.Button {text:qsTr("Cancel");onClicked:picker.close()}
-                QQC.Button {text:qsTr("Add selected");enabled:picker.chosen.length>0;onClicked:{win.addManual(picker.chosen);picker.close()}}
+                ArcaneButton {text:qsTr("Cancel");onClicked:picker.close()}
+                ArcaneButton {text:qsTr("Add selected");enabled:picker.chosen.length>0;onClicked:{win.addManual(picker.chosen);picker.close()}}
             }
         }
     }
@@ -612,8 +614,8 @@ Item {
             QQC.Label {visible:!setChoices.count;text:qsTr("No additional saved monitor rows available.");Layout.fillWidth:true;wrapMode:Text.WordWrap}
             RowLayout {
                 Item {Layout.fillWidth:true}
-                QQC.Button {text:qsTr("Cancel");onClicked:setPicker.close()}
-                QQC.Button {text:qsTr("Add selected (%1)").arg(setPicker.chosen.length);enabled:setPicker.chosen.length>0;onClicked:{setPicker.chosen.forEach(function(id){win.toggleSet(id,true)});setPicker.close()}}
+                ArcaneButton {text:qsTr("Cancel");onClicked:setPicker.close()}
+                ArcaneButton {text:qsTr("Add selected (%1)").arg(setPicker.chosen.length);enabled:setPicker.chosen.length>0;onClicked:{setPicker.chosen.forEach(function(id){win.toggleSet(id,true)});setPicker.close()}}
             }
         }
     }
@@ -636,8 +638,8 @@ Item {
             RowLayout {
                 Layout.fillWidth:true
                 QQC.Label {text:qsTr("Folders");font.bold:true;Layout.fillWidth:true}
-                QQC.Button {text:qsTr("Add folder…");icon.name:"folder-new";onClicked:chooseFolder.open()}
-                QQC.ToolButton {icon.name:"view-refresh";enabled:!folderScanner.scanning;onClicked:folderScanner.rescan()}
+                ArcaneButton {text:qsTr("Add folder…");icon.name:"folder-new";onClicked:chooseFolder.open()}
+                ArcaneToolButton {icon.name:"view-refresh";enabled:!folderScanner.scanning;onClicked:folderScanner.rescan()}
             }
             ListView {
                 id:folderList;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:5
@@ -661,7 +663,7 @@ Item {
                                 text:!folderRow.rule.enabled?qsTr("Disabled"):folderRow.status==="ready"?qsTr("%1 images").arg((folderScanner.details[folderRow.modelData]||{}).count||0):folderRow.status==="unavailable"?qsTr("Unavailable"):qsTr("Waiting")
                                 color:folderRow.status==="unavailable"?"#f0cc83":"#c9bfd2"
                             }
-                            QQC.ToolButton {icon.name:"list-remove";onClicked:win.removeFolder(folderRow.modelData);QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Remove folder rule")}
+                            ArcaneToolButton {icon.name:"list-remove";onClicked:win.removeFolder(folderRow.modelData);QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Remove folder rule")}
                         }
                     }
                 }
@@ -670,7 +672,7 @@ Item {
             RowLayout {
                 Layout.fillWidth:true
                 QQC.Label {text:qsTr("Excluded wallpapers (%1)").arg(win.excludedImages.length);font.bold:true;Layout.fillWidth:true}
-                QQC.Button {text:qsTr("Restore all");enabled:win.excludedImages.length>0;onClicked:win.excludedImages=[]}
+                ArcaneButton {text:qsTr("Restore all");enabled:win.excludedImages.length>0;onClicked:win.excludedImages=[]}
             }
             ListView {
                 id:excludedList;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:4
@@ -683,13 +685,13 @@ Item {
                         anchors.fill:parent;anchors.margins:5
                         Image {source:excludedRow.modelData;Layout.preferredWidth:72;Layout.fillHeight:true;fillMode:Image.PreserveAspectFit;sourceSize.width:120;sourceSize.height:80;asynchronous:true}
                         QQC.Label {text:engine.filenameFor(excludedRow.modelData);Layout.fillWidth:true;elide:Text.ElideMiddle;color:"#f5e8ef"}
-                        QQC.Button {text:qsTr("Restore");onClicked:win.restoreExcluded(excludedRow.modelData)}
+                        ArcaneButton {text:qsTr("Restore");onClicked:win.restoreExcluded(excludedRow.modelData)}
                     }
                 }
                 QQC.Label {anchors.centerIn:parent;visible:!excludedList.count;text:qsTr("No excluded wallpapers");color:"#c9bfd2"}
             }
             QQC.Label {text:qsTr("Removing a folder or excluding an image never deletes the original files.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
-            QQC.Button {text:qsTr("Done");Layout.alignment:Qt.AlignRight;onClicked:foldersDialog.close()}
+            ArcaneButton {text:qsTr("Done");Layout.alignment:Qt.AlignRight;onClicked:foldersDialog.close()}
         }
     }
     QQC.Dialog {
@@ -850,8 +852,8 @@ Item {
         RowLayout {
             Layout.fillWidth:true;Layout.fillHeight:true;spacing:12
             Rectangle {
-                Layout.preferredWidth:Math.max(160,Math.min(265,win.width*0.23));Layout.fillHeight:true
-                color:"#211c29";radius:6
+                Layout.preferredWidth:win.effectiveSetSidebarWidth;Layout.minimumWidth:win.effectiveSetSidebarWidth;Layout.maximumWidth:win.effectiveSetSidebarWidth;Layout.fillHeight:true
+                color:"transparent";radius:0
                 MouseArea {
                     objectName:"setSidebarBackground"
                     anchors.fill:parent
@@ -859,11 +861,11 @@ Item {
                     onClicked:sidebarMenu.popup()
                 }
                 ColumnLayout {
-                    anchors.fill:parent;anchors.margins:9;spacing:7
+                    anchors.fill:parent;anchors.margins:4;spacing:6
                     RowLayout {
                         Layout.fillWidth:true
                         QQC.Label {text:qsTr("Sets (%1)").arg(win.sidebarSets.length);font.bold:true;color:"#f5e8ef";Layout.fillWidth:true}
-                        QQC.ToolButton {
+                        ArcaneToolButton {
                             visible:win.embeddedWorkspace
                             text:"⋮";Accessible.name:qsTr("Advanced set management")
                             onClicked:advancedSetsMenu.open()
@@ -873,9 +875,9 @@ Item {
                             }
                         }
                     }
-                    QQC.Button {objectName:"newCollection";action:newSetAction;highlighted:true;Layout.fillWidth:true}
+                    ArcaneButton {objectName:"newCollection";action:newSetAction;highlighted:true;Layout.fillWidth:true}
                     ListView {
-                        id:sideList;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:4
+                        id:sideList;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:2
                         model:win.visibleSidebarSets
                         QQC.ScrollBar.vertical:QQC.ScrollBar {}
                         delegate:Item {
@@ -889,13 +891,13 @@ Item {
                             QQC.ItemDelegate {
                                 id:categoryLabel
                                 visible:sidebarEntry.firstInCategory
-                                width:parent.width;height:36
+                                width:parent.width;height:30;padding:4
                                 text:sidebarEntry.modelData.category==="single"?qsTr("Single monitor"):sidebarEntry.modelData.category==="multi"?qsTr("Multi-monitor"):qsTr("Mixed / unclassified")
                                 onClicked:win.toggleCategory(sidebarEntry.modelData.category)
-                                background:Rectangle {radius:5;color:categoryLabel.hovered?"#463353":"#352940"}
+                                background:ArcaneSelectionSurface {hovered:categoryLabel.hovered}
                                 contentItem:RowLayout {
                                     spacing:5
-                                    QQC.Label {text:sidebarEntry.modelData.category==="multi"?"▣ ▣":sidebarEntry.modelData.category==="single"?"▣":"◇";color:"#d5b5f5"}
+                                    ArcaneGlyph {glyph:sidebarEntry.modelData.category==="single"?"displays":"sets";color:"#d5b5f5";Layout.preferredWidth:16;Layout.preferredHeight:16}
                                     QQC.Label {text:categoryLabel.text;font.bold:true;color:"#f5e8ef";Layout.fillWidth:true;elide:Text.ElideRight}
                                     QQC.Label {text:String(win.sidebarSets.filter(function(r){return r.category===sidebarEntry.modelData.category}).length);color:"#c9bfd2"}
                                     QQC.Label {text:sidebarEntry.collapsed?"▸":"▾";color:"#d5b5f5"}
@@ -910,13 +912,14 @@ Item {
                             objectName:"savedSet_"+modelData.id
                             readonly property var record:win.collections[modelData.id]||({})
                             readonly property var active:win.activeLabels(modelData.id)
-                            height:Math.max(76,collectionText.implicitHeight+22);radius:5;clip:true
-                            color:win.editId===modelData.id?"#49335d":hover.containsMouse?"#30273b":"transparent"
-                            border.color:win.editId===modelData.id?"#b486e6":"transparent"
+                            height:Math.max(58,collectionText.implicitHeight+14);radius:7;clip:true
+                            color:"transparent"
+                            ArcaneSelectionSurface {anchors.fill:parent;selected:win.editId===collectionRow.modelData.id;hovered:hover.containsMouse}
+                            Rectangle {visible:win.editId===collectionRow.modelData.id&&collectionRow.active.length===0;anchors.left:parent.left;anchors.verticalCenter:parent.verticalCenter;width:3;height:parent.height-14;radius:1.5;color:"#b486e6"}
                             Rectangle {visible:collectionRow.active.length>0;anchors.left:parent.left;anchors.top:parent.top;anchors.bottom:parent.bottom;anchors.margins:2;width:3;radius:1;color:"#a4d8aa"}
                             Rectangle {
                                 id:cover;anchors.left:parent.left;anchors.leftMargin:7;anchors.verticalCenter:parent.verticalCenter
-                                width:52;height:48;radius:4;color:"#19151f"
+                                width:48;height:38;radius:4;color:"transparent"
                                 Image {id:coverImage;anchors.fill:parent;anchors.margins:2;source:win.coverFor(collectionRow.modelData.id,collectionRow.record);fillMode:Image.PreserveAspectFit;sourceSize.width:104;sourceSize.height:96;asynchronous:true}
                                 QQC.Label {anchors.centerIn:parent;visible:!coverImage.source.toString()||coverImage.status===Image.Error;text:"▣";color:"#b486e6";font.pixelSize:20}
                             }
@@ -942,13 +945,24 @@ Item {
                     QQC.Label {visible:win.editing&&!win.editId;text:qsTr("New set draft");color:"#b486e6";Layout.fillWidth:true}
                 }
             }
+            Rectangle {
+                Layout.preferredWidth:5;Layout.fillHeight:true;radius:2
+                color:setResize.containsMouse||setResize.pressed?"#b486e6":"#382e43"
+                MouseArea {
+                    id:setResize;anchors.fill:parent;hoverEnabled:true;cursorShape:Qt.SplitHCursor
+                    property real startX:0
+                    property real startWidth:0
+                    onPressed:function(mouse){startX=mapToItem(null,mouse.x,mouse.y).x;startWidth=win.effectiveSetSidebarWidth}
+                    onPositionChanged:function(mouse){if(pressed)win.setSidebarWidth=Math.max(160,Math.min(win.width-340,startWidth+mapToItem(null,mouse.x,mouse.y).x-startX))}
+                }
+            }
             ColumnLayout {
                 Layout.fillWidth:true;Layout.fillHeight:true;spacing:7
                 RowLayout {
                     Layout.fillWidth:true;visible:win.showingCollection
-                    QQC.Label {visible:!win.editing;text:nameField.text;font.pixelSize:22;font.bold:true;color:"#f5e8ef";Layout.fillWidth:true;elide:Text.ElideRight}
-                    QQC.TextField {id:nameField;objectName:"collectionName";visible:win.editing;Layout.fillWidth:true;placeholderText:qsTr("Name your set");font.pixelSize:19}
-                    QQC.Button {
+                    QQC.Label {visible:!win.editing;text:nameField.text;font.pixelSize:24;font.bold:true;color:"#f5e8ef";Layout.fillWidth:true;elide:Text.ElideRight}
+                    ArcaneTextField {id:nameField;objectName:"collectionName";visible:win.editing;Layout.fillWidth:true;placeholderText:qsTr("Name your set");font.pixelSize:19}
+                    ArcaneButton {
                         objectName:"playSavedSet"
                         visible:!win.editing
                         text:qsTr("Play set")
@@ -957,8 +971,8 @@ Item {
                         enabled:win.canQuickPlay
                         onClicked:win.playSaved(win.editId)
                     }
-                    QQC.Button {objectName:"editCollection";text:qsTr("Edit set");icon.name:"document-edit";visible:!win.editing&&!!win.editId;onClicked:win.editSelected()}
-                    QQC.ToolButton {
+                    ArcaneButton {objectName:"editCollection";text:qsTr("Edit set");icon.name:"document-edit";visible:!win.editing&&!!win.editId;onClicked:win.editSelected()}
+                    ArcaneToolButton {
                         visible:!!win.editId&&!win.editing;text:"⋮";Accessible.name:qsTr("Set actions");onClicked:collectionMenu.open()
                         QQC.Menu {id:collectionMenu
                              QQC.MenuItem {text:qsTr("Play on…");enabled:!win.dirty&&(win.canPlayIndependent||win.setIds.length>0);onTriggered:Qt.callLater(function(){playMenu.popup()})}
@@ -987,9 +1001,9 @@ Item {
                         QQC.TabButton {text:qsTr("Wallpaper groups (%1)").arg(win.setIds.length)}
                     }
                     QQC.Label {visible:!tabs.visible;Layout.fillWidth:true;font.bold:true;color:"#f5e8ef";text:win.setsMode?qsTr("Wallpaper groups (%1)").arg(win.setIds.length):qsTr("Wallpapers (%1)").arg(win.effectiveImages.length)}
-                     QQC.Button {visible:win.editing&&!win.sequenceActive;text:win.setsMode?qsTr("Add saved rows…"):qsTr("Add wallpapers…");icon.name:"list-add";onClicked:win.setsMode?setPicker.open():picker.open()}
-                    QQC.Button {objectName:"toggleCollectionSequence";visible:win.editing;text:win.sequenceActive?qsTr("Back to set"):qsTr("Arrange wallpapers…");icon.name:win.sequenceActive?"go-previous":"view-list";onClicked:{win.sequenceActive=!win.sequenceActive;if(win.sequenceActive)sequenceView.selectFirst()}}
-                    QQC.Button {visible:win.editing&&!win.sequenceActive;text:(win.monitorMode==="multi"?qsTr("Single-monitor folders (%1)"):qsTr("Folders (%1)")).arg(Object.keys(win.folders).length);icon.name:"folder";onClicked:foldersDialog.open()}
+                     ArcaneButton {visible:win.editing&&!win.sequenceActive;text:win.setsMode?qsTr("Add saved rows…"):qsTr("Add wallpapers…");icon.name:"list-add";onClicked:win.setsMode?setPicker.open():picker.open()}
+                    ArcaneButton {objectName:"toggleCollectionSequence";visible:win.editing;text:win.sequenceActive?qsTr("Back to set"):qsTr("Arrange wallpapers…");icon.name:win.sequenceActive?"go-previous":"view-list";onClicked:{win.sequenceActive=!win.sequenceActive;if(win.sequenceActive)sequenceView.selectFirst()}}
+                    ArcaneButton {visible:win.editing&&!win.sequenceActive;text:(win.monitorMode==="multi"?qsTr("Single-monitor folders (%1)"):qsTr("Folders (%1)")).arg(Object.keys(win.folders).length);icon.name:"folder";onClicked:foldersDialog.open()}
                 }
                 RowLayout {
                     Layout.fillWidth:true;visible:win.showingCollection
@@ -997,7 +1011,7 @@ Item {
                         text:(win.original.monitorFolder?qsTr("Linked folder · %1").arg(win.original.monitorFolder.path):win.hasFolders?qsTr("Folder-backed set"):qsTr("Manually managed set"))+(win.hasFolders?qsTr(" · %1 manual · %2 discovered · %3 excluded").arg(win.images.length).arg(win.discoveredImages.length).arg(win.excludedImages.length):"")
                         color:"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideRight
                     }
-                    QQC.Button {
+                    ArcaneButton {
                          objectName:"linkMonitorFolder"
                          visible:win.monitorMode==="multi"&&!win.editing&&!!win.editId
                          text:win.original.monitorFolder?qsTr("Change folder…"):qsTr("Link folder…")
@@ -1005,7 +1019,7 @@ Item {
                          icon.name:"folder"
                          onClicked:linkMonitorFolderDialog.open()
                      }
-                     QQC.ToolButton {
+                     ArcaneToolButton {
                          visible:win.hasFolders
                          icon.name:"view-refresh";enabled:!folderScanner.scanning;onClicked:folderScanner.rescan()
                         QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Rescan collection folders")
@@ -1018,18 +1032,21 @@ Item {
                     color:"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap
                 }
                 Flow {
-                    Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:5;visible:win.showingCollection&&!win.sequenceActive
-                    QQC.ToolButton {visible:win.editing;text:qsTr("Select all");enabled:win.galleryItems.length>0;onClicked:win.selectAll()}
-                    QQC.ToolButton {visible:win.editing;text:qsTr("Clear selection");enabled:win.selected.length>0;onClicked:win.clearSelection()}
-                    QQC.ToolButton {visible:win.editing;text:qsTr("Remove selected (%1)").arg(win.selected.length);icon.name:"list-remove";enabled:win.selected.length>0;onClicked:win.removeSelected()}
-                    QQC.Label {text:qsTr("Thumbnails");color:"#c9bfd2";height:thumb.height;verticalAlignment:Text.AlignVCenter}
-                    QQC.Slider {id:thumb;from:120;to:400;stepSize:10;value:win.thumbnailWidth;width:120;onMoved:win.thumbnailWidth=Math.round(value)}
+                    Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:5;visible:win.showingCollection&&!win.sequenceActive;layoutDirection:Qt.RightToLeft
+                    ArcaneToolButton {visible:win.editing;text:qsTr("Select all");enabled:win.galleryItems.length>0;onClicked:win.selectAll()}
+                    ArcaneToolButton {visible:win.editing;text:qsTr("Clear selection");enabled:win.selected.length>0;onClicked:win.clearSelection()}
+                    ArcaneToolButton {visible:win.editing;text:qsTr("Remove selected (%1)").arg(win.selected.length);icon.name:"list-remove";enabled:win.selected.length>0;onClicked:win.removeSelected()}
+                    Row {
+                        spacing:8
+                        QQC.Label {text:qsTr("Thumbnails");color:"#c9bfd2";height:thumb.height;verticalAlignment:Text.AlignVCenter}
+                        ArcaneSlider {id:thumb;from:120;to:400;stepSize:10;value:win.thumbnailWidth;width:120;onMoved:win.thumbnailWidth=Math.round(value)}
+                    }
                 }
                 GridView {
                     id:gallery;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;focus:visible;visible:!win.sequenceActive
                     readonly property var metrics:LibraryLayout.thumbnailMetrics(Math.max(1,width-12),win.setsMode?Math.max(300,win.thumbnailWidth*1.5):win.thumbnailWidth)
                     cellWidth:Math.max(1,(width-12)/metrics.columns)
-                    cellHeight:win.setsMode?Math.max(112,Math.ceil(cellWidth*0.29)+48):Math.max(110,Math.ceil(cellWidth*0.57)+40)
+                    cellHeight:win.setsMode?Math.max(100,Math.ceil(cellWidth*0.29)+36):Math.max(90,Math.ceil(cellWidth*0.57)+24)
                     model:win.showingCollection&&!win.sequenceActive?win.galleryItems:[]
                     QQC.ScrollBar.vertical:QQC.ScrollBar {}
                     Keys.onPressed:function(event){
@@ -1043,9 +1060,9 @@ Item {
                         readonly property var monitorRows:win.setsMode?win.galleryMonitors(members):[]
                         readonly property string label:win.setsMode?((win.sets[modelData]||{}).name||modelData):engine.filenameFor(modelData)
                         readonly property bool marked:win.editing&&win.selected.indexOf(modelData)>=0
-                        Rectangle {anchors.fill:parent;anchors.margins:3;radius:6;color:tile.marked?"#49335d":"#25202e";border.color:tile.marked?"#b486e6":"transparent";border.width:tile.marked?2:1}
+                        ArcaneSelectionSurface {anchors.fill:parent;anchors.margins:3;selected:tile.marked;hovered:tileMouse.containsMouse;border.color:tile.marked?"#b486e6":"transparent";border.width:tile.marked?2:0}
                         ColumnLayout {
-                            anchors.fill:parent;anchors.margins:9;spacing:4
+                            anchors.fill:parent;anchors.margins:5;spacing:3
                             Item {
                                 id:artwork;Layout.fillWidth:true;Layout.fillHeight:true
                                 Row {
@@ -1107,7 +1124,7 @@ Item {
                 RowLayout {
                     Layout.fillWidth:true
                     QQC.Label {text:win.dirty?qsTr("Unsaved changes"):win.mixedSet?qsTr("%1 wallpapers · %2 groups").arg(win.effectiveImages.length).arg(win.setIds.length):win.setsMode?qsTr("%1 wallpaper groups").arg(win.setIds.length):qsTr("%1 wallpapers").arg(win.effectiveImages.length);color:win.dirty?"#f0cc83":"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideRight}
-                    QQC.Button {
+                    ArcaneButton {
                         objectName:"saveAndPlaySingle"
                         visible:win.editing&&!win.editId&&win.monitorMode==="single"
                         text:qsTr("Save and play…")
@@ -1115,8 +1132,8 @@ Item {
                         enabled:win.dirty&&!!nameField.text.trim()&&win.canPlayIndependent
                         onClicked:win.save(true)
                     }
-                    QQC.Button {objectName:"saveCollection";visible:win.editing;text:qsTr("Save set");enabled:win.dirty&&!!nameField.text.trim();onClicked:win.save()}
-                    QQC.Button {objectName:"discardCollection";visible:win.editing;text:win.dirty?qsTr("Discard changes"):qsTr("Done");onClicked:if(win.editId)win.load(win.editId);else win.browseFallback()}
+                    ArcaneButton {objectName:"saveCollection";visible:win.editing;text:qsTr("Save set");enabled:win.dirty&&!!nameField.text.trim();onClicked:win.save()}
+                    ArcaneButton {objectName:"discardCollection";visible:win.editing;text:win.dirty?qsTr("Discard changes"):qsTr("Done");onClicked:if(win.editId)win.load(win.editId);else win.browseFallback()}
                 }
             }
         }
