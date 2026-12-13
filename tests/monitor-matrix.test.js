@@ -29,3 +29,14 @@ const control={startSynchronisedPlayback:(cols,id,seconds)=>[cols,id,seconds],
                switchSynchronisedCollection:(group,record,id,seconds)=>[group,record,id,seconds]}
 assert.deepEqual(m.playSet(control,stopped,["a","b"],"duo",10),[["a","b"],"duo",10])
 assert.deepEqual(m.playSet(control,groups,["a","b"],"duo",10),["live",groups.live,"duo",10])
+
+const physical=[{status:"matched",displayId:"b",x:0,y:0,width:2560,height:1440},{status:"matched",displayId:"a",x:-3440,y:-200,width:3440,height:1440,primary:true}]
+const ordered=m.visualColumns([{id:"b"},{id:"a"},{id:"offline"}],["b","offline","a"],physical)
+assert.deepEqual(Array.from(ordered,d=>d.id),["a","b","offline"])
+assert.equal(ordered[0].primary,true)
+assert.equal(ordered[2].positioned,false)
+assert.equal(JSON.stringify(m.desktopBounds(ordered)),JSON.stringify({x:-3440,y:-200,width:6000,height:1640}))
+const ambiguous=m.visualColumns([{id:"a"}],["a"],[physical[1],physical[1]])
+assert.equal(ambiguous[0].positioned,false)
+assert.equal(m.visualColumns([{id:"a"}],["a"],[{...physical[1],status:"ambiguous"}])[0].positioned,false)
+assert.equal(m.desktopBounds([]).width,1)

@@ -48,7 +48,16 @@ Item {
     })
     readonly property bool ready: !incompleteEdit && phase === "review" && columns.length >= 2
         && !!titleField.text.trim() && selected.length > 0
-    readonly property var monitors: displays.filter(function(d) { return columns.indexOf(d.id) >= 0 })
+    Native.DisplayDiscovery { id: discovery }
+    readonly property var resolvedScreens: {
+        var screens = discovery.screens
+        var data = catalogue.data
+        return discovery.resolve(data.displays || {}).screens
+    }
+    readonly property var monitors: Matrix.visualColumns(displays, columns, resolvedScreens)
+    property bool showDesktopPreview: false
+    property int previewRow: 0
+    readonly property var previewMembers: rows[previewRow] ? rows[previewRow].members : ({})
     readonly property bool canLinkFolder: !!folder && columns.length>=2 && monitors.length===columns.length &&
         monitors.every(function(d,i){var t=String(d.monitorTag||"").trim().toLowerCase();return !!t&&monitors.findIndex(function(m){return String(m.monitorTag||"").trim().toLowerCase()===t})===i})
     property bool linkFolder: true
@@ -130,6 +139,7 @@ Item {
     }
     function review(items) {
         rows = items
+        previewRow = 0
         var ids = items.length ? Object.keys(items[0].members) : displays.map(function(d) { return d.id })
         choose(ids)
         phase = "review"
@@ -155,6 +165,9 @@ Item {
         if (i === j || j < 0 || j >= rows.length) return
         var next = rows.slice()
         next.splice(j, 0, next.splice(i, 1)[0])
+        if (previewRow === i) previewRow = j
+        else if (i < previewRow && j >= previewRow) previewRow--
+        else if (i > previewRow && j <= previewRow) previewRow++
         mode = "custom"
         rows = next
     }
@@ -191,6 +204,7 @@ Item {
         RowLayout {
             QQC.Label { text: qsTr("Wallpaper groups"); font.pixelSize: 21; font.bold: true }
             QQC.TextField { id: titleField; Layout.fillWidth: true; placeholderText: qsTr("Set name") }
+            QQC.Button { text: qsTr("Desktop preview"); checkable: true; checked: root.showDesktopPreview; enabled: root.phase === "review"; onClicked: root.showDesktopPreview = checked }
             QQC.Button { text: qsTr("Layout and playback options"); checkable: true; checked: root.advanced; onClicked: root.advanced = checked }
         }
         QQC.Label {
@@ -209,6 +223,15 @@ Item {
             text: root.canLinkFolder ? qsTr("Keep folder linked — automatically add complete new monitor rows")
                 : qsTr("Live linking requires a distinct tag for each selected monitor")
             onToggled: root.linkFolder=checked
+        }
+        DesktopLayoutPreview {
+            objectName: "matrixDesktopPreview"
+            visible: root.showDesktopPreview && root.phase === "review"
+            Layout.fillWidth: true
+            Layout.preferredHeight: 174
+            displays: root.monitors
+            members: root.previewMembers
+            heading: root.rows[root.previewRow] ? qsTr("Preview · %1").arg(root.rows[root.previewRow].name) : qsTr("Desktop layout")
         }
         Flow {
             visible: root.advanced
@@ -294,6 +317,12 @@ Item {
                                 : line.modelData.id ? qsTr("Saved row") : qsTr("Ready")
                         }
                         RowLayout {
+                            QQC.ToolButton {
+                                text: qsTr("Preview")
+                                checkable: true
+                                checked: root.showDesktopPreview && root.previewRow === line.index
+                                onClicked: { root.previewRow = line.index; root.showDesktopPreview = true }
+                            }
                             QQC.ToolButton {
                                 text: "↕"
                                 Accessible.name: qsTr("Drag to reorder")

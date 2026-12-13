@@ -81,3 +81,27 @@ function playSet(control, groups, columns, id, seconds) {
     return active ? control.switchSynchronisedCollection(active, groups[active], id, seconds)
                   : control.startSynchronisedPlayback(columns, id, seconds)
 }
+
+// Physical geometry is presentation only. Never identify a display from its position.
+// Unmatched/offline registrations retain their columns but have no invented geometry.
+function visualColumns(displays, columns, screens) {
+    return displays.filter(function(d){return columns.indexOf(d.id)>=0}).map(function(d){
+        var matches=Array.prototype.filter.call(screens||[],function(s){return s.status==="matched"&&s.displayId===d.id})
+        var s=matches.length===1?matches[0]:null
+        var positioned=!!s&&[s.x,s.y,s.width,s.height].every(Number.isFinite)&&s.width>0&&s.height>0
+        return Object.assign({},d,{positioned:positioned,x:positioned?s.x:0,y:positioned?s.y:0,
+            width:positioned?s.width:d.width,height:positioned?s.height:d.height,primary:positioned&&!!s.primary})
+    }).sort(function(a,b){
+        if(a.positioned!==b.positioned)return a.positioned?-1:1
+        if(a.positioned)return a.x-b.x||a.y-b.y||String(a.id).localeCompare(String(b.id))
+        return columns.indexOf(a.id)-columns.indexOf(b.id)
+    })
+}
+function desktopBounds(displays) {
+    var known=displays.filter(function(d){return d.positioned})
+    if(!known.length)return {x:0,y:0,width:1,height:1}
+    var x=Math.min.apply(null,known.map(function(d){return d.x}))
+    var y=Math.min.apply(null,known.map(function(d){return d.y}))
+    return {x:x,y:y,width:Math.max.apply(null,known.map(function(d){return d.x+d.width}))-x,
+        height:Math.max.apply(null,known.map(function(d){return d.y+d.height}))-y}
+}
