@@ -160,7 +160,12 @@ Item {
         var expected = {}
         ;(original.sets || []).forEach(function(id) { expected[id] = snapshots[id] })
         selected.forEach(function(r) { if (r.id) expected[r.id] = snapshots[r.id] })
-        var key = catalogue.saveMonitorMatrix(setId, original, expected, titleField.text, columns, selected, mode)
+        var tags = {}
+        columns.forEach(function(id){var row=displays.find(function(d){return d.id===id});tags[id]=row?String(row.monitorTag||"").trim():""})
+        var tagValues=Object.keys(tags).map(function(id){return tags[id].toLowerCase()})
+        var live=!!folder&&tagValues.every(function(t,i){return !!t&&tagValues.indexOf(t)===i})
+        var key = live ? catalogue.saveMonitorMatrixFromFolder(setId, original, expected, titleField.text, columns, selected, mode, folder, tags)
+                       : catalogue.saveMonitorMatrix(setId, original, expected, titleField.text, columns, selected, mode)
         if (!key) { error = catalogue.error; return }
         var problem = play ? Matrix.playSet(playback, groups, columns, key, interval.seconds) : ""
         saved(key, play, problem)

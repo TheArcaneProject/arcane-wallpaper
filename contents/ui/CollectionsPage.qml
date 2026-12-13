@@ -237,8 +237,29 @@ Item {
         var dynamic=discoveredImages.indexOf(key)>=0
         return manual&&dynamic?qsTr("Manual + folder"):dynamic?qsTr("Folder"):qsTr("Manual")
     }
+    function monitorTags(columns){
+        var tags={}
+        columns.forEach(function(id){var row=displays.find(function(d){return d.id===id});tags[id]=row?String(row.monitorTag||"").trim():""})
+        return tags
+    }
+    function linkSelectedMonitorFolder(url){
+        reload()
+        var path=folderScanner.localPath(url),columns=Matrix.commonColumns(setIds,sets)
+        if(!path||!columns.length){announce(qsTr("Choose a local folder and a set with one consistent monitor layout."),true);return}
+        if(!catalogue.linkMonitorFolder(editId,original,path,monitorTags(columns))){announce(catalogue.error,true);return}
+        engine.reloadAssignments();reload();load(editId);announce(qsTr("Live folder linked. Complete new pairs will join this set automatically."),false)
+    }
+    Dialogs.FolderDialog {
+        id:linkMonitorFolderDialog
+        title:qsTr("Link live Multi-Monitor folder")
+        onAccepted:win.linkSelectedMonitorFolder(selectedFolder)
+    }
     function reload(){
         catalogue.reload()
+        if(editId&&!editing&&!dirty&&!matrix.active&&collections[editId]&&JSON.stringify(original)!==JSON.stringify(collections[editId])){
+            var keep=selected.slice(),oldAnchor=anchor
+            load(editId);selected=keep.filter(function(k){return galleryItems.indexOf(k)>=0});anchor=selected.indexOf(oldAnchor)>=0?oldAnchor:""
+        }
         var live=control.libraryDisplays(catalogue.data.displays||({}))
         if(JSON.stringify(live)!==JSON.stringify(displays))displays=live
         var next=engine.centralFiles()
@@ -877,11 +898,22 @@ Item {
                         text: qsTr("Edit rows…")
                         onClicked: win.openMatrix("", win.editId)
                     }
+                    QQC.Button {
+                        visible:win.monitorMode==="multi"&&!win.editing&&!!win.editId
+                        text:win.original.monitorFolder?qsTr("Change live folder…"):qsTr("Link live folder…")
+                        enabled:Matrix.commonColumns(win.setIds,win.sets).length>0&&!win.dirty
+                        icon.name:"folder"
+                        onClicked:linkMonitorFolderDialog.open()
+                    }
                     QQC.Button {objectName:"editCollection";text:qsTr("Edit");icon.name:"document-edit";visible:!win.editing&&!!win.editId;onClicked:win.beginEdit()}
                     QQC.ToolButton {
                         visible:!!win.editId&&!win.editing;text:"⋮";Accessible.name:qsTr("Set actions");onClicked:collectionMenu.open()
                         QQC.Menu {id:collectionMenu
                             QQC.MenuItem {text:qsTr("Reload set");onTriggered:{win.reload();win.requestLoad(win.editId)}}
+                            QQC.MenuItem {text:qsTr("Unlink live folder");visible:!!win.original.monitorFolder;onTriggered:{
+                                if(catalogue.linkMonitorFolder(win.editId,win.original,"",{})){win.reload();win.load(win.editId);win.announce(qsTr("Live folder unlinked; saved monitor rows retained."),false)}
+                                else win.announce(catalogue.error,true)
+                            }}
                             QQC.MenuItem {text:qsTr("Delete set…");onTriggered:win.requestDelete(win.editId)}
                         }
                     }
@@ -904,7 +936,7 @@ Item {
                 RowLayout {
                     Layout.fillWidth:true;visible:win.showingCollection
                     QQC.Label {
-                        text:win.collectionKind+qsTr(" collection")+(win.hasFolders?qsTr(" · %1 manual · %2 discovered · %3 excluded").arg(win.images.length).arg(win.discoveredImages.length).arg(win.excludedImages.length):"")
+                        text:(win.original.monitorFolder?qsTr("Live monitor folder: %1").arg(win.original.monitorFolder.path):win.collectionKind+qsTr(" collection"))+(win.hasFolders?qsTr(" · %1 manual · %2 discovered · %3 excluded").arg(win.images.length).arg(win.discoveredImages.length).arg(win.excludedImages.length):"")
                         color:"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideRight
                     }
                     QQC.ToolButton {

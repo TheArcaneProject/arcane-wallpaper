@@ -2,6 +2,8 @@
 #include <QCoreApplication>
 #include <QTemporaryDir>
 #include <QDebug>
+#include <QElapsedTimer>
+#include <QThread>
 int main(int argc,char **argv){
     QCoreApplication app(argc,argv);QTemporaryDir dir;
     if(!dir.isValid())return 1;
@@ -176,6 +178,37 @@ int main(int argc,char **argv){
         if(!switching.switchSynchronised(id,updated,"",12).isEmpty()||
            switching.state(id).value("orderMode").toString()!="shuffle"||
            !switching.state(id).value("paused").toBool())return 67;
+    }
+    {
+        const auto livePath=dir.filePath("live.json"),duo=dir.filePath("Duo"),nested=duo+"/New";
+        if(!QDir().mkpath(nested))return 68;
+        auto write=[](const QString &p){QFile f(p);return f.open(QIODevice::WriteOnly)&&f.write("fixture")==7;};
+        const auto x=duo+"/21x9-initial.png",y=duo+"/16x9-initial.png";
+        if(!write(x)||!write(y))return 69;
+        WallpaperCatalogue cat(livePath);
+        const auto left=cat.createDisplay("Left","DP-1","left"),right=cat.createDisplay("Right","DP-2","right");
+        const auto initial=cat.saveSet("","Initial",{{left,QUrl::fromLocalFile(x)},{right,QUrl::fromLocalFile(y)}});
+        const auto id=cat.saveCollection("",{},"Duo",{},{initial});
+        const auto original=cat.data().value("collections").toMap().value(id).toMap();
+        if(!cat.linkMonitorFolder(id,original,duo,{{left,"21x9"},{right,"16x9"}}))return 70;
+        RotationRuntime live(livePath);
+        if(!live.startSynchronised({left,right},id,60).isEmpty())return 71;
+        const auto groupId=live.groupFor(left);
+        if(!live.command(groupId,"pause").isEmpty())return 72;
+        const auto current=live.state(groupId).value("current");
+        if(!write(nested+"/21x9-new.png")||!write(nested+"/16x9-new.png")||!write(nested+"/21x9-orphan.png"))return 73;
+        QElapsedTimer elapsed;elapsed.start();
+        while(elapsed.elapsed()<8000&&live.state(groupId).value("count").toInt()!=2){
+            QCoreApplication::processEvents();QThread::msleep(10);
+        }
+        if(live.state(groupId).value("count").toInt()!=2||live.state(groupId).value("current")!=current||
+           !live.state(groupId).value("paused").toBool()||live.state(groupId).value("interval").toInt()!=60000)return 74;
+        if(!cat.reload())return 75;
+        const auto linked=cat.data().value("collections").toMap().value(id).toMap();
+        if(linked.value("sets").toStringList().size()!=2||!linked.value("sets").toStringList().contains(initial))return 76;
+        if(!QFile::remove(nested+"/16x9-new.png"))return 77;
+        live.refresh();
+        if(live.state(groupId).value("count").toInt()!=1)return 78;
     }
     qInfo()<<"Rotation runtime checks passed";return 0;
 }

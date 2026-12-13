@@ -1,6 +1,7 @@
 #pragma once
 #include "setrotation.h"
 #include "wallpapercatalogue.h"
+#include "librarysources.h"
 #include <QHash>
 #include <QPointer>
 #include <QDebug>
@@ -168,6 +169,10 @@ public:
     void refresh(){
         if(!catalogue_.reload()){emit changed();return;}
         const auto rows=records(),sets=catalogue_.data().value("sets").toMap(),collections=catalogue_.data().value("collections").toMap();
+        QVariantMap sources;
+        for(const auto &value:collections){const auto rule=value.toMap().value("monitorFolder").toMap();
+            const auto path=rule.value("path").toString();if(!path.isEmpty())sources.insert(path,QVariantMap{{"enabled",true},{"recursive",true}});}
+        monitorScanner_.setFolders(sources);
         bool structural=false,removedSession=false;
         for(auto it=engines_.begin();it!=engines_.end();){
             if(!rows.value(it.key()).toMap().value("enabled").toBool()){
@@ -239,6 +244,20 @@ signals:
 private:
     WallpaperCatalogue catalogue_;
     QTimer poll_;
+    LibrarySourceScanner monitorScanner_;
+    void importMonitorFolders(){
+        if(monitorScanner_.scanning()||!catalogue_.reload())return;
+        const auto collections=catalogue_.data().value("collections").toMap();
+        bool updated=false;
+        for(auto it=collections.cbegin();it!=collections.cend();++it){
+            const auto rule=it.value().toMap().value("monitorFolder").toMap();
+            const auto path=rule.value("path").toString();
+            if(path.isEmpty()||monitorScanner_.status().value(path).toString()!="ready")continue;
+            const auto files=monitorScanner_.details().value(path).toMap().value("files").toStringList();
+            if(catalogue_.importMonitorFolderRows(it.key(),rule,files))updated=true;
+        }
+        if(updated)refresh();
+    }
     QHash<QString,SetRotation*> engines_;
     QHash<QString,QVariantMap> accepted_;
     QVariantList snapshot_;
@@ -291,6 +310,7 @@ private:
     }
     void start(){
         loadSessions();
+        connect(&monitorScanner_,&LibrarySourceScanner::changed,this,&RotationRuntime::importMonitorFolders,Qt::QueuedConnection);
         poll_.setInterval(2000);connect(&poll_,&QTimer::timeout,this,&RotationRuntime::refresh);
         refresh();restoring_=false;
         if(error().isEmpty())writeSessions();

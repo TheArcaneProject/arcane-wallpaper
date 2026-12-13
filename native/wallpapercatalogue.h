@@ -10,11 +10,14 @@
 #include <QSaveFile>
 #include <QSet>
 #include <QHash>
+#include <QRegularExpression>
 #include <QStandardPaths>
 #include <QUrl>
 #include <QVariant>
 #include <QUuid>
 #include <functional>
+#include <algorithm>
+#include <QMap>
 #include "displayidentity.h"
 
 class WallpaperCatalogue : public QObject {
@@ -444,6 +447,11 @@ public:
                 if(!excluded.contains(url))excluded.append(url);
             }
             QJsonObject record{{"name",name.trimmed()},{"images",urls},{"sets",refs}};
+            if(expected.contains("monitorFolder")){
+                auto rule=QJsonObject::fromVariantMap(expected.value("monitorFolder").toMap());
+                rememberMonitorImages(rule,refs,sets);
+                record.insert("monitorFolder",rule);
+            }
             if(!sources.isEmpty())record.insert("folders",sources);
             if(!excluded.isEmpty())record.insert("excludedImages",excluded);
             QJsonArray orderedImages,orderedSets;
@@ -472,6 +480,16 @@ public:
     Q_INVOKABLE QString saveMonitorMatrix(const QString &id,const QVariantMap &expected,
             const QVariantMap &expectedRows,const QString &name,QStringList columns,
             const QVariantList &rows,const QString &mode) {
+        return saveMonitorMatrixImpl(id,expected,expectedRows,name,columns,rows,mode,{}, {});
+    }
+    Q_INVOKABLE QString saveMonitorMatrixFromFolder(const QString &id,const QVariantMap &expected,
+            const QVariantMap &expectedRows,const QString &name,QStringList columns,
+            const QVariantList &rows,const QString &mode,const QString &folder,const QVariantMap &tags) {
+        return saveMonitorMatrixImpl(id,expected,expectedRows,name,columns,rows,mode,folder,tags);
+    }
+    QString saveMonitorMatrixImpl(const QString &id,const QVariantMap &expected,
+            const QVariantMap &expectedRows,const QString &name,QStringList columns,
+            const QVariantList &rows,const QString &mode,const QString &folder,const QVariantMap &tags) {
         if(name.trimmed().isEmpty() || (mode!="shuffle"&&mode!="custom"&&mode!="filename")){
             fail(tr("Enter a set name and valid playback order."));return {};
         }
@@ -568,10 +586,141 @@ public:
             record.insert("sets",refs);
             if(mode=="shuffle")record.remove("orderMode");else record.insert("orderMode",mode);
             if(refs.isEmpty())record.remove("setOrder");else record.insert("setOrder",refs);
+            if(!folder.isEmpty()){
+                QJsonObject rule{{"path",folder},{"tags",QJsonObject::fromVariantMap(tags)},{"seen",QJsonArray{}}};
+                if(!validMonitorFolder(rule,displays)||tags.keys()!=columns){
+                    message=tr("Choose a distinct monitor tag for each display before linking a folder.");return false;
+                }
+                record.insert("monitorFolder",rule);
+            }
+            if(record.contains("monitorFolder")){
+                auto rule=record.value("monitorFolder").toObject();
+                rememberMonitorImages(rule,refs,sets);record.insert("monitorFolder",rule);
+            }
             collections.insert(key,record);
             doc.insert("sets",sets);doc.insert("collections",collections);return true;
         });
         return ok?key:QString();
+    }
+
+    // An explicit link is separate from single-monitor folder membership.
+    // Keep existing rows and their identities, including manually corrected mappings.
+    Q_INVOKABLE bool linkMonitorFolder(const QString &id,const QVariantMap &expected,
+            const QString &folder,const QVariantMap &tags){
+        return mutate([&](QJsonObject &doc,QString &message){
+            auto collections=doc.value("collections").toObject();
+            auto record=collections.value(id).toObject();
+            if(record.isEmpty()||record!=QJsonObject::fromVariantMap(expected)){
+                message=tr("Set changed elsewhere. Reload before linking.");return false;
+            }
+            if(folder.isEmpty())record.remove("monitorFolder");
+            else{
+                auto rule=record.value("monitorFolder").toObject();
+                const auto tagObject=QJsonObject::fromVariantMap(tags);
+                if(rule.value("path").toString()!=folder||rule.value("tags").toObject()!=tagObject)
+                    rule=QJsonObject{{"path",folder},{"tags",tagObject},{"seen",QJsonArray{}}};
+                if(!validMonitorFolder(rule,doc.value("displays").toObject())){
+                    message=tr("Choose a distinct monitor tag for each display before linking a folder.");return false;
+                }
+                rememberMonitorImages(rule,record.value("sets").toArray(),doc.value("sets").toObject());
+                record.insert("monitorFolder",rule);
+            }
+            collections.insert(id,record);doc.insert("collections",collections);return true;
+        });
+    }
+
+    // Only pair uniquely tagged images in the same directory. Matching stems
+    // take precedence; the existing Duo/Sets convention permits one otherwise
+    // unambiguous complete group in a dedicated directory.
+    static QVariantList monitorFolderRows(const QVariantMap &rule,const QStringList &files){
+        const auto tags=rule.value("tags").toMap();
+        if(tags.size()<2)return {};
+        QMap<QString,QString> byTag;
+        for(auto it=tags.cbegin();it!=tags.cend();++it)byTag.insert(it.value().toString().trimmed().toLower(),it.key());
+        const auto root=QDir::cleanPath(rule.value("path").toString());
+        const auto seenList=rule.value("seen").toStringList();
+        const QSet<QString> seen(seenList.cbegin(),seenList.cend());
+        QMap<QString,QStringList> byFolder;
+        for(const auto &value:files){
+            const auto url=imageKey(QUrl(value));
+            if(url.isEmpty())continue;
+            const QFileInfo info(QUrl(url).toLocalFile());
+            const auto folder=QDir::cleanPath(info.absolutePath());
+            if(folder!=root&&!folder.startsWith(root.endsWith('/')?root:root+"/"))continue;
+            if(!info.isFile()||!info.isReadable())continue;
+            auto &list=byFolder[folder];if(!list.contains(url))list.append(url);
+        }
+        auto identify=[&](const QString &url){
+            const auto base=QFileInfo(QUrl(url).toLocalFile()).completeBaseName().toLower();
+            QString tag,stem;
+            for(auto it=byTag.cbegin();it!=byTag.cend();++it){
+                const QRegularExpression pattern("(?<![a-z0-9])"+QRegularExpression::escape(it.key())+"(?![a-z0-9])");
+                auto matches=pattern.globalMatch(base);
+                if(!matches.hasNext())continue;
+                const auto match=matches.next();
+                if(!tag.isEmpty()||matches.hasNext())return QPair<QString,QString>{};
+                tag=it.key();stem=base.left(match.capturedStart())+base.mid(match.capturedEnd());
+                stem.remove(QRegularExpression("^[\\s_.-]+|[\\s_.-]+$"));
+            }
+            return qMakePair(tag,stem);
+        };
+        QVariantList rows;
+        for(auto f=byFolder.cbegin();f!=byFolder.cend();++f){
+            QMap<QString,QStringList> stems;
+            for(const auto &url:f.value()){const auto info=identify(url);if(!info.first.isEmpty())stems[info.second].append(url);}
+            auto append=[&](const QStringList &urls,QString name){
+                if(urls.size()!=tags.size())return;
+                QVariantMap members;
+                for(const auto &url:urls){
+                    const auto tag=identify(url).first,display=byTag.value(tag);
+                    if(display.isEmpty()||members.contains(display)||seen.contains(url))return;
+                    members.insert(display,url);
+                }
+                name.replace(QRegularExpression("[_-]+")," ");
+                rows.append(QVariantMap{{"name",name.trimmed().isEmpty()?QFileInfo(f.key()).fileName():name.trimmed()},{"members",members}});
+            };
+            bool hasStemGroup=false;
+            for(auto it=stems.cbegin();it!=stems.cend();++it)if(it.value().size()>1){
+                hasStemGroup=true;append(it.value(),it.key());
+            }
+            const auto parts=f.key().split('/');
+            const bool explicitFolder=std::any_of(parts.cbegin(),parts.cend(),[](const QString &p){
+                return p.compare("duo",Qt::CaseInsensitive)==0||p.compare("set",Qt::CaseInsensitive)==0||p.compare("sets",Qt::CaseInsensitive)==0;
+            });
+            if(!hasStemGroup&&explicitFolder)append(f.value(),QFileInfo(f.key()).fileName());
+        }
+        return rows;
+    }
+
+    // Re-read under the catalogue lock; never overwrite concurrent edits.
+    bool importMonitorFolderRows(const QString &id,const QVariantMap &expectedRule,const QStringList &files){
+        if(monitorFolderRows(expectedRule,files).isEmpty())return false;
+        bool added=false;
+        const bool ok=mutate([&](QJsonObject &doc,QString &message){
+            auto collections=doc.value("collections").toObject(),sets=doc.value("sets").toObject();
+            auto record=collections.value(id).toObject();
+            auto rule=record.value("monitorFolder").toObject();
+            if(rule!=QJsonObject::fromVariantMap(expectedRule)){
+                message=tr("Monitor folder link changed elsewhere.");return false;
+            }
+            auto refs=record.value("sets").toArray();
+            rememberMonitorImages(rule,refs,sets);
+            auto order=record.value("setOrder").toArray();
+            for(const auto &entry:monitorFolderRows(rule.toVariantMap(),files)){
+                const auto row=QJsonObject::fromVariantMap(entry.toMap());
+                const auto members=row.value("members").toObject();
+                QString key;
+                for(auto it=sets.constBegin();it!=sets.constEnd();++it)
+                    if(it.value().toObject().value("members").toObject()==members){key=it.key();break;}
+                if(key.isEmpty()){key=QUuid::createUuid().toString(QUuid::WithoutBraces);sets.insert(key,row);}
+                if(!refs.contains(key)){refs.append(key);if(record.contains("setOrder"))order.append(key);added=true;}
+            }
+            rememberMonitorImages(rule,refs,sets);
+            record.insert("monitorFolder",rule);record.insert("sets",refs);
+            if(record.contains("setOrder"))record.insert("setOrder",order);
+            collections.insert(id,record);doc.insert("collections",collections);doc.insert("sets",sets);return true;
+        });
+        return ok&&added;
     }
 
     Q_INVOKABLE bool removeCollection(const QString &id,const QVariantMap &expected){
@@ -933,6 +1082,26 @@ private:
         const QUuid uuid(id);
         return !uuid.isNull() && uuid.toString(QUuid::WithoutBraces)==id;
     }
+    static void rememberMonitorImages(QJsonObject &rule,const QJsonArray &refs,const QJsonObject &sets){
+        auto seen=rule.value("seen").toArray();
+        for(const auto &ref:refs)for(const auto &url:sets.value(ref.toString()).toObject().value("members").toObject())
+            if(!seen.contains(url))seen.append(url);
+        rule.insert("seen",seen);
+    }
+    static bool validMonitorFolder(const QJsonObject &rule,const QJsonObject &displays){
+        const auto path=rule.value("path").toString();
+        const auto tags=rule.value("tags").toObject();
+        if(!QDir::isAbsolutePath(path)||QDir::cleanPath(path)!=path||tags.size()<2||!rule.value("seen").isArray())return false;
+        QSet<QString> used;
+        for(auto it=tags.constBegin();it!=tags.constEnd();++it){
+            const auto tag=it.value().toString().trimmed().toLower();
+            if(!displays.contains(it.key())||tag.isEmpty()||used.contains(tag))return false;
+            used.insert(tag);
+        }
+        for(const auto &url:rule.value("seen").toArray())
+            if(!url.isString()||imageKey(QUrl(url.toString()))!=url.toString())return false;
+        return true;
+    }
     static bool validFolders(const QJsonObject &folders) {
         for(auto it=folders.begin();it!=folders.end();++it) {
             const auto row=it.value().toObject();
@@ -1041,6 +1210,7 @@ private:
                 if(!validId(it.key())||!it.value().isObject()||!row.value("name").isString()||
                     row.value("name").toString().trimmed().isEmpty()||!row.value("images").isArray()||!row.value("sets").isArray())return false;
                 if(row.contains("folders")&&(!row.value("folders").isObject()||!validFolders(row.value("folders").toObject())))return false;
+                if(row.contains("monitorFolder")&&(!row.value("monitorFolder").isObject()||!validMonitorFolder(row.value("monitorFolder").toObject(),displays)))return false;
                 if(row.contains("excludedImages")){
                     if(!row.value("excludedImages").isArray())return false;
                     QSet<QString> excluded;
