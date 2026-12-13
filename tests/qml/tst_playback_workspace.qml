@@ -20,7 +20,7 @@ Item {
             rows=[
                 {kind:"display",id:"wide",label:"Ultrawide",available:true,local:true,interval:300000,timerRunning:true,canNext:true,canShuffle:true,count:3,upcoming:[testFixture.urls.starWide,testFixture.urls.parkWide]},
                 {kind:"display",id:"normal",label:"Other display",available:true,local:true,interval:60000,timerRunning:true,count:2},
-                {kind:"group",id:"duo",label:"Test arrangement",available:true,members:["normal","third"],interval:900000,timerRunning:true,count:3,upcomingRows:[],images:{}}
+                {kind:"group",id:"duo",label:"Test arrangement",available:true,members:["normal","third"],interval:900000,timerRunning:true,count:3,setName:"Batman and Joker",upcomingRows:[{id:"scene2",name:"A long scene name to check the queue layout",images:{normal:testFixture.urls.starRegular,third:testFixture.urls.starWide}}],images:{normal:testFixture.urls.starRegular,third:testFixture.urls.starWide}}}
             ]
         }
         function reloadAssignments(){}
@@ -45,7 +45,7 @@ Item {
             page.intervalDirty=false;page.sessionView="";page.targetKey=""
             page.lastIndependent="";page.lastSynchronised="";page.refresh()
         }
-        function cleanup(){page.visible=false}
+        function cleanup(){page.visible=false;host.width=1200;host.height=850}
         function click(name){
             var item=findChild(page,name)
             verify(item,name)
@@ -73,6 +73,24 @@ Item {
             page.refresh()
             compare(page.targetKey,"")
             compare(fake.commands,0)
+        }
+        function test_compactDesktopLayout(){
+            host.width=1150;host.height=620
+            click("synchronisedSession")
+            var viewport=findChild(page,"playbackViewport")
+            var artwork=findChild(page,"currentArtworkArea")
+            var apply=findChild(page,"applyInterval")
+            var preset=findChild(page,"intervalPreset1800")
+            var preview=findChild(page,"currentPreview_normal")
+            var queueName=findChild(page,"queueSceneName")
+            verify(viewport&&artwork&&apply&&preset&&preview&&queueName)
+            tryVerify(function(){return artwork.height>=170&&preview.paintedWidth>=200&&preview.paintedHeight>=85},3000,"Current artwork should use available space")
+            tryVerify(function(){return apply.mapToItem(page,0,apply.height).y<=page.height&&preset.mapToItem(page,0,preset.height).y<=page.height},3000,"Interval controls must fit at desktop size")
+            verify(queueName.width>=120,"Queue names need readable space")
+            host.height=360
+            tryVerify(function(){return viewport.contentHeight>viewport.height})
+            viewport.contentY=viewport.contentHeight-viewport.height
+            tryVerify(function(){return preset.mapToItem(page,0,preset.height).y<=page.height+1},2000,"Controls remain accessible in a shorter window")
         }
         function test_intervalDraft(){
             var editor=findChild(page,"playbackInterval")
