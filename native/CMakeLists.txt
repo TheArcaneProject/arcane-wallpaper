@@ -86,5 +86,12 @@ if(BUILD_TESTING)
         set_tests_properties(arcane_qml_test PROPERTIES
             ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QT_QUICK_CONTROLS_STYLE=Basic;QML_IMPORT_PATH=${test_import_root};QML2_IMPORT_PATH=${test_import_root}"
             TIMEOUT 120)
+        # Exercise the custom controls under a different host style too.
+        add_test(NAME arcane_controls_fusion_test COMMAND arcane_qml_test
+            -input "${CMAKE_CURRENT_SOURCE_DIR}/../tests/qml/tst_arcane_controls.qml"
+            -import "${test_import_root}")
+        set_tests_properties(arcane_controls_fusion_test PROPERTIES
+            ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QT_QUICK_CONTROLS_STYLE=Fusion;QML_IMPORT_PATH=${test_import_root};QML2_IMPORT_PATH=${test_import_root}"
+            TIMEOUT 60)
     endif()
 endif()

@@ -1,7 +1,7 @@
 import QtQuick
-import QtQuick.Controls as QQC
+import QtQuick.Controls.Basic as Basic
 
-QQC.TextField {
+Basic.TextField {
     id:control
     palette.buttonText:"#eee7f2"
     palette.windowText:"#eee7f2"
