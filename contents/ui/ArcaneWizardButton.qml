@@ -8,7 +8,7 @@ QQC.AbstractButton {
     text:qsTr("Setup Wizard")
     objectName:"arcaneWizardButton"
     hoverEnabled:true;focusPolicy:Qt.StrongFocus
-    implicitWidth:176;implicitHeight:42
+    implicitWidth:194;implicitHeight:48
     Accessible.name:text
     background:Rectangle {
         radius:12
@@ -24,8 +24,8 @@ QQC.AbstractButton {
     contentItem:RowLayout {
         spacing:8
         Item {Layout.fillWidth:true}
-        ArcaneGlyph {objectName:"wizardIcon";glyph:"wizard";color:root.accent;Layout.preferredWidth:24;Layout.preferredHeight:24;opacity:root.enabled?1:0.4}
-        Text {objectName:"wizardLabel";text:root.text;color:root.enabled?"#ead7ff":"#8c8097";font.pixelSize:13;font.weight:Font.DemiBold}
+        ArcaneGlyph {objectName:"wizardIcon";glyph:"wizard";color:root.accent;Layout.preferredWidth:28;Layout.preferredHeight:28;opacity:root.enabled?1:0.4}
+        Text {objectName:"wizardLabel";text:root.text;color:root.enabled?"#ead7ff":"#8c8097";font.pixelSize:14;font.weight:Font.DemiBold}
         Item {Layout.fillWidth:true}
     }
 }

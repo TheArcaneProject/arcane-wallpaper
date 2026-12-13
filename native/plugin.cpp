@@ -9,6 +9,7 @@
 #include "librarysources.h"
 #include "libraryimageinfo.h"
 #include "setupapplycontroller.h"
+#include "windowidentity.h"
 
 class ArcaneContextMenuPlugin : public QQmlExtensionPlugin
 {
@@ -26,6 +27,7 @@ public:
         qmlRegisterType<LibrarySourceScanner>(uri, 1, 0, "LibrarySourceScanner");
         qmlRegisterType<LibraryImageIndex>(uri, 1, 0, "LibraryImageIndex");
         qmlRegisterType<SetupApplyController>(uri, 1, 0, "SetupApplyController");
+        qmlRegisterType<WindowIdentity>(uri, 1, 0, "WindowIdentity");
     }
 };
 

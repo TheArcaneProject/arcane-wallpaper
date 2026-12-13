@@ -26,6 +26,7 @@ Item {
                 verify(tab)
                 var label=findChild(tab,"navigationLabel"),glyph=findChild(tab,"navigationIcon")
                 verify(label&&glyph)
+                compare(label.font.pixelSize,14)
                 compare(label.text,expected[i])
                 tryVerify(function(){return label.visible&&label.width>0&&label.height>0&&glyph.visible&&glyph.width>0&&glyph.height>0&&glyph.available})
                 mouseClick(tab)
@@ -41,7 +42,7 @@ Item {
             navigation.localMode=true
             navigation.currentIndex=0
             navigation.width=1400
-            tryCompare(row,"width",680)
+            tryCompare(row,"width",900)
             compare(row.x+row.width/2,navigation.width/2)
             navigation.width=600
             var icon=findChild(wizardButton,"wizardIcon"),text=findChild(wizardButton,"wizardLabel")

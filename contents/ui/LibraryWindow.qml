@@ -13,6 +13,8 @@ Window {
         property var engine
         property var dashboard
         property var setupWizard:null
+        Native.WindowIdentity {id:windowIdentity}
+        Component.onCompleted:windowIdentity.apply(library,Qt.resolvedUrl("icons/arcane-wallpaper.svg"))
         function openImagePreview(url) {
             if(!url)return
             imagePreview.urls=visibleImages().slice()
@@ -20,6 +22,7 @@ Window {
             imagePreview.position=imagePreview.urls.indexOf(url)
             imagePreview.zoom=1
             imagePreview.previewDisplay=""
+            viewport.resetPan()
             imagePreview.open()
         }
         QQC.Popup {
@@ -32,11 +35,12 @@ Window {
             property bool showInfo:false
             property string previewDisplay:""
             readonly property var displayChoices:[{id:"",label:qsTr("Fit original image")}].concat(library.displayRows.filter(function(d){return d.available&&d.width>0&&d.height>0}))
-            readonly property var targetDisplay:displayChoices.find(function(d){return d.id===previewDisplay})||displayChoices[0]
+            readonly property var targetDisplay:displayChoices.find(function(d){return d.id===imagePreview.previewDisplay})||displayChoices[0]
+            readonly property bool cropPreview:previewDisplay!==""&&!!targetDisplay.id
             readonly property string url:urls[position]||""
             function move(delta){
                 var next=position+delta
-                if(next>=0&&next<urls.length){position=next;zoom=1;viewport.contentX=0;viewport.contentY=0}
+                if(next>=0&&next<urls.length){position=next;zoom=1;viewport.resetPan()}
             }
             background:Rectangle {color:"#15121a";radius:10;border.color:library.accent}
             contentItem:FocusScope {
@@ -55,27 +59,14 @@ Window {
                     }
                     RowLayout {
                         Layout.fillWidth:true;Layout.fillHeight:true
-                        Flickable {
-                            id:viewport;Layout.fillWidth:true;Layout.fillHeight:true;clip:true
-                            contentWidth:imagePreview.targetDisplay.id?width:Math.max(width,art.width);contentHeight:imagePreview.targetDisplay.id?height:Math.max(height,art.height)
-                            Image {
-                                id:art
-                                readonly property real fit:Math.min(viewport.width/Math.max(1,implicitWidth),viewport.height/Math.max(1,implicitHeight))
-                                visible:!imagePreview.targetDisplay.id
-                                source:imagePreview.visible&&!imagePreview.targetDisplay.id?imagePreview.url:"";asynchronous:true;fillMode:Image.PreserveAspectFit
-                                width:Math.max(1,implicitWidth*fit*imagePreview.zoom);height:Math.max(1,implicitHeight*fit*imagePreview.zoom)
-                                x:Math.max(0,(viewport.width-width)/2);y:Math.max(0,(viewport.height-height)/2)
-                            }
-                            Rectangle {
-                                visible:!!imagePreview.targetDisplay.id
-                                readonly property real ratio:Math.max(0.1,(imagePreview.targetDisplay.width||16)/(imagePreview.targetDisplay.height||9))
-                                width:Math.min(viewport.width,viewport.height*ratio)
-                                height:width/ratio
-                                x:(viewport.width-width)/2;y:(viewport.height-height)/2
-                                color:"#211c29";border.color:library.accent;clip:true
-                                Image {anchors.fill:parent;anchors.margins:2;source:parent.visible?imagePreview.url:"";fillMode:Image.PreserveAspectCrop;asynchronous:true}
-                            }
-                            QQC.Label {anchors.centerIn:parent;visible:art.status===Image.Error;text:qsTr("Image could not be loaded");color:"#f0cc83"}
+                        ImagePreviewCanvas {
+                            id:viewport
+                            Layout.fillWidth:true;Layout.fillHeight:true
+                            imageUrl:imagePreview.visible?imagePreview.url:""
+                            zoom:imagePreview.zoom
+                            cropMode:imagePreview.cropPreview
+                            targetWidth:imagePreview.targetDisplay.width||16
+                            targetHeight:imagePreview.targetDisplay.height||9
                         }
                         QQC.ScrollView {
                             visible:imagePreview.showInfo;Layout.preferredWidth:Math.min(240,imagePreview.width*0.3);Layout.fillHeight:true
@@ -102,9 +93,9 @@ Window {
                             model:imagePreview.displayChoices;textRole:"label";valueRole:"id"
                             currentIndex:Math.max(0,imagePreview.displayChoices.findIndex(function(d){return d.id===imagePreview.previewDisplay}))
                             Layout.preferredWidth:180
-                            onActivated:{imagePreview.previewDisplay=currentValue;viewport.contentX=0;viewport.contentY=0}
+                            onActivated:{imagePreview.previewDisplay=currentValue;viewport.resetPan()}
                         }
-                        QQC.Label {visible:!!imagePreview.targetDisplay.id;text:qsTr("Illustrative fill crop — does not change your wallpaper.");color:library.muted;Layout.fillWidth:true;elide:Text.ElideRight}
+                        QQC.Label {visible:imagePreview.cropPreview;text:qsTr("Illustrative fill crop — does not change your wallpaper.");color:library.muted;Layout.fillWidth:true;elide:Text.ElideRight}
                         Item {Layout.fillWidth:true}
                     }
                     RowLayout {
@@ -112,9 +103,9 @@ Window {
                         QQC.Button {text:qsTr("Previous");icon.name:"go-previous";enabled:imagePreview.position>0;onClicked:imagePreview.move(-1)}
                         QQC.Button {text:qsTr("Next");icon.name:"go-next";enabled:imagePreview.position+1<imagePreview.urls.length;onClicked:imagePreview.move(1)}
                         Item {Layout.fillWidth:true}
-                        QQC.Label {text:qsTr("Zoom");color:library.muted;visible:!imagePreview.targetDisplay.id}
-                        QQC.Slider {visible:!imagePreview.targetDisplay.id;from:1;to:4;stepSize:0.1;value:imagePreview.zoom;Layout.preferredWidth:110;onMoved:imagePreview.zoom=value;Accessible.name:qsTr("Preview zoom")}
-                        QQC.Button {visible:!imagePreview.targetDisplay.id;text:qsTr("Fit");onClicked:{imagePreview.zoom=1;viewport.contentX=0;viewport.contentY=0}}
+                        QQC.Label {text:qsTr("Zoom");color:library.muted;visible:!imagePreview.cropPreview}
+                        QQC.Slider {visible:!imagePreview.cropPreview;from:1;to:4;stepSize:0.1;value:imagePreview.zoom;Layout.preferredWidth:110;onMoved:imagePreview.zoom=value;Accessible.name:qsTr("Preview zoom")}
+                        QQC.Button {visible:!imagePreview.cropPreview;text:qsTr("Fit");onClicked:{imagePreview.zoom=1;viewport.resetPan()}}
                         QQC.ToolButton {text:qsTr("Open externally");icon.name:"document-open";onClicked:Qt.openUrlExternally(imagePreview.url)}
                     }
                 }

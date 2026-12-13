@@ -4,7 +4,7 @@ import QtQuick.Layouts
 
 Item {
     id:root
-    implicitWidth:680;implicitHeight:66
+    implicitWidth:900;implicitHeight:80
     property int currentIndex:0
     property bool localMode:true
     property color accent:"#b486e6"
@@ -16,7 +16,7 @@ Item {
         id:navRow;objectName:"centredNavigation"
         anchors.horizontalCenter:parent.horizontalCenter
         anchors.top:parent.top;anchors.bottom:parent.bottom
-        width:Math.min(parent.width,680);spacing:6
+        width:Math.min(parent.width,root.implicitWidth);spacing:8
         Repeater {
             id:buttons
             model:[{label:qsTr("Library"),glyph:"library"},{label:qsTr("Sets"),glyph:"sets"},
@@ -37,7 +37,7 @@ Item {
                 background:Rectangle {
                     radius:8
                     color:tab.active?"#30253b":tab.hovered||tab.activeFocus?"#272130":"transparent"
-                    border.color:tab.activeFocus?root.accent:"transparent"
+                    border.color:tab.activeFocus&&tab.focusReason!==Qt.MouseFocusReason?root.accent:"transparent"
                     Rectangle {
                         objectName:"activeUnderline"
                         anchors.bottom:parent.bottom;anchors.horizontalCenter:parent.horizontalCenter
@@ -52,7 +52,7 @@ Item {
                     ArcaneGlyph {
                         objectName:"navigationIcon"
                         glyph:tab.modelData.glyph;color:tab.active?root.accent:root.muted
-                        Layout.preferredWidth:23;Layout.preferredHeight:23
+                        Layout.preferredWidth:30;Layout.preferredHeight:30
                         Layout.alignment:Qt.AlignHCenter
                         opacity:tab.enabled?1:0.4
                     }
@@ -60,7 +60,7 @@ Item {
                         objectName:"navigationLabel"
                         text:tab.text;color:tab.active?"#f0dfff":root.muted
                         opacity:tab.enabled?1:0.4
-                        font.pixelSize:12;font.weight:tab.active?Font.DemiBold:Font.Normal
+                        font.pixelSize:14;font.weight:tab.active?Font.DemiBold:Font.Normal
                         horizontalAlignment:Text.AlignHCenter;elide:Text.ElideRight
                         Layout.fillWidth:true;Layout.alignment:Qt.AlignHCenter
                     }
