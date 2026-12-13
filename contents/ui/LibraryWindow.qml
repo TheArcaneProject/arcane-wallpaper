@@ -38,9 +38,16 @@ Window {
             readonly property var targetDisplay:displayChoices.find(function(d){return d.id===imagePreview.previewDisplay})||displayChoices[0]
             readonly property bool cropPreview:previewDisplay!==""&&!!targetDisplay.id
             readonly property string url:urls[position]||""
+            function fitImage(){previewDisplay="";zoom=1;viewport.resetPan()}
             function move(delta){
                 var next=position+delta
                 if(next>=0&&next<urls.length){position=next;zoom=1;viewport.resetPan()}
+            }
+            Shortcut {
+                sequence:"F"
+                enabled:imagePreview.visible
+                context:Qt.WindowShortcut
+                onActivated:imagePreview.fitImage()
             }
             background:Rectangle {color:"#15121a";radius:10;border.color:library.accent}
             contentItem:FocusScope {
@@ -64,6 +71,7 @@ Window {
                             Layout.fillWidth:true;Layout.fillHeight:true
                             imageUrl:imagePreview.visible?imagePreview.url:""
                             zoom:imagePreview.zoom
+                            onZoomRequested:function(value){imagePreview.zoom=value}
                             cropMode:imagePreview.cropPreview
                             targetWidth:imagePreview.targetDisplay.width||16
                             targetHeight:imagePreview.targetDisplay.height||9
@@ -102,10 +110,11 @@ Window {
                         Layout.fillWidth:true
                         QQC.Button {text:qsTr("Previous");icon.name:"go-previous";enabled:imagePreview.position>0;onClicked:imagePreview.move(-1)}
                         QQC.Button {text:qsTr("Next");icon.name:"go-next";enabled:imagePreview.position+1<imagePreview.urls.length;onClicked:imagePreview.move(1)}
+                        QQC.Label {visible:!imagePreview.cropPreview;text:qsTr("Ctrl + scroll to zoom · Drag to pan");color:library.muted;Layout.fillWidth:true;elide:Text.ElideRight}
                         Item {Layout.fillWidth:true}
                         QQC.Label {text:qsTr("Zoom");color:library.muted;visible:!imagePreview.cropPreview}
                         QQC.Slider {visible:!imagePreview.cropPreview;from:1;to:4;stepSize:0.1;value:imagePreview.zoom;Layout.preferredWidth:110;onMoved:imagePreview.zoom=value;Accessible.name:qsTr("Preview zoom")}
-                        QQC.Button {visible:!imagePreview.cropPreview;text:qsTr("Fit");onClicked:{imagePreview.zoom=1;viewport.resetPan()}}
+                        QQC.Button {visible:!imagePreview.cropPreview;text:qsTr("Fit");onClicked:imagePreview.fitImage();QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Fit to window (F)")}
                         QQC.ToolButton {text:qsTr("Open externally");icon.name:"document-open";onClicked:Qt.openUrlExternally(imagePreview.url)}
                     }
                 }
