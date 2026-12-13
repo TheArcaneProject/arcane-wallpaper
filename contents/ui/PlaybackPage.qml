@@ -410,14 +410,46 @@ Item {
                     Layout.fillWidth:true
                     QQC.Label {text:qsTr("Rotation interval");color:Native.Appearance.colors.text;font.bold:true;Layout.fillWidth:true}
 
-                    ArcaneButton {
-                        objectName:"cancelInterval";text:qsTr("Cancel")
+                    ArcaneToolButton {
+                        id:cancelIntervalButton
+                        objectName:"cancelInterval";text:qsTr("Cancel interval changes")
+                        display:QQC.AbstractButton.IconOnly
+                        Accessible.name:text
+                        Layout.preferredWidth:34;Layout.preferredHeight:34
                         enabled:page.intervalDirty
+                        contentItem:Item {
+                            ArcaneGlyph {
+                                objectName:"cancelIntervalGlyph"
+                                anchors.centerIn:parent;width:20;height:20;glyph:"cancel"
+                                color:cancelIntervalButton.enabled?Native.Appearance.colors.text:Native.Appearance.colors.disabled
+                            }
+                        }
+                        QQC.ToolTip.visible:hovered
+                        QQC.ToolTip.text:text
                         onClicked:{page.intervalDirty=false;duration.load(page.observedInterval>0?page.observedInterval/1000:300)}
                     }
-                    ArcaneButton {
-                        objectName:"applyInterval";text:qsTr("Apply interval");highlighted:true
+                    ArcaneToolButton {
+                        id:applyIntervalButton
+                        objectName:"applyInterval";text:qsTr("Apply interval changes")
+                        display:QQC.AbstractButton.IconOnly
+                        Accessible.name:text
+                        Layout.preferredWidth:34;Layout.preferredHeight:34
                         enabled:duration.enabled&&page.intervalDirty
+                        contentItem:Item {
+                            ArcaneGlyph {
+                                objectName:"applyIntervalGlyph"
+                                anchors.centerIn:parent;width:20;height:20;glyph:"apply"
+                                color:applyIntervalButton.enabled?Native.Appearance.colors.onPrimary:Native.Appearance.colors.disabled
+                            }
+                        }
+                        background:Rectangle {
+                            implicitWidth:34;implicitHeight:34;radius:7
+                            color:!applyIntervalButton.enabled?"transparent":applyIntervalButton.down?Native.Appearance.colors.pressed:Native.Appearance.colors.primary
+                            border.color:applyIntervalButton.activeFocus||applyIntervalButton.hovered?Native.Appearance.colors.accent:"transparent"
+                            Behavior on color {ColorAnimation {duration:100}}
+                        }
+                        QQC.ToolTip.visible:hovered
+                        QQC.ToolTip.text:text
                         onClicked:page.applyInterval()
                     }
                 }

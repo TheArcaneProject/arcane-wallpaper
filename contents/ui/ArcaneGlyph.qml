@@ -40,6 +40,10 @@ Canvas {
             for(var row=0;row<3;row++)for(var col=0;col<3;col++)c.strokeRect(3+col*7,3+row*7,4,4);break
         case "gallery-large":
             c.strokeRect(3,3,18,12);path([3,20,21,20]);break
+        case "cancel":
+            path([6,6,18,18]);path([18,6,6,18]);break
+        case "apply":
+            path([4,12,9,17,20,6]);break
         case "filter":
             path([3,5,21,5,14,13,14,19,10,21,10,13],true);break
         case "wizard":

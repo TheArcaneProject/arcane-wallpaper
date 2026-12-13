@@ -30,6 +30,7 @@ GridLayout {
         implicitWidth:62;implicitHeight:60
         leftPadding:3;rightPadding:3;topPadding:15;bottomPadding:15
         editable:true
+        wheelEnabled:false // Wheel adjustment is confined to the number box below.
         Accessible.name:unitLabel
         textFromValue:function(v,locale){return v<10?"0"+v:String(v)}
         valueFromText:function(t,locale){return Number.fromLocaleString(locale,t)}
@@ -44,6 +45,28 @@ GridLayout {
             readOnly:!field.editable;validator:field.validator
             inputMethodHints:Qt.ImhDigitsOnly
             selectByMouse:true
+            MouseArea {
+                anchors.fill:parent
+                acceptedButtons:Qt.NoButton
+                scrollGestureEnabled:false
+                property int wheelRemainder:0
+                onWheel:function(event){
+                    if(!field.enabled||!event.angleDelta.y){
+                        event.accepted=false
+                        return
+                    }
+                    event.accepted=true
+                    wheelRemainder+=event.angleDelta.y
+                    var steps=wheelRemainder>=0?Math.floor(wheelRemainder/120):Math.ceil(wheelRemainder/120)
+                    if(!steps)return
+                    wheelRemainder-=steps*120
+                    var next=Math.max(field.from,Math.min(field.to,field.value+steps*field.stepSize))
+                    if(next!==field.value){
+                        field.value=next
+                        editor.commit()
+                    }
+                }
+            }
         }
         background:Rectangle {
             x:0;y:15;width:field.width;height:field.height-30
