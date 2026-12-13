@@ -14,3 +14,8 @@ groups.test.enabled=true;
 assert.deepEqual(Object.keys(links.groups),["test","live"]);
 assert.equal(links.groups.test.enabled,false);
 assert.deepEqual(Array.from(links.displays),["right"]);
+
+const sidebar=Array.from(c.sidebarSets(records),r=>r.category+":"+r.id);
+assert.deepEqual(sidebar,["single:folder","single:solo","multi:multi","mixed:hybrid","mixed:empty"]);
+assert.equal(new Set(sidebar.map(s=>s.split(":")[1])).size,Object.keys(records).length);
+assert.equal(JSON.stringify(records),before);

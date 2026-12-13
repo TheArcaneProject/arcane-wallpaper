@@ -1,5 +1,12 @@
 # Arcane Wallpaper roadmap
 
+## Interface refinement — current development
+
+- First: unify Sets navigation, expose the visual multi-monitor editor, make linked folders and active playback clear, and preserve all existing advanced actions and catalogue data.
+- Next: refine monitor columns, physical desktop arrangement and full-desktop preview, then review remaining workspace pages. Existing cell/row drag-and-drop is retained; shared saved rows must remain protected by copy-on-edit.
+- Subsequent milestone: mixed standalone and coordinated playback. Define scheduling, independent queue preservation, atomic transitions, per-monitor intervals and restart/disconnect handling before changing the rotation runtime. Explicit existing independent and synchronised modes remain available.
+- No release/version bump until regression testing and real desktop verification.
+
 ## Verified playback baseline — 7 December 2026
 
 The tested interactive-queue branch consolidates ten development commits on top of the prior main baseline, with no divergent commits. Tested code revision: `ac5b627`. The following desktop checks were explicitly reported passing by the user:

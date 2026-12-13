@@ -114,6 +114,13 @@ Item {
     readonly property var sets:catalogue.data.sets||({})
     property string monitorMode:"single"
     readonly property var collectionList:Workspace.visibleSets(collections,monitorMode)
+    readonly property var sidebarSets:Workspace.sidebarSets(collections)
+    readonly property bool mixedSet:setIds.length>0&&(images.length>0||hasFolders)
+    function editSelected(){
+        if(!editId||editing||dirty)return
+        if(monitorMode==="multi"&&!mixedSet&&setIds.length>0)openMatrix("",editId)
+        else beginEdit()
+    }
     function chooseMonitorMode(mode){
         if(editing||dirty||mode===monitorMode)return
         monitorMode=mode
@@ -269,6 +276,7 @@ Item {
         sequenceActive=false
         editing=false
         editId=collections[id]?id:""
+        if(editId&&!Workspace.matches(collections[id],monitorMode))monitorMode=monitorMode==="single"?"multi":"single"
         original=editId?JSON.parse(JSON.stringify(collections[id])):({})
         images=Array.prototype.slice.call(original.images||[])
         setIds=Array.prototype.slice.call(original.sets||[])
@@ -726,7 +734,7 @@ Item {
         property string targetId:""
         QQC.MenuItem {text:qsTr("Play");icon.name:"media-playback-start";enabled:!win.editing&&!win.dirty;onTriggered:win.playSaved(setContext.targetId)}
         QQC.MenuItem {text:qsTr("Play on…");enabled:!win.editing&&!win.dirty;onTriggered:{win.load(setContext.targetId);if(win.editId&&(win.canPlayIndependent||win.setIds.length))playMenu.popup()}}
-        QQC.MenuItem {text:qsTr("Edit set");enabled:!win.editing&&!win.dirty;onTriggered:{win.load(setContext.targetId);win.beginEdit()}}
+        QQC.MenuItem {text:qsTr("Edit set");enabled:!win.editing&&!win.dirty;onTriggered:{win.load(setContext.targetId);win.editSelected()}}
         QQC.MenuItem {text:qsTr("Rename set…");enabled:!win.editing&&!win.dirty;onTriggered:{win.load(setContext.targetId);win.beginEdit();nameField.forceActiveFocus();nameField.selectAll()}}
         QQC.MenuSeparator {}
         QQC.MenuItem {text:qsTr("Delete set…");enabled:!win.editing&&!win.dirty;onTriggered:win.requestDelete(setContext.targetId)}
@@ -814,6 +822,7 @@ Item {
         RowLayout {
             Layout.fillWidth:true
             QQC.Label {text:qsTr("Sets");font.pixelSize:23;font.bold:true;color:"#f5e8ef"}
+             QQC.Label {text:qsTr("Set type");color:"#c9bfd2"}
             QQC.Button {objectName:"singleMonitorSets";text:qsTr("Single Monitor");checkable:true;checked:win.monitorMode==="single";enabled:!win.editing&&!win.dirty;onClicked:win.chooseMonitorMode("single")}
             QQC.Button {objectName:"multiMonitorSets";text:qsTr("Multi-Monitor");checkable:true;checked:win.monitorMode==="multi";enabled:!win.editing&&!win.dirty;onClicked:win.chooseMonitorMode("multi")}
             Item {Layout.fillWidth:true}
@@ -837,10 +846,18 @@ Item {
                 }
                 ColumnLayout {
                     anchors.fill:parent;anchors.margins:9;spacing:7
-                    QQC.Label {text:qsTr("Your sets · %1").arg(win.collectionList.length);font.bold:true;color:"#c9bfd2";Layout.fillWidth:true}
+                    QQC.Label {text:qsTr("Your sets · %1").arg(win.sidebarSets.length);font.bold:true;color:"#c9bfd2";Layout.fillWidth:true}
                     ListView {
                         id:sideList;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:4
-                        model:win.collectionList
+                        model:win.sidebarSets
+                        section.property:"category"
+                        section.delegate:QQC.Label {
+                            required property string section
+                            width:sideList.width-10
+                            topPadding:9;bottomPadding:4
+                            color:"#c9bfd2";font.bold:true
+                            text:section==="single"?qsTr("Single monitor"):section==="multi"?qsTr("Multi-monitor"):qsTr("Mixed / unclassified")
+                        }
                         QQC.ScrollBar.vertical:QQC.ScrollBar {}
                         delegate:Rectangle {
                             id:collectionRow;required property var modelData
@@ -859,7 +876,7 @@ Item {
                             ColumnLayout {
                                 id:collectionText;anchors.left:cover.right;anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter;anchors.margins:8;spacing:3
                                 QQC.Label {text:collectionRow.modelData.label;color:"#f5e8ef";font.bold:true;Layout.fillWidth:true;elide:Text.ElideRight}
-                                QQC.Label {text:Object.keys(collectionRow.record.folders||{}).length?qsTr("%1 folders · %2 manual · %3 sets").arg(Object.keys(collectionRow.record.folders).length).arg((collectionRow.record.images||[]).length).arg((collectionRow.record.sets||[]).length):qsTr("%1 wallpapers · %2 sets").arg((collectionRow.record.images||[]).length).arg((collectionRow.record.sets||[]).length);color:"#c9bfd2";font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideRight}
+                                QQC.Label {text:collectionRow.modelData.category==="multi"?qsTr("%1 wallpaper groups").arg((collectionRow.record.sets||[]).length):collectionRow.modelData.category==="single"?(Object.keys(collectionRow.record.folders||{}).length?qsTr("%1 folders · %2 manual").arg(Object.keys(collectionRow.record.folders).length).arg((collectionRow.record.images||[]).length):qsTr("%1 wallpapers").arg((collectionRow.record.images||[]).length)):qsTr("%1 wallpapers · %2 groups").arg((collectionRow.record.images||[]).length).arg((collectionRow.record.sets||[]).length);color:"#c9bfd2";font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideRight}
                                 QQC.Label {visible:collectionRow.active.length>0;text:qsTr("Active · %1").arg(collectionRow.active.join(", "));color:"#a4d8aa";font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideRight}
                             }
                             MouseArea {
@@ -873,7 +890,7 @@ Item {
                             QQC.ToolTip.text:collectionRow.modelData.label+(collectionRow.active.length?"\n"+collectionRow.active.join(", "):"")
                         }
                     }
-                    QQC.Label {visible:!win.collectionList.length;text:qsTr("Create a set to organise your wallpapers.");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:"#c9bfd2"}
+                    QQC.Label {visible:!win.sidebarSets.length;text:qsTr("Create a set to organise your wallpapers.");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:"#c9bfd2"}
                     QQC.Label {visible:win.editing&&!win.editId;text:qsTr("New set draft");color:"#b486e6";Layout.fillWidth:true}
                 }
             }
@@ -886,29 +903,20 @@ Item {
                     QQC.Button {
                         objectName:"playSavedSet"
                         visible:!win.editing
-                        text:qsTr("Play")
+                        text:qsTr("Play set")
                         icon.name:"media-playback-start"
                         highlighted:true
                         enabled:win.canQuickPlay
                         onClicked:win.playSaved(win.editId)
                     }
-                    QQC.Button {text:qsTr("Play on…");visible:!win.editing;enabled:!!win.editId&&!win.dirty&&(win.canPlayIndependent||win.setIds.length>0);onClicked:playMenu.popup()}
-                    QQC.Button {
-                        visible: win.monitorMode === "multi" && !win.editing && !!win.editId
-                        text: qsTr("Edit rows…")
-                        onClicked: win.openMatrix("", win.editId)
-                    }
-                    QQC.Button {
-                        visible:win.monitorMode==="multi"&&!win.editing&&!!win.editId
-                        text:win.original.monitorFolder?qsTr("Change live folder…"):qsTr("Link live folder…")
-                        enabled:Matrix.commonColumns(win.setIds,win.sets).length>0&&!win.dirty
-                        icon.name:"folder"
-                        onClicked:linkMonitorFolderDialog.open()
-                    }
-                    QQC.Button {objectName:"editCollection";text:qsTr("Edit");icon.name:"document-edit";visible:!win.editing&&!!win.editId;onClicked:win.beginEdit()}
+                    QQC.Button {objectName:"editCollection";text:qsTr("Edit set");icon.name:"document-edit";visible:!win.editing&&!!win.editId;onClicked:win.editSelected()}
                     QQC.ToolButton {
                         visible:!!win.editId&&!win.editing;text:"⋮";Accessible.name:qsTr("Set actions");onClicked:collectionMenu.open()
                         QQC.Menu {id:collectionMenu
+                             QQC.MenuItem {text:qsTr("Play on…");enabled:!win.dirty&&(win.canPlayIndependent||win.setIds.length>0);onTriggered:Qt.callLater(function(){playMenu.popup()})}
+                             QQC.MenuItem {text:qsTr("Edit wallpaper groups…");visible:win.setIds.length>0;onTriggered:win.openMatrix("",win.editId)}
+                             QQC.MenuItem {text:qsTr("Edit set details and membership…");onTriggered:win.beginEdit()}
+                             QQC.MenuSeparator {}
                             QQC.MenuItem {text:qsTr("Reload set");onTriggered:{win.reload();win.requestLoad(win.editId)}}
                             QQC.MenuItem {text:qsTr("Unlink live folder");visible:!!win.original.monitorFolder;onTriggered:{
                                 if(catalogue.linkMonitorFolder(win.editId,win.original,"",{})){win.reload();win.load(win.editId);win.announce(qsTr("Live folder unlinked; saved monitor rows retained."),false)}
@@ -925,23 +933,33 @@ Item {
                     Layout.fillWidth:true;visible:win.showingCollection
                     QQC.TabBar {
                         id:tabs;Layout.fillWidth:true
-                        onCurrentIndexChanged:win.clearSelection()
+                         visible:win.editing||win.mixedSet
+                         onCurrentIndexChanged:win.clearSelection()
                         QQC.TabButton {text:qsTr("Wallpapers (%1)").arg(win.effectiveImages.length)}
-                        QQC.TabButton {text:qsTr("Monitor rows (%1)").arg(win.setIds.length)}
+                        QQC.TabButton {text:qsTr("Wallpaper groups (%1)").arg(win.setIds.length)}
                     }
-                    QQC.Button {visible:win.editing&&!win.sequenceActive;text:win.setsMode?qsTr("Add saved rows…"):qsTr("Add wallpapers…");icon.name:"list-add";onClicked:win.setsMode?setPicker.open():picker.open()}
+                    QQC.Label {visible:!tabs.visible;Layout.fillWidth:true;font.bold:true;color:"#f5e8ef";text:win.setsMode?qsTr("Wallpaper groups (%1)").arg(win.setIds.length):qsTr("Wallpapers (%1)").arg(win.effectiveImages.length)}
+                     QQC.Button {visible:win.editing&&!win.sequenceActive;text:win.setsMode?qsTr("Add saved rows…"):qsTr("Add wallpapers…");icon.name:"list-add";onClicked:win.setsMode?setPicker.open():picker.open()}
                     QQC.Button {objectName:"toggleCollectionSequence";visible:win.editing;text:win.sequenceActive?qsTr("Back to set"):qsTr("Arrange wallpapers…");icon.name:win.sequenceActive?"go-previous":"view-list";onClicked:{win.sequenceActive=!win.sequenceActive;if(win.sequenceActive)sequenceView.selectFirst()}}
                     QQC.Button {visible:win.editing&&!win.sequenceActive;text:(win.monitorMode==="multi"?qsTr("Single-monitor folders (%1)"):qsTr("Folders (%1)")).arg(Object.keys(win.folders).length);icon.name:"folder";onClicked:foldersDialog.open()}
                 }
                 RowLayout {
                     Layout.fillWidth:true;visible:win.showingCollection
                     QQC.Label {
-                        text:(win.original.monitorFolder?qsTr("Live monitor folder: %1").arg(win.original.monitorFolder.path):win.collectionKind+qsTr(" collection"))+(win.hasFolders?qsTr(" · %1 manual · %2 discovered · %3 excluded").arg(win.images.length).arg(win.discoveredImages.length).arg(win.excludedImages.length):"")
+                        text:(win.original.monitorFolder?qsTr("Linked folder · %1").arg(win.original.monitorFolder.path):win.hasFolders?qsTr("Folder-backed set"):qsTr("Manually managed set"))+(win.hasFolders?qsTr(" · %1 manual · %2 discovered · %3 excluded").arg(win.images.length).arg(win.discoveredImages.length).arg(win.excludedImages.length):"")
                         color:"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideRight
                     }
-                    QQC.ToolButton {
-                        visible:win.hasFolders
-                        icon.name:"view-refresh";enabled:!folderScanner.scanning;onClicked:folderScanner.rescan()
+                    QQC.Button {
+                         objectName:"linkMonitorFolder"
+                         visible:win.monitorMode==="multi"&&!win.editing&&!!win.editId
+                         text:win.original.monitorFolder?qsTr("Change folder…"):qsTr("Link folder…")
+                         enabled:Matrix.commonColumns(win.setIds,win.sets).length>0&&!win.dirty
+                         icon.name:"folder"
+                         onClicked:linkMonitorFolderDialog.open()
+                     }
+                     QQC.ToolButton {
+                         visible:win.hasFolders
+                         icon.name:"view-refresh";enabled:!folderScanner.scanning;onClicked:folderScanner.rescan()
                         QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Rescan collection folders")
                     }
                     QQC.BusyIndicator {visible:folderScanner.scanning;running:visible;Layout.preferredHeight:20;Layout.preferredWidth:20}
@@ -1011,7 +1029,7 @@ Item {
                         QQC.ToolTip.visible:tileMouse.containsMouse&&!itemMenu.visible
                         QQC.ToolTip.text:tile.label+(win.setsMode?"\n"+Object.keys(tile.members).map(function(id){return win.displayLabel(id)}).join(", "):"\n"+Companions.directory(tile.modelData))
                     }
-                    QQC.Label {anchors.centerIn:parent;visible:win.showingCollection&&!gallery.count;text:win.setsMode?qsTr("No sets in this collection"):qsTr("No wallpapers in this collection");color:"#c9bfd2"}
+                    QQC.Label {anchors.centerIn:parent;visible:win.showingCollection&&!gallery.count;text:win.setsMode?qsTr("No wallpaper groups in this set"):qsTr("No wallpapers in this collection");color:"#c9bfd2"}
                 }
                 CollectionSequenceView {
                     id:sequenceView
@@ -1035,7 +1053,7 @@ Item {
                 QQC.Label {visible:!!win.notice||!!catalogue.error;text:win.notice||catalogue.error;color:win.problem||catalogue.error?"#ffaaaa":"#a4d8aa";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                 RowLayout {
                     Layout.fillWidth:true
-                    QQC.Label {text:win.dirty?qsTr("Unsaved changes"):qsTr("%1 wallpapers · %2 sets").arg(win.effectiveImages.length).arg(win.setIds.length);color:win.dirty?"#f0cc83":"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideRight}
+                    QQC.Label {text:win.dirty?qsTr("Unsaved changes"):win.mixedSet?qsTr("%1 wallpapers · %2 groups").arg(win.effectiveImages.length).arg(win.setIds.length):win.setsMode?qsTr("%1 wallpaper groups").arg(win.setIds.length):qsTr("%1 wallpapers").arg(win.effectiveImages.length);color:win.dirty?"#f0cc83":"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideRight}
                     QQC.Button {
                         objectName:"saveAndPlaySingle"
                         visible:win.editing&&!win.editId&&win.monitorMode==="single"
