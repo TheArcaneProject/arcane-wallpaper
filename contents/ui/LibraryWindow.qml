@@ -787,16 +787,16 @@ Window {
                 ColumnLayout {
                     spacing:4
                     RowLayout {
-                        Layout.fillWidth:true
+                        Layout.fillWidth:true;visible:library.pageIndex===2
                         QQC.ToolButton {visible:library.pageIndex===2;text:qsTr("Back to sets");icon.name:"go-previous";onClicked:library.navigate(1)}
                         QQC.Label {visible:library.pageIndex===2;text:qsTr("Saved monitor rows");font.bold:true;color:library.muted}
                         Item {Layout.fillWidth:true}
-                        QQC.ToolButton {visible:library.pageIndex===1;text:qsTr("Manage saved monitor rows…");icon.name:"configure";onClicked:library.navigate(2)}
                     }
                     StackLayout {
                         Layout.fillWidth:true;Layout.fillHeight:true;currentIndex:library.pageIndex===2?1:0
                         Loader {id:collectionsLoader;active:false;asynchronous:false
-                            Connections {target:collectionsLoader.item;function onReturnToLibrary(){library.navigate(0)}}
+                            Connections {target:collectionsLoader.item;function onReturnToLibrary(){library.navigate(0)};function onManageSavedGroups(){library.navigate(2)}}
+                            onLoaded:if(item)item.embeddedWorkspace=true
                         }
                         Loader {id:setsLoader;active:false;asynchronous:false
                             Connections {target:setsLoader.item;function onReturnToLibrary(){library.navigate(1)}}

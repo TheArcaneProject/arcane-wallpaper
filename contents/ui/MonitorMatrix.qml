@@ -34,7 +34,13 @@ Item {
     property string error: ""
     property string mode: "shuffle"
     property bool advanced: false
-    property int thumbnail: 145
+    property int thumbnail: 100
+    readonly property int rowControlsWidth: 148
+    readonly property int scrollbarGutter: 16
+    readonly property int cellSpacing: 6
+    function columnWidth(display) {
+        return Matrix.columnWidth(display,monitors,Math.max(1,list.width-scrollbarGutter-rowControlsWidth-cellSpacing*monitors.length))
+    }
     readonly property string groupId: Matrix.arrangement(groups, columns)
     readonly property var playable: rows.filter(function(r) { return r.included && Matrix.complete(r, columns) })
     // Preserve saved rows for other layouts on edits. A new folder import only
@@ -204,7 +210,7 @@ Item {
         RowLayout {
             QQC.Label { text: qsTr("Wallpaper groups"); font.pixelSize: 21; font.bold: true }
             QQC.TextField { id: titleField; Layout.fillWidth: true; placeholderText: qsTr("Set name") }
-            QQC.Button { text: qsTr("Desktop preview"); checkable: true; checked: root.showDesktopPreview; enabled: root.phase === "review"; onClicked: root.showDesktopPreview = checked }
+            QQC.Button { text: root.showDesktopPreview ? qsTr("Hide preview") : qsTr("Desktop preview"); checkable: true; checked: root.showDesktopPreview; enabled: root.phase === "review"; onClicked: root.showDesktopPreview = checked }
             QQC.Button { text: qsTr("Layout and playback options"); checkable: true; checked: root.advanced; onClicked: root.advanced = checked }
         }
         QQC.Label {
@@ -214,7 +220,7 @@ Item {
                 : root.phase === "index" ? qsTr("Checking %1 images…").arg(root.files.length)
                 : root.folder ? qsTr("%1 images including subfolders • %2").arg(root.files.length).arg(root.folder)
                 : !root.setId ? qsTr("%1 selected wallpapers").arg(root.files.length)
-                : qsTr("Drag rows to reorder. Use Edit copy to change a saved group. Untick a row to remove it from this set only.")
+                : qsTr("Drag the handles to reorder. Untick to remove from this set. Edit images to make a separate copy.")
         }
         QQC.CheckBox {
             visible: !!root.folder && root.phase === "review"
@@ -228,7 +234,7 @@ Item {
             objectName: "matrixDesktopPreview"
             visible: root.showDesktopPreview && root.phase === "review"
             Layout.fillWidth: true
-            Layout.preferredHeight: 174
+            Layout.preferredHeight: 140
             displays: root.monitors
             members: root.previewMembers
             heading: root.rows[root.previewRow] ? qsTr("Preview · %1").arg(root.rows[root.previewRow].name) : qsTr("Desktop layout")
@@ -256,24 +262,33 @@ Item {
                 onActivated: root.mode = ["shuffle","custom","filename"][currentIndex]
             }
             DurationEditor { id: interval }
-            QQC.Slider { Layout.fillWidth: true; from: 88; to: 280; value: root.thumbnail; onMoved: root.thumbnail = Math.round(value); Accessible.name: qsTr("Thumbnail height") }
+            Item {Layout.fillWidth:true}
+        }
+        RowLayout {
+            Layout.fillWidth:true
+            QQC.Label {text:qsTr("Thumbnail size");color:"#c9bfd2"}
+            QQC.Slider {from:72;to:280;stepSize:4;value:root.thumbnail;Layout.preferredWidth:150;onMoved:root.thumbnail=Math.round(value);Accessible.name:qsTr("Thumbnail height")}
+            Item {Layout.fillWidth:true}
+            QQC.Label {text:qsTr("%1 groups").arg(root.rows.length);color:"#c9bfd2"}
         }
         RowLayout {
             Layout.fillWidth: true
-            Item { Layout.preferredWidth: 164 }
+            spacing:root.cellSpacing
+            Item { Layout.preferredWidth: root.rowControlsWidth;Layout.minimumWidth:root.rowControlsWidth;Layout.maximumWidth:root.rowControlsWidth }
             Repeater {
                 model: root.monitors
                 QQC.Label {
                     required property var modelData
-                    Layout.fillWidth: true
-                    Layout.preferredWidth: 1
+                    Layout.preferredWidth: root.columnWidth(modelData)
+                    Layout.minimumWidth: 0
+                    Layout.maximumWidth: Layout.preferredWidth
                     horizontalAlignment: Text.AlignHCenter
                     font.bold: true
                     elide: Text.ElideRight
                     text: modelData.label + (modelData.monitorTag ? " · " + modelData.monitorTag : "") + (modelData.available ? "" : qsTr(" (offline)"))
                 }
             }
-            Item { Layout.preferredWidth: 16 }
+            Item { Layout.preferredWidth: root.scrollbarGutter-root.cellSpacing }
         }
         ListView {
             id: list
@@ -289,36 +304,36 @@ Item {
                 required property int index
                 readonly property var modelData: root.rows[index]
                 readonly property bool complete: Matrix.complete(modelData, root.columns)
-                width: list.width - 16
-                height: Math.max(128, root.thumbnail + 32)
+                width: list.width - root.scrollbarGutter
+                height: Math.max(100, root.thumbnail + 24)
                 color: "#26202f"
                 radius: 6
                 RowLayout {
                     anchors.fill: parent
+                    spacing:root.cellSpacing
                     ColumnLayout {
-                        Layout.preferredWidth: 164
-                        Layout.maximumWidth: 164
+                        spacing:2
+                        Layout.preferredWidth: root.rowControlsWidth
+                        Layout.minimumWidth: root.rowControlsWidth
+                        Layout.maximumWidth: root.rowControlsWidth
                         QQC.CheckBox {
-                            text: qsTr("Row %1").arg(line.index + 1)
+                            text: line.modelData.name
+                            Layout.fillWidth:true
+                            QQC.ToolTip.visible:hovered
+                            QQC.ToolTip.text:line.modelData.name
                             checked: line.modelData.included
                             onToggled: root.update(line.index, {included:checked})
                         }
                         QQC.Label {
-                            Layout.fillWidth: true
-                            elide: Text.ElideMiddle
-                            text: line.modelData.name
-                            QQC.ToolTip.visible: nameHover.hovered
-                            QQC.ToolTip.text: text
-                            HoverHandler { id: nameHover }
-                        }
-                        QQC.Label {
                             color: line.complete ? "#a4d8aa" : "#f0cc83"
-                            text: !line.complete ? (line.modelData.id ? qsTr("Other layout") : qsTr("Incomplete"))
-                                : line.modelData.id ? qsTr("Saved row") : qsTr("Ready")
+                            text: (line.index+1)+" · "+(!line.complete ? (line.modelData.id ? qsTr("Other layout") : qsTr("Incomplete")) : line.modelData.id ? qsTr("Saved") : qsTr("Editable"))
                         }
                         RowLayout {
                             QQC.ToolButton {
-                                text: qsTr("Preview")
+                                icon.name:"view-preview"
+                                Accessible.name:qsTr("Preview group")
+                                QQC.ToolTip.visible:hovered
+                                QQC.ToolTip.text:qsTr("Preview group")
                                 checkable: true
                                 checked: root.showDesktopPreview && root.previewRow === line.index
                                 onClicked: { root.previewRow = line.index; root.showDesktopPreview = true }
@@ -330,11 +345,12 @@ Item {
                             }
                             QQC.ToolButton {
                                 visible: !!line.modelData.id
-                                text: qsTr("Edit copy")
+                                icon.name:"document-edit"
+                                Accessible.name:qsTr("Edit images")
                                 enabled: line.complete
                                 onClicked: root.update(line.index, {id:"",included:true})
                                 QQC.ToolTip.visible: hovered
-                                QQC.ToolTip.text: qsTr("Replace this reference with a separate editable row. Other sets keep the original.")
+                                QQC.ToolTip.text: qsTr("Edit images — makes a separate copy so other sets keep the original.")
                             }
                         }
                     }
@@ -344,8 +360,9 @@ Item {
                             id: cell
                             required property var modelData
                             readonly property string url: line.modelData.members[modelData.id] || ""
-                            Layout.fillWidth: true
-                            Layout.preferredWidth: 1
+                            Layout.preferredWidth: root.columnWidth(modelData)
+                            Layout.minimumWidth: 0
+                            Layout.maximumWidth: Layout.preferredWidth
                             Layout.fillHeight: true
                             color: drop.containsDrag ? "#604379" : "#19151f"
                             opacity: line.modelData.included ? 1 : 0.5

@@ -105,3 +105,10 @@ function desktopBounds(displays) {
     return {x:x,y:y,width:Math.max.apply(null,known.map(function(d){return d.x+d.width}))-x,
         height:Math.max.apply(null,known.map(function(d){return d.y+d.height}))-y}
 }
+
+// Keep header and cell widths identical, with a neutral width for unknown geometry.
+function columnWidth(display,monitors,available){
+    function weight(d){return d.width>0&&d.height>0?Math.max(0.4,Math.min(4,d.width/d.height)):1.6}
+    var total=monitors.reduce(function(s,d){return s+weight(d)},0)
+    return total>0?available*weight(display)/total:0
+}

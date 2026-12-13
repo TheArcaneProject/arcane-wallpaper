@@ -40,3 +40,9 @@ const ambiguous=m.visualColumns([{id:"a"}],["a"],[physical[1],physical[1]])
 assert.equal(ambiguous[0].positioned,false)
 assert.equal(m.visualColumns([{id:"a"}],["a"],[{...physical[1],status:"ambiguous"}])[0].positioned,false)
 assert.equal(m.desktopBounds([]).width,1)
+
+const wide={width:3440,height:1440},normal={width:2560,height:1440},portrait={width:1080,height:1920};
+assert.ok(m.columnWidth(wide,[wide,normal],600)>m.columnWidth(normal,[wide,normal],600))
+assert.ok(Math.abs(m.columnWidth(wide,[wide,normal],600)+m.columnWidth(normal,[wide,normal],600)-600)<0.001)
+assert.ok(m.columnWidth(portrait,[wide,portrait],600)<m.columnWidth(wide,[wide,portrait],600))
+assert.ok(Number.isFinite(m.columnWidth({},[{}],600)))

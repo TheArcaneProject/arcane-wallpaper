@@ -15,6 +15,8 @@ Item {
     id:win
     required property var engine
     signal returnToLibrary()
+    signal manageSavedGroups()
+    property bool embeddedWorkspace:false
     Native.WallpaperCatalogue {id:catalogue}
     Native.DisplayControl {id:control}
     property var displays:[]
@@ -688,6 +690,13 @@ Item {
         standardButtons:QQC.Dialog.Yes | QQC.Dialog.No
         onAccepted:{win.load(win.editId);Qt.callLater(function(){createMenu.popup()})}
     }
+    function startCreation(mode, source) {
+        if(editing||dirty)return
+        chooseMonitorMode(mode)
+        if(source==="folder")sourceFolder.open()
+        else if(source==="images")sourceImages.open()
+        else requestLoad("",true)
+    }
     // The toolbar and both sidebar menus share the same creation paths.
     QQC.Action {
         id:newSetAction
@@ -716,10 +725,18 @@ Item {
     QQC.Menu {
         id:createMenu
         objectName:"setSourceMenu"
-        QQC.MenuItem {action:fromFolder}
-        QQC.MenuItem {action:fromImages}
-        QQC.MenuSeparator {}
-        QQC.MenuItem {objectName:"blankSetAction";text:qsTr("Blank set (advanced)");onTriggered:win.requestLoad("",true)}
+        QQC.Menu {
+            title:qsTr("Single monitor")
+            QQC.MenuItem {text:qsTr("From folder…");onTriggered:win.startCreation("single","folder")}
+            QQC.MenuItem {text:qsTr("Choose wallpapers…");onTriggered:win.startCreation("single","images")}
+            QQC.MenuItem {text:qsTr("Blank set");onTriggered:win.startCreation("single","blank")}
+        }
+        QQC.Menu {
+            title:qsTr("Multi-monitor")
+            QQC.MenuItem {text:qsTr("From folder…");onTriggered:win.startCreation("multi","folder")}
+            QQC.MenuItem {text:qsTr("Choose wallpapers…");onTriggered:win.startCreation("multi","images")}
+            QQC.MenuItem {objectName:"blankSetAction";text:qsTr("Blank set (advanced)");onTriggered:win.startCreation("multi","blank")}
+        }
     }
     QQC.Menu {
         id:sidebarMenu
@@ -820,20 +837,6 @@ Item {
         visible: !matrix.active
         anchors.fill:parent;anchors.margins:12;spacing:10
         RowLayout {
-            Layout.fillWidth:true
-            QQC.Label {text:qsTr("Sets");font.pixelSize:23;font.bold:true;color:"#f5e8ef"}
-             QQC.Label {text:qsTr("Set type");color:"#c9bfd2"}
-            QQC.Button {objectName:"singleMonitorSets";text:qsTr("Single Monitor");checkable:true;checked:win.monitorMode==="single";enabled:!win.editing&&!win.dirty;onClicked:win.chooseMonitorMode("single")}
-            QQC.Button {objectName:"multiMonitorSets";text:qsTr("Multi-Monitor");checkable:true;checked:win.monitorMode==="multi";enabled:!win.editing&&!win.dirty;onClicked:win.chooseMonitorMode("multi")}
-            Item {Layout.fillWidth:true}
-            QQC.Button {
-                objectName: "addMonitorFolder"
-                visible: win.monitorMode === "multi"
-                action:fromFolder
-            }
-            QQC.Button {objectName:"newCollection";action:newSetAction;highlighted:true}
-        }
-        RowLayout {
             Layout.fillWidth:true;Layout.fillHeight:true;spacing:12
             Rectangle {
                 Layout.preferredWidth:Math.max(160,Math.min(265,win.width*0.23));Layout.fillHeight:true
@@ -846,7 +849,20 @@ Item {
                 }
                 ColumnLayout {
                     anchors.fill:parent;anchors.margins:9;spacing:7
-                    QQC.Label {text:qsTr("Your sets · %1").arg(win.sidebarSets.length);font.bold:true;color:"#c9bfd2";Layout.fillWidth:true}
+                    RowLayout {
+                        Layout.fillWidth:true
+                        QQC.Label {text:qsTr("Sets (%1)").arg(win.sidebarSets.length);font.bold:true;color:"#f5e8ef";Layout.fillWidth:true}
+                        QQC.ToolButton {
+                            visible:win.embeddedWorkspace
+                            text:"⋮";Accessible.name:qsTr("Advanced set management")
+                            onClicked:advancedSetsMenu.open()
+                            QQC.Menu {
+                                id:advancedSetsMenu
+                                QQC.MenuItem {text:qsTr("Manage saved wallpaper groups…");enabled:!win.editing&&!win.dirty;onTriggered:win.manageSavedGroups()}
+                            }
+                        }
+                    }
+                    QQC.Button {objectName:"newCollection";action:newSetAction;highlighted:true;Layout.fillWidth:true}
                     ListView {
                         id:sideList;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:4
                         model:win.sidebarSets
@@ -877,6 +893,7 @@ Item {
                             height:Math.max(72,collectionText.implicitHeight+18);radius:5
                             color:win.editId===modelData.id?"#49335d":hover.containsMouse?"#30273b":"transparent"
                             border.color:win.editId===modelData.id?"#b486e6":"transparent"
+                            Rectangle {visible:collectionRow.active.length>0;anchors.left:parent.left;anchors.top:parent.top;anchors.bottom:parent.bottom;anchors.margins:2;width:3;radius:1;color:"#a4d8aa"}
                             Rectangle {
                                 id:cover;anchors.left:parent.left;anchors.leftMargin:7;anchors.verticalCenter:parent.verticalCenter
                                 width:52;height:48;radius:4;color:"#19151f"
