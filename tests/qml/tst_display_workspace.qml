@@ -1,0 +1,77 @@
+import QtQuick
+import QtTest
+import "../../contents/ui" as UI
+
+Item {
+    id:host
+    width:1050;height:700
+    property var screenRows:[
+        {connector:"DP-1",number:1,label:"Ultrawide",displayId:"wide",hardwareKey:"wide-key",portKey:"wide-port",uniqueConnector:true,uniqueHardware:true,status:"matched",x:0,y:0,width:3440,height:1440,primary:true,scale:1,priorityKnown:true,priority:1},
+        {connector:"HDMI-A-1",number:2,label:"The Other One",displayId:"normal",hardwareKey:"normal-key",portKey:"normal-port",uniqueConnector:true,uniqueHardware:true,status:"matched",x:3440,y:0,width:2560,height:1440,scale:1},
+        {connector:"DP-2",number:3,label:"Unpositioned display",displayId:"",hardwareKey:"third-key",portKey:"third-port",uniqueConnector:true,uniqueHardware:true,status:"unmatched",width:1920,height:1080,scale:1}
+    ]
+    UI.DisplayDiscoveryPage {
+        id:page
+        anchors.fill:parent
+        embedded:true
+        resolved:({screens:host.screenRows,registered:[{displayId:"wide",label:"Ultrawide",status:"connected"},{displayId:"normal",label:"The Other One",status:"connected"},{displayId:"offline",label:"Offline display",status:"offline"}]})
+        endpoints:({"DP-1":{available:true,sourceMode:0,linked:false},"HDMI-A-1":{available:true,sourceMode:0,linked:true}})
+    }
+    TestCase {
+        name:"DisplayWorkspace"
+        when:windowShown
+        function clickControl(item,button){
+            verify(item)
+            tryVerify(function(){return item.visible&&item.width>0&&item.height>0})
+            wait(50)
+            mouseClick(item,item.width/2,item.height/2,button||Qt.LeftButton)
+        }
+        function test_monitorSelectionAndActions(){
+            var wide=findChild(page,"desktopScreen_DP-1#1")
+            var normal=findChild(page,"desktopScreen_HDMI-A-1#2")
+            var unknown=findChild(page,"unpositionedScreen_DP-2#3")
+            var menu=findChild(page,"displayActionsMenu")
+            verify(wide&&normal&&unknown&&menu)
+            clickControl(wide)
+            compare(page.effectiveInspected,"DP-1#1")
+            verify(!menu.visible)
+            clickControl(normal,Qt.RightButton)
+            tryCompare(menu,"visible",true)
+            compare(page.effectiveInspected,"HDMI-A-1#2")
+            compare(menu.screenId,"HDMI-A-1#2")
+            compare(menu.itemAt(0).enabled,true)
+            compare(menu.itemAt(1).enabled,false) // Linked endpoint cannot be configured.
+            compare(menu.itemAt(2).text,"Rename")
+            menu.close()
+            tryCompare(menu,"visible",false)
+            var more=findChild(page,"displayMore_HDMI-A-1#2")
+            clickControl(more)
+            tryCompare(menu,"visible",true)
+            compare(menu.screenId,"HDMI-A-1#2")
+            clickControl(menu.itemAt(4))
+            tryCompare(menu,"visible",false)
+            verify(page.detailsExpanded)
+            verify(findChild(page,"advancedDetails_HDMI-A-1#2").visible)
+            clickControl(wide)
+            compare(page.effectiveInspected,"DP-1#1")
+            verify(!page.detailsExpanded)
+            clickControl(wide,Qt.RightButton)
+            tryCompare(menu,"visible",true)
+            compare(menu.itemAt(1).enabled,true)
+            menu.close()
+            tryCompare(menu,"visible",false)
+            clickControl(unknown)
+            compare(page.effectiveInspected,"DP-2#3")
+            clickControl(findChild(page,"displayMore_DP-2#3"))
+            tryCompare(menu,"visible",true)
+            compare(menu.itemAt(2).text,"Remember display…")
+            compare(menu.itemAt(2).enabled,true)
+            compare(menu.itemAt(1).enabled,false)
+            menu.close()
+            var saved=findChild(page,"savedDisplay_offline")
+            verify(saved)
+            verify(saved.text.indexOf("Offline display")>=0)
+            verify(saved.text.indexOf("Offline — retained")>=0)
+        }
+    }
+}

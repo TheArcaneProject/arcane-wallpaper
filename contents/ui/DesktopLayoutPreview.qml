@@ -12,10 +12,13 @@ Rectangle {
     property bool interactive:false
     property string selectedId:""
     signal displaySelected(string id)
+    signal displayContextRequested(string id)
+    property bool contextActions:false
+    property bool flat:false
     readonly property var known: displays.filter(function(d){return d.positioned})
     readonly property var unknown: displays.filter(function(d){return !d.positioned})
     readonly property var bounds: Matrix.desktopBounds(displays)
-    color: Native.Appearance.colors.panel
+    color: flat?"transparent":Native.Appearance.colors.panel
     radius: 6
     ColumnLayout {
         anchors.fill: parent
@@ -41,6 +44,7 @@ Rectangle {
                 delegate: Rectangle {
                     id: screenCard
                     required property var modelData
+                    objectName:"desktopScreen_"+modelData.id
                     x: canvas.offsetX+(modelData.x-root.bounds.x)*canvas.factor
                     y: canvas.offsetY+(modelData.y-root.bounds.y)*canvas.factor
                     width: modelData.width*canvas.factor
@@ -75,7 +79,15 @@ Rectangle {
                             text: screenCard.modelData.label+(screenCard.modelData.primary?qsTr(" · Primary"):"")
                         }
                     }
-                    MouseArea {anchors.fill:parent;enabled:root.interactive;cursorShape:Qt.PointingHandCursor;onClicked:root.displaySelected(screenCard.modelData.id)}
+                    MouseArea {
+                        anchors.fill:parent;enabled:root.interactive;cursorShape:Qt.PointingHandCursor
+                        acceptedButtons:root.contextActions?Qt.LeftButton|Qt.RightButton:Qt.LeftButton
+                        onClicked:function(mouse){
+                            root.displaySelected(screenCard.modelData.id)
+                            if(mouse.button===Qt.RightButton&&root.contextActions)
+                                root.displayContextRequested(screenCard.modelData.id)
+                        }
+                    }
                     QQC.ToolTip.visible: hover.hovered
                     QQC.ToolTip.text: modelData.label+" · "+modelData.width+" × "+modelData.height
                     HoverHandler { id: hover }
@@ -89,11 +101,38 @@ Rectangle {
             }
         }
         QQC.Label {
-            visible: root.unknown.length>0
+            visible: root.unknown.length>0&&!root.interactive
             Layout.fillWidth: true
             elide: Text.ElideRight
             text: qsTr("Position unavailable: %1").arg(root.unknown.map(function(d){return d.label}).join(", "))
             color: Native.Appearance.colors.warning
+        }
+        Flow {
+            visible:root.interactive&&root.unknown.length>0
+            Layout.fillWidth:true;Layout.preferredHeight:visible?childrenRect.height:0
+            spacing:5
+            Repeater {
+                model:root.interactive?root.unknown:[]
+                delegate:ArcaneButton {
+                    id:unknownDisplay
+                    required property var modelData
+                    objectName:"unpositionedScreen_"+modelData.id
+                    text:modelData.label;icon.name:"video-display"
+                    highlighted:root.selectedId===modelData.id
+                    Accessible.name:qsTr("%1 — desktop position unavailable").arg(modelData.label)
+                    QQC.ToolTip.visible:hovered
+                    QQC.ToolTip.text:Accessible.name
+                    onClicked:root.displaySelected(modelData.id)
+                    TapHandler {
+                        acceptedButtons:Qt.RightButton
+                        enabled:root.contextActions
+                        onTapped:{
+                            root.displaySelected(unknownDisplay.modelData.id)
+                            root.displayContextRequested(unknownDisplay.modelData.id)
+                        }
+                    }
+                }
+            }
         }
         QQC.Label {
             Layout.fillWidth: true
