@@ -60,7 +60,7 @@ Item {
         onChanged: Qt.callLater(root.finishIndex)
     }
     property var files: []
-    function begin(path, id) {
+    function begin(path, id, selection) {
         folder = path
         setId = id
         engine.reloadAssignments()
@@ -89,6 +89,11 @@ Item {
                 return
             }
             review(order.map(function(k) { return Matrix.savedRow(k, snapshots[k]) }))
+        } else if (selection && selection.length) {
+            var directory = Companions.directory(selection[0])
+            var sameFolder = selection.every(function(u) { return Companions.directory(u) === directory })
+            titleField.text = (sameFolder && directory.split("/").pop()) || qsTr("New set")
+            indexFiles(selection)
         } else {
             titleField.text = path.split("/").pop() || qsTr("New set")
             phase = "scan"
@@ -101,7 +106,10 @@ Item {
             error = qsTr("Cannot read this folder.")
             return
         }
-        files = Array.prototype.slice.call(scanner.files)
+        indexFiles(scanner.files)
+    }
+    function indexFiles(urls) {
+        files = Array.prototype.slice.call(urls)
         phase = "index"
         metadata.request(files)
         Qt.callLater(finishIndex)
@@ -126,8 +134,7 @@ Item {
     }
     function choose(ids) {
         columns = ids
-        var g = groups[groupId]
-        interval.load(g ? (g.seconds || (g.minutes || 5)*60) : 300)
+        interval.load(Matrix.intervalFor(groups, ids))
     }
     function update(i, changes) {
         var next = rows.slice()
@@ -155,11 +162,7 @@ Item {
         selected.forEach(function(r) { if (r.id) expected[r.id] = snapshots[r.id] })
         var key = catalogue.saveMonitorMatrix(setId, original, expected, titleField.text, columns, selected, mode)
         if (!key) { error = catalogue.error; return }
-        var problem = ""
-        if (play) {
-            problem = groupId ? playback.switchSynchronisedCollection(groupId, groups[groupId], key, interval.seconds)
-                              : playback.startSynchronisedPlayback(columns, key, interval.seconds)
-        }
+        var problem = play ? Matrix.playSet(playback, groups, columns, key, interval.seconds) : ""
         saved(key, play, problem)
     }
     Dialogs.FileDialog {
@@ -184,6 +187,7 @@ Item {
             text: root.phase === "scan" ? qsTr("Scanning folder and subfolders…")
                 : root.phase === "index" ? qsTr("Checking %1 images…").arg(root.files.length)
                 : root.folder ? qsTr("%1 images including subfolders • %2").arg(root.files.length).arg(root.folder)
+                : !root.setId ? qsTr("%1 selected wallpapers").arg(root.files.length)
                 : qsTr("Untick a row to detach it from this set. Saved rows remain available.")
         }
         Flow {

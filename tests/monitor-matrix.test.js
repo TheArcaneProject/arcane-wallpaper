@@ -19,3 +19,13 @@ assert.equal(result.rows[0].members.a,"/21x9-Rose.jpg")
 const groups = {off:{enabled:false,members:["a","b"]},live:{enabled:true,members:["b","a"]}}
 assert.equal(m.arrangement(groups,["a","b"]),"live")
 assert.equal(m.arrangement(groups,["a","c"]),"")
+assert.deepEqual(Array.from(m.commonColumns(["one","partial"],saved)),["a","b"])
+assert.equal(m.commonColumns(["one","missing"],saved).length,0)
+assert.equal(m.commonColumns(["one","extra"],{...saved,extra:{members:{b:"1",c:"2"}}}).length,0)
+const stopped={test:{enabled:false,members:["b","a"],seconds:10}}
+assert.equal(m.intervalFor(stopped,["a","b"]),10)
+assert.equal(m.intervalFor(stopped,["a","c"]),300)
+const control={startSynchronisedPlayback:(cols,id,seconds)=>[cols,id,seconds],
+               switchSynchronisedCollection:(group,record,id,seconds)=>[group,record,id,seconds]}
+assert.deepEqual(m.playSet(control,stopped,["a","b"],"duo",10),[["a","b"],"duo",10])
+assert.deepEqual(m.playSet(control,groups,["a","b"],"duo",10),["live",groups.live,"duo",10])

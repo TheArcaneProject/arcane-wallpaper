@@ -11,9 +11,10 @@
 - Direct synchronised collection switching `c1510f2`: CI #64 passed. Desktop acceptance remains incomplete; user identified major organisational usability issues during testing.
 - Unified Sets workspace foundation `a5f07f6`: [CI #65](https://github.com/TheArcaneProject/arcane-wallpaper/actions/runs/48690099556) passed; desktop acceptance 12/12 passed (2026-12-11). Single/Multi-Monitor navigation, classification including mixed records, set creation/context actions, transitional monitor-row editor, existing playback/assignments and editor controls verified. No runtime/data changes. Synchronised playback and direct switching still require their own combined desktop acceptance.
 - Atomic monitor-matrix foundation 82a3a41 passed CI.
-- Folder import and inline monitor grid added on the feature branch. Desktop acceptance pending. See the Sets redesign for checks.
+- Folder import and inline monitor grid added on the feature branch. On Berzerker, the Duo folder produced 10 complete pairs from 20 images using existing saved mappings. User confirmed playback, next/previous, 10-second rotation, pause/resume, independent switching, return to Duos and Plasma restart persistence. Fresh detection, manual edits and direct switching between different synchronised sets still need desktop checks.
 - Switch to independent playback from Sets (850f37e) passed CI #71. User confirmed the switch worked on Berzerker. Full synchronised acceptance remains separate.
-- Set deletion now reviews active and inactive arrangements and independent display bindings before detaching and deleting together. Desktop check pending.
+- Set deletion now reviews active and inactive arrangements and independent display bindings before detaching and deleting together. User reported provisional desktop success.
+- Mode-aware New set, sidebar creation and direct Play added. Desktop retest pending for the new shortcuts.
 - Next: direct Library-to-set creation, monitor layout, duplication/spanning and rendering options. Finish synchronised acceptance and regression testing before release. See [Sets redesign](sets-workspace-redesign.md).
 - Design and deferred concepts: [advanced collection playback](advanced-collection-playback.md).
 - Preserve existing catalogue records, display identities, pause state and session history. No unrelated Arcane changes.

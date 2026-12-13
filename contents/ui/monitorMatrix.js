@@ -56,3 +56,28 @@ function swap(rows, i, a, j, b) {
     else delete right[b]
     return next
 }
+
+// Only bypass monitor selection when every row has the same layout.
+function commonColumns(ids, sets) {
+    if (!ids.length) return []
+    var first = Object.keys((sets[ids[0]] || {}).members || {}).sort()
+    var key = JSON.stringify(first)
+    return first.length >= 2 && ids.every(function(id) {
+        return layout((sets[id] || {}).members || {}) === key
+    }) ? first : []
+}
+
+function intervalFor(groups, columns) {
+    var key = JSON.stringify(columns.slice().sort())
+    var id = arrangement(groups, columns) || Object.keys(groups).find(function(k) {
+        return JSON.stringify(groups[k].members.slice().sort()) === key
+    })
+    var record = groups[id]
+    return record ? (record.seconds || (record.minutes || 5) * 60) : 300
+}
+
+function playSet(control, groups, columns, id, seconds) {
+    var active = arrangement(groups, columns)
+    return active ? control.switchSynchronisedCollection(active, groups[active], id, seconds)
+                  : control.startSynchronisedPlayback(columns, id, seconds)
+}

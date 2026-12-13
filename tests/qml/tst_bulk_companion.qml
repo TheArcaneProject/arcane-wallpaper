@@ -21,6 +21,7 @@ Item {
             return ""
         }
         function reloadAssignments() { reloads++ }
+        function centralFiles() { return [] }
         function centralDisplays() { return displays }
         function filenameFor(u) { return String(u).split("/").pop() }
     }
@@ -32,6 +33,10 @@ Item {
         height: 780
         x: 30
         y: 30
+    }
+    Component {
+        id: workspaceComponent
+        UI.CollectionsPage { width: 1200; height: 850; engine: fakeEngine }
     }
     Component {
         id: reviewComponent
@@ -208,6 +213,53 @@ Item {
             edit.commit(false)
             compare(edit.result, "")
             compare(countSets(), 2)
+
+            // Run both creation paths in the real workspace, using the isolated catalogue.
+            var page = createTemporaryObject(workspaceComponent, host)
+            verify(page)
+            var sidebar = findChild(page, "setSidebarBackground")
+            verify(sidebar)
+            tryVerify(function(){ return sidebar.height > 300 })
+            mouseClick(sidebar, 20, sidebar.height - 40, Qt.RightButton)
+            var menu = findChild(page, "emptySidebarMenu")
+            tryCompare(menu, "opened", true)
+            menu.close()
+            tryCompare(menu, "visible", false)
+            mouseClick(findChild(page, "newCollection"))
+            var sourceMenu = findChild(page, "setSourceMenu")
+            tryCompare(sourceMenu, "opened", true)
+            sourceMenu.close()
+            tryCompare(sourceMenu, "visible", false)
+            var pair = [testFixture.urls.starWide, testFixture.urls.starRegular]
+            page.createFromImages(pair)
+            compare(page.images.length, 2)
+            compare(page.monitorMode, "single")
+            compare(page.editing, true)
+            page.load("")
+            page.createFromFolder("file://" + testFixture.folder)
+            compare(Object.keys(page.folders).length, 1)
+            compare(page.folders[testFixture.folder].recursive, false)
+            page.load("")
+            page.chooseMonitorMode("multi")
+            var loader = findChild(page, "monitorReviewLoader")
+            page.createFromImages(pair)
+            tryCompare(loader.item, "phase", "review", 10000)
+            compare(loader.item.playable.length, 1)
+            compare(loader.item.files.length, 2)
+            loader.item.cancelled()
+            page.createFromFolder("file://" + testFixture.folder)
+            tryCompare(loader.item, "phase", "review", 10000)
+            compare(loader.item.playable.length, 2)
+            loader.item.cancelled()
+            page.load(matrix.result)
+            compare(page.canQuickPlay, true)
+            page.playSaved(matrix.result)
+            verify(!page.problem, page.notice)
+            verify(catalogue.reload())
+            var active = Object.values(catalogue.data.rotationGroups || {})
+            compare(active.length, 1)
+            compare(active[0].collectionId, matrix.result)
+            compare(active[0].enabled, true)
         }
     }
 }
