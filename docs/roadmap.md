@@ -180,3 +180,8 @@ Release consolidation: automated regression CI run #1 passed all 21 suites/files
 User confirmed final bulk companion smoke checks passed; release held for requested six-page interface refinement. See docs/interface-refinement.md. First stage centres playback transport and separates library active-display status from selection; native engine untouched. New QML presentation tests pending CI.
 
 Setup Wizard development begins on feature/setup-wizard from the v1.5.0 baseline. See [setup wizard design](setup-wizard.md). Phase 1 is explicitly a non-persisting development preview; first-run launch, apply and live playback changes are deferred.
+
+
+## Approved visual identity overhaul
+
+First increment: Arcane emblem and typography, icon-led navigation with active underline, Now Displaying label, prominent wizard/source actions, internal original-image preview (double click/Space, zoom, navigation, details, external-open retained), collapsible Sets categories and compact proportional group cards. Keep existing sidebar resizing, selection, source and playback actions. Pending: consolidated Library controls and artwork-first layout, preview-on-display, selectable desktop arrangement, wizard refresh and real Plasma verification. No catalogue or rotation changes in this increment.

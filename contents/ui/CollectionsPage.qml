@@ -117,6 +117,16 @@ Item {
     property string monitorMode:"single"
     readonly property var collectionList:Workspace.visibleSets(collections,monitorMode)
     readonly property var sidebarSets:Workspace.sidebarSets(collections)
+    property var collapsedCategories:[]
+    readonly property var visibleSidebarSets:sidebarSets.filter(function(r,i){return collapsedCategories.indexOf(r.category)<0||i===0||sidebarSets[i-1].category!==r.category})
+    function toggleCategory(key){collapsedCategories=collapsedCategories.indexOf(key)>=0?collapsedCategories.filter(function(k){return k!==key}):collapsedCategories.concat([key])}
+    Native.DisplayDiscovery {id:galleryDiscovery}
+    readonly property var galleryScreens:{var screens=galleryDiscovery.screens;return galleryDiscovery.resolve(catalogue.data.displays||{}).screens}
+    function galleryMonitors(members){
+        var ids=Object.keys(members)
+        var rows=ids.map(function(id){return displays.find(function(d){return d.id===id})||{id:id,width:0,height:0}})
+        return Matrix.visualColumns(rows,ids,galleryScreens)
+    }
     readonly property bool mixedSet:setIds.length>0&&(images.length>0||hasFolders)
     function editSelected(){
         if(!editId||editing||dirty)return
@@ -866,32 +876,41 @@ Item {
                     QQC.Button {objectName:"newCollection";action:newSetAction;highlighted:true;Layout.fillWidth:true}
                     ListView {
                         id:sideList;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:4
-                        model:win.sidebarSets
+                        model:win.visibleSidebarSets
                         QQC.ScrollBar.vertical:QQC.ScrollBar {}
                         delegate:Item {
                             id:sidebarEntry
                             required property var modelData
                             required property int index
-                            readonly property bool firstInCategory:index===0||!win.sidebarSets[index-1]||win.sidebarSets[index-1].category!==modelData.category
+                            readonly property bool firstInCategory:index===0||!win.visibleSidebarSets[index-1]||win.visibleSidebarSets[index-1].category!==modelData.category
                             width:Math.max(1,sideList.width-10)
-                            height:collectionRow.height+(firstInCategory?categoryLabel.implicitHeight+10:0)
-                            QQC.Label {
+                            readonly property bool collapsed:win.collapsedCategories.indexOf(modelData.category)>=0
+                            height:(collapsed?0:collectionRow.height)+(firstInCategory?categoryLabel.height+6:0)
+                            QQC.ItemDelegate {
                                 id:categoryLabel
                                 visible:sidebarEntry.firstInCategory
-                                width:parent.width
-                                topPadding:5;bottomPadding:3
-                                color:"#c9bfd2";font.bold:true
+                                width:parent.width;height:36
                                 text:sidebarEntry.modelData.category==="single"?qsTr("Single monitor"):sidebarEntry.modelData.category==="multi"?qsTr("Multi-monitor"):qsTr("Mixed / unclassified")
+                                onClicked:win.toggleCategory(sidebarEntry.modelData.category)
+                                background:Rectangle {radius:5;color:categoryLabel.hovered?"#463353":"#352940"}
+                                contentItem:RowLayout {
+                                    spacing:5
+                                    QQC.Label {text:sidebarEntry.modelData.category==="multi"?"▣ ▣":sidebarEntry.modelData.category==="single"?"▣":"◇";color:"#d5b5f5"}
+                                    QQC.Label {text:categoryLabel.text;font.bold:true;color:"#f5e8ef";Layout.fillWidth:true;elide:Text.ElideRight}
+                                    QQC.Label {text:String(win.sidebarSets.filter(function(r){return r.category===sidebarEntry.modelData.category}).length);color:"#c9bfd2"}
+                                    QQC.Label {text:sidebarEntry.collapsed?"▸":"▾";color:"#d5b5f5"}
+                                }
                             }
                             Rectangle {
                             id:collectionRow
+                            visible:!sidebarEntry.collapsed
                             property var modelData:sidebarEntry.modelData
                             anchors.bottom:parent.bottom
                             width:parent.width
                             objectName:"savedSet_"+modelData.id
                             readonly property var record:win.collections[modelData.id]||({})
                             readonly property var active:win.activeLabels(modelData.id)
-                            height:Math.max(72,collectionText.implicitHeight+18);radius:5
+                            height:Math.max(76,collectionText.implicitHeight+22);radius:5;clip:true
                             color:win.editId===modelData.id?"#49335d":hover.containsMouse?"#30273b":"transparent"
                             border.color:win.editId===modelData.id?"#b486e6":"transparent"
                             Rectangle {visible:collectionRow.active.length>0;anchors.left:parent.left;anchors.top:parent.top;anchors.bottom:parent.bottom;anchors.margins:2;width:3;radius:1;color:"#a4d8aa"}
@@ -1008,9 +1027,9 @@ Item {
                 }
                 GridView {
                     id:gallery;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;focus:visible;visible:!win.sequenceActive
-                    readonly property var metrics:LibraryLayout.thumbnailMetrics(Math.max(1,width-12),win.thumbnailWidth)
+                    readonly property var metrics:LibraryLayout.thumbnailMetrics(Math.max(1,width-12),win.setsMode?Math.max(300,win.thumbnailWidth*1.5):win.thumbnailWidth)
                     cellWidth:Math.max(1,(width-12)/metrics.columns)
-                    cellHeight:Math.max(110,Math.ceil(cellWidth*0.57)+40)
+                    cellHeight:win.setsMode?Math.max(112,Math.ceil(cellWidth*0.29)+48):Math.max(110,Math.ceil(cellWidth*0.57)+40)
                     model:win.showingCollection&&!win.sequenceActive?win.galleryItems:[]
                     QQC.ScrollBar.vertical:QQC.ScrollBar {}
                     Keys.onPressed:function(event){
@@ -1021,24 +1040,29 @@ Item {
                         id:tile;required property string modelData;required property int index
                         width:gallery.cellWidth;height:gallery.cellHeight
                         readonly property var members:win.setsMode?((win.sets[modelData]||{}).members||{}):({"wallpaper":modelData})
+                        readonly property var monitorRows:win.setsMode?win.galleryMonitors(members):[]
                         readonly property string label:win.setsMode?((win.sets[modelData]||{}).name||modelData):engine.filenameFor(modelData)
                         readonly property bool marked:win.editing&&win.selected.indexOf(modelData)>=0
                         Rectangle {anchors.fill:parent;anchors.margins:3;radius:6;color:tile.marked?"#49335d":"#25202e";border.color:tile.marked?"#b486e6":"transparent";border.width:tile.marked?2:1}
                         ColumnLayout {
                             anchors.fill:parent;anchors.margins:9;spacing:4
-                            GridLayout {
-                                Layout.fillWidth:true;Layout.fillHeight:true
-                                columns:Math.min(2,Math.max(1,Object.keys(tile.members).length))
-                                Repeater {
-                                    model:Object.keys(tile.members).sort()
-                                    delegate:Image {
-                                        required property string modelData
-                                        source:tile.members[modelData]||""
-                                        Layout.fillWidth:true;Layout.fillHeight:true
-                                        fillMode:Image.PreserveAspectFit;sourceSize.width:Math.ceil(gallery.cellWidth*1.5);sourceSize.height:Math.ceil(gallery.cellHeight)
-                                        asynchronous:true
+                            Item {
+                                id:artwork;Layout.fillWidth:true;Layout.fillHeight:true
+                                Row {
+                                    anchors.fill:parent;spacing:3
+                                    Repeater {
+                                        model:tile.monitorRows
+                                        delegate:Image {
+                                            required property var modelData
+                                            source:tile.members[modelData.id]||""
+                                            width:Matrix.columnWidth(modelData,tile.monitorRows,Math.max(1,artwork.width-3*(tile.monitorRows.length-1)))
+                                            height:artwork.height
+                                            fillMode:Image.PreserveAspectFit;sourceSize.width:Math.ceil(gallery.cellWidth*1.5);sourceSize.height:Math.ceil(gallery.cellHeight)
+                                            asynchronous:true
+                                        }
                                     }
                                 }
+                                Image {anchors.fill:parent;visible:!win.setsMode;source:win.setsMode?"":tile.modelData;fillMode:Image.PreserveAspectFit;sourceSize.width:Math.ceil(gallery.cellWidth*1.5);sourceSize.height:Math.ceil(gallery.cellHeight);asynchronous:true}
                             }
                             QQC.Label {text:tile.label;Layout.fillWidth:true;elide:Text.ElideMiddle;color:"#f5e8ef"}
                             QQC.Label {visible:win.setsMode||win.hasFolders;text:win.setsMode?qsTr("%1 displays").arg(Object.keys(tile.members).length):win.origin(tile.modelData);font.pixelSize:11;color:"#c9bfd2"}

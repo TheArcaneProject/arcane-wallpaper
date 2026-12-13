@@ -13,6 +13,103 @@ Window {
         property var engine
         property var dashboard
         property var setupWizard:null
+        component ArcaneTab: QQC.TabButton {
+            id:tab
+            display:QQC.AbstractButton.TextUnderIcon
+            icon.width:20;icon.height:20
+            icon.color:checked?library.accent:library.muted
+            palette.buttonText:checked?"#f5e8ef":library.muted
+            topPadding:8;bottomPadding:8
+            background:Rectangle {
+                radius:6;color:tab.hovered||tab.activeFocus?library.panel:"transparent"
+                Rectangle {
+                    anchors.bottom:parent.bottom;anchors.horizontalCenter:parent.horizontalCenter
+                    width:tab.checked?Math.max(0,parent.width-16):0;height:2;radius:1;color:library.accent
+                    Behavior on width {NumberAnimation {duration:150}}
+                }
+            }
+        }
+        function openImagePreview(url) {
+            if(!url)return
+            imagePreview.urls=visibleImages().slice()
+            if(imagePreview.urls.indexOf(url)<0)imagePreview.urls=[url]
+            imagePreview.position=imagePreview.urls.indexOf(url)
+            imagePreview.zoom=1
+            imagePreview.open()
+        }
+        QQC.Popup {
+            id:imagePreview;objectName:"libraryImagePreview";parent:library.contentItem
+            anchors.centerIn:parent;width:Math.max(1,parent.width-32);height:Math.max(1,parent.height-32)
+            modal:true;focus:true;padding:12;closePolicy:QQC.Popup.CloseOnEscape
+            property var urls:[]
+            property int position:0
+            property real zoom:1
+            property bool showInfo:false
+            readonly property string url:urls[position]||""
+            function move(delta){
+                var next=position+delta
+                if(next>=0&&next<urls.length){position=next;zoom=1;viewport.contentX=0;viewport.contentY=0}
+            }
+            background:Rectangle {color:"#15121a";radius:10;border.color:library.accent}
+            contentItem:FocusScope {
+                focus:true
+                Keys.onLeftPressed:imagePreview.move(-1)
+                Keys.onRightPressed:imagePreview.move(1)
+                Keys.onEscapePressed:imagePreview.close()
+                ColumnLayout {
+                    anchors.fill:parent;spacing:8
+                    RowLayout {
+                        Layout.fillWidth:true
+                        QQC.Label {text:imagePreview.url?engine.filenameFor(imagePreview.url):"";font.bold:true;elide:Text.ElideMiddle;Layout.fillWidth:true;color:"#f5e8ef"}
+                        QQC.Label {text:(imagePreview.position+1)+" / "+imagePreview.urls.length;color:library.muted}
+                        QQC.ToolButton {text:qsTr("Info");checkable:true;checked:imagePreview.showInfo;onClicked:imagePreview.showInfo=checked}
+                        QQC.ToolButton {text:qsTr("Close");icon.name:"window-close";onClicked:imagePreview.close()}
+                    }
+                    RowLayout {
+                        Layout.fillWidth:true;Layout.fillHeight:true
+                        Flickable {
+                            id:viewport;Layout.fillWidth:true;Layout.fillHeight:true;clip:true
+                            contentWidth:Math.max(width,art.width);contentHeight:Math.max(height,art.height)
+                            Image {
+                                id:art
+                                readonly property real fit:Math.min(viewport.width/Math.max(1,implicitWidth),viewport.height/Math.max(1,implicitHeight))
+                                source:imagePreview.visible?imagePreview.url:"";asynchronous:true;fillMode:Image.PreserveAspectFit
+                                width:Math.max(1,implicitWidth*fit*imagePreview.zoom);height:Math.max(1,implicitHeight*fit*imagePreview.zoom)
+                                x:Math.max(0,(viewport.width-width)/2);y:Math.max(0,(viewport.height-height)/2)
+                            }
+                            QQC.Label {anchors.centerIn:parent;visible:art.status===Image.Error;text:qsTr("Image could not be loaded");color:"#f0cc83"}
+                        }
+                        QQC.ScrollView {
+                            visible:imagePreview.showInfo;Layout.preferredWidth:Math.min(240,imagePreview.width*0.3);Layout.fillHeight:true
+                            contentWidth:availableWidth
+                            ColumnLayout {
+                                width:parent.width
+                                Repeater {
+                                    model:imagePreview.showInfo&&imagePreview.url?library.imageTooltip(imagePreview.url).rows:[]
+                                    delegate:ColumnLayout {
+                                        required property var modelData
+                                        Layout.fillWidth:true
+                                        QQC.Label {text:modelData.label;color:library.muted;Layout.fillWidth:true}
+                                        QQC.Label {text:modelData.value;wrapMode:Text.WrapAnywhere;Layout.fillWidth:true;color:"#f5e8ef"}
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    RowLayout {
+                        Layout.fillWidth:true
+                        QQC.Button {text:qsTr("Previous");icon.name:"go-previous";enabled:imagePreview.position>0;onClicked:imagePreview.move(-1)}
+                        QQC.Button {text:qsTr("Next");icon.name:"go-next";enabled:imagePreview.position+1<imagePreview.urls.length;onClicked:imagePreview.move(1)}
+                        Item {Layout.fillWidth:true}
+                        QQC.Label {text:qsTr("Zoom");color:library.muted}
+                        QQC.Slider {from:1;to:4;stepSize:0.1;value:imagePreview.zoom;Layout.preferredWidth:110;onMoved:imagePreview.zoom=value;Accessible.name:qsTr("Preview zoom")}
+                        QQC.Button {text:qsTr("Fit");onClicked:{imagePreview.zoom=1;viewport.contentX=0;viewport.contentY=0}}
+                        QQC.ToolButton {text:qsTr("Open externally");icon.name:"document-open";onClicked:Qt.openUrlExternally(imagePreview.url)}
+                    }
+                }
+            }
+            onClosed:grid.forceActiveFocus()
+        }
         Native.WallpaperCatalogue {id:setupStatus}
         readonly property bool setupOffered:engine&&engine.sourceMode===0&&!setupStatus.error&&setupStatus.data.setupCompleted===false
         Connections {
@@ -469,9 +566,14 @@ Window {
             anchors.fill:parent;anchors.margins:12;spacing:8
             RowLayout {
                 Layout.fillWidth:true
-                QQC.Label {text:qsTr("Arcane Wallpaper Engine");color:"#f5e8ef";font.pixelSize:22;font.bold:true}
+                Image {source:Qt.resolvedUrl("icons/arcane-wallpaper.svg");Layout.preferredWidth:52;Layout.preferredHeight:52;fillMode:Image.PreserveAspectFit}
+                ColumnLayout {
+                    spacing:1
+                    QQC.Label {text:qsTr("ARCANE");font.pixelSize:25;font.letterSpacing:4;color:"#ead7ff";font.weight:Font.DemiBold}
+                    QQC.Label {text:qsTr("WALLPAPER ENGINE");font.pixelSize:11;font.letterSpacing:2;color:library.muted}
+                }
                 Item {Layout.fillWidth:true}
-                QQC.ToolButton {text:qsTr("Setup Wizard…");icon.name:"tools-wizard";enabled:engine.sourceMode===0;onClicked:library.openSetupWizard()}
+                QQC.Button {text:qsTr("Setup Wizard…");icon.name:"tools-wizard";highlighted:true;enabled:engine.sourceMode===0;onClicked:library.openSetupWizard()}
                 QQC.ToolButton {text:qsTr("Refresh");icon.name:"view-refresh";onClicked:{engine.reloadAssignments();engine.rescanLibraryFolders();engine.refreshLibraryImageIndex();library.refresh();if(displaysLoader.item)displaysLoader.item.refresh()}}
             }
             RowLayout {
@@ -486,11 +588,12 @@ Window {
                 objectName:"workspaceTabs"
                 currentIndex:library.workspaceIndex
                 onCurrentIndexChanged:if(currentIndex!==library.workspaceIndex&&library.visible)library.navigate(currentIndex>1?currentIndex+1:currentIndex)
-                QQC.TabButton {text:qsTr("Library")}
-                QQC.TabButton {text:qsTr("Sets");enabled:engine.sourceMode===0}
-                QQC.TabButton {text:qsTr("Playback");enabled:engine.sourceMode===0}
-                QQC.TabButton {text:qsTr("Displays");enabled:engine.sourceMode===0}
-                QQC.TabButton {text:qsTr("Sources");enabled:engine.sourceMode===0}
+                background:Rectangle {color:"transparent";Rectangle {anchors.bottom:parent.bottom;width:parent.width;height:1;color:library.panel}}
+                ArcaneTab {text:qsTr("Library");icon.name:"view-preview"}
+                ArcaneTab {text:qsTr("Sets");icon.name:"view-grid";enabled:engine.sourceMode===0}
+                ArcaneTab {text:qsTr("Now Displaying");icon.name:"media-playback-start";enabled:engine.sourceMode===0}
+                ArcaneTab {text:qsTr("Displays");icon.name:"video-display";enabled:engine.sourceMode===0}
+                ArcaneTab {text:qsTr("Sources");icon.name:"folder-open";enabled:engine.sourceMode===0}
             }
             StackLayout {
                 Layout.fillWidth:true;Layout.fillHeight:true;currentIndex:library.workspaceIndex
@@ -639,6 +742,7 @@ Window {
                 focus:true
                 Keys.onPressed:function(event){
                     if(event.key===Qt.Key_Escape){library.setSelection([],"");event.accepted=true}
+                    else if(event.key===Qt.Key_Space && library.selected && !library.assignmentMode){library.openImagePreview(library.selected);event.accepted=true}
                     else if(event.key===Qt.Key_A && (event.modifiers & Qt.ControlModifier) && engine.sourceMode===0){library.selectVisible();event.accepted=true}
                 }
                 model:library.layoutRows
@@ -738,7 +842,7 @@ Window {
                                 if(mouse.button===Qt.RightButton)library.openDisplayMenu(tile.modelData)
                             }
                         }
-                        onDoubleClicked:function(mouse){if (mouse.button===Qt.LeftButton && !library.assignmentMode && !library.multiSelected && !(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier))) {if(engine.sourceMode===0) library.openDisplayMenu(tile.modelData);else engine.selectWallpaper(tile.modelData)}}
+                        onDoubleClicked:function(mouse){if (mouse.button===Qt.LeftButton && !library.assignmentMode && !library.multiSelected && !(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier))) {library.openImagePreview(tile.modelData)}}
                     }
                     QQC.CheckBox {
                         visible:library.assignmentMode
@@ -780,6 +884,7 @@ Window {
                 QQC.Button { text: engine.sourceMode===0?qsTr("Display on…"):qsTr("Display now"); visible:library.selected!==""&&!library.multiSelected; enabled: !library.multiSelected && library.selected!=="" && (engine.sourceMode===0 || engine.eligible().indexOf(library.selected)>=0); onClicked: {if(engine.sourceMode===0) library.openDisplayMenu(library.selected);else engine.selectWallpaper(library.selected)} }
                 QQC.Button { text: engine.favourites.indexOf(library.selected)>=0 ? qsTr("Remove favourite") : qsTr("Add favourite"); visible:library.selected!==""&&!library.multiSelected; enabled: !library.multiSelected && library.selected!=="" && engine.files().indexOf(library.selected)>=0; onClicked: engine.toggleLibraryFavourite(library.selected) }
                 QQC.Button { text: engine.excluded.indexOf(library.selected)>=0 ? qsTr("Include in solo rotation") : qsTr("Exclude from solo rotation"); visible:library.selected!==""&&!library.multiSelected; enabled: !library.multiSelected && library.selected!=="" && engine.files().indexOf(library.selected)>=0; onClicked: engine.toggleExcluded(library.selected) }
+                QQC.Button {text:qsTr("Preview");visible:library.selected!==""&&!library.multiSelected;onClicked:library.openImagePreview(library.selected)}
                 QQC.Button { text: qsTr("Open image"); visible:library.selected!==""&&!library.multiSelected; enabled: !library.multiSelected && library.selected!==""; onClicked: Qt.openUrlExternally(library.selected) }
                 QQC.Button { text: qsTr("Statistics"); onClicked: { engine.account(); dashboard.refresh(); dashboard.show(); dashboard.raise(); dashboard.requestActivate() } }
             }

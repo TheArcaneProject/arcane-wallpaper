@@ -90,7 +90,7 @@ Item {
             Layout.fillWidth:true
             QQC.Label {text:qsTr("Library sources");font.pixelSize:22;font.bold:true;color:"#f5e8ef"}
             Item {Layout.fillWidth:true}
-            QQC.Button {text:qsTr("Add folder…");icon.name:"folder-new";onClicked:chooser.open()}
+            QQC.Button {text:qsTr("Add folder…");icon.name:"folder-new";highlighted:true;onClicked:chooser.open()}
             QQC.ToolButton {
                 icon.name:"view-refresh";enabled:!win.scanning
                 onClicked:{if(!win.dirty)win.reload();if(win.scanner)win.scanner.rescan();metadata.refresh()}
