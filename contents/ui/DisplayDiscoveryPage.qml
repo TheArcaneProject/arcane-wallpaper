@@ -5,6 +5,7 @@ import QtQuick.Window
 import QtQuick.Dialogs as Dialogs
 import Arcane.Wallpaper.Native 1.0 as Native
 import "displayStatus.js" as DisplayStatus
+import "monitorMatrix.js" as Matrix
 
 Item {
     id:win
@@ -25,6 +26,10 @@ Item {
     function aspect(w,h){if(!w||!h)return qsTr("Unknown aspect");var a=w,b=h;while(b){var r=a%b;a=b;b=r}return (w/a)+":"+(h/a)}
     function period(seconds){var h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),s=seconds%60;return [h?qsTr("%1 h").arg(h):"",m?qsTr("%1 m").arg(m):"",s?qsTr("%1 s").arg(s):""].filter(function(v){return v}).join(" ")}
     property var selectedIds: []
+    property string inspectedScreen:""
+    readonly property var desktopScreens:Matrix.screenGeometry(resolved.screens)
+    readonly property string effectiveInspected:desktopScreens.some(function(s){return s.id===inspectedScreen})?inspectedScreen:(desktopScreens[0]||{}).id||""
+    readonly property var desktopImages:{var result={};desktopScreens.forEach(function(s){var live=liveDisplays.find(function(r){return r.id===s.displayId});if(live&&live.current)result[s.id]=live.current});return result}
     readonly property var legacyRows:resolved.screens.filter(function(row){return selectable(row)&&!!endpoints[row.connector].linked})
     signal showGroups()
     function selectable(row) {
@@ -283,7 +288,7 @@ Item {
         RowLayout {
             Layout.fillWidth:true
             QQC.Label {text:qsTr("Manage display identities and wallpaper settings.");color:"#c9bfd2";wrapMode:Text.WordWrap;Layout.fillWidth:true}
-            QQC.Button {text:qsTr("Playback…");icon.name:"media-playback-start";onClicked:win.showGroups()}
+            QQC.Button {text:qsTr("Now Displaying…");icon.name:"media-playback-start";onClicked:win.showGroups()}
         }
         QQC.Label { visible: catalogue.error !== ""; text: catalogue.error; color: "#ffaaaa"; wrapMode: Text.WordWrap; Layout.fillWidth: true }
         QQC.Label {
@@ -297,11 +302,30 @@ Item {
             contentWidth: availableWidth
             ColumnLayout {
                 width: parent.width; spacing: 8
+                DesktopLayoutPreview {
+                    objectName:"displaysDesktopArrangement"
+                    Layout.fillWidth:true;Layout.preferredHeight:210
+                    displays:win.desktopScreens;members:win.desktopImages
+                    heading:qsTr("Desktop arrangement")
+                    interactive:true;selectedId:win.effectiveInspected
+                    onDisplaySelected:function(id){win.inspectedScreen=id}
+                }
+                RowLayout {
+                    Layout.fillWidth:true
+                    QQC.Label {text:qsTr("Selected display");color:"#c9bfd2"}
+                    QQC.ComboBox {
+                        Layout.fillWidth:true;model:win.desktopScreens;textRole:"label";valueRole:"id"
+                        currentIndex:win.desktopScreens.findIndex(function(s){return s.id===win.effectiveInspected})
+                        onActivated:win.inspectedScreen=currentValue
+                    }
+                }
                 Repeater {
                     model: win.resolved.screens
                     delegate: Rectangle {
                         required property var modelData
                         id: displayCard
+                        required property int index
+                        visible:!!win.desktopScreens[index]&&win.desktopScreens[index].id===win.effectiveInspected
                         property var endpoint: win.endpoints[modelData.connector] || ({})
                         readonly property var playback:win.liveDisplays.find(function(r){return r.id===modelData.displayId})||({})
                         Layout.fillWidth: true; implicitHeight: liveColumn.implicitHeight+20
@@ -312,22 +336,8 @@ Item {
                             GridLayout {
                                 id:cardGrid
                                 Layout.fillWidth:true
-                                columns:displayCard.width>=780?3:2
+                                columns:displayCard.width>=580?2:1
                                 columnSpacing:16;rowSpacing:8
-                                Rectangle {
-                                    Layout.preferredWidth:Math.min(350,displayCard.width*(cardGrid.columns===3?0.32:0.43))
-                                    Layout.preferredHeight:175;Layout.minimumHeight:175;Layout.maximumHeight:175
-                                    Layout.alignment:Qt.AlignTop
-                                    radius:6;color:"#15121a";clip:true
-                                    Image {
-                                        anchors.fill:parent;anchors.margins:4
-                                        source:displayCard.playback.current||""
-                                        fillMode:Image.PreserveAspectFit
-                                        sourceSize.width:720;sourceSize.height:400
-                                        asynchronous:true
-                                    }
-                                    QQC.Label {anchors.centerIn:parent;visible:!displayCard.playback.current;text:qsTr("No wallpaper preview");color:"#c9bfd2"}
-                                }
                                 ColumnLayout {
                                     Layout.fillWidth:true;Layout.alignment:Qt.AlignTop;spacing:5
                                     QQC.Label {
@@ -346,7 +356,7 @@ Item {
                                     QQC.Label {text:displayCard.playback.current?win.imageName(displayCard.playback.current):qsTr("No current wallpaper");color:"#c9bfd2";Layout.fillWidth:true;elide:Text.ElideMiddle}
                                 }
                                 ColumnLayout {
-                                    Layout.columnSpan:cardGrid.columns===2?2:1
+                                    Layout.columnSpan:1
                                     Layout.alignment:Qt.AlignRight|Qt.AlignTop;Layout.preferredWidth:200;Layout.minimumWidth:200;Layout.maximumWidth:200;spacing:5
                                     QQC.Button {text:qsTr("Identify");icon.name:"video-display";Layout.fillWidth:true;enabled:modelData.uniqueConnector;onClicked:win.identify(modelData)}
                                     QQC.Button {text:qsTr("Configure…");icon.name:"configure";Layout.fillWidth:true;enabled:win.selectable(modelData)&&!displayCard.endpoint.linked;onClicked:win.openSettings(modelData)}

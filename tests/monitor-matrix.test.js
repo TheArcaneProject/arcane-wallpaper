@@ -46,3 +46,8 @@ assert.ok(m.columnWidth(wide,[wide,normal],600)>m.columnWidth(normal,[wide,norma
 assert.ok(Math.abs(m.columnWidth(wide,[wide,normal],600)+m.columnWidth(normal,[wide,normal],600)-600)<0.001)
 assert.ok(m.columnWidth(portrait,[wide,portrait],600)<m.columnWidth(wide,[wide,portrait],600))
 assert.ok(Number.isFinite(m.columnWidth({},[{}],600)))
+
+const geo=m.screenGeometry([{connector:"DP-1",number:1,x:-3440,y:0,width:3440,height:1440},{connector:"HDMI-A-1",number:2,x:0,y:0,width:2560,height:1440},{connector:"unknown"}]);
+assert.ok(geo[0].positioned&&geo[1].positioned&&!geo[2].positioned);
+assert.strictEqual(m.desktopBounds(geo).width,6000);
+assert.notStrictEqual(geo[0].id,geo[1].id);

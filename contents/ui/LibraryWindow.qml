@@ -35,6 +35,7 @@ Window {
             if(imagePreview.urls.indexOf(url)<0)imagePreview.urls=[url]
             imagePreview.position=imagePreview.urls.indexOf(url)
             imagePreview.zoom=1
+            imagePreview.previewDisplay=""
             imagePreview.open()
         }
         QQC.Popup {
@@ -45,6 +46,9 @@ Window {
             property int position:0
             property real zoom:1
             property bool showInfo:false
+            property string previewDisplay:""
+            readonly property var displayChoices:[{id:"",label:qsTr("Fit original image")}].concat(library.displayRows.filter(function(d){return d.available&&d.width>0&&d.height>0}))
+            readonly property var targetDisplay:displayChoices.find(function(d){return d.id===previewDisplay})||displayChoices[0]
             readonly property string url:urls[position]||""
             function move(delta){
                 var next=position+delta
@@ -69,13 +73,23 @@ Window {
                         Layout.fillWidth:true;Layout.fillHeight:true
                         Flickable {
                             id:viewport;Layout.fillWidth:true;Layout.fillHeight:true;clip:true
-                            contentWidth:Math.max(width,art.width);contentHeight:Math.max(height,art.height)
+                            contentWidth:imagePreview.targetDisplay.id?width:Math.max(width,art.width);contentHeight:imagePreview.targetDisplay.id?height:Math.max(height,art.height)
                             Image {
                                 id:art
                                 readonly property real fit:Math.min(viewport.width/Math.max(1,implicitWidth),viewport.height/Math.max(1,implicitHeight))
-                                source:imagePreview.visible?imagePreview.url:"";asynchronous:true;fillMode:Image.PreserveAspectFit
+                                visible:!imagePreview.targetDisplay.id
+                                source:imagePreview.visible&&!imagePreview.targetDisplay.id?imagePreview.url:"";asynchronous:true;fillMode:Image.PreserveAspectFit
                                 width:Math.max(1,implicitWidth*fit*imagePreview.zoom);height:Math.max(1,implicitHeight*fit*imagePreview.zoom)
                                 x:Math.max(0,(viewport.width-width)/2);y:Math.max(0,(viewport.height-height)/2)
+                            }
+                            Rectangle {
+                                visible:!!imagePreview.targetDisplay.id
+                                readonly property real ratio:Math.max(0.1,(imagePreview.targetDisplay.width||16)/(imagePreview.targetDisplay.height||9))
+                                width:Math.min(viewport.width,viewport.height*ratio)
+                                height:width/ratio
+                                x:(viewport.width-width)/2;y:(viewport.height-height)/2
+                                color:"#211c29";border.color:library.accent;clip:true
+                                Image {anchors.fill:parent;anchors.margins:2;source:parent.visible?imagePreview.url:"";fillMode:Image.PreserveAspectCrop;asynchronous:true}
                             }
                             QQC.Label {anchors.centerIn:parent;visible:art.status===Image.Error;text:qsTr("Image could not be loaded");color:"#f0cc83"}
                         }
@@ -98,12 +112,25 @@ Window {
                     }
                     RowLayout {
                         Layout.fillWidth:true
+                        visible:imagePreview.displayChoices.length>1
+                        QQC.Label {text:qsTr("Preview on display");color:library.muted}
+                        QQC.ComboBox {
+                            model:imagePreview.displayChoices;textRole:"label";valueRole:"id"
+                            currentIndex:Math.max(0,imagePreview.displayChoices.findIndex(function(d){return d.id===imagePreview.previewDisplay}))
+                            Layout.preferredWidth:180
+                            onActivated:{imagePreview.previewDisplay=currentValue;viewport.contentX=0;viewport.contentY=0}
+                        }
+                        QQC.Label {visible:!!imagePreview.targetDisplay.id;text:qsTr("Illustrative fill crop — does not change your wallpaper.");color:library.muted;Layout.fillWidth:true;elide:Text.ElideRight}
+                        Item {Layout.fillWidth:true}
+                    }
+                    RowLayout {
+                        Layout.fillWidth:true
                         QQC.Button {text:qsTr("Previous");icon.name:"go-previous";enabled:imagePreview.position>0;onClicked:imagePreview.move(-1)}
                         QQC.Button {text:qsTr("Next");icon.name:"go-next";enabled:imagePreview.position+1<imagePreview.urls.length;onClicked:imagePreview.move(1)}
                         Item {Layout.fillWidth:true}
-                        QQC.Label {text:qsTr("Zoom");color:library.muted}
-                        QQC.Slider {from:1;to:4;stepSize:0.1;value:imagePreview.zoom;Layout.preferredWidth:110;onMoved:imagePreview.zoom=value;Accessible.name:qsTr("Preview zoom")}
-                        QQC.Button {text:qsTr("Fit");onClicked:{imagePreview.zoom=1;viewport.contentX=0;viewport.contentY=0}}
+                        QQC.Label {text:qsTr("Zoom");color:library.muted;visible:!imagePreview.targetDisplay.id}
+                        QQC.Slider {visible:!imagePreview.targetDisplay.id;from:1;to:4;stepSize:0.1;value:imagePreview.zoom;Layout.preferredWidth:110;onMoved:imagePreview.zoom=value;Accessible.name:qsTr("Preview zoom")}
+                        QQC.Button {visible:!imagePreview.targetDisplay.id;text:qsTr("Fit");onClicked:{imagePreview.zoom=1;viewport.contentX=0;viewport.contentY=0}}
                         QQC.ToolButton {text:qsTr("Open externally");icon.name:"document-open";onClicked:Qt.openUrlExternally(imagePreview.url)}
                     }
                 }
@@ -217,11 +244,12 @@ Window {
         }
         function expandAll(){collapsed=[];rebuildRows()}
         property bool showTileUsage:false
+        property bool showTileDetails:false
         property bool loadingPreferences: false
         readonly property var thumbnailMetrics: LibraryLayout.thumbnailMetrics(Math.max(1,grid.width-12),thumbnail.value)
         property int columns: thumbnailMetrics.columns
         property real tileWidth: thumbnailMetrics.width
-        property real tileHeight: thumbnailMetrics.height
+        property real tileHeight: showTileDetails?thumbnailMetrics.height:Math.ceil(tileWidth*0.57+(showTileUsage?48:32))
         readonly property bool compactTiles: tileWidth<150
         readonly property bool mediumTiles: tileWidth>=150 && tileWidth<220
         property var layoutRows: []
@@ -604,7 +632,6 @@ Window {
                 QQC.ToolButton {visible:library.navigationMode!==0;text:"☰";checkable:true;checked:library.sidebarOpen;onClicked:library.sidebarOpen=checked;QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Toggle navigation")}
                 QQC.TextField {id:search;placeholderText:qsTr("Search wallpapers…");Layout.fillWidth:true;Layout.maximumWidth:720;onTextChanged:if(library.visible)library.refresh()}
                 QQC.ComboBox {id:filter;enabled:!library.assignmentMode;model:[qsTr("All wallpapers"),qsTr("Favourites"),qsTr("Unseen (this display)"),qsTr("Excluded (this display)"),qsTr("Paired (this display)")];onActivated:library.refresh()}
-                Item {Layout.fillWidth:true}
             }
             Flow {
                 Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:6
@@ -656,13 +683,11 @@ Window {
                                 QQC.Label {text:Math.round(thumbnail.value)+" px"}
                                 Timer {id:thumbnailSave;interval:250;onTriggered:{if(thumbnail.pressed)restart();else library.preferencesChanged()}}
                             }
+                            QQC.CheckBox {text:qsTr("Show detailed thumbnail captions");checked:library.showTileDetails;onToggled:library.showTileDetails=checked}
                             QQC.CheckBox {text:qsTr("Show usage statistics on thumbnails");checked:library.showTileUsage;onToggled:library.showTileUsage=checked}
                         }
                     }
                 }
-            }
-            Flow {
-                Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:6
                 QQC.CheckBox {id:thisDisplay;visible:engine.sourceMode===0;text:qsTr("This display only");onToggled:library.refresh()}
                 QQC.Button {visible:!!library.sourceFilter;text:qsTr("Clear source filter");onClicked:library.clearSourceFilter();QQC.ToolTip.visible:hovered;QQC.ToolTip.text:library.sourceFilter}
                 QQC.Button {visible:engine.sourceMode===0;text:qsTr("Select all shown");enabled:library.visibleImages().length>0;onClicked:library.selectVisible()}
@@ -809,15 +834,15 @@ Window {
                             }
                         }
                         QQC.Label { text: engine.filenameFor(tile.modelData); font.pixelSize:library.compactTiles?10:12; Layout.fillWidth: true; elide: Text.ElideMiddle; color: library.selected===tile.modelData ? "#ffffff" : (engine && engine.nightshade ? "#f5e0e6" : "#e8e0ef") }
-                        QQC.Label { visible: engine.sourceMode === 0 && !library.compactTiles && !library.mediumTiles && library.navigationKey===null; text: library.folderLabel(LibraryLayout.folder(tile.modelData)); Layout.fillWidth: true; elide: Text.ElideMiddle; color: "#c9bfd2"; font.pixelSize: 11 }
-                        QQC.Label { visible: !library.compactTiles && !library.mediumTiles && engine.companionFor(tile.modelData)!==""; text: qsTr("Companion: %1").arg(engine.filenameFor(engine.companionFor(tile.modelData))); Layout.fillWidth: true; elide: Text.ElideMiddle; color: engine.nightshade ? "#e5bdca" : "#d8c2f0"; font.pixelSize: 11 }
+                        QQC.Label { visible:library.showTileDetails &&  engine.sourceMode === 0 && !library.compactTiles && !library.mediumTiles && library.navigationKey===null; text: library.folderLabel(LibraryLayout.folder(tile.modelData)); Layout.fillWidth: true; elide: Text.ElideMiddle; color: "#c9bfd2"; font.pixelSize: 11 }
+                        QQC.Label { visible:library.showTileDetails &&  !library.compactTiles && !library.mediumTiles && engine.companionFor(tile.modelData)!==""; text: qsTr("Companion: %1").arg(engine.filenameFor(engine.companionFor(tile.modelData))); Layout.fillWidth: true; elide: Text.ElideMiddle; color: engine.nightshade ? "#e5bdca" : "#d8c2f0"; font.pixelSize: 11 }
                         QQC.Label {
-                            visible:engine.sourceMode===0 && !library.compactTiles && !library.mediumTiles
+                            visible:library.showTileDetails && engine.sourceMode===0 && !library.compactTiles && !library.mediumTiles
                             text:engine.assignmentLabel(tile.modelData) ? qsTr("Assigned: %1").arg(engine.assignmentLabel(tile.modelData)) : qsTr("Automatic filename rules")
                             color:"#d8c2f0";font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideRight
                         }
                         QQC.Label { visible:library.showTileUsage&&!library.compactTiles; text: qsTr("%1 views · %2 min").arg(Math.floor((library.usage[tile.modelData]||{}).views||0)).arg(Math.floor(((library.usage[tile.modelData]||{}).seconds||0)/60));color:"#c9bfd2";font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideRight }
-                        QQC.Label { visible:!library.compactTiles && !library.mediumTiles; Layout.fillWidth:true;elide:Text.ElideRight; text: (engine.favourites.indexOf(tile.modelData)>=0 ? "★ · " : "")+(engine.excluded.indexOf(tile.modelData)>=0 ? "Excluded" : engine.eligible().indexOf(tile.modelData)<0 ? qsTr("Not in this display’s rotation") : qsTr("In this display’s rotation")); color: library.selected===tile.modelData ? "#ffffff" : (engine && engine.nightshade ? "#f5e0e6" : "#e8e0ef") }
+                        QQC.Label { visible:library.showTileDetails && !library.compactTiles && !library.mediumTiles; Layout.fillWidth:true;elide:Text.ElideRight; text: (engine.favourites.indexOf(tile.modelData)>=0 ? "★ · " : "")+(engine.excluded.indexOf(tile.modelData)>=0 ? "Excluded" : engine.eligible().indexOf(tile.modelData)<0 ? qsTr("Not in this display’s rotation") : qsTr("In this display’s rotation")); color: library.selected===tile.modelData ? "#ffffff" : (engine && engine.nightshade ? "#f5e0e6" : "#e8e0ef") }
                     }
                     MouseArea {
                         id:tileMouse

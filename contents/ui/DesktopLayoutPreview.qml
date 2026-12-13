@@ -8,6 +8,9 @@ Rectangle {
     property var displays: []
     property var members: ({})
     property string heading: qsTr("Desktop layout")
+    property bool interactive:false
+    property string selectedId:""
+    signal displaySelected(string id)
     readonly property var known: displays.filter(function(d){return d.positioned})
     readonly property var unknown: displays.filter(function(d){return !d.positioned})
     readonly property var bounds: Matrix.desktopBounds(displays)
@@ -42,8 +45,8 @@ Rectangle {
                     width: modelData.width*canvas.factor
                     height: modelData.height*canvas.factor
                     color: "#15121a"
-                    border.color: modelData.primary?"#b486e6":"#6e607c"
-                    border.width: 2
+                    border.color: root.selectedId===modelData.id?"#e5c6ff":modelData.primary?"#b486e6":"#6e607c"
+                    border.width: root.selectedId===modelData.id?3:2
                     clip: true
                     Image {
                         anchors.fill: parent
@@ -71,6 +74,7 @@ Rectangle {
                             text: screenCard.modelData.label+(screenCard.modelData.primary?qsTr(" · Primary"):"")
                         }
                     }
+                    MouseArea {anchors.fill:parent;enabled:root.interactive;cursorShape:Qt.PointingHandCursor;onClicked:root.displaySelected(screenCard.modelData.id)}
                     QQC.ToolTip.visible: hover.hovered
                     QQC.ToolTip.text: modelData.label+" · "+modelData.width+" × "+modelData.height
                     HoverHandler { id: hover }

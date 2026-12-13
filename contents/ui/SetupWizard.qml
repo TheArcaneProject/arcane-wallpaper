@@ -6,6 +6,7 @@ import Arcane.Wallpaper.Native 1.0 as Native
 import "libraryLayout.js" as LibraryLayout
 import "setupDraft.js" as Draft
 import "companionDiscovery.js" as Companions
+import "monitorMatrix.js" as Matrix
 
 // Drafts remain disposable until the explicit Apply action. Catalogue
 // persistence and live playback are separate operations with visible results.
@@ -112,7 +113,7 @@ QQC.Dialog {
     property bool existingManaged:false
     property string inventoryError:""
     readonly property color accent:engine&&engine.nightshade?"#d45b73":"#b486e6"
-    readonly property var stages:[qsTr("Welcome"),qsTr("Displays"),qsTr("Sources"),qsTr("Companion sets"),qsTr("Playback"),qsTr("Review"),qsTr("Complete")]
+    readonly property var stages:[qsTr("Welcome"),qsTr("Displays"),qsTr("Sources"),qsTr("Wallpaper groups"),qsTr("Rotation"),qsTr("Review"),qsTr("Complete")]
     readonly property bool dirty:displayDirty||registrations.length>0||chosenSets.length>0||playbackMode!=="keep"||JSON.stringify(folders)!==JSON.stringify(originalFolders)
     readonly property var ratios: {
         var counts=Object.create(null),details=index.details
@@ -358,7 +359,7 @@ QQC.Dialog {
         case "registration":return qsTr("A new display needs to be checked again.")
         case "rename":return qsTr("Check that your renamed display is connected and has a name.")
         case "companion":return qsTr("A display in a selected companion set is no longer available.")
-        case "playback":return qsTr("Check your selected displays and companion sets on the Playback page.")
+        case "playback":return qsTr("Check your selected displays and wallpaper groups on the Rotation page.")
         default:return qsTr("Review required.")
         }
     }
@@ -441,7 +442,7 @@ QQC.Dialog {
                 currentIndex:root.step;Layout.fillWidth:true;Layout.fillHeight:true
                 ColumnLayout {
                     spacing:10
-                    QQC.Label {text:qsTr("Make your desktop yours.");font.pixelSize:20;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {text:root.firstRun?qsTr("Make your desktop yours."):qsTr("Review your existing setup.");font.pixelSize:20;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {text:qsTr("This wizard will guide you through configuring your displays, wallpaper sources, companion sets and rotation preferences.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {text:qsTr("Your existing settings will be preserved unless you explicitly choose to change them.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     Rectangle {
@@ -467,6 +468,7 @@ QQC.Dialog {
                     }
                     QQC.Label {text:root.existingManaged?qsTr("Your existing wallpaper library has been found. You can keep your current folders."):qsTr("Any folders already used by your displays will be available to review.");color:"#a4d8aa";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {text:qsTr("No wallpaper settings will be saved until you select Apply settings.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Button {visible:!root.firstRun;text:qsTr("Review current settings");enabled:!root.inventoryError;onClicked:root.navigateTo(5)}
                     Item {Layout.fillHeight:true}
                 }
                 ColumnLayout {
@@ -476,6 +478,11 @@ QQC.Dialog {
                         QQC.ToolButton {text:qsTr("Refresh");icon.name:"view-refresh";onClicked:{discovery.refresh();root.refreshDisplays()}}
                     }
                     QQC.Label {text:qsTr("Give each screen a name that makes sense to you. Select Identify to see which physical screen it is.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    DesktopLayoutPreview {
+                        Layout.fillWidth:true;Layout.preferredHeight:130
+                        heading:qsTr("Detected desktop arrangement")
+                        displays:Matrix.screenGeometry(root.displays)
+                    }
                     ListView {
                         id:displayList;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:6;model:root.displays
                         QQC.ScrollBar.vertical:QQC.ScrollBar {}
@@ -526,7 +533,7 @@ QQC.Dialog {
                     RowLayout {
                         Layout.fillWidth:true
                         QQC.Label {text:scanner.scanning?qsTr("Finding your wallpapers…"):root.sourceIssues.length?qsTr("Some folders need attention"):qsTr("%1 wallpapers found across %2 %3").arg(scanner.files.length).arg(root.enabledSourceCount).arg(root.enabledSourceCount===1?qsTr("source"):qsTr("sources"));color:root.sourceReady?"#a4d8aa":"#c9bfd2";font.bold:true;Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                        QQC.Button {text:qsTr("Add folder…");icon.name:"folder-new";onClicked:folderPicker.open()}
+                        QQC.Button {text:qsTr("Add folder…");icon.name:"folder-new";highlighted:true;onClicked:folderPicker.open()}
                     }
                     QQC.Label {text:qsTr("Choose the folders where you keep your wallpapers. Include subfolders to discover artwork inside them too.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     ListView {
@@ -594,7 +601,7 @@ QQC.Dialog {
                 }
                 ColumnLayout {
                     QQC.Label {text:qsTr("Bring your displays together.");font.pixelSize:18;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                    QQC.Label {text:qsTr("Companion sets are related wallpapers that complement one another across multiple screens. This wizard can look for matching filenames and folders and suggest sets for you to review.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {text:qsTr("Wallpaper groups are coordinated images for multiple screens. This wizard can suggest matching groups from filenames and folders. A multi-monitor set can contain many groups; link a folder in Sets to discover complete new groups automatically.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     Canvas {
                         visible:!root.analysed
                         Layout.fillWidth:true;Layout.preferredHeight:112
@@ -719,7 +726,7 @@ QQC.Dialog {
                     QQC.Label {visible:root.playbackMode==="independent";text:qsTr("Each selected display uses this interval. Displays that are paused stay paused.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {visible:root.playbackMode==="sync";text:qsTr("%1 companion sets match these displays").arg(root.matchingSets.length);color:root.matchingSets.length?"#a4d8aa":"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {visible:!root.playbackValid;text:qsTr("Choose at least one display. To rotate together, choose two or more displays and a matching companion set.");color:"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                    QQC.Label {text:qsTr("You can change these preferences later in the Playback tab. New displays may need one final check before rotation starts.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {text:qsTr("You can change these preferences later in Now Displaying. New displays may need one final check before rotation starts.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     Item {visible:root.playbackMode==="keep";Layout.fillHeight:true}
                 }
                 QQC.ScrollView {
@@ -796,7 +803,7 @@ QQC.Dialog {
                             QQC.Label {text:modelData.status==="applied"?qsTr("Applied"):qsTr("Not applied: %1").arg(root.playbackResultError(modelData.error));color:modelData.status==="applied"?"#a4d8aa":"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                         }
                     }
-                    QQC.Label {visible:!root.playbackHandoffComplete;text:qsTr("Your saved settings and successful rotation changes will be kept. You can retry the remaining changes or finish them later in Playback.");color:"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {visible:!root.playbackHandoffComplete;text:qsTr("Your saved settings and successful rotation changes will be kept. You can retry the remaining changes or finish them later in Now Displaying.");color:"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {visible:!!root.recoveryNotice;text:root.recoveryNotice;color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     ListView {
                         id:renewalList

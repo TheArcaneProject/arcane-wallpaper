@@ -231,7 +231,7 @@ Item {
         anchors.fill:parent;anchors.margins:12;spacing:6
         RowLayout {
             Layout.fillWidth:true
-            QQC.Label {text:qsTr("Playback");font.pixelSize:22;font.bold:true;color:"#f5e8ef"}
+            QQC.Label {text:qsTr("Now Displaying");font.pixelSize:22;font.bold:true;color:"#f5e8ef"}
             Item {Layout.fillWidth:true}
             QQC.ToolButton {text:qsTr("Advanced playback…");icon.name:"configure";onClicked:advanced.open();QQC.ToolTip.visible:hovered;QQC.ToolTip.text:text}
         }

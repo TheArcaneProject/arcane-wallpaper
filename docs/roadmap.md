@@ -185,3 +185,6 @@ Setup Wizard development begins on feature/setup-wizard from the v1.5.0 baseline
 ## Approved visual identity overhaul
 
 First increment: Arcane emblem and typography, icon-led navigation with active underline, Now Displaying label, prominent wizard/source actions, internal original-image preview (double click/Space, zoom, navigation, details, external-open retained), collapsible Sets categories and compact proportional group cards. Keep existing sidebar resizing, selection, source and playback actions. Pending: consolidated Library controls and artwork-first layout, preview-on-display, selectable desktop arrangement, wizard refresh and real Plasma verification. No catalogue or rotation changes in this increment.
+
+
+Second increment: compact artwork-first Library tiles (detailed captions remain optional), consolidated filter/selection toolbar, non-mutating illustrative display-fit preview, shared detected desktop geometry and selectable display details, wizard existing-setup shortcut and modern terminology/linked-folder explanation. Pending wizard-native creation of linked collections, explicit collection selection for new synchronised rotation, review visual and completion destinations; do not bypass existing reviewed transaction or claim these are implemented. Now Displaying layout preserved. CI and Plasma checks pending.

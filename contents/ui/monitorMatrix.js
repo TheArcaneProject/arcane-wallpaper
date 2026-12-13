@@ -112,3 +112,11 @@ function columnWidth(display,monitors,available){
     var total=monitors.reduce(function(s,d){return s+weight(d)},0)
     return total>0?available*weight(display)/total:0
 }
+
+// Geometry for connected outputs, even before their persistent identities are registered.
+function screenGeometry(screens){
+    return Array.prototype.map.call(screens||[],function(s,i){
+        var positioned=[s.x,s.y,s.width,s.height].every(Number.isFinite)&&s.width>0&&s.height>0;
+        return Object.assign({},s,{id:String(s.connector||"screen")+"#"+String(s.number===undefined?i:s.number),sourceIndex:i,label:s.label||s.connector||String(i+1),positioned:positioned});
+    });
+}
