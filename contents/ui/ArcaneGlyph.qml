@@ -36,6 +36,10 @@ Canvas {
         case "sidebar-open":
             c.strokeRect(3,4,18,16);path([9,4,9,20]);
             if(glyph==="sidebar-close")path([16,8,12,12,16,16]);else path([12,8,16,12,12,16]);break
+        case "gallery-small":
+            for(var row=0;row<3;row++)for(var col=0;col<3;col++)c.strokeRect(3+col*7,3+row*7,4,4);break
+        case "gallery-large":
+            c.strokeRect(3,3,18,12);path([3,20,21,20]);break
         case "filter":
             path([3,5,21,5,14,13,14,19,10,21,10,13],true);break
         case "wizard":

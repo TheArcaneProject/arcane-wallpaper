@@ -88,6 +88,11 @@ int main(int argc,char **argv) {
        b.data().value("libraryPreferences").toMap().value("sidebarOpen",true).toBool()||
        b.data().value("libraryPreferences").toMap().value("sidebarWidth").toInt()!=320)return 201;
     if(!a.saveLibrarySidebarOpen(true)||!b.reload()||!b.data().value("libraryPreferences").toMap().value("sidebarOpen",false).toBool())return 202;
+    if(!a.saveSetsSidebar(false,280)||a.saveSetsSidebar(true,100)||!b.reload())return 203;
+    const auto sidebarPrefs=b.data().value("libraryPreferences").toMap();
+    if(sidebarPrefs.value("setsSidebarOpen",true).toBool()||sidebarPrefs.value("setsSidebarWidth").toInt()!=280||
+       !sidebarPrefs.value("sidebarOpen").toBool()||sidebarPrefs.value("sidebarWidth").toInt()!=320)return 204;
+    if(!a.saveSetsSidebar(true,0)||!b.reload()||!b.data().value("libraryPreferences").toMap().value("setsSidebarOpen").toBool())return 205;
     if(!a.saveLibrarySectionOptions(true,2,true)||a.saveLibrarySectionOptions(true,4,true)||!a.saveLibraryPreferences(1,0,196)||!b.reload()||b.data().value("libraryPreferences").toMap().value("sectionSort").toInt()!=2||!b.data().value("libraryPreferences").toMap().value("compactSections").toBool())return 44;
     const auto collectionSet=a.saveSet("","Collection fixture",{{d1,image},{d2,other}});
     const auto collection=a.saveCollection("",{},"WoW",{image,other,image},{collectionSet,collectionSet});

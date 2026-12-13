@@ -27,13 +27,16 @@ Item {
         function activateWallpaperSet(id){activated=id;return ""}
     }
     UI.WallpaperSetsPage {id:setPage;anchors.fill:parent;engine:fakeEngine;embedded:true;visible:true}
-    UI.CollectionsPage {id:collectionPage;anchors.fill:parent;engine:fakeEngine;visible:false}
+    UI.CollectionsPage {id:collectionPage;anchors.fill:parent;engine:fakeEngine;embeddedWorkspace:true;visible:false;onManageSavedGroups:host.manageCount++}
+    property int manageCount:0
     TestCase {
         name:"GalleryNavigation"
         when:windowShown
         property string temporaryCollection:""
         function cleanup(){
             findChild(collectionPage,"setSourceMenu").close()
+            if(!collectionPage.setsSidebarOpen)collectionPage.toggleSetsSidebar()
+            collectionPage.setSidebarWidth=0;collectionPage.saveSidebarPreferences()
             collectionPage.visible=false
             setPage.visible=true
             if(temporaryCollection){
@@ -95,6 +98,31 @@ Item {
             compare(findChild(collectionPage,"saveCollection").enabled,false)
             clickControl(collectionPage,"discardCollection")
             compare(collectionPage.editing,false)
+        }
+        function test_setsSidebarAndManagement(){
+            setPage.visible=false
+            collectionPage.visible=true
+            collectionPage.reload()
+            if(!collectionPage.setsSidebarOpen)collectionPage.toggleSetsSidebar()
+            collectionPage.setSidebarWidth=280
+            var sidebar=findChild(collectionPage,"setsSidebar")
+            verify(sidebar)
+            tryCompare(sidebar,"reveal",1)
+            tryCompare(sidebar,"width",280)
+            clickControl(collectionPage,"setsSidebarToggle")
+            tryCompare(sidebar,"visible",false)
+            verify(catalogue.reload(),catalogue.error)
+            compare(catalogue.data.libraryPreferences.setsSidebarOpen,false)
+            compare(catalogue.data.libraryPreferences.setsSidebarWidth,280)
+            // The fallback remains reachable without a visible sidebar or selected set.
+            var before=host.manageCount
+            clickControl(collectionPage,"manageGroupsFallback")
+            compare(host.manageCount,before+1)
+            clickControl(collectionPage,"setsSidebarToggle")
+            tryCompare(sidebar,"reveal",1)
+            tryCompare(sidebar,"width",280)
+            verify(catalogue.reload(),catalogue.error)
+            compare(catalogue.data.libraryPreferences.setsSidebarOpen,true)
         }
         function test_setsBrowseAndEdit(){
             collectionPage.visible=false
