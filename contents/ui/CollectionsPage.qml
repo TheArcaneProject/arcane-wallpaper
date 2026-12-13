@@ -726,10 +726,11 @@ Item {
         id:createMenu
         objectName:"setSourceMenu"
         QQC.Menu {
+            id:singleCreationMenu;objectName:"singleSetSourceMenu"
             title:qsTr("Single monitor")
             QQC.MenuItem {text:qsTr("From folder…");onTriggered:win.startCreation("single","folder")}
             QQC.MenuItem {text:qsTr("Choose wallpapers…");onTriggered:win.startCreation("single","images")}
-            QQC.MenuItem {text:qsTr("Blank set");onTriggered:win.startCreation("single","blank")}
+            QQC.MenuItem {objectName:"blankSingleSetAction";text:qsTr("Blank set");onTriggered:win.startCreation("single","blank")}
         }
         QQC.Menu {
             title:qsTr("Multi-monitor")

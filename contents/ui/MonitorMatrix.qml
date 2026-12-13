@@ -39,7 +39,7 @@ Item {
     readonly property int scrollbarGutter: 16
     readonly property int cellSpacing: 6
     function columnWidth(display) {
-        return Matrix.columnWidth(display,monitors,Math.max(1,list.width-scrollbarGutter-rowControlsWidth-cellSpacing*monitors.length))
+        return Matrix.columnWidth(display,monitors,Math.max(1,root.width-24-scrollbarGutter-rowControlsWidth-cellSpacing*monitors.length))
     }
     readonly property string groupId: Matrix.arrangement(groups, columns)
     readonly property var playable: rows.filter(function(r) { return r.included && Matrix.complete(r, columns) })
@@ -281,7 +281,7 @@ Item {
                     required property var modelData
                     Layout.preferredWidth: root.columnWidth(modelData)
                     Layout.minimumWidth: 0
-                    Layout.maximumWidth: Layout.preferredWidth
+                    Layout.maximumWidth: root.columnWidth(modelData)
                     horizontalAlignment: Text.AlignHCenter
                     font.bold: true
                     elide: Text.ElideRight
@@ -362,7 +362,7 @@ Item {
                             readonly property string url: line.modelData.members[modelData.id] || ""
                             Layout.preferredWidth: root.columnWidth(modelData)
                             Layout.minimumWidth: 0
-                            Layout.maximumWidth: Layout.preferredWidth
+                            Layout.maximumWidth: root.columnWidth(modelData)
                             Layout.fillHeight: true
                             color: drop.containsDrag ? "#604379" : "#19151f"
                             opacity: line.modelData.included ? 1 : 0.5

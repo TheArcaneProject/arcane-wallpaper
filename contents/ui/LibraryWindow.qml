@@ -795,7 +795,8 @@ Window {
                     StackLayout {
                         Layout.fillWidth:true;Layout.fillHeight:true;currentIndex:library.pageIndex===2?1:0
                         Loader {id:collectionsLoader;active:false;asynchronous:false
-                            Connections {target:collectionsLoader.item;function onReturnToLibrary(){library.navigate(0)};function onManageSavedGroups(){library.navigate(2)}}
+                            Connections {target:collectionsLoader.item;function onReturnToLibrary(){library.navigate(0)}
+                                function onManageSavedGroups(){library.navigate(2)}}
                             onLoaded:if(item)item.embeddedWorkspace=true
                         }
                         Loader {id:setsLoader;active:false;asynchronous:false
