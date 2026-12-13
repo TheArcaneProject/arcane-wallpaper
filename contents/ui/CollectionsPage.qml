@@ -880,7 +880,6 @@ Item {
         anchors.fill:parent;anchors.margins:12;spacing:10
         RowLayout {
             Layout.fillWidth:true
-            ArcaneSidebarToggle {objectName:"setsSidebarToggle";expanded:win.setsSidebarOpen;sidebarName:qsTr("Sets sidebar");onClicked:win.toggleSetsSidebar()}
             ArcaneButton {objectName:"newCollection";action:newSetAction;highlighted:true}
             Item {Layout.fillWidth:true}
             ArcaneButton {
@@ -891,10 +890,14 @@ Item {
             }
         }
         RowLayout {
-            Layout.fillWidth:true;Layout.fillHeight:true;spacing:12*setsSidebar.reveal
+            Layout.fillWidth:true;Layout.fillHeight:true;spacing:6+6*setsSidebar.reveal
             ArcaneSidebarPanel {
                 id:setsSidebar;objectName:"setsSidebar"
                 expanded:win.setsSidebarOpen;expandedWidth:win.effectiveSetSidebarWidth
+                heading:qsTr("Sets (%1)").arg(win.sidebarSets.length)
+                sidebarName:qsTr("Sets sidebar")
+                toggleObjectName:"setsSidebarToggle"
+                onToggleRequested:win.toggleSetsSidebar()
                 animate:win.sidebarPreferencesLoaded&&win.visible
                 MouseArea {
                     objectName:"setSidebarBackground"
@@ -904,11 +907,6 @@ Item {
                 }
                 ColumnLayout {
                     anchors.fill:parent;anchors.margins:4;spacing:6
-                    RowLayout {
-                        Layout.fillWidth:true
-                        QQC.Label {text:qsTr("Sets (%1)").arg(win.sidebarSets.length);font.bold:true;color:Native.Appearance.colors.text;Layout.fillWidth:true}
-
-                    }
                     ListView {
                         id:sideList;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:2
                         model:win.visibleSidebarSets
@@ -992,7 +990,7 @@ Item {
                 }
             }
             Rectangle {
-                visible:setsSidebar.visible;enabled:win.setsSidebarOpen&&setsSidebar.reveal>=0.999
+                visible:setsSidebar.reveal>0.001;enabled:win.setsSidebarOpen&&setsSidebar.reveal>=0.999
                 Layout.preferredWidth:5*setsSidebar.reveal;Layout.fillHeight:true;radius:2;opacity:setsSidebar.reveal
                 color:setResize.containsMouse||setResize.pressed?Native.Appearance.colors.accent:Native.Appearance.colors.border
                 MouseArea {

@@ -8,11 +8,10 @@ Item {
     width:700;height:400
     property int activations:0
     UI.ArcaneLibraryFilter {id:filter;x:300;y:8;onActivated:function(index){host.activations++}}
-    UI.ArcaneSidebarToggle {id:toggle;x:8;y:8;expanded:panel.expanded;onClicked:panel.expanded=!panel.expanded}
     RowLayout {
         x:8;y:55;width:680;height:330;spacing:0
         UI.ArcaneSidebarPanel {
-            id:panel;expandedWidth:240
+            id:panel;expandedWidth:240;heading:"Library folders";onToggleRequested:expanded=!expanded
             Rectangle {anchors.fill:parent;color:"red"}
         }
         Rectangle {id:gallery;Layout.fillWidth:true;Layout.fillHeight:true;color:"green"}
@@ -57,13 +56,18 @@ Item {
             filter.enabled=true
         }
         function test_sidebar(){
+            var toggle=findChild(panel,"sidebarToggle")
+            verify(toggle)
+            compare(toggle.parent.objectName,"sidebarHeading")
             tryCompare(panel,"reveal",1)
             tryCompare(panel,"width",240)
             compare(gallery.width,440)
             mouseClick(toggle)
             tryCompare(panel,"reveal",0)
-            tryCompare(panel,"visible",false)
-            tryCompare(gallery,"width",680)
+            tryCompare(panel,"reveal",0)
+            tryCompare(panel,"width",40)
+            verify(toggle.visible&&toggle.enabled)
+            tryCompare(gallery,"width",640)
             mouseClick(toggle)
             tryCompare(panel,"reveal",1)
             tryCompare(panel,"width",240)
@@ -71,11 +75,18 @@ Item {
             panel.expandedWidth=310
             tryCompare(panel,"width",310)
             mouseClick(toggle)
-            tryCompare(panel,"visible",false)
+            tryCompare(panel,"reveal",0)
+            tryCompare(panel,"width",40)
+            verify(toggle.visible&&toggle.enabled)
             mouseClick(toggle)
             tryCompare(panel,"reveal",1)
             tryCompare(panel,"width",310)
             tryCompare(gallery,"width",370)
+            panel.available=false
+            tryCompare(panel,"visible",false)
+            tryCompare(gallery,"width",680)
+            panel.available=true
+            tryCompare(panel,"width",310)
         }
     }
 }

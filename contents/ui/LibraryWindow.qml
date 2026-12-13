@@ -630,7 +630,6 @@ Window {
                 Layout.fillWidth:true
                 Item {
                     Layout.preferredWidth:filter.implicitWidth;Layout.preferredHeight:36
-                    ArcaneSidebarToggle {objectName:"librarySidebarToggle";visible:library.navigationMode!==0;expanded:library.sidebarOpen;sidebarName:qsTr("library sidebar");onClicked:library.toggleSidebar()}
                 }
                 Item {Layout.fillWidth:true;Layout.preferredWidth:1}
                 ArcaneTextField {id:search;objectName:"librarySearch";placeholderText:qsTr("Search wallpapers…");Layout.fillWidth:true;Layout.preferredWidth:720;Layout.minimumWidth:100;Layout.maximumWidth:720;onTextChanged:if(library.visible)library.refresh()}
@@ -702,16 +701,20 @@ Window {
                 color:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap
             }
             RowLayout {
-                Layout.fillWidth:true;Layout.fillHeight:true;spacing:12*librarySidebar.reveal
+                Layout.fillWidth:true;Layout.fillHeight:true;spacing:librarySidebar.available?6+6*librarySidebar.reveal:0
                 ArcaneSidebarPanel {
                     id:librarySidebar
                     objectName:"librarySidebar"
-                    expanded:library.navigationMode!==0 && library.sidebarOpen
+                    available:library.navigationMode!==0
+                    expanded:library.sidebarOpen
+                    heading:library.navigationMode===1?qsTr("Library folders"):library.navigationMode===2?qsTr("Favourites"):library.navigationMode===4?qsTr("Aspect ratios"):qsTr("Assignments")
+                    sidebarName:qsTr("library sidebar")
+                    toggleObjectName:"librarySidebarToggle"
+                    onToggleRequested:library.toggleSidebar()
                     expandedWidth:library.effectiveSidebarWidth
                     animate:!library.loadingPreferences && library.visible
                     ColumnLayout {
                         anchors.fill:parent;anchors.margins:4;spacing:2
-                        QQC.Label {text:library.navigationMode===1?qsTr("Library folders"):library.navigationMode===2?qsTr("Favourites"):library.navigationMode===4?qsTr("Aspect ratios"):qsTr("Assignments");color:Native.Appearance.colors.muted;font.bold:true;font.pixelSize:13;Layout.leftMargin:8;Layout.bottomMargin:6}
                         QQC.ItemDelegate {
                             id:allFolders
                             Layout.fillWidth:true;implicitHeight:34;text:qsTr("All wallpapers");highlighted:library.navigationKey===null
@@ -757,7 +760,7 @@ Window {
                     }
                 }
                 Rectangle {
-                    visible:librarySidebar.visible
+                    visible:librarySidebar.available&&librarySidebar.reveal>0.001
                     Layout.preferredWidth:6*librarySidebar.reveal;Layout.fillHeight:true
                     opacity:librarySidebar.reveal;enabled:library.sidebarOpen && librarySidebar.reveal>=0.999
                     radius:3;color:sideHandle.containsMouse||sideHandle.pressed?library.accent:Native.Appearance.colors.border
