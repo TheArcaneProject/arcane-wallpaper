@@ -221,7 +221,28 @@ Item {
         RowLayout {
             Item {Layout.fillWidth:true}
             QQC.Button {text:qsTr("Discard changes");visible:win.dirty;onClicked:win.reload()}
-            QQC.Button {id:applySources;objectName:"applySourceChanges";text:qsTr("Apply changes");visible:win.dirty||!win.managed;onClicked:win.save();highlighted:true;implicitWidth:150;implicitHeight:36;background:Rectangle {radius:8;color:applySources.down?"#634881":applySources.hovered?"#62447c":"#503768";border.color:"#b486e6"};contentItem:Text {text:applySources.text;color:"#f5e8ef";font.bold:true;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter}}
+            QQC.Button {
+                id:applySources
+                objectName:"applySourceChanges"
+                text:qsTr("Apply changes")
+                visible:win.dirty||!win.managed
+                onClicked:win.save()
+                highlighted:true
+                implicitWidth:150
+                implicitHeight:36
+                background:Rectangle {
+                    radius:8
+                    color:applySources.down?"#634881":applySources.hovered?"#62447c":"#503768"
+                    border.color:"#b486e6"
+                }
+                contentItem:Text {
+                    text:applySources.text
+                    color:"#f5e8ef"
+                    font.bold:true
+                    horizontalAlignment:Text.AlignHCenter
+                    verticalAlignment:Text.AlignVCenter
+                }
+            }
             QQC.Button {text:qsTr("Close");visible:!win.embedded;onClicked:win.returnToLibrary()}
         }
     }
