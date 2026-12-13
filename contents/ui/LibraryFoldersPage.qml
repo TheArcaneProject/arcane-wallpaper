@@ -17,6 +17,8 @@ Item {
     property bool managed:false
     property var committed:({})
     readonly property bool dirty:JSON.stringify(folders)!==JSON.stringify(committed)
+    readonly property int removedCount:Object.keys(committed).filter(function(k){return !folders[k]}).length
+    readonly property int addedCount:Object.keys(folders).filter(function(k){return !committed[k]}).length
     readonly property var scanner:managed&&engine.displayEndpoint?engine.displayEndpoint.sourceScanner:legacyScanner
     readonly property var statuses:scanner?scanner.status:({})
     readonly property var details:scanner?scanner.details:({})
@@ -196,12 +198,30 @@ Item {
             }
         }
         QQC.Label {visible:!list.count;text:qsTr("No folders selected. Applying will create an empty central library.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+        Rectangle {
+            objectName:"pendingSourceChanges"
+            visible:win.dirty||!win.managed
+            Layout.fillWidth:true;implicitHeight:pendingRow.implicitHeight+20
+            radius:8;color:"#342b29";border.color:"#927449"
+            RowLayout {
+                id:pendingRow;anchors.fill:parent;anchors.margins:10;spacing:10
+                QQC.Label {text:"!";font.pixelSize:22;font.bold:true;color:"#f0cc83"}
+                ColumnLayout {
+                    Layout.fillWidth:true;spacing:3
+                    QQC.Label {text:qsTr("Unsaved source changes");font.bold:true;color:"#f0cc83";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {
+                        text:(win.addedCount||win.removedCount?qsTr("%1 to add · %2 to remove. ").arg(win.addedCount).arg(win.removedCount):"")+qsTr("Apply changes to save them. Closing or restarting without applying will discard the draft.")
+                        color:"#e0d5c3";Layout.fillWidth:true;wrapMode:Text.WordWrap
+                    }
+                }
+            }
+        }
         QQC.Label {text:qsTr("Removing a library source never deletes artwork, saved sets or assignments. Collection folders and display rotation folders are managed separately.");color:"#c9bfd2";Layout.fillWidth:true;wrapMode:Text.WordWrap}
         QQC.Label {visible:win.notice!=="";text:win.notice;color:win.problem?"#ffaaaa":"#a4d8aa";Layout.fillWidth:true;wrapMode:Text.WordWrap}
         RowLayout {
             Item {Layout.fillWidth:true}
             QQC.Button {text:qsTr("Discard changes");visible:win.dirty;onClicked:win.reload()}
-            QQC.Button {text:qsTr("Apply changes");visible:win.dirty||!win.managed;onClicked:win.save()}
+            QQC.Button {id:applySources;objectName:"applySourceChanges";text:qsTr("Apply changes");visible:win.dirty||!win.managed;onClicked:win.save();highlighted:true;implicitWidth:150;implicitHeight:36;background:Rectangle {radius:8;color:applySources.down?"#634881":applySources.hovered?"#62447c":"#503768";border.color:"#b486e6"};contentItem:Text {text:applySources.text;color:"#f5e8ef";font.bold:true;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter}}
             QQC.Button {text:qsTr("Close");visible:!win.embedded;onClicked:win.returnToLibrary()}
         }
     }

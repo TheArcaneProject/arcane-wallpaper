@@ -1,0 +1,38 @@
+import QtQuick
+
+Canvas {
+    id:root
+    property string glyph:"library"
+    property color color:"#d9b9f8"
+    onGlyphChanged:requestPaint()
+    onColorChanged:requestPaint()
+    onWidthChanged:requestPaint()
+    onHeightChanged:requestPaint()
+    onPaint: {
+        var c=getContext("2d")
+        c.reset();c.clearRect(0,0,width,height)
+        c.scale(width/24,height/24)
+        c.strokeStyle=color;c.lineWidth=1.6;c.lineCap="round";c.lineJoin="round"
+        function path(points,closed){
+            c.beginPath();c.moveTo(points[0],points[1])
+            for(var i=2;i<points.length;i+=2)c.lineTo(points[i],points[i+1])
+            if(closed)c.closePath()
+            c.stroke()
+        }
+        function circle(x,y,r){c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.stroke()}
+        switch(glyph){
+        case "library":
+            c.strokeRect(3,4,18,15);path([3,16,9,10,13,14,16,11,21,16]);circle(16,8,1.5);break
+        case "sets":
+            path([12,3,21,8,12,13,3,8],true);path([3,12,12,17,21,12]);path([3,16,12,21,21,16]);break
+        case "playing":
+            circle(12,12,9);path([10,8,16,12,10,16],true);break
+        case "displays":
+            c.strokeRect(2,4,20,13);path([12,17,12,21]);path([7,21,17,21]);break
+        case "sources":
+            path([3,19,3,5,10,5,13,8,21,8,19,19],true);path([3,10,22,10]);break
+        case "wizard":
+            path([3,20,15,8,19,12,7,24],true);path([13,10,17,14]);path([6,2,6,8]);path([3,5,9,5]);path([18,1,18,7]);path([15,4,21,4]);path([21,16,21,22]);path([18,19,24,19]);break
+        }
+    }
+}

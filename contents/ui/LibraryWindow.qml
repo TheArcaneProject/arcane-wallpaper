@@ -13,22 +13,6 @@ Window {
         property var engine
         property var dashboard
         property var setupWizard:null
-        component ArcaneTab: QQC.TabButton {
-            id:tab
-            display:QQC.AbstractButton.TextUnderIcon
-            icon.width:20;icon.height:20
-            icon.color:checked?library.accent:library.muted
-            palette.buttonText:checked?"#f5e8ef":library.muted
-            topPadding:8;bottomPadding:8
-            background:Rectangle {
-                radius:6;color:tab.hovered||tab.activeFocus?library.panel:"transparent"
-                Rectangle {
-                    anchors.bottom:parent.bottom;anchors.horizontalCenter:parent.horizontalCenter
-                    width:tab.checked?Math.max(0,parent.width-16):0;height:2;radius:1;color:library.accent
-                    Behavior on width {NumberAnimation {duration:150}}
-                }
-            }
-        }
         function openImagePreview(url) {
             if(!url)return
             imagePreview.urls=visibleImages().slice()
@@ -310,10 +294,9 @@ Window {
             }
             if(loader&&loader.status!==Loader.Ready){
                 actionError=true;actionNotice=qsTr("Could not open this page. Check the native module installation.")
-                loader.active=false;workspaceTabs.setCurrentIndex(workspaceIndex);return false
+                loader.active=false;return false
             }
             pageIndex=index
-            if(workspaceTabs.currentIndex!==workspaceIndex)workspaceTabs.setCurrentIndex(workspaceIndex)
             return true
         }
         function openFolders(){navigate(5)}
@@ -601,7 +584,7 @@ Window {
                     QQC.Label {text:qsTr("WALLPAPER ENGINE");font.pixelSize:11;font.letterSpacing:2;color:library.muted}
                 }
                 Item {Layout.fillWidth:true}
-                QQC.Button {text:qsTr("Setup Wizard…");icon.name:"tools-wizard";highlighted:true;enabled:engine.sourceMode===0;onClicked:library.openSetupWizard()}
+                ArcaneWizardButton {accent:library.accent;enabled:engine.sourceMode===0;onClicked:library.openSetupWizard()}
                 QQC.ToolButton {text:qsTr("Refresh");icon.name:"view-refresh";onClicked:{engine.reloadAssignments();engine.rescanLibraryFolders();engine.refreshLibraryImageIndex();library.refresh();if(displaysLoader.item)displaysLoader.item.refresh()}}
             }
             RowLayout {
@@ -610,18 +593,16 @@ Window {
                 QQC.Label {text:qsTr("New to Arcane Wallpaper Engine? Configure displays, sources and rotation with the optional setup wizard.");color:library.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                 QQC.Button {text:qsTr("Get started");onClicked:library.openSetupWizard()}
             }
-            QQC.TabBar {
+            WorkspaceNavigation {
                 id:workspaceTabs
-                Layout.fillWidth:true
                 objectName:"workspaceTabs"
+                Layout.fillWidth:true
+                Layout.preferredHeight:implicitHeight
                 currentIndex:library.workspaceIndex
-                onCurrentIndexChanged:if(currentIndex!==library.workspaceIndex&&library.visible)library.navigate(currentIndex>1?currentIndex+1:currentIndex)
-                background:Rectangle {color:"transparent";Rectangle {anchors.bottom:parent.bottom;width:parent.width;height:1;color:library.panel}}
-                ArcaneTab {text:qsTr("Library");icon.name:"view-preview"}
-                ArcaneTab {text:qsTr("Sets");icon.name:"view-grid";enabled:engine.sourceMode===0}
-                ArcaneTab {text:qsTr("Now Displaying");icon.name:"media-playback-start";enabled:engine.sourceMode===0}
-                ArcaneTab {text:qsTr("Displays");icon.name:"video-display";enabled:engine.sourceMode===0}
-                ArcaneTab {text:qsTr("Sources");icon.name:"folder-open";enabled:engine.sourceMode===0}
+                localMode:!!library.engine&&library.engine.sourceMode===0
+                accent:library.accent
+                muted:library.muted
+                onRequested:function(index){library.navigate(index>1?index+1:index)}
             }
             StackLayout {
                 Layout.fillWidth:true;Layout.fillHeight:true;currentIndex:library.workspaceIndex
