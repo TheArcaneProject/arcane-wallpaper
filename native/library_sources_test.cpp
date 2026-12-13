@@ -3,7 +3,19 @@
 #include <QTemporaryDir>
 #include <QFile>
 #include <QDebug>
+#include <QElapsedTimer>
+#include <QThread>
+#include <functional>
 static bool write(const QString &path){QFile f(path);return f.open(QIODevice::WriteOnly)&&f.write("test")==4;}
+static bool waitFor(const std::function<bool()> &condition){
+    QElapsedTimer elapsed;elapsed.start();
+    while(elapsed.elapsed()<5000){
+        QCoreApplication::processEvents();
+        if(condition())return true;
+        QThread::msleep(10);
+    }
+    return false;
+}
 int main(int argc,char **argv){
     QCoreApplication app(argc,argv);
     QTemporaryDir temp;
@@ -26,5 +38,26 @@ int main(int argc,char **argv){
     if(result.value("details").toMap().contains(root)||result.value("uniqueBytes").toLongLong()!=4)return 10;
     if(!QFile::remove(sub+"/nested.webp")||!LibrarySources::scan({{sub,flat}}).value("files").toStringList().isEmpty())return 6;
     if(LibrarySources::path(QUrl::fromLocalFile(root).toString())!=root||!LibrarySources::path("relative").isEmpty()||!LibrarySources::path("https://example.org").isEmpty())return 7;
+    // Exercise live changes well inside the 30-second fallback interval.
+    const auto empty=sub+"/empty";
+    if(!QDir().mkpath(empty))return 11;
+    LibrarySourceScanner scanner;
+    scanner.setFolders({{root,recursive}});
+    const auto url=[](const QString &p){return QUrl::fromLocalFile(p).toString();};
+    if(!waitFor([&]{return !scanner.scanning()&&scanner.files().contains(url(root+"/root.PNG"));}))return 12;
+    const auto first=root+"/21x9-test.png",second=empty+"/16x9-test.png",renamed=empty+"/16x9-renamed.png";
+    if(!write(first)||!write(second))return 13;
+    if(!waitFor([&]{return !scanner.scanning()&&scanner.files().contains(url(first))&&scanner.files().contains(url(second));}))return 14;
+    if(!QFile::rename(second,renamed)||!QFile::remove(first))return 15;
+    if(!waitFor([&]{return !scanner.scanning()&&!scanner.files().contains(url(first))&&!scanner.files().contains(url(second))&&scanner.files().contains(url(renamed));}))return 16;
+    const auto fresh=sub+"/new-directory",newFile=fresh+"/new.webp";
+    if(!QDir().mkpath(fresh)||!write(newFile))return 17;
+    if(!waitFor([&]{return !scanner.scanning()&&scanner.files().contains(url(newFile));}))return 18;
+    scanner.setFolders({{root,flat}});
+    if(!waitFor([&]{return !scanner.scanning()&&scanner.files().size()==1;}))return 19;
+    const auto next=root+"/new.png";
+    if(!write(next)||!waitFor([&]{return !scanner.scanning()&&scanner.files().contains(url(next));}))return 20;
+    scanner.setFolders({});
+    if(!waitFor([&]{return !scanner.scanning()&&scanner.files().isEmpty();}))return 21;
     qInfo()<<"Library source checks passed";return 0;
 }
