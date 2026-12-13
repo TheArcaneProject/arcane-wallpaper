@@ -189,9 +189,9 @@ Item {
         anchors.margins: 12
         spacing: 8
         RowLayout {
-            QQC.Label { text: qsTr("Multi-Monitor"); font.pixelSize: 21; font.bold: true }
+            QQC.Label { text: qsTr("Wallpaper groups"); font.pixelSize: 21; font.bold: true }
             QQC.TextField { id: titleField; Layout.fillWidth: true; placeholderText: qsTr("Set name") }
-            QQC.Button { text: qsTr("Advanced"); checkable: true; checked: root.advanced; onClicked: root.advanced = checked }
+            QQC.Button { text: qsTr("Layout and playback options"); checkable: true; checked: root.advanced; onClicked: root.advanced = checked }
         }
         QQC.Label {
             Layout.fillWidth: true
@@ -200,7 +200,7 @@ Item {
                 : root.phase === "index" ? qsTr("Checking %1 images…").arg(root.files.length)
                 : root.folder ? qsTr("%1 images including subfolders • %2").arg(root.files.length).arg(root.folder)
                 : !root.setId ? qsTr("%1 selected wallpapers").arg(root.files.length)
-                : qsTr("Untick a row to detach it from this set. Saved rows remain available.")
+                : qsTr("Drag rows to reorder. Use Edit copy to change a saved group. Untick a row to remove it from this set only.")
         }
         QQC.CheckBox {
             visible: !!root.folder && root.phase === "review"
@@ -443,11 +443,11 @@ Item {
                 }
             }
             Item { Layout.fillWidth: true }
-            QQC.Button { text: qsTr("Discard"); onClicked: root.cancelled() }
-            QQC.Button { text: qsTr("Save"); enabled: root.ready; onClicked: root.commit(false) }
+            QQC.Button { text: qsTr("Cancel"); onClicked: root.cancelled() }
+            QQC.Button { text: qsTr("Save set"); enabled: root.ready; onClicked: root.commit(false) }
             QQC.Button {
                 objectName: "matrixPlay"
-                text: qsTr("Play")
+                text: qsTr("Save and play")
                 icon.name: "media-playback-start"
                 highlighted: true
                 enabled: root.ready && root.playable.length > 0

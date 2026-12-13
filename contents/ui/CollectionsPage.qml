@@ -850,21 +850,31 @@ Item {
                     ListView {
                         id:sideList;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:4
                         model:win.sidebarSets
-                        section.property:"category"
-                        section.delegate:QQC.Label {
-                            required property string section
-                            width:sideList.width-10
-                            topPadding:9;bottomPadding:4
-                            color:"#c9bfd2";font.bold:true
-                            text:section==="single"?qsTr("Single monitor"):section==="multi"?qsTr("Multi-monitor"):qsTr("Mixed / unclassified")
-                        }
                         QQC.ScrollBar.vertical:QQC.ScrollBar {}
-                        delegate:Rectangle {
-                            id:collectionRow;required property var modelData
+                        delegate:Item {
+                            id:sidebarEntry
+                            required property var modelData
+                            required property int index
+                            readonly property bool firstInCategory:index===0||!win.sidebarSets[index-1]||win.sidebarSets[index-1].category!==modelData.category
+                            width:Math.max(1,sideList.width-10)
+                            height:collectionRow.height+(firstInCategory?categoryLabel.implicitHeight+10:0)
+                            QQC.Label {
+                                id:categoryLabel
+                                visible:sidebarEntry.firstInCategory
+                                width:parent.width
+                                topPadding:5;bottomPadding:3
+                                color:"#c9bfd2";font.bold:true
+                                text:sidebarEntry.modelData.category==="single"?qsTr("Single monitor"):sidebarEntry.modelData.category==="multi"?qsTr("Multi-monitor"):qsTr("Mixed / unclassified")
+                            }
+                            Rectangle {
+                            id:collectionRow
+                            property var modelData:sidebarEntry.modelData
+                            anchors.bottom:parent.bottom
+                            width:parent.width
                             objectName:"savedSet_"+modelData.id
                             readonly property var record:win.collections[modelData.id]||({})
                             readonly property var active:win.activeLabels(modelData.id)
-                            width:Math.max(1,sideList.width-10);height:Math.max(72,collectionText.implicitHeight+18);radius:5
+                            height:Math.max(72,collectionText.implicitHeight+18);radius:5
                             color:win.editId===modelData.id?"#49335d":hover.containsMouse?"#30273b":"transparent"
                             border.color:win.editId===modelData.id?"#b486e6":"transparent"
                             Rectangle {
@@ -888,6 +898,7 @@ Item {
                             }
                             QQC.ToolTip.visible:hover.containsMouse
                             QQC.ToolTip.text:collectionRow.modelData.label+(collectionRow.active.length?"\n"+collectionRow.active.join(", "):"")
+                        }
                         }
                     }
                     QQC.Label {visible:!win.sidebarSets.length;text:qsTr("Create a set to organise your wallpapers.");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:"#c9bfd2"}
