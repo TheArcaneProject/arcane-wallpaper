@@ -33,6 +33,7 @@ Item {
         when:windowShown
         property string temporaryCollection:""
         function cleanup(){
+            findChild(collectionPage,"setSourceMenu").close()
             collectionPage.visible=false
             setPage.visible=true
             if(temporaryCollection){
@@ -74,6 +75,14 @@ Item {
             compare(collectionPage.dirty,false)
             compare(findChild(collectionPage,"collectionName").text,"Gallery test collection")
             clickControl(collectionPage,"newCollection")
+            var sources=findChild(collectionPage,"setSourceMenu")
+            tryCompare(sources,"opened",true)
+            compare(collectionPage.editing,false)
+            compare(collectionPage.editId,id)
+            var blank=sources.itemAt(sources.count-1)
+            compare(blank.objectName,"blankSetAction")
+            mouseClick(blank)
+            tryCompare(sources,"visible",false)
             compare(collectionPage.editing,true)
             compare(collectionPage.editId,"")
             compare(findChild(collectionPage,"saveCollection").enabled,false)

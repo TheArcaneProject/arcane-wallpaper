@@ -690,7 +690,7 @@ Item {
         QQC.MenuItem {action:fromFolder}
         QQC.MenuItem {action:fromImages}
         QQC.MenuSeparator {}
-        QQC.MenuItem {text:qsTr("Blank set (advanced)");onTriggered:win.requestLoad("",true)}
+        QQC.MenuItem {objectName:"blankSetAction";text:qsTr("Blank set (advanced)");onTriggered:win.requestLoad("",true)}
     }
     QQC.Menu {
         id:sidebarMenu
