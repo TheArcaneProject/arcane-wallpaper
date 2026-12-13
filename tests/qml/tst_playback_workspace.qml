@@ -20,7 +20,7 @@ Item {
             rows=[
                 {kind:"display",id:"wide",label:"Ultrawide",available:true,local:true,interval:300000,timerRunning:true,canNext:true,canShuffle:true,count:3,upcoming:[testFixture.urls.starWide,testFixture.urls.parkWide]},
                 {kind:"display",id:"normal",label:"Other display",available:true,local:true,interval:60000,timerRunning:true,count:2},
-                {kind:"group",id:"duo",label:"Test arrangement",available:true,members:["normal","third"],interval:900000,timerRunning:true,count:3,setName:"Batman and Joker",upcomingRows:[{id:"scene2",name:"A long scene name to check the queue layout",images:{normal:testFixture.urls.starRegular,third:testFixture.urls.starWide}}],images:{normal:testFixture.urls.starRegular,third:testFixture.urls.starWide}}}
+                {kind:"group",id:"duo",label:"Test arrangement",available:true,members:["normal","third"],interval:900000,timerRunning:true,count:3,setName:"Batman and Joker",upcomingRows:[{id:"scene2",name:"A long scene name to check the queue layout",images:{normal:testFixture.urls.starRegular,third:testFixture.urls.starWide}}],images:{normal:testFixture.urls.starRegular,third:testFixture.urls.starWide}}
             ]
         }
         function reloadAssignments(){}
