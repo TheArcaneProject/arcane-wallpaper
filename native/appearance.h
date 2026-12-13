@@ -48,6 +48,10 @@ public:
     QString mode()const{return chosenMode;}
     QString customAccent()const{return chosenAccent;}
     QString coreStatus()const{return status;}
+    // A draft palette is calculated without touching settings, service state or live bindings.
+    Q_INVOKABLE QVariantMap previewCustom(const QString &accent)const {
+        return validAccent(accent)?buildPalette("custom",accent.toLower()):QVariantMap();
+    }
     Q_INVOKABLE bool configure(const QString &mode,const QString &accent){
         if((mode!="core"&&mode!="system"&&mode!="custom")||!validAccent(accent))return false;
         settings.setValue("mode",mode);settings.setValue("accent",accent.toLower());settings.sync();
@@ -118,11 +122,11 @@ private:
         return c;
     }
     void setStatus(const QString &next){if(status!=next){status=next;emit coreStatusChanged();}}
-    void rebuild(){
-        const bool system=chosenMode=="system";
-        const bool connected=chosenMode=="core"&&!core.isEmpty();
+    QVariantMap buildPalette(const QString &mode,const QString &customAccent)const{
+        const bool system=mode=="system";
+        const bool connected=mode=="core"&&!core.isEmpty();
         const QPalette sys=QGuiApplication::palette();
-        const QColor raw=system?sys.color(QPalette::Highlight):QColor(connected?core.value("accent"):chosenAccent);
+        const QColor raw=system?sys.color(QPalette::Highlight):QColor(connected?core.value("accent"):customAccent);
         auto coreColor=[this,connected](const char *key,QColor fallback){const QColor c(core.value(QString::fromLatin1(key)));return connected&&c.isValid()?c:fallback;};
         QColor bg=system?sys.color(QPalette::Window):coreColor("surface_primary",mix(QColor("#15131a"),raw,0.045));
         QColor panel=system?sys.color(QPalette::Base):coreColor("surface_secondary",mix(bg,raw,0.075));
@@ -135,7 +139,7 @@ private:
         QColor primary=system?mix(bg,raw,0.55):mix(bg,raw,0.42);
         QColor onPrimary=readable(fg,primary);
         // Preserve the established default Arcane visual identity exactly.
-        if(!system&&!connected&&chosenAccent=="#b486e6"){
+        if(!system&&!connected&&customAccent=="#b486e6"){
             bg=QColor("#19151f");panel=QColor("#211c29");selected=QColor("#30253b");hover=QColor("#272130");border=QColor("#44394f");fg=QColor("#f5e8ef");muted=QColor("#c9bfd2");accent=QColor("#b486e6");primary=QColor("#50366b");onPrimary=QColor("#eee7f2");
         }
         QVariantMap next;
@@ -144,6 +148,10 @@ private:
         add("text",fg);add("muted",muted);add("accent",accent);add("accentText",readable(accent,bg));add("primary",primary);add("onPrimary",onPrimary);
         add("pressed",mix(primary,accent,0.20));add("disabled",readable(mix(fg,bg,0.42),bg,3.0));
         add("success",readable(coreColor("success",QColor("#a4d8aa")),bg));add("warning",readable(coreColor("warning",QColor("#f0cc83")),bg));add("danger",readable(coreColor("danger",QColor("#ffaaaa")),bg));
+        return next;
+    }
+    void rebuild(){
+        const auto next=buildPalette(chosenMode,chosenAccent);
         if(next!=palette){palette=next;emit colorsChanged();}
     }
 };
