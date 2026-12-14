@@ -18,3 +18,11 @@
 - Next: direct Library-to-set creation, monitor layout, duplication/spanning and rendering options. Finish synchronised acceptance and regression testing before release. See [Sets redesign](sets-workspace-redesign.md).
 - Design and deferred concepts: [advanced collection playback](advanced-collection-playback.md).
 - Preserve existing catalogue records, display identities, pause state and session history. No unrelated Arcane changes.
+
+## v1.7.0 final release verification — 14 December 2026
+
+- Candidate implementation: `28435dc`; [CI #120](https://github.com/TheArcaneProject/arcane-wallpaper/actions/runs/49223540392) passed all 15 native/QML CTest suites and all 14 JavaScript test files. Review demo layout and clock regressions are included. CI does not install or test the live Plasma desktop.
+- User approved proceeding after the Review demonstration correction. Treat this as scoped visual acceptance, not a detailed report of every release smoke check.
+- Stable main remains `c777e17` (v1.6.1); candidate was 66 commits ahead and zero behind before this documentation update. No version bump, merge or release publication yet.
+- Final desktop smoke gate: verify existing settings and artwork remain intact; independent and synchronised playback (including direct set switching, queue and pause state); wizard Review controls, Cancel and explicit Apply returning to Library; Plasma restart and state restoration. Test with disposable selections or a backup of configuration. Record actual results and any untested combinations before promotion.
+- After acceptance: prepare v1.7.0 metadata, changelog and release notes, verify candidate CI, consolidate onto main, verify main CI, then publish the tagged release. Animated wallpapers and other new features are deferred.
