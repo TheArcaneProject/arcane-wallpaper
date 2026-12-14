@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import QtQuick.Controls as QQC
 import Arcane.Wallpaper.Native 1.0 as Native
 import "../../contents/ui" as UI
 
@@ -40,7 +41,8 @@ Item {
         function saveLibraryFolders(){writes++;return "unexpected write"}
     }
     Native.WallpaperCatalogue {id:statusCatalogue}
-    UI.SetupWizard {id:wizard;engine:engine;parent:host;anchors.centerIn:parent}
+    UI.SetupWizard {id:wizard;engine:engine;parent:host;anchors.centerIn:parent;showDestinations:true}
+    SignalSpy {id:destinationSpy;target:wizard;signalName:"destinationRequested"}
     TestCase {
         name:"SetupWizardDraft"
         when:windowShown
@@ -57,8 +59,15 @@ Item {
             compare(wizard.readyDisplayText(1),"1 display is ready")
             compare(wizard.readyDisplayText(2),"2 displays are ready")
             verify(!wizard.dirty)
-            wizard.next();wizard.next()
+            wizard.next()
+            compare(wizard.step,1)
+            var preview=findChild(wizard,"wizardDisplayPreview")
+            verify(preview&&preview.visible&&preview.showResolution)
+            wizard.next()
             compare(wizard.step,2)
+            var add=findChild(wizard,"wizardAddFolder")
+            verify(add&&add.visible)
+            compare(add.display,QQC.AbstractButton.IconOnly)
             verify(!wizard.renameDraft("unknown","Not a real display"))
             // FolderDialog.selectedFolder is a local file URL, not a plain path.
             var folderUrl="file://"+testFixture.folder
@@ -133,6 +142,9 @@ Item {
             tryVerify(function(){return wizard.sourceReady},10000)
             wizard.refreshReview()
             verify(wizard.reviewCurrent)
+            var reviewPreview=findChild(wizard,"wizardReviewPreview")
+            verify(reviewPreview&&reviewPreview.showResolution)
+            compare(wizard.intervalText(3665),"1 h 1 m 5 s")
             verify(!findChild(wizard,"wizardRefreshReview").visible)
             verify(wizard.reviewSnapshot.changeFolders)
             verify(wizard.sectionButton(1).enabled)
@@ -199,8 +211,15 @@ Item {
             compare(engine.writes,0)
             verify(statusCatalogue.reload())
             verify(!statusCatalogue.data.setupCompleted)
-            mouseClick(findChild(wizard,"wizardNext"))
+            destinationSpy.clear()
+            verify(!wizard.finishAt(99))
+            verify(wizard.visible)
+            var destination=findChild(wizard,"wizardOpenLibrary")
+            verify(destination&&destination.visible)
+            mouseClick(destination)
             tryCompare(wizard,"visible",false)
+            compare(destinationSpy.count,1)
+            compare(destinationSpy.signalArguments[0][0],0)
             verify(statusCatalogue.reload())
             verify(statusCatalogue.data.setupCompleted)
             wizard.openDraft()
@@ -248,6 +267,8 @@ Item {
             compare(wizard.playbackHandoffPlan.operations[0].status,"applied")
             compare(wizard.playbackHandoffPlan.operations[1].status,"failed")
             verify(!wizard.finishSetup())
+            verify(!wizard.finishAt(3))
+            verify(!findChild(wizard,"wizardCompletionDestinations").visible)
             verify(statusCatalogue.reload())
             verify(!statusCatalogue.data.setupCompleted)
             // Already successful operation is never repeated, even when

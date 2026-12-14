@@ -127,11 +127,12 @@ Window {
         Connections {
             target:library.setupWizard
             function onClosed(){setupStatus.reload();library.refresh()}
+            function onDestinationRequested(pageIndex){library.navigate(pageIndex)}
         }
         function openSetupWizard(){
             if(!setupWizard){
                 var component=Qt.createComponent(Qt.resolvedUrl("SetupWizard.qml"),Component.PreferSynchronous)
-                if(component.status===Component.Ready)setupWizard=component.createObject(library.contentItem,{engine:library.engine,parent:library.contentItem})
+                if(component.status===Component.Ready)setupWizard=component.createObject(library.contentItem,{engine:library.engine,parent:library.contentItem,showDestinations:true})
                 if(!setupWizard){actionNotice=qsTr("Setup Wizard could not be loaded.");actionError=true;console.warn("Arcane setup: "+component.errorString());component.destroy();return}
                 component.destroy()
             }
