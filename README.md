@@ -1,21 +1,40 @@
-# Arcane Wallpaper Engine
+<div align="center">
+  <img src="contents/ui/icons/arcane-wallpaper.svg" width="96" alt="Arcane Wallpaper Engine emblem">
 
-**A multi-monitor wallpaper manager for KDE Plasma 6.**
+  <h1>Arcane Wallpaper Engine</h1>
 
-Part of The Arcane Project. Organise your artwork, build coordinated wallpaper sets and give each display its own personality. Designed for local-first wallpaper management, with optional Wallhaven browsing.
+  <p><strong>Your desktop. Your artwork. Your rules.</strong></p>
 
-Current version: **1.7.0**.
+  <p>A free, open-source multi-monitor wallpaper manager for KDE Plasma 6.</p>
 
-## Features
+  <a href="https://github.com/TheArcaneProject/arcane-wallpaper/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/TheArcaneProject/arcane-wallpaper?color=9665c9"></a>
+  <a href="https://github.com/TheArcaneProject/arcane-wallpaper/actions/workflows/tests.yml"><img alt="Automated tests" src="https://github.com/TheArcaneProject/arcane-wallpaper/actions/workflows/tests.yml/badge.svg?branch=main"></a>
+  <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-9665c9"></a>
+  <img alt="KDE Plasma 6" src="https://img.shields.io/badge/KDE-Plasma%206-9665c9">
 
-- Central wallpaper library, recursive folder discovery and aspect-ratio inventory.
-- Folder-backed and manual sets, companion-scene discovery, explicit display assignments and saved custom/filename sequences.
-- Independent and synchronised shuffle or sequential rotation, persistent playback queues and history, countdowns and queue editing.
-- Display identification and registration, including multi-monitor layouts.
-- Optional seven-stage setup wizard with scene/set drafts, per-rotation choices, isolated desktop demonstration, explicit Apply and recovery for partial playback failures.
-- Unified artwork-focused workspace, integrated zoom/pan preview, and custom/system/optional Arcane Core appearance controls.
-- Local wallpaper folders and unauthenticated Wallhaven searches.
-- KDE desktop context-menu integration; no mandatory Arcane Core dependency.
+  <p><a href="#what-you-can-do">Features</a> · <a href="#install-on-arch--endeavouros">Installation</a> · <a href="docs/release-1.7.0.md">What's new</a> · <a href="#documentation">Documentation</a></p>
+</div>
+
+---
+
+## One desktop. Endless possibilities.
+
+Give each monitor its own collection, bring multiple displays together with coordinated scenes, or turn your artwork into a story that unfolds in a precise sequence. Arcane Wallpaper Engine is designed around your own library, with no mandatory account, subscription or Arcane Core dependency.
+
+## What you can do
+
+| | |
+| --- | --- |
+| **Explore your artwork** | Browse recursive wallpaper folders in a central library, filter by aspect ratio, and inspect original images with zoom and pan. |
+| **Bring your displays together** | Build coordinated scenes for different display sizes, discover companion artwork and rotate displays independently or in synchronised arrangements. |
+| **Tell a story** | Save custom or filename-ordered sequences, repeat them in order, and manage your upcoming playback queue without rewriting the permanent sequence. |
+| **Make it yours** | Choose your own accent, system colours or optional Arcane Core integration, and adjust surface brightness and accent intensity. |
+| **Stay in control** | See what's currently displaying, manage playback and intervals, and restore persistent sessions when Plasma restarts. |
+| **Get started confidently** | Use the optional seven-stage wizard to review display names, folders, scenes, sets and rotation preferences, including an isolated playback demonstration before applying changes. |
+
+Local folders and optional unauthenticated Wallhaven browsing are supported. Arcane integrates with the KDE desktop context menu.
+
+**Current version: 1.7.0.** See the [release notes](docs/release-1.7.0.md) for upgrade instructions and validation details.
 
 ## Requirements
 
