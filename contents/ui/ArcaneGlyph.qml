@@ -32,6 +32,12 @@ Canvas {
             c.strokeRect(2,4,20,13);path([12,17,12,21]);path([7,21,17,21]);break
         case "sources":
             path([3,19,3,5,10,5,13,8,21,8,19,19],true);path([3,10,22,10]);break
+        case "folder-add":
+            path([2,19,2,5,9,5,12,8,22,8,22,19],true);path([8,13,16,13]);path([12,9.5,12,16.5]);break
+        case "refresh":
+            c.beginPath();c.arc(12,12,8,-0.55,Math.PI*1.35);c.stroke();path([4,3,4,9,10,9]);break
+        case "more":
+            for(var dot=0;dot<3;dot++)circle(12,5+dot*7,0.9);break
         case "sidebar-close":
         case "sidebar-open":
             c.strokeRect(3,4,18,16);path([9,4,9,20]);
