@@ -121,6 +121,14 @@ QQC.Dialog {
         var h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),s=seconds%60
         return [h?qsTr("%1 h").arg(h):"",m?qsTr("%1 m").arg(m):"",s?qsTr("%1 s").arg(s):""].filter(function(v){return v}).join(" ")
     }
+    function demoClockText(seconds){
+        var whole=Math.max(0,Math.floor(seconds))
+        function pad(value){return String(value).padStart(2,"0")}
+        return pad(Math.floor(whole/3600))+":"+pad(Math.floor(whole%3600/60))+":"+pad(whole%60)
+    }
+    readonly property int demoNextSeconds:demoCanAdvance?Math.min.apply(null,demoTracks.filter(function(t){
+        return !t.paused&&t.frames.length>1
+    }).map(function(t){return Draft.previewCountdown(t,root.demoSeconds)})):0
     function resetDemo(){demoPlaying=false;demoSeconds=0;demoTracks=[];demoSpeed=10}
     function moveDemo(direction){demoSeconds=Draft.previewMove(demoTracks,demoSeconds,direction)}
     function demoFrameFor(id,url){var row={};row[id]=url;return row}
@@ -1269,16 +1277,20 @@ QQC.Dialog {
                 }
                 QQC.ScrollView {
                     id:reviewScroll
+                    objectName:"wizardReviewScroll"
                     clip:true
+                    Layout.minimumWidth:0
                     contentWidth:availableWidth
                     QQC.ScrollBar.horizontal.policy:QQC.ScrollBar.AlwaysOff
+                    QQC.ScrollBar.vertical.policy:QQC.ScrollBar.AlwaysOn
+                    rightPadding:QQC.ScrollBar.vertical.implicitWidth+4
                     ColumnLayout {
-                    width:reviewScroll.availableWidth
+                    width:Math.max(0,reviewScroll.availableWidth)
                     QQC.Label {text:qsTr("You're almost ready!");font.pixelSize:20;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {text:qsTr("Here’s how your desktop will be configured. Check your choices before applying.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     DesktopLayoutPreview {
                         objectName:"wizardReviewPreview";visible:root.demoPreviewDisplays.length>0
-                        Layout.fillWidth:true;Layout.preferredHeight:210
+                        Layout.fillWidth:true;Layout.minimumWidth:0;Layout.preferredHeight:210
                         heading:qsTr("Desktop demonstration");headingDetail:qsTr("Preview only")
                         flat:true;showResolution:true;showCropHint:false
                         displays:root.demoPreviewDisplays;members:root.demoImages
@@ -1298,22 +1310,55 @@ QQC.Dialog {
                         }
                     }
                     RowLayout {
-                        Layout.fillWidth:true;spacing:6
-                        ArcaneToolButton {objectName:"wizardDemoPrevious";text:qsTr("Previous preview change");icon.name:"media-skip-backward";enabled:root.demoSeconds>0&&root.demoCanAdvance;onClicked:root.moveDemo(-1)}
-                        ArcaneToolButton {objectName:"wizardDemoPlay";text:root.demoPlaying?qsTr("Pause preview"):qsTr("Play preview");icon.name:root.demoPlaying?"media-playback-pause":"media-playback-start";enabled:root.demoCanAdvance&&root.reviewCurrent&&!root.catalogueApplying;onClicked:root.demoPlaying=!root.demoPlaying}
-                        ArcaneToolButton {objectName:"wizardDemoNext";text:qsTr("Next preview change");icon.name:"media-skip-forward";enabled:root.demoCanAdvance;onClicked:root.moveDemo(1)}
-                        QQC.Label {text:root.intervalText(Math.floor(root.demoSeconds))||"0 s";color:Native.Appearance.colors.text}
-                        Item {Layout.fillWidth:true}
-                        QQC.Label {text:qsTr("Preview speed");color:Native.Appearance.colors.muted}
-                        QQC.ComboBox {objectName:"wizardDemoSpeed";model:["1×","10×","60×"];currentIndex:[1,10,60].indexOf(root.demoSpeed);onActivated:function(i){root.demoSpeed=[1,10,60][i]}}
+                        objectName:"wizardDemoTransport"
+                        Layout.fillWidth:true;Layout.minimumWidth:0;spacing:6
+                        ArcaneToolButton {
+                            objectName:"wizardDemoPrevious";text:qsTr("Previous");icon.name:"media-skip-backward"
+                            Accessible.name:qsTr("Previous preview change")
+                            Layout.fillWidth:true;Layout.minimumWidth:0;Layout.preferredWidth:1
+                            enabled:root.demoSeconds>0&&root.demoCanAdvance;onClicked:root.moveDemo(-1)
+                        }
+                        ArcaneToolButton {
+                            objectName:"wizardDemoPlay";text:root.demoPlaying?qsTr("Pause"):qsTr("Play")
+                            icon.name:root.demoPlaying?"media-playback-pause":"media-playback-start"
+                            Accessible.name:root.demoPlaying?qsTr("Pause preview"):qsTr("Play preview")
+                            Layout.fillWidth:true;Layout.minimumWidth:0;Layout.preferredWidth:1
+                            enabled:root.demoCanAdvance&&root.reviewCurrent&&!root.catalogueApplying
+                            onClicked:root.demoPlaying=!root.demoPlaying
+                        }
+                        ArcaneToolButton {
+                            objectName:"wizardDemoNext";text:qsTr("Next");icon.name:"media-skip-forward"
+                            Accessible.name:qsTr("Next preview change")
+                            Layout.fillWidth:true;Layout.minimumWidth:0;Layout.preferredWidth:1
+                            enabled:root.demoCanAdvance;onClicked:root.moveDemo(1)
+                        }
+                    }
+                    RowLayout {
+                        objectName:"wizardDemoTiming"
+                        Layout.fillWidth:true;Layout.minimumWidth:0;spacing:8
+                        ColumnLayout {
+                            Layout.fillWidth:true;Layout.minimumWidth:0;Layout.preferredWidth:1;spacing:2
+                            QQC.Label {text:qsTr("Simulated elapsed");color:Native.Appearance.colors.muted;Layout.fillWidth:true;Layout.minimumWidth:0;elide:Text.ElideRight}
+                            QQC.Label {objectName:"wizardDemoElapsed";text:root.demoClockText(root.demoSeconds);font.family:"monospace";color:Native.Appearance.colors.text;Layout.fillWidth:true;Layout.minimumWidth:0;elide:Text.ElideRight}
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth:true;Layout.minimumWidth:0;Layout.preferredWidth:1;spacing:2
+                            QQC.Label {text:qsTr("Next change in");color:Native.Appearance.colors.muted;Layout.fillWidth:true;Layout.minimumWidth:0;elide:Text.ElideRight}
+                            QQC.Label {objectName:"wizardDemoCountdown";text:root.demoCanAdvance?root.demoClockText(root.demoNextSeconds):"—";font.family:"monospace";color:Native.Appearance.colors.text;Layout.fillWidth:true;Layout.minimumWidth:0;elide:Text.ElideRight}
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth:true;Layout.minimumWidth:0;Layout.preferredWidth:1;spacing:2
+                            QQC.Label {text:qsTr("Preview speed");color:Native.Appearance.colors.muted;Layout.fillWidth:true;Layout.minimumWidth:0;elide:Text.ElideRight}
+                            QQC.ComboBox {objectName:"wizardDemoSpeed";Layout.fillWidth:true;Layout.minimumWidth:0;model:["1×","10×","60×"];currentIndex:[1,10,60].indexOf(root.demoSpeed);onActivated:function(i){root.demoSpeed=[1,10,60][i]}}
+                        }
                     }
                     Repeater {
                         model:root.demoTracks
                         delegate:RowLayout {
                             required property var modelData
-                            Layout.fillWidth:true
-                            QQC.Label {text:modelData.label;Layout.fillWidth:true;elide:Text.ElideRight;color:Native.Appearance.colors.text}
-                            QQC.Label {text:!modelData.frames.length?qsTr("No artwork available"):modelData.paused?qsTr("Paused"):modelData.frames.length<2?qsTr("One wallpaper or scene"):qsTr("Next in %1").arg(root.intervalText(Draft.previewCountdown(modelData,root.demoSeconds)));color:Native.Appearance.colors.muted}
+                            Layout.fillWidth:true;Layout.minimumWidth:0
+                            QQC.Label {text:modelData.label;Layout.fillWidth:true;Layout.minimumWidth:0;Layout.preferredWidth:1;elide:Text.ElideRight;color:Native.Appearance.colors.text}
+                            QQC.Label {text:!modelData.frames.length?qsTr("No artwork available"):modelData.paused?qsTr("Paused"):modelData.frames.length<2?qsTr("One wallpaper or scene"):qsTr("Next in %1").arg(root.demoClockText(Draft.previewCountdown(modelData,root.demoSeconds)));Layout.fillWidth:true;Layout.minimumWidth:0;Layout.preferredWidth:1;horizontalAlignment:Text.AlignRight;elide:Text.ElideRight;color:Native.Appearance.colors.muted}
                         }
                     }
                     QQC.Label {text:qsTr("This demonstration uses a separate clock and sample rotation order. Nothing on your real desktop changes until Apply. Artwork not available to the preview is left blank.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap;font.pixelSize:11}
