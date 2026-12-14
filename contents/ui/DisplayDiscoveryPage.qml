@@ -28,6 +28,22 @@ Item {
     property var selectedIds: []
     property string inspectedScreen:""
     property bool detailsExpanded:false
+    readonly property string displayCount:qsTr("%1 connected · %2 registered").arg(desktopScreens.length).arg(resolved.registered.length)
+    component DisplayFact: ColumnLayout {
+        property string label:""
+        property string value:""
+        property color valueColor:Native.Appearance.colors.text
+        Layout.fillWidth:true;Layout.preferredWidth:1;Layout.minimumWidth:0
+        spacing:2
+        QQC.Label {text:parent.label;color:Native.Appearance.colors.muted;font.pixelSize:12;Layout.fillWidth:true;elide:Text.ElideRight}
+        QQC.Label {
+            id:factValue
+            text:parent.value;color:parent.valueColor;font.pixelSize:15;font.weight:Font.Medium
+            Layout.fillWidth:true;wrapMode:Text.Wrap;maximumLineCount:2;elide:Text.ElideMiddle
+            QQC.ToolTip.visible:factHover.hovered&&truncated;QQC.ToolTip.text:text
+            HoverHandler {id:factHover}
+        }
+    }
     onEffectiveInspectedChanged:detailsExpanded=false
     readonly property var desktopScreens:Matrix.screenGeometry(resolved.screens)
     readonly property string effectiveInspected:desktopScreens.some(function(s){return s.id===inspectedScreen})?inspectedScreen:(desktopScreens[0]||{}).id||""
@@ -330,15 +346,13 @@ Item {
     ColumnLayout {
         anchors.fill: parent; anchors.margins: 12; spacing: 10
         RowLayout {
-            Layout.fillWidth:true
-            QQC.Label {visible:!win.embedded;text:qsTr("Displays");font.pixelSize:22;font.bold:true;color:Native.Appearance.colors.text}
-            QQC.Label {visible:win.embedded;text:qsTr("Manage display identities and wallpaper settings.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
-            Item {visible:!win.embedded;Layout.fillWidth:true}
-            QQC.Label {text:qsTr("%1 connected · %2 registered").arg(discovery.screens.length).arg(win.resolved.registered.length);color:Native.Appearance.colors.muted}
-            ArcaneToolButton {visible:!win.embedded;text:qsTr("Refresh displays");icon.name:"view-refresh";onClicked:win.refresh()}
+            visible:!win.embedded;Layout.fillWidth:true;Layout.maximumWidth:920;Layout.alignment:Qt.AlignHCenter
+            QQC.Label {text:qsTr("Displays");font.pixelSize:22;font.bold:true;color:Native.Appearance.colors.text}
+            Item {Layout.fillWidth:true}
+            ArcaneToolButton {text:qsTr("Refresh displays");icon.name:"view-refresh";onClicked:win.refresh()}
         }
         RowLayout {
-            visible:!win.embedded;Layout.fillWidth:true
+            visible:!win.embedded;Layout.fillWidth:true;Layout.maximumWidth:920;Layout.alignment:Qt.AlignHCenter
             QQC.Label {text:qsTr("Manage display identities and wallpaper settings.");color:Native.Appearance.colors.muted;wrapMode:Text.WordWrap;Layout.fillWidth:true}
             ArcaneButton {text:qsTr("Advanced playback…");icon.name:"media-playback-start";onClicked:win.showGroups()}
         }
@@ -350,15 +364,25 @@ Item {
             wrapMode: Text.WordWrap; Layout.fillWidth: true
         }
         QQC.ScrollView {
-            Layout.fillWidth: true; Layout.fillHeight: true
-            contentWidth: availableWidth
+            id:displayScroll
+            Layout.fillWidth:true;Layout.fillHeight:true
+            contentWidth:availableWidth
+            contentHeight:displayContent.implicitHeight+12
+            QQC.ScrollBar.horizontal.policy:QQC.ScrollBar.AlwaysOff
             ColumnLayout {
-                width: parent.width; spacing: 8
+                id:displayContent
+                objectName:"displayContent"
+                width:Math.min(920,Math.max(1,displayScroll.availableWidth-16))
+                x:Math.max(0,(displayScroll.availableWidth-width)/2)
+                y:4; height:implicitHeight;spacing:12
                 DesktopLayoutPreview {
+                    id:desktopPreview
                     objectName:"displaysDesktopArrangement"
-                    Layout.fillWidth:true;Layout.preferredHeight:210
+                    Layout.fillWidth:true
+                    Layout.preferredHeight:Math.max(155,Math.min(340,win.height*0.48,(displayContent.width-16)*bounds.height/bounds.width+56+(unknown.length?36:0)))
                     displays:win.desktopScreens;members:win.desktopImages
-                    heading:qsTr("Desktop arrangement")
+                    heading:qsTr("Desktop arrangement");headingDetail:win.displayCount
+                    showResolution:true;previewImageWidth:1200;previewImageHeight:700
                     interactive:true;contextActions:true;flat:true;selectedId:win.effectiveInspected
                     onDisplaySelected:function(id){win.inspectedScreen=id}
                     onDisplayContextRequested:function(id){win.openDisplayActions(id,null)}
@@ -372,16 +396,21 @@ Item {
                         visible:!!win.desktopScreens[index]&&win.desktopScreens[index].id===win.effectiveInspected
                         property var endpoint: win.endpoints[modelData.connector] || ({})
                         readonly property var playback:win.liveDisplays.find(function(r){return r.id===modelData.displayId})||({})
-                        Layout.fillWidth:true;implicitHeight:liveColumn.implicitHeight+12
+                        objectName:"displaySummary_"+(win.desktopScreens[index]||{}).id
+                        readonly property int intervalSeconds:playback.intervalSeconds||endpoint.seconds||(endpoint.minutes||0)*60
+                        readonly property string stateLabel:!endpoint.available?qsTr("Unavailable"):playback.paused?qsTr("Paused"):playback.timerRunning?qsTr("Rotating"):qsTr("Not advancing")
+                        Layout.fillWidth:true;implicitHeight:liveColumn.implicitHeight+16
                         color:"transparent"
                         ColumnLayout {
                             id:liveColumn
-                            anchors.fill:parent;anchors.margins:6;spacing:5
+                            anchors.fill:parent;anchors.margins:8;spacing:9
                             RowLayout {
                                 Layout.fillWidth:true;spacing:5
                                 QQC.Label {
+                                    objectName:"selectedDisplayName_"+(win.desktopScreens[displayCard.index]||{}).id
                                     text:(modelData.label||qsTr("Display %1").arg(modelData.number))+(modelData.primary?qsTr(" · Primary"):"")
-                                    font.pixelSize:18;font.bold:true;color:Native.Appearance.colors.text;Layout.fillWidth:true;elide:Text.ElideRight
+                                    font.pixelSize:20;font.bold:true;color:Native.Appearance.colors.text
+                                    Layout.maximumWidth:Math.max(80,liveColumn.width-160);elide:Text.ElideRight
                                 }
                                 ArcaneToolButton {
                                     id:moreButton
@@ -392,31 +421,54 @@ Item {
                                     QQC.ToolTip.visible:hovered;QQC.ToolTip.text:text
                                     onClicked:win.openDisplayActions(win.effectiveInspected,moreButton)
                                 }
+                                Item {Layout.fillWidth:true}
+                                Rectangle {
+                                    Layout.preferredWidth:7;Layout.preferredHeight:7;radius:4
+                                    color:displayCard.endpoint.available&&displayCard.playback.timerRunning&&!displayCard.playback.paused?Native.Appearance.colors.success:Native.Appearance.colors.muted
+                                }
+                                QQC.Label {
+                                    text:displayCard.stateLabel
+                                    color:displayCard.endpoint.available&&displayCard.playback.timerRunning&&!displayCard.playback.paused?Native.Appearance.colors.success:Native.Appearance.colors.muted
+                                }
                             }
+                            Rectangle {Layout.fillWidth:true;Layout.preferredHeight:1;color:Native.Appearance.colors.border}
                             GridLayout {
-                                Layout.fillWidth:true;columns:displayCard.width>=580?2:1
-                                columnSpacing:18;rowSpacing:6
-                                ColumnLayout {
-                                    Layout.fillWidth:true;Layout.alignment:Qt.AlignTop;spacing:4
-                                    QQC.Label {text:qsTr("%1 × %2 · %3").arg(modelData.width).arg(modelData.height).arg(win.aspect(modelData.width,modelData.height));color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight}
-                                    QQC.Label {text:displayCard.playback.playbackLabel||qsTr("No active playback source");color:Native.Appearance.colors.accent;Layout.fillWidth:true;elide:Text.ElideRight}
+                                objectName:"displayFacts_"+(win.desktopScreens[displayCard.index]||{}).id
+                                Layout.fillWidth:true;columns:2;columnSpacing:24;rowSpacing:12
+                                DisplayFact {
+                                    label:qsTr("Resolution")
+                                    value:modelData.width>0&&modelData.height>0?qsTr("%1 × %2").arg(modelData.width).arg(modelData.height):qsTr("Unknown")
                                 }
-                                ColumnLayout {
-                                    Layout.fillWidth:true;Layout.alignment:Qt.AlignTop;spacing:4
-                                    QQC.Label {
-                                        text:!displayCard.endpoint.available?qsTr("Wallpaper instance unavailable"):
-                                            (displayCard.playback.syncActive?qsTr("Synchronised"):displayCard.endpoint.linked?qsTr("Legacy duo"):qsTr("Independent"))+
-                                            " · "+win.period(displayCard.playback.intervalSeconds||displayCard.endpoint.seconds||300)+
-                                            " · "+(displayCard.playback.paused?qsTr("Paused"):displayCard.playback.timerRunning?qsTr("Rotating"):qsTr("Not advancing"))
-                                        color:displayCard.playback.timerRunning?Native.Appearance.colors.success:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap
-                                    }
-                                    QQC.Label {text:displayCard.playback.current?win.imageName(displayCard.playback.current):qsTr("No current wallpaper");color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideMiddle}
+                                DisplayFact {label:qsTr("Aspect ratio");value:win.aspect(modelData.width,modelData.height)}
+                                DisplayFact {
+                                    label:displayCard.playback.syncActive?qsTr("Playback arrangement"):qsTr("Playback source")
+                                    value:displayCard.playback.playbackLabel||qsTr("No active playback source")
+                                    valueColor:Native.Appearance.colors.accentText
                                 }
+                                DisplayFact {
+                                    label:qsTr("Rotation interval")
+                                    value:displayCard.endpoint.available&&displayCard.intervalSeconds>0?win.period(displayCard.intervalSeconds):qsTr("Unavailable")
+                                }
+                                DisplayFact {
+                                    label:qsTr("Current wallpaper")
+                                    value:displayCard.playback.current?win.imageName(displayCard.playback.current):qsTr("No current wallpaper")
+                                }
+                                DisplayFact {
+                                    label:qsTr("Playback mode")
+                                    value:!displayCard.endpoint.available?qsTr("Unavailable"):displayCard.playback.syncActive?qsTr("Synchronised"):displayCard.endpoint.linked?qsTr("Legacy duo"):qsTr("Independent")
+                                }
+                            }
+                            Rectangle {Layout.fillWidth:true;Layout.preferredHeight:1;color:Native.Appearance.colors.border}
+                            ArcaneToolButton {
+                                objectName:"advancedDetailsToggle_"+(win.desktopScreens[displayCard.index]||{}).id
+                                text:qsTr("Advanced details")
+                                icon.name:win.detailsExpanded?"go-down":"go-next"
+                                checkable:true;checked:win.detailsExpanded
+                                onClicked:win.detailsExpanded=checked
                             }
                             ColumnLayout {
                                 objectName:"advancedDetails_"+(win.desktopScreens[displayCard.index]||{}).id
-                                visible:win.detailsExpanded&&displayCard.visible;Layout.fillWidth:true;spacing:3
-                                Rectangle {Layout.fillWidth:true;Layout.preferredHeight:1;color:Native.Appearance.colors.border}
+                                visible:win.detailsExpanded&&displayCard.visible;Layout.fillWidth:true;spacing:5
                                 QQC.Label {text:qsTr("Connector: %1 · KDE priority: %2").arg(modelData.connector||qsTr("Unknown")).arg(modelData.priorityKnown?modelData.priority:qsTr("Unknown"));color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                                 QQC.Label {text:[modelData.manufacturer,modelData.model].filter(function(v){return v}).join(" ")||qsTr("Unknown hardware");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                                 QQC.Label {text:qsTr("Serial: %1 · UUID: %2").arg(modelData.serial||qsTr("Unavailable")).arg(modelData.outputUuid||qsTr("Unavailable"));color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
@@ -446,7 +498,7 @@ Item {
             }
         }
         Rectangle {
-            visible:win.legacyRows.length>0;Layout.fillWidth:true
+            visible:win.legacyRows.length>0;Layout.fillWidth:true;Layout.maximumWidth:920;Layout.alignment:Qt.AlignHCenter
             implicitHeight:legacyContent.implicitHeight+20;radius:6;color:Native.Appearance.colors.panel;border.color:Native.Appearance.colors.warning
             ColumnLayout {
                 id:legacyContent;anchors.fill:parent;anchors.margins:10;spacing:6

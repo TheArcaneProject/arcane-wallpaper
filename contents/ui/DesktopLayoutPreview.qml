@@ -9,6 +9,10 @@ Rectangle {
     property var displays: []
     property var members: ({})
     property string heading: qsTr("Desktop layout")
+    property string headingDetail:""
+    property bool showResolution:false
+    property int previewImageWidth:640
+    property int previewImageHeight:400
     property bool interactive:false
     property string selectedId:""
     signal displaySelected(string id)
@@ -24,12 +28,17 @@ Rectangle {
         anchors.fill: parent
         anchors.margins: 8
         spacing: 4
-        QQC.Label {
-            text: root.heading
-            font.bold: true
-            color: Native.Appearance.colors.text
-            Layout.fillWidth: true
-            elide: Text.ElideRight
+        RowLayout {
+            Layout.fillWidth:true
+            QQC.Label {
+                text:root.heading;font.bold:true;color:Native.Appearance.colors.text
+                Layout.fillWidth:true;elide:Text.ElideRight
+            }
+            QQC.Label {
+                visible:root.headingDetail!==""
+                text:root.headingDetail;color:Native.Appearance.colors.muted
+                elide:Text.ElideRight;Layout.maximumWidth:root.width*0.6
+            }
         }
         Item {
             id: canvas
@@ -58,8 +67,8 @@ Rectangle {
                         anchors.margins: 2
                         source: root.members[screenCard.modelData.id] || ""
                         fillMode: Image.PreserveAspectCrop
-                        sourceSize.width: 640
-                        sourceSize.height: 400
+                        sourceSize.width: root.previewImageWidth
+                        sourceSize.height: root.previewImageHeight
                         asynchronous: true
                     }
                     Rectangle {
@@ -76,7 +85,7 @@ Rectangle {
                             elide: Text.ElideRight
                             font.pixelSize: 11
                             color: Native.Appearance.colors.text
-                            text: screenCard.modelData.label+(screenCard.modelData.primary?qsTr(" · Primary"):"")
+                            text: screenCard.modelData.label+(screenCard.modelData.primary?qsTr(" · Primary"):"")+(root.showResolution?qsTr(" · %1 × %2").arg(screenCard.modelData.width).arg(screenCard.modelData.height):"")
                         }
                     }
                     MouseArea {

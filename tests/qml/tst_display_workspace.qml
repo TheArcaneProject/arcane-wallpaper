@@ -26,6 +26,38 @@ Item {
             wait(50)
             mouseClick(item,item.width/2,item.height/2,button||Qt.LeftButton)
         }
+        function cleanup(){
+            page.inspectedScreen="DP-1#1"
+            page.detailsExpanded=false
+            host.width=1050;host.height=700
+        }
+        function test_balancedDesktopLayout(){
+            host.width=1150;host.height=620
+            var content=findChild(page,"displayContent")
+            var preview=findChild(page,"displaysDesktopArrangement")
+            var wide=findChild(page,"desktopScreen_DP-1#1")
+            var normal=findChild(page,"desktopScreen_HDMI-A-1#2")
+            var summary=findChild(page,"displaySummary_DP-1#1")
+            var title=findChild(page,"selectedDisplayName_DP-1#1")
+            var more=findChild(page,"displayMore_DP-1#1")
+            var facts=findChild(page,"displayFacts_DP-1#1")
+            var toggle=findChild(page,"advancedDetailsToggle_DP-1#1")
+            verify(content&&preview&&wide&&normal&&summary&&title&&more&&facts&&toggle)
+            tryVerify(function(){
+                return content.width<=920&&content.width>=800&&
+                    Math.abs(content.mapToItem(page,content.width/2,0).x-page.width/2)<18&&
+                    wide.width+normal.width>=730&&facts.height>=120
+            },3000,"Monitor preview and facts should occupy a centred, readable workspace")
+            verify(more.mapToItem(page,0,0).x-title.mapToItem(page,title.width,0).x<20)
+            verify(!page.detailsExpanded)
+            clickControl(toggle)
+            verify(page.detailsExpanded)
+            verify(findChild(page,"advancedDetails_DP-1#1").visible)
+            clickControl(toggle)
+            verify(!page.detailsExpanded)
+            host.width=700
+            tryVerify(function(){return content.width<=700&&wide.width+normal.width<=content.width})
+        }
         function test_monitorSelectionAndActions(){
             var wide=findChild(page,"desktopScreen_DP-1#1")
             var normal=findChild(page,"desktopScreen_HDMI-A-1#2")
