@@ -26,3 +26,7 @@
 - Stable main remains `c777e17` (v1.6.1); candidate was 66 commits ahead and zero behind before this documentation update. No version bump, merge or release publication yet.
 - Final desktop smoke gate: verify existing settings and artwork remain intact; independent and synchronised playback (including direct set switching, queue and pause state); wizard Review controls, Cancel and explicit Apply returning to Library; Plasma restart and state restoration. Test with disposable selections or a backup of configuration. Record actual results and any untested combinations before promotion.
 - After acceptance: prepare v1.7.0 metadata, changelog and release notes, verify candidate CI, consolidate onto main, verify main CI, then publish the tagged release. Animated wallpapers and other new features are deferred.
+
+### Desktop acceptance — completed 14 December 2026
+
+Maintainer explicitly confirmed all seven final smoke checks passed: existing wallpapers/settings, independent rotation, synchronised rotation and direct set switching, playback controls and queue editing, wizard Review demonstration, successful Apply returning to Library, and playback state restoration after Plasma restart. This supersedes the pending seven-check gate above; it does not establish separate fresh-install, Cancel or every failure-mode check. Release metadata and documentation only follow this acceptance. No new feature changes.
