@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.7.0
+
+- Permanent custom and filename sequences for wallpaper sets, with independent and synchronised sequential playback.
+- Unified Sets workspace, artwork-focused Library, integrated image preview and redesigned playback, display and source controls.
+- Shared custom, system and optional Arcane Core appearance with adjustable lighting.
+- Expanded seven-stage wizard with draft scene/set creation, linked folders, rotation choices and isolated desktop playback demonstration.
+- Improved responsive layout, accessibility and regression coverage; native module rebuild required.
+
+See the [release notes](docs/release-1.7.0.md).
+
 ## 1.6.1
 
 - Replace rich-text wallpaper detail tooltips with aligned plain-text fields and wrapping paths.
