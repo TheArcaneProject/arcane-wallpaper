@@ -30,9 +30,12 @@ Item {
             page.inspectedScreen="DP-1#1"
             page.detailsExpanded=false
             host.width=1050;host.height=700
+            page.endpoints=({"DP-1":{available:true,sourceMode:0,linked:false},"HDMI-A-1":{available:true,sourceMode:0,linked:true}})
         }
         function test_balancedDesktopLayout(){
             host.width=1150;host.height=620
+            // Normal desktop layout; legacy restrictions are covered separately below.
+            page.endpoints=({"DP-1":{available:true,sourceMode:0,linked:false},"HDMI-A-1":{available:true,sourceMode:0,linked:false}})
             var content=findChild(page,"displayContent")
             var preview=findChild(page,"displaysDesktopArrangement")
             var wide=findChild(page,"desktopScreen_DP-1#1")
@@ -43,11 +46,10 @@ Item {
             var facts=findChild(page,"displayFacts_DP-1#1")
             var toggle=findChild(page,"advancedDetailsToggle_DP-1#1")
             verify(content&&preview&&wide&&normal&&summary&&title&&more&&facts&&toggle)
-            tryVerify(function(){
-                return content.width<=920&&content.width>=800&&
-                    Math.abs(content.mapToItem(page,content.width/2,0).x-page.width/2)<18&&
-                    wide.width+normal.width>=730&&facts.height>=120
-            },3000,"Monitor preview and facts should occupy a centred, readable workspace")
+            tryVerify(function(){return content.width<=920&&content.width>=800},3000,"Constrained content width: "+content.width)
+            tryVerify(function(){return Math.abs(content.mapToItem(page,content.width/2,0).x-page.width/2)<18},3000,"Content centre: "+content.mapToItem(page,content.width/2,0).x+" / "+page.width)
+            tryVerify(function(){return wide.width+normal.width>=730},3000,"Combined monitor width: "+(wide.width+normal.width))
+            tryVerify(function(){return facts.height>=120},3000,"Labelled facts height: "+facts.height)
             verify(more.mapToItem(page,0,0).x-title.mapToItem(page,title.width,0).x<20)
             verify(!page.detailsExpanded)
             clickControl(toggle)

@@ -30,15 +30,16 @@ Item {
     property bool detailsExpanded:false
     readonly property string displayCount:qsTr("%1 connected · %2 registered").arg(desktopScreens.length).arg(resolved.registered.length)
     component DisplayFact: ColumnLayout {
+        id:fact
         property string label:""
         property string value:""
         property color valueColor:Native.Appearance.colors.text
-        Layout.fillWidth:true;Layout.preferredWidth:1;Layout.minimumWidth:0
+        Layout.fillWidth:true;Layout.preferredWidth:1;Layout.minimumWidth:0;Layout.minimumHeight:42
         spacing:2
-        QQC.Label {text:parent.label;color:Native.Appearance.colors.muted;font.pixelSize:12;Layout.fillWidth:true;elide:Text.ElideRight}
+        QQC.Label {text:fact.label;color:Native.Appearance.colors.muted;font.pixelSize:12;Layout.fillWidth:true;elide:Text.ElideRight}
         QQC.Label {
             id:factValue
-            text:parent.value;color:parent.valueColor;font.pixelSize:15;font.weight:Font.Medium
+            text:fact.value;color:fact.valueColor;font.pixelSize:15;font.weight:Font.Medium
             Layout.fillWidth:true;wrapMode:Text.Wrap;maximumLineCount:2;elide:Text.ElideMiddle
             QQC.ToolTip.visible:factHover.hovered&&truncated;QQC.ToolTip.text:text
             HoverHandler {id:factHover}
@@ -369,17 +370,20 @@ Item {
             contentWidth:availableWidth
             contentHeight:displayContent.implicitHeight+12
             QQC.ScrollBar.horizontal.policy:QQC.ScrollBar.AlwaysOff
+            Item {
+                width:displayScroll.availableWidth
+                height:displayContent.implicitHeight+12
             ColumnLayout {
                 id:displayContent
                 objectName:"displayContent"
-                width:Math.min(920,Math.max(1,displayScroll.availableWidth-16))
-                x:Math.max(0,(displayScroll.availableWidth-width)/2)
-                y:4; height:implicitHeight;spacing:12
+                width:Math.min(920,Math.max(1,parent.width-16))
+                anchors.horizontalCenter:parent.horizontalCenter
+                y:4;height:implicitHeight;spacing:12
                 DesktopLayoutPreview {
                     id:desktopPreview
                     objectName:"displaysDesktopArrangement"
                     Layout.fillWidth:true
-                    Layout.preferredHeight:Math.max(155,Math.min(340,win.height*0.48,(displayContent.width-16)*bounds.height/bounds.width+56+(unknown.length?36:0)))
+                    Layout.preferredHeight:Math.max(155,Math.min(340,win.height*0.51,(displayContent.width-16)*bounds.height/bounds.width+64+(unknown.length?44:0)))
                     displays:win.desktopScreens;members:win.desktopImages
                     heading:qsTr("Desktop arrangement");headingDetail:win.displayCount
                     showResolution:true;previewImageWidth:1200;previewImageHeight:700
@@ -477,7 +481,7 @@ Item {
                                     text:modelData.status==="matched"?(modelData.matchMethod==="port"?qsTr("Recognised by confirmed connector and model"):qsTr("Recognised by hardware identity")):modelData.status==="ambiguous"?qsTr("Ambiguous identity — confirmation required"):qsTr("Registration required")
                                     color:modelData.status==="matched"?Native.Appearance.colors.success:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap
                                 }
-                                QQC.Label {visible:displayCard.endpoint.available&&displayCard.endpoint.sourceMode===0;text:qsTr("Fallback folder: %1 · tag: %2").arg(displayCard.endpoint.folder||qsTr("None")).arg(displayCard.endpoint.monitorTag||qsTr("None"));color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                                QQC.Label {visible:!!displayCard.endpoint.available&&displayCard.endpoint.sourceMode===0;text:qsTr("Fallback folder: %1 · tag: %2").arg(displayCard.endpoint.folder||qsTr("None")).arg(displayCard.endpoint.monitorTag||qsTr("None"));color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
 
                             }
                         }
@@ -495,6 +499,7 @@ Item {
                         color: Native.Appearance.colors.text
                     }
                 }
+            }
             }
         }
         Rectangle {
