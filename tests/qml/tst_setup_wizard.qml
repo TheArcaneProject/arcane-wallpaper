@@ -185,7 +185,11 @@ Item {
             var elapsed=findChild(wizard,"wizardDemoElapsed")
             var countdown=findChild(wizard,"wizardDemoCountdown")
             verify(demoPreview&&reviewScroll&&playButton&&elapsed&&countdown)
-            tryVerify(function(){return demoPreview.width>0&&playButton.width>0&&elapsed.width>0})
+            // StackLayout and ScrollView polish asynchronously when Review opens.
+            // Wait for the preview to fill the actual viewport before recording geometry.
+            tryVerify(function(){return reviewScroll.visible&&reviewScroll.availableWidth>300&&
+                Math.abs(demoPreview.width-reviewScroll.availableWidth)<1&&playButton.width>0&&elapsed.width>0})
+            wait(50)
             compare(elapsed.text,"00:00:00")
             compare(countdown.text,"00:10:00")
             var screen=findChild(demoPreview,"desktopScreen_fixture-wide")
