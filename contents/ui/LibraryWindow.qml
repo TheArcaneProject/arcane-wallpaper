@@ -13,6 +13,8 @@ Window {
         property var engine
         property var dashboard
         property var setupWizard:null
+        property bool setupSuccessNotice:false
+        Timer {id:setupNoticeTimer;interval:4500;onTriggered:library.setupSuccessNotice=false}
         Native.WindowIdentity {id:windowIdentity}
         Component.onCompleted:{windowIdentity.apply(library,Qt.resolvedUrl("icons/arcane-wallpaper.svg"));Native.Appearance.setLegacyTheme(!!engine&&engine.nightshade)}
         Connections {target:library.engine;ignoreUnknownSignals:true;function onNightshadeChanged(){Native.Appearance.setLegacyTheme(!!library.engine&&library.engine.nightshade)}}
@@ -127,12 +129,12 @@ Window {
         Connections {
             target:library.setupWizard
             function onClosed(){setupStatus.reload();library.refresh()}
-            function onDestinationRequested(pageIndex){library.navigate(pageIndex)}
+            function onDestinationRequested(pageIndex){library.navigate(0);library.setupSuccessNotice=true;setupNoticeTimer.restart()}
         }
         function openSetupWizard(){
             if(!setupWizard){
                 var component=Qt.createComponent(Qt.resolvedUrl("SetupWizard.qml"),Component.PreferSynchronous)
-                if(component.status===Component.Ready)setupWizard=component.createObject(library.contentItem,{engine:library.engine,parent:library.contentItem,showDestinations:true})
+                if(component.status===Component.Ready)setupWizard=component.createObject(library.contentItem,{engine:library.engine,parent:library.contentItem})
                 if(!setupWizard){actionNotice=qsTr("Setup Wizard could not be loaded.");actionError=true;console.warn("Arcane setup: "+component.errorString());component.destroy();return}
                 component.destroy()
             }
@@ -613,6 +615,7 @@ Window {
                 QQC.Label {text:qsTr("New to Arcane Wallpaper Engine? Configure displays, sources and rotation with the optional setup wizard.");color:library.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                 ArcaneButton {text:qsTr("Get started");onClicked:library.openSetupWizard()}
             }
+            QQC.Label {visible:library.setupSuccessNotice;Layout.fillWidth:true;text:qsTr("Setup complete — your wallpaper settings are ready.");color:Native.Appearance.colors.success;wrapMode:Text.WordWrap}
             WorkspaceNavigation {
                 id:workspaceTabs
                 objectName:"workspaceTabs"

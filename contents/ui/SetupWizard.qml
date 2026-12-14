@@ -7,6 +7,8 @@ import "libraryLayout.js" as LibraryLayout
 import "setupDraft.js" as Draft
 import "companionDiscovery.js" as Companions
 import "monitorMatrix.js" as Matrix
+import "monitorTags.js" as MonitorTags
+import "wallpaperAssignments.js" as Assignments
 
 // Drafts remain disposable until the explicit Apply action. Catalogue
 // persistence and live playback are separate operations with visible results.
@@ -14,7 +16,22 @@ QQC.Dialog {
     id:root
     required property var engine
     signal destinationRequested(int pageIndex)
-    property bool showDestinations:false
+    // Review playback is entirely local to the dialog.
+    property var demoTracks:[]
+    property real demoSeconds:0
+    property int demoSpeed:10
+    property bool demoPlaying:false
+    readonly property var demoImages:Draft.previewMembers(demoTracks,demoSeconds)
+    readonly property bool demoCanAdvance:demoTracks.some(function(t){return !t.paused&&t.frames.length>1})
+    readonly property var demoPreviewDisplays:previewDisplays.map(function(row){
+        var original=displays[row.sourceIndex]||{},reg=registrations.find(function(r){return r.connector===original.connector&&Draft.current(r,displays)})
+        return Object.assign({},row,{id:reg?"draft:"+reg.connector:original.status==="matched"&&original.uniqueConnector&&original.displayId?original.displayId:row.id})
+    })
+    Timer {
+        interval:100;repeat:true
+        running:root.visible&&root.step===6&&root.demoPlaying&&root.demoCanAdvance&&root.reviewCurrent&&!root.catalogueApplying
+        onTriggered:root.demoSeconds+=interval*root.demoSpeed/1000
+    }
     readonly property var wizardScanner:scanner
     readonly property var wizardIndex:index
     property string inspectedDisplayId:""
@@ -45,7 +62,7 @@ QQC.Dialog {
     }
     function navigateTo(index){
         if(catalogueApplying||committed||index<0||index>6||(index===6&&!playbackValid))return
-        if(index<6){reviewSnapshot=null;reviewIssues=[];catalogueApplyResult=null;catalogueApplyError=""}
+        if(index<6){resetDemo();reviewSnapshot=null;reviewIssues=[];catalogueApplyResult=null;catalogueApplyError=""}
         step=index
         furthestVisited=Math.max(furthestVisited,index)
         if(step>=2)scanStarted=true
@@ -104,9 +121,89 @@ QQC.Dialog {
         var h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),s=seconds%60
         return [h?qsTr("%1 h").arg(h):"",m?qsTr("%1 m").arg(m):"",s?qsTr("%1 s").arg(s):""].filter(function(v){return v}).join(" ")
     }
-    function finishAt(destination){
-        if(!showDestinations||[0,2,3].indexOf(destination)<0||!finishSetup())return false
-        destinationRequested(destination);return true
+    function resetDemo(){demoPlaying=false;demoSeconds=0;demoTracks=[];demoSpeed=10}
+    function moveDemo(direction){demoSeconds=Draft.previewMove(demoTracks,demoSeconds,direction)}
+    function demoFrameFor(id,url){var row={};row[id]=url;return row}
+    function demoUrlKey(url){return catalogue.canonicalImage(url)||String(url||"")}
+    function demoFolderPool(id){
+        var target=companionDisplays.find(function(d){return d.id===id})
+        if(!target)return []
+        return Assignments.eligible(reviewedUrls,id,function(url){return catalogue.assignmentIds(url)},
+            function(url){return MonitorTags.matches(url,target.monitorTag)})
+    }
+    function demoCollectionPool(key){
+        var row=(catalogueSnapshot.collections||{})[key]||collectionDrafts.find(function(c){return c.draftKey===key})
+        if(!row)return []
+        var excluded=(row.excludedImages||[]).map(function(url){return root.demoUrlKey(url)})
+        var urls=(row.images||[]).slice()
+        // Existing folder-backed collections can contain files outside the
+        // reviewed library. Only include source results already available.
+        Object.keys(row.folders||{}).forEach(function(path){
+            if(!row.folders[path].enabled)return
+            var source=(scanner.details[path]||{}).files||[]
+            urls=urls.concat(Array.prototype.slice.call(source))
+        })
+        var pool=urls.filter(function(url){return excluded.indexOf(demoUrlKey(url))<0})
+        if(row.orderMode==="filename")pool.sort(function(a,b){return a.split("/").pop().localeCompare(b.split("/").pop())})
+        if(row.orderMode==="custom"){
+            var order=(row.imageOrder||[]).map(function(url){return root.demoUrlKey(url)})
+            pool.sort(function(a,b){var i=order.indexOf(demoUrlKey(a)),j=order.indexOf(demoUrlKey(b));return (i<0?order.length:i)-(j<0?order.length:j)})
+        }
+        return pool
+    }
+    function resetReviewDemo(){
+        resetDemo()
+        var live=engine.playbackTargets?Array.prototype.slice.call(engine.playbackTargets()||[]):[]
+        var tracks=[],used=[],expected=reviewSnapshot||currentReviewPlan()
+        var sessions=Draft.rotationOperations(expected.playback)
+        function endpoint(id){return root.liveEndpoints.find(function(e){return e.id===id})||{}}
+        function liveDisplay(id){return live.find(function(r){return r.kind==="display"&&r.id===id})||{}}
+        function solo(id,seconds,collection,planned){
+            var e=endpoint(id),r=liveDisplay(id),current=r.current||e.current||"",pool=[],paused=!!e.paused
+            if(collection){
+                pool=root.demoCollectionPool(collection)
+                if((root.catalogueSnapshot.displayCollections||{})[id]===collection){
+                    pool=[current].concat(r.upcoming||[],pool,e.eligible||[])
+                }
+            }else if(planned||!r.kind||(root.sourcesChanged&&!(root.catalogueSnapshot.displayCollections||{})[id])){
+                var binding=(root.catalogueSnapshot.displayCollections||{})[id]
+                if(binding)pool=root.demoCollectionPool(binding)
+                else pool=root.demoFolderPool(id)
+                // Unchanged sources use the captured current order.
+                if(!root.sourcesChanged&&e.available)pool=[current].concat(r.upcoming||[],e.eligible||[],pool)
+            }else pool=[current].concat(r.upcoming||[],e.eligible||[])
+            pool=pool.filter(Boolean)
+            // A retained paused/legacy/unready session is shown as a still.
+            if(!planned&&(r.legacy||r.waiting||e.ready===false||r.timerRunning===false))paused=true
+            if(planned&&!collection&&e.ready===false&&e.available)paused=true
+            if(paused&&current)pool=[current].concat(pool)
+            var label=root.companionLabel(id)
+            tracks.push(Draft.previewTrack([id],seconds||e.intervalSeconds||300,paused,pool.map(function(url){return root.demoFrameFor(id,url)}),label))
+            used.push(id)
+        }
+        sessions.forEach(function(op){
+            if(op.kind==="independent"){op.ids.forEach(function(id){solo(id,op.seconds,op.collectionId,true)});return}
+            var rows=op.collectionId?Draft.rotationCollectionScenes(op.collectionId,root.savedSets,root.reviewedScenes(),root.catalogueSnapshot.collections,root.collectionDrafts):
+                Object.keys(root.savedSets).sort().map(function(id){return root.savedSets[id]}).concat(root.reviewedScenes())
+            var scenes=Draft.compatibleSets(op.ids,{},rows)
+            tracks.push(Draft.previewTrack(op.ids,op.seconds,false,scenes.map(function(row){return row.members}),op.ids.map(function(id){return root.companionLabel(id)}).join(" + ")))
+            used=used.concat(op.ids)
+        })
+        live.filter(function(row){return row.kind==="group"}).forEach(function(row){
+            var ids=Array.prototype.slice.call(row.members||[])
+            if(ids.length<2||ids.some(function(id){return used.indexOf(id)>=0}))return
+            var current=root.savedSets[row.current],frames=row.images&&Object.keys(row.images).length?[row.images]:current?[current.members]:[]
+            frames=frames.concat((row.upcomingRows||[]).map(function(scene){return scene.images}))
+            tracks.push(Draft.previewTrack(ids,Number(row.interval)/1000,!!row.paused||row.timerRunning===false,frames,row.label||ids.map(function(id){return root.companionLabel(id)}).join(" + ")))
+            used=used.concat(ids)
+        })
+        demoPreviewDisplays.forEach(function(d){
+            if(used.indexOf(d.id)>=0)return
+            var e=endpoint(d.id)
+            if(e.available&&e.local&&!e.linked)solo(d.id,e.intervalSeconds,"",false)
+            else if(e.current)tracks.push(Draft.previewTrack([d.id],e.intervalSeconds,true,[root.demoFrameFor(d.id,e.current)],d.label))
+        })
+        demoTracks=tracks
     }
     readonly property bool displayDirty:Object.keys(displayNames).some(function(id){return registered[id]&&displayNames[id]!==registered[id].label})
     property int savedSetCount:0
@@ -309,7 +406,7 @@ QQC.Dialog {
     property bool existingManaged:false
     property string inventoryError:""
     readonly property color accent:engine&&engine.nightshade?Native.Appearance.colors.accent:Native.Appearance.colors.accent
-    readonly property var stages:[qsTr("Welcome"),qsTr("Displays"),qsTr("Sources"),qsTr("Scene discovery"),qsTr("Scenes & Sets"),qsTr("Rotation"),qsTr("Review"),qsTr("Complete")]
+    readonly property var stages:[qsTr("Welcome"),qsTr("Displays"),qsTr("Sources"),qsTr("Scene discovery"),qsTr("Scenes & Sets"),qsTr("Rotation"),qsTr("Review")]
     readonly property bool dirty:displayDirty||registrations.length>0||chosenSets.length>0||collectionDrafts.length>0||plannedRotations.length>0||playbackMode!=="keep"||JSON.stringify(folders)!==JSON.stringify(originalFolders)
     readonly property var ratios: {
         var counts=Object.create(null),details=index.details
@@ -341,7 +438,7 @@ QQC.Dialog {
                 root.step=7
                 root.attemptReviewedPlayback()
             }
-            // Global first-run completion remains a separate explicit action.
+            // Success closes the wizard automatically; step 7 is recovery only.
         }
     }
     Native.DisplayDiscovery {id:discovery}
@@ -453,6 +550,7 @@ QQC.Dialog {
         reviewIssues=Draft.reviewProblems(reviewSnapshot,{inventoryError:inventoryError,sourceReady:sourceReady,
             liveSources:copy(liveSources),screens:displays,companionDisplays:companionDisplays,
             liveEndpoints:liveEndpoints,savedSets:savedSets}).concat(manualSceneIssues(),collectionIssues())
+        resetReviewDemo()
     }
     function finalPreflight(plan){
         // Read fresh engine endpoint/source state and a separate native
@@ -492,7 +590,7 @@ QQC.Dialog {
             return result
         })
         playbackExpected=expected
-        return playbackHandoffComplete
+        return playbackHandoffComplete?finishSetup():false
     }
     // The flag is global; it is never cleared by reopening, cancellation,
     // a failed apply or closing with outstanding playback operations.
@@ -513,7 +611,7 @@ QQC.Dialog {
     function finishSetup(){
         if(!visible||step!==7||!committed||!playbackHandoffComplete)return false
         if(!persistCompletion())return false
-        close();return true
+        close();destinationRequested(0);return true
     }
     function recoveryContext(){
         if(!engine.setupPlaybackContext)return {error:"inventory"}
@@ -574,7 +672,7 @@ QQC.Dialog {
     }
     function next(){if(step<6)navigateTo(step+1)}
     function back(){if(step>0)navigateTo(step-1)}
-    onClosed:{completionError="";applyController.cancel();pendingCataloguePlan=null;catalogueApplyResult=null;playbackHandoffPlan=null;playbackExpected=null;renewalReview=[];recoveryNotice="";catalogueApplyError="";reviewSnapshot=null;reviewIssues=[];catalogueSnapshot=({});resetPlayback();clearCompanions();resetManualScenes();scanStarted=false;savedSets=({});liveEndpoints=[];folders=({});originalFolders=({});displays=[];registered=({});displayNames=({});registrations=[];displayNotice="";step=0;furthestVisited=0;inventoryError=""}
+    onClosed:{resetDemo();completionError="";applyController.cancel();pendingCataloguePlan=null;catalogueApplyResult=null;playbackHandoffPlan=null;playbackExpected=null;renewalReview=[];recoveryNotice="";catalogueApplyError="";reviewSnapshot=null;reviewIssues=[];catalogueSnapshot=({});resetPlayback();clearCompanions();resetManualScenes();scanStarted=false;savedSets=({});liveEndpoints=[];folders=({});originalFolders=({});displays=[];registered=({});displayNames=({});registrations=[];displayNotice="";step=0;furthestVisited=0;inventoryError=""}
     QQC.Dialog {
         id:registrationDialog
         parent:root.contentItem
@@ -711,8 +809,8 @@ QQC.Dialog {
             QQC.Label {text:root.stages[root.step];font.pixelSize:25;font.bold:true;color:Native.Appearance.colors.text;Layout.fillWidth:true}
             QQC.ProgressBar {
                 id:progress
-                from:0;to:root.stages.length;value:root.step+1;Layout.fillWidth:true;Layout.preferredHeight:6;padding:0
-                Accessible.name:qsTr("Setup progress: step %1 of %2").arg(root.step+1).arg(root.stages.length)
+                from:0;to:root.stages.length;value:Math.min(root.step+1,root.stages.length);Layout.fillWidth:true;Layout.preferredHeight:6;padding:0
+                Accessible.name:qsTr("Setup progress: step %1 of %2").arg(Math.min(root.step+1,root.stages.length)).arg(root.stages.length)
                 background:Rectangle {implicitHeight:5;radius:2.5;color:Native.Appearance.colors.border}
                 contentItem:Item {
                     Rectangle {width:progress.visualPosition*parent.width;height:parent.height;radius:2.5;color:root.accent}
@@ -1179,11 +1277,47 @@ QQC.Dialog {
                     QQC.Label {text:qsTr("You're almost ready!");font.pixelSize:20;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {text:qsTr("Here’s how your desktop will be configured. Check your choices before applying.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     DesktopLayoutPreview {
-                        objectName:"wizardReviewPreview";visible:root.previewDisplays.length>0
-                        Layout.fillWidth:true;Layout.preferredHeight:140
-                        heading:qsTr("Display arrangement");flat:true;showResolution:true;showCropHint:false
-                        displays:root.previewDisplays
+                        objectName:"wizardReviewPreview";visible:root.demoPreviewDisplays.length>0
+                        Layout.fillWidth:true;Layout.preferredHeight:210
+                        heading:qsTr("Desktop demonstration");headingDetail:qsTr("Preview only")
+                        flat:true;showResolution:true;showCropHint:false
+                        displays:root.demoPreviewDisplays;members:root.demoImages
                     }
+                    Flow {
+                        Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:6
+                        visible:root.demoPreviewDisplays.some(function(row){return !row.positioned})
+                        Repeater {
+                            model:root.demoPreviewDisplays.filter(function(row){return !row.positioned})
+                            delegate:ColumnLayout {
+                                id:unpositionedPreview
+                                required property var modelData
+                                width:Math.min(150,reviewScroll.availableWidth)
+                                Image {Layout.fillWidth:true;Layout.preferredHeight:75;source:root.demoImages[unpositionedPreview.modelData.id]||"";fillMode:Image.PreserveAspectFit;asynchronous:true;sourceSize.width:300;sourceSize.height:150}
+                                QQC.Label {text:unpositionedPreview.modelData.label;Layout.fillWidth:true;elide:Text.ElideRight;color:Native.Appearance.colors.muted}
+                            }
+                        }
+                    }
+                    RowLayout {
+                        Layout.fillWidth:true;spacing:6
+                        ArcaneToolButton {objectName:"wizardDemoPrevious";text:qsTr("Previous preview change");icon.name:"media-skip-backward";enabled:root.demoSeconds>0&&root.demoCanAdvance;onClicked:root.moveDemo(-1)}
+                        ArcaneToolButton {objectName:"wizardDemoPlay";text:root.demoPlaying?qsTr("Pause preview"):qsTr("Play preview");icon.name:root.demoPlaying?"media-playback-pause":"media-playback-start";enabled:root.demoCanAdvance&&root.reviewCurrent&&!root.catalogueApplying;onClicked:root.demoPlaying=!root.demoPlaying}
+                        ArcaneToolButton {objectName:"wizardDemoNext";text:qsTr("Next preview change");icon.name:"media-skip-forward";enabled:root.demoCanAdvance;onClicked:root.moveDemo(1)}
+                        QQC.Label {text:root.intervalText(Math.floor(root.demoSeconds))||"0 s";color:Native.Appearance.colors.text}
+                        Item {Layout.fillWidth:true}
+                        QQC.Label {text:qsTr("Preview speed");color:Native.Appearance.colors.muted}
+                        QQC.ComboBox {objectName:"wizardDemoSpeed";model:["1×","10×","60×"];currentIndex:[1,10,60].indexOf(root.demoSpeed);onActivated:function(i){root.demoSpeed=[1,10,60][i]}}
+                    }
+                    Repeater {
+                        model:root.demoTracks
+                        delegate:RowLayout {
+                            required property var modelData
+                            Layout.fillWidth:true
+                            QQC.Label {text:modelData.label;Layout.fillWidth:true;elide:Text.ElideRight;color:Native.Appearance.colors.text}
+                            QQC.Label {text:!modelData.frames.length?qsTr("No artwork available"):modelData.paused?qsTr("Paused"):modelData.frames.length<2?qsTr("One wallpaper or scene"):qsTr("Next in %1").arg(root.intervalText(Draft.previewCountdown(modelData,root.demoSeconds)));color:Native.Appearance.colors.muted}
+                        }
+                    }
+                    QQC.Label {text:qsTr("This demonstration uses a separate clock and sample rotation order. Nothing on your real desktop changes until Apply. Artwork not available to the preview is left blank.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap;font.pixelSize:11}
+                    QQC.Label {visible:!root.demoTracks.length;text:qsTr("No active display rotation is available to demonstrate.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     Repeater {
                         model:[
                             {glyph:"displays",name:qsTr("Displays"),value:root.plannedDisplayCount?root.readyDisplayText(root.plannedDisplayCount):qsTr("No displays ready"),detail:root.displaySummary()+(root.registrations.length?" · "+qsTr("%1 to add").arg(root.registrations.length):"")+(root.displayDirty?" · "+qsTr("Names updated"):""),good:root.plannedDisplayCount===root.displays.length&&root.plannedDisplayCount>0},
@@ -1222,28 +1356,8 @@ QQC.Dialog {
                     }
                 }
                 ColumnLayout {
-                    ArcaneGlyph {visible:root.playbackHandoffComplete;glyph:"apply";color:Native.Appearance.colors.success;Layout.preferredWidth:46;Layout.preferredHeight:46;Layout.alignment:Qt.AlignHCenter;Accessible.ignored:true}
-                    QQC.Label {text:root.playbackHandoffComplete?qsTr("You're all set!"):qsTr("A few things need attention");font.pixelSize:25;font.bold:true;color:root.accent;Layout.fillWidth:true;horizontalAlignment:root.playbackHandoffComplete?Text.AlignHCenter:Text.AlignLeft;wrapMode:Text.WordWrap}
-                    QQC.Label {visible:root.playbackHandoffComplete;text:qsTr("Your desktop is ready for a little magic.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;horizontalAlignment:Text.AlignHCenter;wrapMode:Text.WordWrap}
-                    Rectangle {
-                        Layout.fillWidth:true;implicitHeight:completeFields.implicitHeight+24;radius:8;color:Native.Appearance.colors.panel
-                        ColumnLayout {
-                            id:completeFields;anchors.fill:parent;anchors.margins:12;spacing:8
-                            QQC.Label {text:root.catalogueApplyResult&&root.catalogueApplyResult.catalogueSaved?qsTr("✓ Your wallpaper settings have been saved."):qsTr("✓ Your existing wallpaper settings are unchanged.");color:Native.Appearance.colors.success;Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                            QQC.Label {visible:root.playbackHandoffComplete;text:root.playbackHandoffPlan&&root.playbackHandoffPlan.operations.length?qsTr("✓ Your selected rotation changes have been applied."):qsTr("✓ Your current rotation preferences have been preserved.");color:Native.Appearance.colors.success;Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                        }
-                    }
-                    QQC.Label {visible:root.playbackHandoffComplete;text:qsTr("Thank you for choosing Arcane Wallpaper Engine.");font.bold:true;font.pixelSize:16;color:root.accent;Layout.fillWidth:true;horizontalAlignment:Text.AlignHCenter;wrapMode:Text.WordWrap}
-                    QQC.Label {visible:root.playbackHandoffComplete;text:qsTr("Browse your wallpapers, organise your sets or manage rotation at any time.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;horizontalAlignment:Text.AlignHCenter;wrapMode:Text.WordWrap}
-                    Flow {
-                        objectName:"wizardCompletionDestinations"
-                        visible:root.playbackHandoffComplete&&root.showDestinations;Layout.fillWidth:true
-                        Layout.preferredHeight:childrenRect.height;spacing:8
-                        ArcaneButton {objectName:"wizardOpenLibrary";text:qsTr("Open Library");onClicked:root.finishAt(0)}
-                        ArcaneButton {objectName:"wizardOpenSets";text:qsTr("Open Sets");onClicked:root.finishAt(2)}
-                        ArcaneButton {objectName:"wizardOpenPlayback";text:qsTr("Now Displaying");onClicked:root.finishAt(3)}
-                    }
-                    QQC.Label {visible:root.playbackHandoffComplete;text:qsTr("Made with care by The Arcane Project.");color:Native.Appearance.colors.muted;font.italic:true;Layout.fillWidth:true;horizontalAlignment:Text.AlignHCenter;wrapMode:Text.WordWrap}
+                    QQC.Label {text:qsTr("Setup needs attention");font.pixelSize:25;font.bold:true;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {text:root.playbackHandoffComplete?qsTr("Your settings have been saved, but setup completion could not be recorded. Retry completion below."):root.catalogueApplyResult&&root.catalogueApplyResult.catalogueSaved?qsTr("Your wallpaper settings have been saved. Check the remaining rotation changes."):qsTr("Your existing catalogue settings are unchanged. Check the remaining rotation changes.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {visible:!!root.playbackHandoffPlan&&!root.playbackHandoffPlan.ok;text:root.playbackResultError(root.playbackHandoffPlan?root.playbackHandoffPlan.error:"");color:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     ListView {
                         id:resultList
@@ -1293,7 +1407,7 @@ QQC.Dialog {
                 ArcaneButton {
                     objectName:"wizardNext"
                     highlighted:true
-                    text:root.step===7?(root.playbackHandoffComplete?qsTr("Finish"):qsTr("Close and finish later")):root.step===6?qsTr("Apply settings"):qsTr("Next")
+                    text:root.step===7?(root.playbackHandoffComplete?qsTr("Retry completion"):qsTr("Close and finish later")):root.step===6?qsTr("Apply settings"):qsTr("Next")
                     enabled:root.step===6?root.canApply:!root.catalogueApplying&&(root.step!==5||root.playbackValid)
                     onClicked:if(root.step===7){if(root.playbackHandoffComplete)root.finishSetup();else root.close()}else if(root.step===6)root.beginReviewedCatalogue();else root.next()
                 }

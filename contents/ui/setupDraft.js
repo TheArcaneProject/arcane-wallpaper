@@ -304,3 +304,41 @@ function acceptRenewal(handoff,reviewed,context) {
     reviewed.forEach(function(row){next.operations[row.index]=row.operation})
     return next
 }
+
+// Review demonstration: immutable frames and a private virtual clock. No
+// timers, queues, endpoint commands or catalogue writes are accessible here.
+function previewTrack(ids,seconds,paused,frames,label){
+    var seen=[],unique=[]
+    ;(frames||[]).forEach(function(frame){
+        var next={}
+        ids.forEach(function(id){if(frame&&frame[id])next[id]=String(frame[id])})
+        if(Object.keys(next).length!==ids.length)return
+        var signature=stable(next)
+        if(seen.indexOf(signature)<0){seen.push(signature);unique.push(next)}
+    })
+    return {ids:ids.slice(),seconds:Math.max(5,Number(seconds)||300),paused:!!paused,frames:unique,label:label||""}
+}
+function previewFrame(track,seconds){
+    if(!track.frames.length)return {}
+    var index=track.paused?0:Math.floor(Math.max(0,seconds)/track.seconds)%track.frames.length
+    return track.frames[index]
+}
+function previewMembers(tracks,seconds){
+    var result={}
+    tracks.forEach(function(track){
+        var frame=previewFrame(track,seconds)
+        Object.keys(frame).forEach(function(id){result[id]=frame[id]})
+    })
+    return result
+}
+function previewMove(tracks,seconds,direction){
+    var times=tracks.filter(function(t){return !t.paused&&t.frames.length>1}).map(function(t){
+        return direction>0?(Math.floor(seconds/t.seconds)+1)*t.seconds:
+            Math.max(0,(Math.ceil(seconds/t.seconds)-1)*t.seconds)
+    })
+    if(!times.length)return seconds
+    return direction>0?Math.min.apply(null,times):Math.max.apply(null,times)
+}
+function previewCountdown(track,seconds){
+    return track.paused||track.frames.length<2?0:Math.ceil(track.seconds-(Math.max(0,seconds)%track.seconds))
+}

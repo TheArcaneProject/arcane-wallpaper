@@ -180,3 +180,20 @@ assert.equal(ctx.playbackHandoff(mixedReview,{...mixedResult,displayIds:{"draft:
 const selectedContext={...context,snapshot:{collections:{"sync-pool":{sets:["pair"]},"solo-pool":{images:["z"]}}}};
 assert.equal(ctx.handoffProblem(mixedHandoff.operations[0],selectedContext),"");
 assert.equal(ctx.handoffProblem(mixedHandoff.operations[0],{...selectedContext,snapshot:{collections:{}}}),"no-compatible-sets");
+
+// A detached demo advances complete scenes atomically while independent
+// tracks use their own interval; a paused session never advances.
+const demoSync=ctx.previewTrack(["a","b"],60,false,[{a:"a1",b:"b1"},{a:"a2",b:"b2"},{a:"incomplete"}],"Pair");
+const demoSolo=ctx.previewTrack(["c"],90,false,[{c:"c1"},{c:"c2"}],"Solo");
+const demoPaused=ctx.previewTrack(["d"],5,true,[{d:"d1"},{d:"d2"}],"Paused");
+const demo=[demoSync,demoSolo,demoPaused],demoBefore=JSON.stringify(demo);
+assert.deepEqual(plain(ctx.previewMembers(demo,0)),{a:"a1",b:"b1",c:"c1",d:"d1"});
+assert.equal(ctx.previewMove(demo,0,1),60);
+assert.deepEqual(plain(ctx.previewMembers(demo,60)),{a:"a2",b:"b2",c:"c1",d:"d1"});
+assert.equal(ctx.previewMove(demo,60,1),90);
+assert.deepEqual(plain(ctx.previewMembers(demo,90)),{a:"a2",b:"b2",c:"c2",d:"d1"});
+assert.equal(ctx.previewMove(demo,90,-1),60);
+assert.equal(ctx.previewMove(demo,60,-1),0);
+assert.equal(ctx.previewCountdown(demoSolo,60),30);
+assert.equal(ctx.previewCountdown(demoPaused,60),0);
+assert.equal(JSON.stringify(demo),demoBefore);
