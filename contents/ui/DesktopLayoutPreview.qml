@@ -19,6 +19,9 @@ Rectangle {
     signal displayContextRequested(string id)
     property bool contextActions:false
     property bool flat:false
+    property bool showCropHint:true
+    property bool identifyActions:false
+    signal identifyRequested(string id)
     readonly property var known: displays.filter(function(d){return d.positioned})
     readonly property var unknown: displays.filter(function(d){return !d.positioned})
     readonly property var bounds: Matrix.desktopBounds(displays)
@@ -97,8 +100,18 @@ Rectangle {
                                 root.displayContextRequested(screenCard.modelData.id)
                         }
                     }
-                    QQC.ToolTip.visible: hover.hovered
-                    QQC.ToolTip.text: modelData.label+" · "+modelData.width+" × "+modelData.height
+                    ArcaneButton {
+                        id:identifyButton
+                        objectName:"identifyScreen_"+screenCard.modelData.id
+                        anchors.centerIn:parent
+                        visible:root.identifyActions&&!!screenCard.modelData.uniqueConnector
+                        text:qsTr("Identify");display:screenCard.width<100?QQC.AbstractButton.IconOnly:QQC.AbstractButton.TextOnly
+                        icon.name:display===QQC.AbstractButton.IconOnly?"video-display":""
+                        implicitHeight:28
+                        onClicked:{root.displaySelected(screenCard.modelData.id);root.identifyRequested(screenCard.modelData.id)}
+                        QQC.ToolTip {parent:identifyButton;z:10000;visible:identifyButton.hovered;delay:500;text:identifyButton.text}
+                    }
+                    QQC.ToolTip {parent:screenCard;z:10000;visible:hover.hovered&&!identifyButton.hovered;delay:600;text:screenCard.modelData.label+" · "+screenCard.modelData.width+" × "+screenCard.modelData.height}
                     HoverHandler { id: hover }
                 }
             }
@@ -145,6 +158,7 @@ Rectangle {
         }
         QQC.Label {
             Layout.fillWidth: true
+            visible:root.showCropHint
             text: qsTr("Preview follows the detected desktop layout; actual crop depends on display settings.")
             color: Native.Appearance.colors.muted
             elide: Text.ElideRight

@@ -12,6 +12,13 @@ Item {
     signal returnToLibrary()
     signal browseSource(string path,var urls)
     property bool embedded:false
+    // Wizard owns its draft and scanner; this page never persists it.
+    property bool draftMode:false
+    property var draftScanner:null
+    property var draftIndex:null
+    signal draftAdd(var url)
+    signal draftEdit(string path,string key,bool value)
+    signal draftRemove(string path)
     property var folders:({})
     property var expected:({})
     property bool managed:false
@@ -19,13 +26,13 @@ Item {
     readonly property bool dirty:JSON.stringify(folders)!==JSON.stringify(committed)
     readonly property int removedCount:Object.keys(committed).filter(function(k){return !folders[k]}).length
     readonly property int addedCount:Object.keys(folders).filter(function(k){return !committed[k]}).length
-    readonly property var scanner:managed&&engine.displayEndpoint?engine.displayEndpoint.sourceScanner:legacyScanner
+    readonly property var scanner:draftMode?draftScanner:managed&&engine.displayEndpoint?engine.displayEndpoint.sourceScanner:legacyScanner
     readonly property var statuses:scanner?scanner.status:({})
     readonly property var details:scanner?scanner.details:({})
     readonly property bool scanning:!!scanner&&!!scanner.scanning
-    Native.LibrarySourceScanner {id:legacyScanner;folders:win.visible&&!win.managed?win.committed:({})}
+    Native.LibrarySourceScanner {id:legacyScanner;folders:win.visible&&!win.managed&&!win.draftMode?win.committed:({})}
     Native.LibraryImageIndex {id:metadata}
-    function requestMetadata(){if(visible&&scanner)metadata.request(scanner.files)}
+    function requestMetadata(){if(!draftMode&&visible&&scanner)metadata.request(scanner.files)}
     Connections {target:win.scanner;function onChanged(){win.requestMetadata()}}
     function sizeText(bytes){
         if(bytes>=1073741824)return (bytes/1073741824).toFixed(2)+" GiB"
@@ -38,7 +45,7 @@ Item {
     function ratioCounts(row){
         var counts=Object.create(null)
         Array.prototype.forEach.call(row.files||[],function(u){
-            var m=metadata.details[u]||{},key=LibraryLayout.ratioCategory(m.width,m.height)
+            var m=(draftMode&&draftIndex?draftIndex.details:metadata.details)[u]||{},key=LibraryLayout.ratioCategory(m.width,m.height)
             counts[key]=(counts[key]||0)+1
         })
         return Object.keys(counts).sort().map(function(k){return {label:k,count:counts[k]}})
@@ -56,6 +63,7 @@ Item {
     }
     Timer {id:noticeExpiry;interval:win.successNoticeDuration;repeat:false;onTriggered:if(!win.problem)win.notice=""}
     function reload() {
+        if(draftMode)return
         engine.reloadAssignments()
         var config=engine.libraryFolderSettings()
         managed=config.managed
@@ -66,14 +74,17 @@ Item {
         setNotice("",false)
     }
     function edit(path,key,value) {
+        if(draftMode){draftEdit(path,key,value);return}
         if(!folders[path])return
         var next=Object.assign({},folders),row=Object.assign({},next[path])
         row[key]=value;next[path]=row;folders=next
     }
     function remove(path) {
+        if(draftMode){draftRemove(path);return}
         var next=Object.assign({},folders);delete next[path];folders=next
     }
     function add(url) {
+        if(draftMode){draftAdd(url);return}
         var path=engine.libraryFolderPath(url)
         if(!path){setNotice(qsTr("Choose a local folder."),true);return}
         if(folders[path]){setNotice(qsTr("That folder is already listed."),true);return}
@@ -81,6 +92,7 @@ Item {
         setNotice("",false)
     }
     function save() {
+        if(draftMode)return
         var error=engine.saveLibraryFolders(managed,expected,folders)
         if(error){setNotice(error,true);return}
         reload();setNotice(qsTr("Library folders saved."),false)
@@ -96,36 +108,37 @@ Item {
     ColumnLayout {
         id:workspace
         objectName:"sourcesWorkspace"
-        anchors.top:parent.top;anchors.bottom:parent.bottom;anchors.topMargin:12;anchors.bottomMargin:12
+        anchors.top:parent.top;anchors.bottom:parent.bottom;anchors.topMargin:win.draftMode?0:12;anchors.bottomMargin:win.draftMode?0:12
         anchors.horizontalCenter:parent.horizontalCenter
-        width:Math.min(920,Math.max(1,parent.width-32));spacing:12
+        width:Math.min(920,Math.max(1,parent.width-(win.draftMode?0:32)));spacing:12
         RowLayout {
             Layout.fillWidth:true
-            QQC.Label {text:qsTr("Library folders");font.pixelSize:22;font.bold:true;color:Native.Appearance.colors.text}
+            QQC.Label {text:qsTr("Library folders");visible:!win.draftMode;font.pixelSize:22;font.bold:true;color:Native.Appearance.colors.text}
             Item {Layout.fillWidth:true}
             ArcaneButton {
+                id:addFolderButton
                 objectName:"addLibraryFolder"
                 text:qsTr("Add folder…");display:QQC.AbstractButton.IconOnly;highlighted:true
                 Layout.preferredWidth:38;Layout.preferredHeight:36;Accessible.name:text
                 contentItem:ArcaneGlyph {glyph:"folder-add";color:Native.Appearance.colors.onPrimary}
-                QQC.ToolTip.visible:hovered;QQC.ToolTip.text:text
+                QQC.ToolTip {parent:addFolderButton;z:10000;visible:addFolderButton.hovered;delay:500;text:addFolderButton.text}
                 onClicked:chooser.open()
             }
             ArcaneToolButton {
                 id:rescanButton
                 objectName:"rescanLibraryFolders"
-                text:qsTr("Rescan saved folders");display:QQC.AbstractButton.IconOnly;enabled:!win.scanning
+                text:win.draftMode?qsTr("Rescan folders"):qsTr("Rescan saved folders");display:QQC.AbstractButton.IconOnly;enabled:!win.scanning
                 Layout.preferredWidth:36;Layout.preferredHeight:36;Accessible.name:text
                 contentItem:ArcaneGlyph {glyph:"refresh";color:rescanButton.enabled?Native.Appearance.colors.accentText:Native.Appearance.colors.disabled}
-                onClicked:{if(!win.dirty)win.reload();if(win.scanner)win.scanner.rescan();metadata.refresh()}
-                QQC.ToolTip.visible:hovered;QQC.ToolTip.text:text
+                onClicked:{if(!win.draftMode&&!win.dirty)win.reload();if(win.scanner)win.scanner.rescan();if(win.draftMode&&win.draftIndex)win.draftIndex.refresh();else metadata.refresh()}
+                QQC.ToolTip {parent:rescanButton;z:10000;visible:rescanButton.hovered;delay:500;text:rescanButton.text}
             }
             QQC.BusyIndicator {running:win.scanning;visible:running;Layout.preferredWidth:28;Layout.preferredHeight:28}
         }
         RowLayout {
             Layout.fillWidth:true;spacing:8
             Repeater {
-                model:[{label:qsTr("Saved folders"),value:String(Object.keys(win.committed).length)},
+                model:[{label:win.draftMode?qsTr("Selected folders"):qsTr("Saved folders"),value:String(Object.keys(win.draftMode?win.folders:win.committed).length)},
                     {label:qsTr("Unique wallpapers"),value:String(win.scanner?win.scanner.files.length:0)},
                     {label:qsTr("Total size"),value:win.sizeText(win.scanner?win.scanner.uniqueBytes:0)}]
                 delegate:Rectangle {
@@ -141,7 +154,7 @@ Item {
         }
         Rectangle {Layout.fillWidth:true;Layout.preferredHeight:1;color:Native.Appearance.colors.border}
         QQC.Label {
-            visible:!win.managed
+            visible:!win.managed&&!win.draftMode
             text:qsTr("Existing folders from active local displays are listed below. Apply to adopt them as central library folders; add any missing offline display folders first.")
             color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap
         }
@@ -153,11 +166,11 @@ Item {
                 id:folderRow
                 required property string modelData
                 required property int index
-                readonly property var info:win.unchanged(modelData)?win.details[modelData]||({}):({})
+                readonly property var info:(win.draftMode||win.unchanged(modelData))?win.details[modelData]||({}):({})
                 readonly property var ratioRows:win.ratioCounts(info)
                 readonly property int ratioTotal:ratioRows.reduce(function(n,r){return n+r.count},0)
                 readonly property var draft:win.folders[modelData]||({})
-                readonly property string folderStatus:!win.unchanged(modelData)?"unsaved":!draft.enabled?"disabled":win.statuses[modelData]==="unavailable"?"unavailable":win.scanning?"scanning":win.statuses[modelData]==="ready"?"ready":"pending"
+                readonly property string folderStatus:!win.draftMode&&!win.unchanged(modelData)?"unsaved":!draft.enabled?"disabled":win.statuses[modelData]==="unavailable"?"unavailable":win.scanning?"scanning":win.statuses[modelData]==="ready"?"ready":"pending"
                 readonly property string statusLabel:folderStatus==="unsaved"?qsTr("Unsaved"):folderStatus==="disabled"?qsTr("Disabled"):folderStatus==="unavailable"?qsTr("Unavailable"):folderStatus==="scanning"?qsTr("Scanning"):folderStatus==="ready"?qsTr("Ready"):qsTr("Pending")
                 readonly property color statusColour:folderStatus==="ready"?Native.Appearance.colors.success:folderStatus==="unavailable"||folderStatus==="unsaved"?Native.Appearance.colors.warning:Native.Appearance.colors.muted
                 objectName:"libraryFolder_"+modelData
@@ -169,15 +182,16 @@ Item {
                         ColumnLayout {
                             Layout.fillWidth:true;spacing:2
                             QQC.Label {text:folderRow.modelData.split("/").filter(function(v){return !!v}).pop()||"/";color:Native.Appearance.colors.text;font.bold:true;Layout.fillWidth:true;elide:Text.ElideRight}
-                            QQC.Label {text:folderRow.modelData;color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideMiddle;QQC.ToolTip.visible:sourceHover.hovered;QQC.ToolTip.text:folderRow.modelData;HoverHandler{id:sourceHover}}
+                            QQC.Label {id:folderPathLabel;text:folderRow.modelData;color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideMiddle;QQC.ToolTip {parent:folderPathLabel;z:10000;visible:sourceHover.hovered;delay:600;text:folderRow.modelData} HoverHandler{id:sourceHover}}
                         }
                         Rectangle {Layout.preferredWidth:7;Layout.preferredHeight:7;radius:4;color:folderRow.statusColour}
                         QQC.Label {objectName:"folderStatus_"+folderRow.modelData;text:folderRow.statusLabel;color:folderRow.statusColour}
                         ArcaneToolButton {
+                            id:folderActions
                             objectName:"folderActions_"+folderRow.modelData
                             text:qsTr("Folder actions");display:QQC.AbstractButton.IconOnly;Accessible.name:text
                             contentItem:ArcaneGlyph {glyph:"more";color:Native.Appearance.colors.accentText}
-                            QQC.ToolTip.visible:hovered;QQC.ToolTip.text:text
+                            QQC.ToolTip {parent:folderActions;z:10000;visible:folderActions.hovered;delay:500;text:folderActions.text}
                             onClicked:sourceMenu.open()
                             QQC.Menu {
                                 id:sourceMenu
@@ -193,11 +207,12 @@ Item {
                     RowLayout {
                         Layout.fillWidth:true
                         ArcaneButton {
+                            id:browseFolderButton
                             objectName:"browseFolder_"+folderRow.modelData
                             flat:true;text:folderRow.info.count!==undefined?qsTr("%1 wallpapers").arg(folderRow.info.count):qsTr("Not scanned")
-                            enabled:!!folderRow.info.count&&win.managed
+                            enabled:!!folderRow.info.count&&(win.managed||win.draftMode)
                             onClicked:win.browseSource(folderRow.modelData,folderRow.info.files)
-                            QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Browse wallpapers from this folder in Library")
+                            QQC.ToolTip {parent:browseFolderButton;z:10000;visible:browseFolderButton.hovered;delay:500;text:win.draftMode?qsTr("Preview wallpapers from this folder"):qsTr("Browse wallpapers from this folder in Library")}
                         }
                         QQC.Label {visible:folderRow.info.count!==undefined;text:qsTr("%1 subfolders · %2").arg(folderRow.info.subfolders||0).arg(win.sizeText(folderRow.info.bytes||0));color:Native.Appearance.colors.muted}
                         Item {Layout.fillWidth:true}
@@ -247,7 +262,7 @@ Item {
         QQC.Label {visible:!list.count;text:qsTr("No folders selected. Applying will create an empty central library.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
         Rectangle {
             objectName:"pendingSourceChanges"
-            visible:win.dirty||!win.managed
+            visible:!win.draftMode&&(win.dirty||!win.managed)
             Layout.fillWidth:true;implicitHeight:pendingRow.implicitHeight+20
             radius:8;color:Native.Appearance.colors.panel;border.color:Native.Appearance.colors.warning
             RowLayout {
@@ -265,6 +280,7 @@ Item {
         }
         QQC.Label {objectName:"folderNotice";visible:win.notice!=="";text:win.notice;color:win.problem?Native.Appearance.colors.danger:Native.Appearance.colors.success;Layout.fillWidth:true;wrapMode:Text.WordWrap}
         RowLayout {
+            visible:!win.draftMode
             Item {Layout.fillWidth:true}
             ArcaneButton {objectName:"discardFolderChanges";text:qsTr("Discard changes");visible:win.dirty;onClicked:win.reload()}
             ArcaneButton {

@@ -35,7 +35,7 @@ Canvas {
         case "folder-add":
             path([2,19,2,5,9,5,12,8,22,8,22,19],true);path([8,13,16,13]);path([12,9.5,12,16.5]);break
         case "refresh":
-            c.beginPath();c.arc(12,12,8,-0.55,Math.PI*1.35);c.stroke();path([4,3,4,9,10,9]);break
+            c.beginPath();c.arc(12,12,8,-Math.PI/4,Math.PI*1.5);c.stroke();path([8,1,12,4,8,8]);break
         case "more":
             for(var dot=0;dot<3;dot++)circle(12,5+dot*7,0.9);break
         case "sidebar-close":
