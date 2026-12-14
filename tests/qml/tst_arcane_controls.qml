@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls as QQC
 import QtTest
+import Arcane.Wallpaper.Native 1.0 as Native
 import "../../contents/ui" as UI
 Item {
     width:640;height:400
@@ -53,8 +54,8 @@ Item {
             combo.currentIndex=1;compare(combo.currentText,"Aspect ratio")
             search.forceActiveFocus();keyClick(Qt.Key_F);keyClick(Qt.Key_O);keyClick(Qt.Key_R);keyClick(Qt.Key_E);keyClick(Qt.Key_S);keyClick(Qt.Key_T);compare(search.text,"forest")
             slider.forceActiveFocus();keyClick(Qt.Key_Right);verify(slider.value>1)
-            surface.selected=true;tryCompare(surface,"color",Qt.color("#30253b"))
-            surface.selected=false;surface.hovered=true;tryCompare(surface,"color",Qt.color("#272130"))
+            surface.selected=true;tryCompare(surface,"color",Native.Appearance.colors.selection)
+            surface.selected=false;surface.hovered=true;tryCompare(surface,"color",Native.Appearance.colors.hover)
             surface.hovered=false;tryCompare(surface,"color",Qt.color("transparent"))
         }
     }

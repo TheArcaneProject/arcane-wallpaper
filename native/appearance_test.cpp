@@ -24,41 +24,61 @@ static bool waitFor(const std::function<bool()> &condition){
     return condition();
 }
 
+static bool samePalette(const QVariantMap &actual,const QVariantMap &expected){
+    if(actual.keys()!=expected.keys()){
+        qWarning()<<"Palette role names differ"<<actual.keys()<<expected.keys();
+        return false;
+    }
+    for(auto it=expected.cbegin();it!=expected.cend();++it){
+        const auto a=actual.value(it.key()).value<QColor>();
+        const auto b=it.value().value<QColor>();
+        if(!a.isValid()||!b.isValid()||a!=b){
+            qWarning()<<"Palette mismatch"<<it.key()<<a<<b;
+            return false;
+        }
+    }
+    return true;
+}
+static int failed(int code,const char *description){
+    qWarning()<<"Appearance test failed at check"<<code<<description;
+    return code;
+}
+
 int main(int argc,char **argv){
     QTemporaryDir temp;
-    if(!temp.isValid())return 1;
+    if(!temp.isValid())return failed(1,"temporary config directory");
     qputenv("XDG_CONFIG_HOME",temp.path().toUtf8());
     QGuiApplication app(argc,argv);
     Appearance first;
-    if(!first.configure("custom","#68c99a"))return 2;
+    if(!first.configure("custom","#68c99a"))return failed(2,"initial custom configuration");
     Appearance restored;
     if(restored.mode()!="custom"||restored.customAccent()!="#68c99a"||
-       restored.colors().value("accent").value<QColor>()!=QColor("#68c99a"))return 3;
+       restored.colors().value("accent").value<QColor>()!=QColor("#68c99a"))return failed(3,"custom settings restored");
     auto bus=QDBusConnection::sessionBus();
-    if(!bus.isConnected())return 4;
+    if(!bus.isConnected())return failed(4,"D-Bus available");
     MockCore mock;
     if(!bus.registerObject("/org/arcane/Core",&mock,QDBusConnection::ExportAllSlots|QDBusConnection::ExportAllSignals)
-       ||!bus.registerService("org.arcane.Core"))return 5;
-    if(!restored.configure("core","#68c99a")||!waitFor([&]{return restored.coreStatus()=="connected";}))return 6;
-    if(restored.colors().value("accent").value<QColor>()!=QColor("#649fe8"))return 7;
+       ||!bus.registerService("org.arcane.Core"))return failed(5,"mock Core registration");
+    if(!restored.configure("core","#68c99a")||!waitFor([&]{return restored.coreStatus()=="connected";}))return failed(6,"Core connection");
+    if(restored.colors().value("accent").value<QColor>()!=QColor("#649fe8"))return failed(7,"Core accent");
     mock.accent="#e6a36b";emit mock.AccentChanged(mock.accent);
-    if(!waitFor([&]{return restored.colors().value("accent").value<QColor>()==QColor("#e6a36b");}))return 8;
+    if(!waitFor([&]{return restored.colors().value("accent").value<QColor>()==QColor("#e6a36b");}))return failed(8,"Core accent update");
     bus.unregisterService("org.arcane.Core");
-    if(!waitFor([&]{return restored.coreStatus()=="unavailable";}))return 9;
-    if(restored.colors().value("accent").value<QColor>()!=QColor("#68c99a"))return 10;
-    if(!restored.configure("system","#68c99a"))return 11;
+    if(!waitFor([&]{return restored.coreStatus()=="unavailable";}))return failed(9,"Core fallback");
+    if(restored.colors().value("accent").value<QColor>()!=QColor("#68c99a"))return failed(10,"fallback accent");
+    if(!restored.configure("system","#68c99a"))return failed(11,"system mode");
     const auto dim=restored.previewStyle("custom","#b486e6",0,0);
     const auto rich=restored.previewStyle("custom","#b486e6",75,85);
-    if(dim.isEmpty()||rich.isEmpty()||dim.value("background")==rich.value("background")||
-       rich.value("header")==rich.value("background")||rich.value("raised")==rich.value("panel")||
-       rich.value("selectionGlow")==rich.value("selection"))return 12;
-    if(restored.surfaceBrightness()!=55||restored.accentIntensity()!=50)return 13;
-    if(restored.configureStyle("custom","#b486e6",-1,50)||restored.configureStyle("custom","#b486e6",50,101))return 14;
-    if(!restored.configureStyle("custom","#b486e6",75,85)||restored.colors()!=rich)return 15;
+    if(dim.isEmpty()||rich.isEmpty()||dim.value("background").value<QColor>()==rich.value("background").value<QColor>()||
+       rich.value("header").value<QColor>()==rich.value("background").value<QColor>()||rich.value("raised").value<QColor>()==rich.value("panel").value<QColor>()||
+       rich.value("selectionGlow").value<QColor>()==rich.value("selection").value<QColor>())return failed(12,"lighting surface differences");
+    if(restored.surfaceBrightness()!=55||restored.accentIntensity()!=50)return failed(13,"draft leaves saved controls unchanged");
+    if(restored.configureStyle("custom","#b486e6",-1,50)||restored.configureStyle("custom","#b486e6",50,101))return failed(14,"invalid lighting values rejected");
+    if(!restored.configureStyle("custom","#b486e6",75,85)||!samePalette(restored.colors(),rich))return failed(15,"applied palette matches draft");
     Appearance lightingRestored;
-    if(lightingRestored.surfaceBrightness()!=75||lightingRestored.accentIntensity()!=85||lightingRestored.colors()!=rich)return 16;
+    if(lightingRestored.surfaceBrightness()!=75||lightingRestored.accentIntensity()!=85||!samePalette(lightingRestored.colors(),rich))return failed(16,"lighting persistence and restored palette");
     if(!lightingRestored.configure("custom","#649fe8")||lightingRestored.surfaceBrightness()!=75||
-       lightingRestored.accentIntensity()!=85)return 17;
+       lightingRestored.accentIntensity()!=85)return failed(17,"legacy configure retains lighting");
     auto linear=[](double v){return v<=0.04045?v/12.92:std::pow((v+0.055)/1.055,2.4);};
     auto lum=[&](const QColor &c){return 0.2126*linear(c.redF())+0.7152*linear(c.greenF())+0.0722*linear(c.blueF());};
     auto contrast=[&](const QColor &a,const QColor &b){const double x=lum(a),y=lum(b);return (qMax(x,y)+0.05)/(qMin(x,y)+0.05);};
@@ -68,7 +88,7 @@ int main(int argc,char **argv){
             for(const auto &role:{"text","muted","accentText"}){
                 if(contrast(p.value(role).value<QColor>(),p.value(surface).value<QColor>())<4.49){
                     qWarning()<<"Insufficient contrast"<<accent<<surface<<role;
-                    return 18;
+                    return failed(18,"text contrast");
                 }
             }
         }
