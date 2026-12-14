@@ -47,6 +47,32 @@ int main(int argc,char **argv){
     if(!waitFor([&]{return restored.coreStatus()=="unavailable";}))return 9;
     if(restored.colors().value("accent").value<QColor>()!=QColor("#68c99a"))return 10;
     if(!restored.configure("system","#68c99a"))return 11;
+    const auto dim=restored.previewStyle("custom","#b486e6",0,0);
+    const auto rich=restored.previewStyle("custom","#b486e6",75,85);
+    if(dim.isEmpty()||rich.isEmpty()||dim.value("background")==rich.value("background")||
+       rich.value("header")==rich.value("background")||rich.value("raised")==rich.value("panel")||
+       rich.value("selectionGlow")==rich.value("selection"))return 12;
+    if(restored.surfaceBrightness()!=55||restored.accentIntensity()!=50)return 13;
+    if(restored.configureStyle("custom","#b486e6",-1,50)||restored.configureStyle("custom","#b486e6",50,101))return 14;
+    if(!restored.configureStyle("custom","#b486e6",75,85)||restored.colors()!=rich)return 15;
+    Appearance lightingRestored;
+    if(lightingRestored.surfaceBrightness()!=75||lightingRestored.accentIntensity()!=85||lightingRestored.colors()!=rich)return 16;
+    if(!lightingRestored.configure("custom","#649fe8")||lightingRestored.surfaceBrightness()!=75||
+       lightingRestored.accentIntensity()!=85)return 17;
+    auto linear=[](double v){return v<=0.04045?v/12.92:std::pow((v+0.055)/1.055,2.4);};
+    auto lum=[&](const QColor &c){return 0.2126*linear(c.redF())+0.7152*linear(c.greenF())+0.0722*linear(c.blueF());};
+    auto contrast=[&](const QColor &a,const QColor &b){const double x=lum(a),y=lum(b);return (qMax(x,y)+0.05)/(qMin(x,y)+0.05);};
+    for(const auto &accent:{"#b486e6","#f0cc83","#ffffff","#101010","#649fe8"}){
+        const auto p=restored.previewStyle("custom",accent,100,100);
+        for(const auto &surface:{"background","panel","raised","header","selectionGlow"}){
+            for(const auto &role:{"text","muted","accentText"}){
+                if(contrast(p.value(role).value<QColor>(),p.value(surface).value<QColor>())<4.49){
+                    qWarning()<<"Insufficient contrast"<<accent<<surface<<role;
+                    return 18;
+                }
+            }
+        }
+    }
     return 0;
 }
 #include "appearance_test.moc"

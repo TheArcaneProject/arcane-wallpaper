@@ -8,6 +8,9 @@ ArcaneToolButton {
     icon.name:"preferences-desktop-color"
     text:qsTr("Appearance")
     property string draftAccent:Native.Appearance.customAccent
+    property int draftBrightness:Native.Appearance.surfaceBrightness
+    property int draftIntensity:Native.Appearance.accentIntensity
+    readonly property string draftMode:["core","system","custom"][Math.max(0,modes.currentIndex)]
     function setDraft(value) {
         draftAccent=value.toString().toLowerCase()
         hex.text=draftAccent
@@ -16,6 +19,8 @@ ArcaneToolButton {
     onClicked: {
         modes.currentIndex=["core","system","custom"].indexOf(Native.Appearance.mode)
         setDraft(Native.Appearance.customAccent)
+        draftBrightness=Native.Appearance.surfaceBrightness
+        draftIntensity=Native.Appearance.accentIntensity
         problem.text=""
         options.open()
     }
@@ -24,10 +29,10 @@ ArcaneToolButton {
         objectName:"appearancePopup"
         y:button.height+6
         x:button.width-width
-        width:380
+        width:410
         padding:14
         focus:true
-        background:Rectangle {radius:9;color:Native.Appearance.colors.panel;border.color:Native.Appearance.colors.border}
+        background:Rectangle {radius:9;color:Native.Appearance.colors.raised;border.color:Native.Appearance.colors.border}
         contentItem:ColumnLayout {
             spacing:8
             QQC.Label {text:qsTr("Appearance");font.pixelSize:18;font.bold:true;color:Native.Appearance.colors.text}
@@ -65,11 +70,38 @@ ArcaneToolButton {
                     onTextEdited:if(acceptableInput){button.draftAccent=text.toLowerCase();wheel.setColour(button.draftAccent)}
                 }
             }
+            Rectangle {Layout.fillWidth:true;Layout.preferredHeight:1;color:Native.Appearance.colors.border}
+            RowLayout {
+                Layout.fillWidth:true
+                QQC.Label {text:qsTr("Surface brightness");color:Native.Appearance.colors.text;Layout.preferredWidth:132}
+                ArcaneSlider {
+                    objectName:"surfaceBrightness";Layout.fillWidth:true
+                    from:0;to:100;stepSize:5;value:button.draftBrightness
+                    onMoved:button.draftBrightness=Math.round(value)
+                    Accessible.name:qsTr("Surface brightness")
+                }
+                QQC.Label {text:button.draftBrightness+"%";color:Native.Appearance.colors.muted;Layout.preferredWidth:36;horizontalAlignment:Text.AlignRight}
+            }
+            RowLayout {
+                Layout.fillWidth:true
+                QQC.Label {text:qsTr("Accent intensity");color:Native.Appearance.colors.text;Layout.preferredWidth:132}
+                ArcaneSlider {
+                    objectName:"accentIntensity";Layout.fillWidth:true
+                    from:0;to:100;stepSize:5;value:button.draftIntensity
+                    onMoved:button.draftIntensity=Math.round(value)
+                    Accessible.name:qsTr("Accent intensity")
+                }
+                QQC.Label {text:button.draftIntensity+"%";color:Native.Appearance.colors.muted;Layout.preferredWidth:36;horizontalAlignment:Text.AlignRight}
+            }
             Rectangle {
                 id:preview;objectName:"appearancePreview"
-                visible:modes.currentIndex===2;Layout.fillWidth:true;implicitHeight:94;radius:8
-                property var sample:Native.Appearance.previewCustom(button.draftAccent)
+                Layout.fillWidth:true;implicitHeight:94;radius:8
+                property var sample:Native.Appearance.previewStyle(button.draftMode,button.draftAccent,button.draftBrightness,button.draftIntensity)
                 color:sample.background;border.color:sample.border
+                gradient:Gradient {
+                    GradientStop {position:0;color:preview.sample.header}
+                    GradientStop {position:1;color:preview.sample.background}
+                }
                 ColumnLayout {
                     anchors.fill:parent;anchors.margins:9;spacing:5
                     RowLayout {
@@ -82,10 +114,12 @@ ArcaneToolButton {
                         Rectangle {
                             Layout.fillWidth:true;implicitHeight:34;radius:5;color:preview.sample.selection
                             border.color:preview.sample.accent
+                            gradient:Gradient {GradientStop {position:0;color:preview.sample.selectionGlow} GradientStop {position:1;color:preview.sample.selection}}
                             QQC.Label {anchors.centerIn:parent;text:qsTr("Selected");color:preview.sample.text}
                         }
                         Rectangle {
                             Layout.fillWidth:true;implicitHeight:34;radius:5;color:preview.sample.primary
+                            gradient:Gradient {GradientStop {position:0;color:preview.sample.primaryGlow} GradientStop {position:1;color:preview.sample.primary}}
                             QQC.Label {anchors.centerIn:parent;text:qsTr("Primary action");color:preview.sample.onPrimary}
                         }
                     }
@@ -95,11 +129,12 @@ ArcaneToolButton {
             QQC.Label {id:problem;visible:text!=="";color:Native.Appearance.colors.danger;Layout.fillWidth:true;wrapMode:Text.WordWrap}
             RowLayout {
                 Layout.fillWidth:true
+                ArcaneToolButton {text:qsTr("Reset lighting");onClicked:{button.draftBrightness=55;button.draftIntensity=50}}
                 Item {Layout.fillWidth:true}
                 ArcaneButton {objectName:"appearanceCancel";text:qsTr("Cancel");onClicked:options.close()}
                 ArcaneButton {
                     objectName:"appearanceApply";text:qsTr("Apply");highlighted:true;enabled:modes.currentIndex!==2||hex.acceptableInput
-                    onClicked:if(Native.Appearance.configure(["core","system","custom"][modes.currentIndex],button.draftAccent))options.close();else problem.text=qsTr("Could not save appearance settings.")
+                    onClicked:if(Native.Appearance.configureStyle(button.draftMode,button.draftAccent,button.draftBrightness,button.draftIntensity))options.close();else problem.text=qsTr("Could not save appearance settings.")
                 }
             }
         }

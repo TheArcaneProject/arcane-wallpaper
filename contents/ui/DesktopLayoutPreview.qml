@@ -84,7 +84,7 @@ Rectangle {
                             horizontalAlignment: Text.AlignHCenter
                             elide: Text.ElideRight
                             font.pixelSize: 11
-                            color: Native.Appearance.colors.text
+                            color: "#f5f5f5"
                             text: screenCard.modelData.label+(screenCard.modelData.primary?qsTr(" · Primary"):"")+(root.showResolution?qsTr(" · %1 × %2").arg(screenCard.modelData.width).arg(screenCard.modelData.height):"")
                         }
                     }

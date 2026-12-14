@@ -15,5 +15,6 @@ Window {
     color: engine.nightshade ? Native.Appearance.colors.background : Native.Appearance.colors.background
     function requestDraft(urls,name,explicit){page.requestDraft(urls,name,explicit)}
     function requestLoad(id){page.requestLoad(id)}
+    ArcaneAmbient {anchors.fill:parent;z:-1}
     WallpaperSetsPage {id:page;anchors.fill:parent;engine:win.engine;onReturnToLibrary:win.close()}
 }

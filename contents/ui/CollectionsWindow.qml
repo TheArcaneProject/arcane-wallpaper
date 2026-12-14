@@ -12,5 +12,6 @@ Window {
     width:840;height:640;minimumWidth:520;minimumHeight:440
     color:engine.nightshade?Native.Appearance.colors.background:Native.Appearance.colors.background
     function requestDraft(urls){page.requestDraft(urls)}
+    ArcaneAmbient {anchors.fill:parent;z:-1}
     CollectionsPage {id:page;anchors.fill:parent;engine:win.engine;onReturnToLibrary:win.close()}
 }

@@ -14,6 +14,7 @@ QQC.Dialog {
     id:root
     required property var engine
     title:qsTr("Arcane Wallpaper Engine — Setup")
+    background:ArcaneAmbient {radius:9;border.color:Native.Appearance.colors.border}
     modal:true
     anchors.centerIn:parent
     width:Math.min(parent?parent.width-32:900,940)
@@ -685,7 +686,7 @@ QQC.Dialog {
                             QQC.ButtonGroup.group:playbackChoice
                             Accessible.description:modelData.detail
                             onClicked:root.setPlaybackMode(modelData.key)
-                            background:Rectangle {radius:6;color:modeCard.checked?"#352743":Native.Appearance.colors.panel;border.color:modeCard.checked||modeCard.activeFocus?root.accent:"#39313f";border.width:modeCard.activeFocus?2:1}
+                            background:Rectangle {radius:6;color:modeCard.checked?Native.Appearance.colors.selection:Native.Appearance.colors.panel;border.color:modeCard.checked||modeCard.activeFocus?root.accent:Native.Appearance.colors.border;border.width:modeCard.activeFocus?2:1}
                             // Native styles position their indicator using leftPadding,
                             // which overlaps the custom content. Own the geometry.
                             indicator:Rectangle {

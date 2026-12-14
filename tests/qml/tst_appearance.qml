@@ -10,7 +10,7 @@ Item {
     UI.ArcaneAppearanceButton {id:appearanceButton;x:480;y:5}
     TestCase {
         name:"Appearance";when:windowShown
-        function cleanup(){var popup=findChild(appearanceButton,"appearancePopup");if(popup)popup.close();verify(Native.Appearance.configure("custom","#b486e6"))}
+        function cleanup(){var popup=findChild(appearanceButton,"appearancePopup");if(popup)popup.close();verify(Native.Appearance.configureStyle("custom","#b486e6",55,50))}
         function test_customAndSystem(){
             verify(Native.Appearance.configure("custom","#649fe8"))
             compare(Native.Appearance.mode,"custom")
@@ -70,6 +70,43 @@ Item {
             compare(Native.Appearance.customAccent,draft)
             compare(Native.Appearance.colors.accent,expected.accent)
             compare(Native.Appearance.colors.background,expected.background)
+        }
+        function test_lightingDraft(){
+            verify(Native.Appearance.configureStyle("custom","#649fe8",55,50))
+            var popup=findChild(appearanceButton,"appearancePopup")
+            var brightness=findChild(appearanceButton,"surfaceBrightness")
+            var intensity=findChild(appearanceButton,"accentIntensity")
+            var preview=findChild(appearanceButton,"appearancePreview")
+            verify(popup&&brightness&&intensity&&preview)
+            var original=Native.Appearance.colors.background
+            mouseClick(appearanceButton)
+            tryCompare(popup,"opened",true)
+            brightness.forceActiveFocus()
+            keyClick(Qt.Key_Right)
+            compare(appearanceButton.draftBrightness,60)
+            intensity.forceActiveFocus()
+            keyClick(Qt.Key_Right)
+            compare(appearanceButton.draftIntensity,55)
+            verify(preview.sample.background!==original)
+            compare(Native.Appearance.surfaceBrightness,55)
+            compare(Native.Appearance.accentIntensity,50)
+            mouseClick(findChild(appearanceButton,"appearanceCancel"))
+            tryCompare(popup,"opened",false)
+            compare(Native.Appearance.colors.background,original)
+            mouseClick(appearanceButton)
+            tryCompare(popup,"opened",true)
+            compare(appearanceButton.draftBrightness,55)
+            brightness.forceActiveFocus()
+            keyClick(Qt.Key_Right)
+            intensity.forceActiveFocus()
+            keyClick(Qt.Key_Right)
+            var expected=preview.sample
+            mouseClick(findChild(appearanceButton,"appearanceApply"))
+            tryCompare(popup,"opened",false)
+            compare(Native.Appearance.surfaceBrightness,60)
+            compare(Native.Appearance.accentIntensity,55)
+            compare(Native.Appearance.colors.background,expected.background)
+            compare(Native.Appearance.colors.header,expected.header)
         }
         function test_previewPure(){
             verify(Native.Appearance.configure("custom","#b486e6"))

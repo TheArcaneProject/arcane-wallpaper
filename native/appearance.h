@@ -15,6 +15,7 @@
 #include <QDBusServiceWatcher>
 #include <QDBusMetaType>
 #include <QMap>
+#include <QList>
 #include <QVariantMap>
 #include <cmath>
 
@@ -24,6 +25,8 @@ class Appearance : public QObject {
     Q_PROPERTY(QString mode READ mode NOTIFY settingsChanged)
     Q_PROPERTY(QString customAccent READ customAccent NOTIFY settingsChanged)
     Q_PROPERTY(QString coreStatus READ coreStatus NOTIFY coreStatusChanged)
+    Q_PROPERTY(int surfaceBrightness READ surfaceBrightness NOTIFY settingsChanged)
+    Q_PROPERTY(int accentIntensity READ accentIntensity NOTIFY settingsChanged)
 public:
     using CorePalette = QMap<QString, QString>;
     explicit Appearance(QObject *parent=nullptr):QObject(parent),
@@ -34,6 +37,8 @@ public:
         if(chosenMode!="core"&&chosenMode!="system"&&chosenMode!="custom")chosenMode="custom";
         const QString stored=settings.value("accent","#b486e6").toString();
         chosenAccent=validAccent(stored)?stored.toLower():QString("#b486e6");
+        chosenBrightness=qBound(0,settings.value("surfaceBrightness",55).toInt(),100);
+        chosenIntensity=qBound(0,settings.value("accentIntensity",50).toInt(),100);
         explicitSettings=settings.contains("mode");
         if(qGuiApp)qGuiApp->installEventFilter(this);
         auto bus=QDBusConnection::sessionBus();
@@ -48,15 +53,26 @@ public:
     QString mode()const{return chosenMode;}
     QString customAccent()const{return chosenAccent;}
     QString coreStatus()const{return status;}
+    int surfaceBrightness()const{return chosenBrightness;}
+    int accentIntensity()const{return chosenIntensity;}
     // A draft palette is calculated without touching settings, service state or live bindings.
     Q_INVOKABLE QVariantMap previewCustom(const QString &accent)const {
-        return validAccent(accent)?buildPalette("custom",accent.toLower()):QVariantMap();
+        return validAccent(accent)?buildPalette("custom",accent.toLower(),chosenBrightness,chosenIntensity):QVariantMap();
+    }
+    Q_INVOKABLE QVariantMap previewStyle(const QString &mode,const QString &accent,int brightness,int intensity)const {
+        if(!validStyle(mode,accent,brightness,intensity))return {};
+        return buildPalette(mode,accent.toLower(),brightness,intensity);
     }
     Q_INVOKABLE bool configure(const QString &mode,const QString &accent){
-        if((mode!="core"&&mode!="system"&&mode!="custom")||!validAccent(accent))return false;
-        settings.setValue("mode",mode);settings.setValue("accent",accent.toLower());settings.sync();
+        return configureStyle(mode,accent,chosenBrightness,chosenIntensity);
+    }
+    Q_INVOKABLE bool configureStyle(const QString &mode,const QString &accent,int brightness,int intensity){
+        if(!validStyle(mode,accent,brightness,intensity))return false;
+        settings.setValue("mode",mode);settings.setValue("accent",accent.toLower());
+        settings.setValue("surfaceBrightness",brightness);settings.setValue("accentIntensity",intensity);settings.sync();
         if(settings.status()!=QSettings::NoError)return false;
         explicitSettings=true;chosenMode=mode;chosenAccent=accent.toLower();
+        chosenBrightness=brightness;chosenIntensity=intensity;
         ++requestGeneration;core.clear();setStatus("inactive");rebuild();emit settingsChanged();
         if(chosenMode=="core")refreshCore();
         return true;
@@ -100,11 +116,15 @@ private:
     QSettings settings;
     QString chosenMode="custom",chosenAccent="#b486e6",status="inactive";
     bool explicitSettings=false;
+    int chosenBrightness=55,chosenIntensity=50;
     quint64 requestGeneration=0;
     CorePalette core;
     QVariantMap palette;
     QDBusServiceWatcher *watcher=nullptr;
     static bool validAccent(const QString &value){return QRegularExpression("^#[0-9a-fA-F]{6}$").match(value).hasMatch();}
+    static bool validStyle(const QString &mode,const QString &accent,int brightness,int intensity){
+        return (mode=="core"||mode=="system"||mode=="custom")&&validAccent(accent)&&brightness>=0&&brightness<=100&&intensity>=0&&intensity<=100;
+    }
     static QColor mix(const QColor &a,const QColor &b,double t){
         return QColor::fromRgbF(a.redF()*(1-t)+b.redF()*t,a.greenF()*(1-t)+b.greenF()*t,a.blueF()*(1-t)+b.blueF()*t);
     }
@@ -122,7 +142,7 @@ private:
         return c;
     }
     void setStatus(const QString &next){if(status!=next){status=next;emit coreStatusChanged();}}
-    QVariantMap buildPalette(const QString &mode,const QString &customAccent)const{
+    QVariantMap buildPalette(const QString &mode,const QString &customAccent,int brightness,int intensity)const{
         const bool system=mode=="system";
         const bool connected=mode=="core"&&!core.isEmpty();
         const QPalette sys=QGuiApplication::palette();
@@ -138,20 +158,54 @@ private:
         QColor accent=readable(raw,bg,3.0);
         QColor primary=system?mix(bg,raw,0.55):mix(bg,raw,0.42);
         QColor onPrimary=readable(fg,primary);
-        // Preserve the established default Arcane visual identity exactly.
+        // Retain the established Arcane base palette before applying visual depth.
         if(!system&&!connected&&customAccent=="#b486e6"){
             bg=QColor("#19151f");panel=QColor("#211c29");selected=QColor("#30253b");hover=QColor("#272130");border=QColor("#44394f");fg=QColor("#f5e8ef");muted=QColor("#c9bfd2");accent=QColor("#b486e6");primary=QColor("#50366b");onPrimary=QColor("#eee7f2");
         }
+        // Brightness modifies surfaces, not the user-selected hue. Light system
+        // palettes remain light; dark palettes gain a restrained neutral lift.
+        const double lift=brightness/100.0, energy=intensity/100.0;
+        const bool dark=luminance(bg)<0.25;
+        const QColor neutral=dark?QColor("#d9d5e0"):QColor("#ffffff");
+        bg=mix(bg,neutral,lift*(dark?0.085:0.06));
+        panel=mix(panel,neutral,lift*(dark?0.13:0.09));
+        // Keep each layer distinguishable even with very dark Core palettes.
+        panel=mix(panel,raw,energy*(dark?0.055:0.035));
+        const QColor raised=mix(panel,neutral,lift*(dark?0.075:0.04));
+        const QColor ambient=mix(bg,raw,energy*(dark?0.12:0.065));
+        const QColor header=mix(ambient,neutral,lift*(dark?0.045:0.025));
+        selected=mix(mix(selected,bg,0.20),raw,energy*0.19);
+        hover=mix(mix(hover,bg,0.28),raw,energy*0.085);
+        border=mix(border,raw,energy*0.14);
+        primary=mix(primary,raw,energy*0.20);
+        const QColor selectionGlow=mix(selected,raw,energy*0.16);
+        const QColor primaryGlow=mix(primary,raw,energy*0.10);
+        const QColor buttonTop=mix(panel,neutral,lift*0.045);
+        // Evaluate text against the least favourable of the shared surfaces.
+        const QList<QColor> surfaces{bg,panel,raised,ambient,header,selected,hover,selectionGlow,buttonTop};
+        auto worst=[&](QColor text){QColor result=bg;for(const auto &surface:surfaces)
+            if(contrast(text,surface)<contrast(text,result))result=surface;return result;};
+        auto safeText=[&](QColor text){
+            const QColor target=dark?QColor(Qt::white):QColor(Qt::black);
+            for(int i=0;i<30&&contrast(text,worst(text))<4.5;++i)text=mix(text,target,0.15);
+            return text;
+        };
+        fg=safeText(fg);muted=safeText(muted);
+        const QColor primaryWorst=contrast(fg,primary)<contrast(fg,primaryGlow)?primary:primaryGlow;
+        onPrimary=readable(fg,primaryWorst);
+        // Accent is the exact selected colour if already legible; intensity
+        // affects illumination only. Text uses the accessible variant.
+        accent=readable(raw,bg,3.0);
         QVariantMap next;
         auto add=[&](const char *key,const QColor &value){next.insert(QString::fromLatin1(key),value);};
-        add("background",bg);add("panel",panel);add("input",mix(bg,panel,0.6));add("hover",hover);add("selection",selected);add("border",border);
-        add("text",fg);add("muted",muted);add("accent",accent);add("accentText",readable(accent,bg));add("primary",primary);add("onPrimary",onPrimary);
+        add("background",bg);add("ambient",ambient);add("header",header);add("panel",panel);add("raised",raised);add("buttonTop",buttonTop);add("selectionGlow",selectionGlow);add("primaryGlow",primaryGlow);add("input",mix(bg,panel,0.6));add("hover",hover);add("selection",selected);add("border",border);
+        add("text",fg);add("muted",muted);add("accent",accent);add("accentText",safeText(accent));add("primary",primary);add("onPrimary",onPrimary);
         add("pressed",mix(primary,accent,0.20));add("disabled",readable(mix(fg,bg,0.42),bg,3.0));
-        add("success",readable(coreColor("success",QColor("#a4d8aa")),bg));add("warning",readable(coreColor("warning",QColor("#f0cc83")),bg));add("danger",readable(coreColor("danger",QColor("#ffaaaa")),bg));
+        add("success",safeText(coreColor("success",QColor("#a4d8aa"))));add("warning",safeText(coreColor("warning",QColor("#f0cc83"))));add("danger",safeText(coreColor("danger",QColor("#ffaaaa"))));
         return next;
     }
     void rebuild(){
-        const auto next=buildPalette(chosenMode,chosenAccent);
+        const auto next=buildPalette(chosenMode,chosenAccent,chosenBrightness,chosenIntensity);
         if(next!=palette){palette=next;emit colorsChanged();}
     }
 };

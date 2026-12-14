@@ -38,7 +38,16 @@ Item {
                 background:Rectangle {
                     radius:8
                     color:tab.active?Native.Appearance.colors.selection:tab.hovered||tab.activeFocus?Native.Appearance.colors.hover:"transparent"
-                    border.color:tab.activeFocus&&tab.focusReason!==Qt.MouseFocusReason?root.accent:"transparent"
+                    border.color:tab.activeFocus&&tab.focusReason!==Qt.MouseFocusReason?root.accent:tab.active?Native.Appearance.colors.border:"transparent"
+                    Rectangle {
+                        objectName:"activeTabLighting"
+                        anchors.fill:parent;anchors.margins:1;radius:7
+                        visible:tab.active
+                        gradient:Gradient {
+                            GradientStop {position:0;color:Native.Appearance.colors.selectionGlow}
+                            GradientStop {position:1;color:Native.Appearance.colors.selection}
+                        }
+                    }
                     Rectangle {
                         objectName:"activeUnderline"
                         anchors.bottom:parent.bottom;anchors.horizontalCenter:parent.horizontalCenter

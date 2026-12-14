@@ -590,6 +590,7 @@ Window {
             if(JSON.stringify(retained)!==JSON.stringify(marked))setSelection(retained,selected)
             else if(selected && !marked.length && pool.indexOf(selected)<0)selected="";
         }
+        ArcaneAmbient {objectName:"workspaceAmbient";anchors.fill:parent;z:-1}
         ColumnLayout {
             anchors.fill:parent;anchors.margins:12;spacing:8
             RowLayout {
