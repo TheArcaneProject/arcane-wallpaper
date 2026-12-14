@@ -157,3 +157,26 @@ const setOnly=ctx.reviewPlan({...reviewState,collections:[{draftKey:"draft-set:1
 assert.equal(setOnly.collections.length,1);
 assert.equal(ctx.catalogueEdits({...setOnly,names:{},changeFolders:false,registrations:[],companions:[]}),true);
 assert.equal(ctx.catalogueConflicts(setOnly,{...setOnly.expected,collections:{external:{name:"Other"}}}).includes("collections"),true);
+
+const mixedTargets=[{id:"a"},{id:"b"},{id:"draft:DP-3"}];
+const mixedScenes=[{draftKey:"draft-scene:pair",members:{a:"x",b:"y"}}];
+const mixedPools=[{draftKey:"draft-set:1",sceneRefs:["draft-scene:pair"],images:[]},
+    {draftKey:"draft-set:2",sceneRefs:[],images:["z"]}];
+const mixed={mode:"mixed",ids:[],seconds:300,operations:[
+    {kind:"sync",ids:["a","b"],seconds:60,collectionId:"draft-set:1"},
+    {kind:"independent",ids:["draft:DP-3"],seconds:900,collectionId:"draft-set:2"}]};
+assert.equal(ctx.rotationValid(mixed,mixedTargets,{},mixedScenes,{},mixedPools),true);
+assert.equal(ctx.rotationValid({...mixed,operations:[mixed.operations[0],{...mixed.operations[1],ids:["a"]}]},mixedTargets,{},mixedScenes,{},mixedPools),false);
+assert.equal(ctx.rotationValid({...mixed,operations:[{...mixed.operations[0],collectionId:"draft-set:2"}]},mixedTargets,{},mixedScenes,{},mixedPools),false);
+const mixedReview=ctx.reviewPlan({...reviewState,playback:mixed,companions:mixedScenes,collections:mixedPools,liveEndpoints:[e1,e2]});
+assert.equal(mixedReview.playback.baseline.a.intervalSeconds,120);
+const mixedResult={ok:true,displayIds:{"draft:DP-3":"c"},collectionIds:{"draft-set:1":"sync-pool","draft-set:2":"solo-pool"}};
+const mixedHandoff=ctx.playbackHandoff(mixedReview,mixedResult);
+assert.equal(mixedHandoff.ok,true);
+assert.deepEqual(plain(mixedHandoff.operations.map(o=>[o.kind,o.ids,o.seconds,o.collectionId])),[
+    ["sync",["a","b"],60,"sync-pool"],["independent",["c"],900,"solo-pool"]]);
+assert.equal(ctx.playbackHandoff(mixedReview,{...mixedResult,collectionIds:{}}).ok,false);
+assert.equal(ctx.playbackHandoff(mixedReview,{...mixedResult,displayIds:{"draft:DP-3":"a"}}).ok,false);
+const selectedContext={...context,snapshot:{collections:{"sync-pool":{sets:["pair"]},"solo-pool":{images:["z"]}}}};
+assert.equal(ctx.handoffProblem(mixedHandoff.operations[0],selectedContext),"");
+assert.equal(ctx.handoffProblem(mixedHandoff.operations[0],{...selectedContext,snapshot:{collections:{}}}),"no-compatible-sets");

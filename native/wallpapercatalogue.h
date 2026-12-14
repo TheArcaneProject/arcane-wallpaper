@@ -868,6 +868,38 @@ private:
     }
 
 public:
+    // Setup independent binding: compare the full reviewed snapshot under
+    // the same lock as the binding write. Never dismantle an active group.
+    bool bindSetupIndependentCollection(const QString &display,const QString &id,const QVariantMap &expected){
+        if(id.isEmpty())return fail(tr("Choose an individual wallpaper set."));
+        return mutate([&](QJsonObject &doc,QString &message){
+            if(!setupPlaybackSnapshotMatches(expected,doc.toVariantMap())||
+                !doc.value("displays").toObject().contains(display)){
+                message=tr("Playback configuration changed since setup review.");return false;
+            }
+            for(const auto &entry:doc.value("rotationGroups").toObject()){
+                const auto group=entry.toObject();
+                if(group.value("enabled").toBool()&&group.value("members").toArray().contains(display)){
+                    message=tr("Display belongs to an active arrangement.");return false;
+                }
+            }
+            const auto collection=doc.value("collections").toObject().value(id).toObject();
+            bool usable=false;
+            const auto excluded=collection.value("excludedImages").toArray();
+            for(const auto &entry:collection.value("images").toArray()){
+                const QFileInfo file(QUrl(entry.toString()).toLocalFile());
+                if(!excluded.contains(entry)&&file.isFile()&&file.isReadable()){usable=true;break;}
+            }
+            const auto folders=collection.value("folders").toObject();
+            for(auto it=folders.begin();it!=folders.end();++it){
+                const QFileInfo info(it.key());
+                if(it.value().toObject().value("enabled").toBool()&&info.isDir()&&info.isReadable()){usable=true;break;}
+            }
+            if(!usable){message=tr("The selected individual wallpaper set is unavailable.");return false;}
+            auto bindings=doc.value("displayCollections").toObject();
+            bindings.insert(display,id);doc.insert("displayCollections",bindings);return true;
+        });
+    }
     Q_INVOKABLE bool setDisplayCollection(const QString &display,const QString &expected,const QString &id){
         return applyDisplayCollection(display,expected,id,{},{});
     }
@@ -1032,8 +1064,8 @@ public:
     }
     // Wizard calls must create a new arrangement, not overwrite even a
     // disabled saved group. The optimistic check runs inside the same lock.
-    QString startSetupSynchronisedPlayback(const QStringList &members,int seconds,const QVariantMap &expected){
-        return startSynchronisedImpl(members,{},seconds,&expected);
+    QString startSetupSynchronisedPlayback(const QStringList &members,int seconds,const QVariantMap &expected,const QString &collectionId={}){
+        return startSynchronisedImpl(members,collectionId,seconds,&expected);
     }
     static bool setupPlaybackSnapshotMatches(const QVariantMap &expected,const QVariantMap &latest){
         const auto a=QJsonObject::fromVariantMap(expected),b=QJsonObject::fromVariantMap(latest);

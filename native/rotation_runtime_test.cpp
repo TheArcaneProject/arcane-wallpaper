@@ -220,5 +220,29 @@ int main(int argc,char **argv){
         const auto rule=cat.data().value("collections").toMap().value(fresh).toMap().value("monitorFolder").toMap();
         if(!WallpaperCatalogue::monitorFolderRows(rule,{QUrl::fromLocalFile(p).toString(),QUrl::fromLocalFile(r).toString()}).isEmpty())return 81;
     }
+    {
+        // Sequential setup operations must advance only the verified snapshot,
+        // and selecting a named scene set must not include unrelated scenes.
+        const auto mixedPath=dir.filePath("mixed-setup.json");
+        WallpaperCatalogue cat(mixedPath);
+        const auto left=cat.createDisplay("Left","DP-1","left"),right=cat.createDisplay("Right","DP-2","right"),
+            soloDisplay=cat.createDisplay("Solo","DP-3","solo");
+        const auto scene=cat.saveSet("","Scene",{{left,QUrl(url)},{right,QUrl(url)}});
+        const auto pairPool=cat.saveCollection("",{},"Pair",{},{scene});
+        const auto soloPool=cat.saveCollection("",{},"Solo",{url},{});
+        if(left.isEmpty()||right.isEmpty()||soloDisplay.isEmpty()||scene.isEmpty()||pairPool.isEmpty()||soloPool.isEmpty())return 82;
+        RotationRuntime mixed(mixedPath);
+        const auto before=mixed.setupSnapshot();
+        if(mixed.startSetupSynchronised({left,right},60,before,soloPool).value("ok").toBool())return 83;
+        const auto started=mixed.startSetupSynchronised({left,right},60,before,pairPool);
+        if(!started.value("ok").toBool()||started.value("snapshot").toMap().isEmpty())return 84;
+        const auto groupId=started.value("groupId").toString();
+        if(mixed.state(groupId).value("collectionId").toString()!=pairPool)return 85;
+        if(mixed.bindSetupIndependent(soloDisplay,soloPool,before).value("ok").toBool()||
+           mixed.bindSetupIndependent(left,soloPool,started.value("snapshot").toMap()).value("ok").toBool())return 86;
+        const auto bound=mixed.bindSetupIndependent(soloDisplay,soloPool,started.value("snapshot").toMap());
+        if(!bound.value("ok").toBool()||bound.value("snapshot").toMap().value("displayCollections").toMap().value(soloDisplay).toString()!=soloPool||
+            mixed.groupFor(left)!=groupId||!mixed.groupFor(soloDisplay).isEmpty())return 87;
+    }
     qInfo()<<"Rotation runtime checks passed";return 0;
 }

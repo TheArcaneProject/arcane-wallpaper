@@ -115,11 +115,18 @@ public:
         if(catalogue_.switchSynchronisedCollection(id,expected,collectionId,seconds).isEmpty())return catalogue_.error();
         refresh();return {};
     }
-    QVariantMap startSetupSynchronised(const QStringList &members,int seconds,const QVariantMap &expected){
-        const auto id=catalogue_.startSetupSynchronisedPlayback(members,seconds,expected);
+    QVariantMap bindSetupIndependent(const QString &display,const QString &id,const QVariantMap &expected){
+        if(!catalogue_.bindSetupIndependentCollection(display,id,expected))
+            return {{"ok",false},{"error",catalogue_.error()}};
+        const auto committed=catalogue_.data();
+        refresh();return {{"ok",true},{"snapshot",committed}};
+    }
+    QVariantMap startSetupSynchronised(const QStringList &members,int seconds,const QVariantMap &expected,const QString &collectionId={}){
+        const auto id=catalogue_.startSetupSynchronisedPlayback(members,seconds,expected,collectionId);
         if(id.isEmpty())return {{"ok",false},{"error",catalogue_.error()}};
+        const auto committed=catalogue_.data();
         refresh();
-        return {{"ok",true},{"groupId",id}};
+        return {{"ok",true},{"groupId",id},{"snapshot",committed}};
     }
     QString setInterval(const QString &id,int seconds){
         refresh();

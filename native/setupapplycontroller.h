@@ -40,7 +40,7 @@ public:
         request.collections=plan.value("collections").toList();
         request.reviewedFiles=plan.value("reviewedFiles").toStringList();
         const auto mode=plan.value("playback").toMap().value("mode").toString();
-        request.guardPlayback=mode=="independent"||mode=="sync";
+        request.guardPlayback=mode=="independent"||mode=="sync"||mode=="mixed";
         return begin(request,true);
     }
     Q_INVOKABLE bool approvePrepared() {

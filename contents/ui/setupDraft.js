@@ -80,6 +80,43 @@ function stable(value) {
     return "{"+Object.keys(value).sort().map(function(k){return JSON.stringify(k)+":"+stable(value[k])}).join(",")+"}"
 }
 function same(a,b){return stable(a)===stable(b)}
+// A rotation draft contains disjoint operations. The old single-mode
+// representation is retained for existing callers and recovery tests.
+function rotationOperations(p){
+    if(p.mode==="mixed")return p.operations||[]
+    if(p.mode==="keep")return []
+    return [{kind:p.mode,ids:p.ids,seconds:p.seconds,collectionId:p.collectionId||""}]
+}
+function rotationValid(p,targets,saved,drafts,collections,collectionDrafts){
+    var ops=rotationOperations(p),used=[]
+    if(p.mode==="keep")return true
+    if(!ops.length)return false
+    for(var i=0;i<ops.length;i++){
+        var op=ops[i]
+        if(!playbackValid(op.kind,op.ids,op.seconds,targets,saved,drafts))return false
+        if(op.ids.some(function(id){return used.indexOf(id)>=0}))return false
+        used=used.concat(op.ids)
+        if(op.collectionId){
+            if(op.kind==="sync"){
+                var pool=rotationCollectionScenes(op.collectionId,saved,drafts,collections,collectionDrafts)
+                if(!compatibleSets(op.ids,{},pool).length)return false
+            }else if(!independentCollection(op.collectionId,collections,collectionDrafts))return false
+        }
+    }
+    return true
+}
+function independentCollection(id,collections,collectionDrafts){
+    var row=(collections||{})[id]||(collectionDrafts||[]).find(function(r){return r.draftKey===id})
+    return !!row&&((row.images||[]).length>0||Object.keys(row.folders||{}).some(function(path){return row.folders[path].enabled}))
+}
+function rotationCollectionScenes(id,saved,drafts,collections,collectionDrafts){
+    var row=(collections||{})[id],refs=row?row.sets||[]:[]
+    if(!row){
+        row=(collectionDrafts||[]).find(function(r){return r.draftKey===id})
+        refs=row?row.sceneRefs||[]:[]
+    }
+    return refs.map(function(key){return (saved||{})[key]||(drafts||[]).find(function(s){return s.draftKey===key})}).filter(function(s){return !!s})
+}
 function reviewPlan(state) {
     var names={}
     Object.keys(state.names||{}).forEach(function(id){
@@ -90,7 +127,14 @@ function reviewPlan(state) {
         sourceBaseline:state.sourceBaseline,registrations:state.registrations,
         companions:state.companions,collections:state.collections||[],reviewedFiles:Array.prototype.slice.call(state.files||[]).sort(),
         playback:{mode:state.playback.mode,ids:state.playback.ids.slice().sort(),seconds:state.playback.seconds,
-            baseline:playbackBaseline(state.playback.ids,state.liveEndpoints||[])}}
+            baseline:playbackBaseline(state.playback.ids,state.liveEndpoints||[])}} 
+    if(state.playback.collectionId)plan.playback.collectionId=state.playback.collectionId
+    if(state.playback.mode==="mixed"){
+        plan.playback.operations=rotationOperations(state.playback).map(function(op){
+            return {kind:op.kind,ids:op.ids.slice().sort(),seconds:op.seconds,collectionId:op.collectionId||""}
+        })
+        plan.playback.baseline=playbackBaseline(plan.playback.operations.reduce(function(ids,op){return ids.concat(op.ids)},[]),state.liveEndpoints||[])
+    }
     return JSON.parse(JSON.stringify(plan))
 }
 // A fresh UI preflight complements, but never replaces, native locked
@@ -110,8 +154,8 @@ function reviewProblems(plan,context) {
     if(plan.companions.some(function(set){return Object.keys(set.members||{}).some(function(id){
         return companions.filter(function(row){return row.id===id}).length!==1
     })}))problems.push("companion")
-    if(!playbackValid(plan.playback.mode,plan.playback.ids,plan.playback.seconds,
-        playbackTargets(companions,context.liveEndpoints),context.savedSets,plan.companions))problems.push("playback")
+    if(!rotationValid(plan.playback,playbackTargets(companions,context.liveEndpoints),context.savedSets,plan.companions,
+        (plan.expected||{}).collections,plan.collections))problems.push("playback")
     return problems
 }
 
@@ -159,20 +203,31 @@ function playbackHandoff(plan,result) {
     if(!result||!result.ok)return {ok:false,error:"catalogue-not-saved",operations:[]}
     var p=plan.playback
     if(p.mode==="keep")return {ok:true,operations:[]}
-    if(!["independent","sync"].includes(p.mode)||!Number.isInteger(p.seconds)||p.seconds<5||p.seconds>86400||
-        !p.ids.length||new Set(p.ids).size!==p.ids.length)
-        return {ok:false,error:"invalid-playback",operations:[]}
-    var ids=[],baseline={},mapped=result.displayIds||{}
-    for(var i=0;i<p.ids.length;i++){
-        var old=p.ids[i],id=old.indexOf("draft:")===0?mapped[old]:old
-        if(!id||ids.indexOf(id)>=0)return {ok:false,error:"display-mapping",operations:[]}
-        ids.push(id)
-        if(p.baseline&&p.baseline[old])baseline[id]=p.baseline[old]
+    if(!["independent","sync","mixed"].includes(p.mode))return {ok:false,error:"invalid-playback",operations:[]}
+    var requested=rotationOperations(p),ops=[],used=[],mapped=result.displayIds||{}
+    if(!requested.length)return {ok:false,error:"invalid-playback",operations:[]}
+    for(var j=0;j<requested.length;j++){
+        var row=requested[j],ids=[],baseline={}
+        if(!["independent","sync"].includes(row.kind)||!Number.isInteger(row.seconds)||row.seconds<5||row.seconds>86400||
+            !row.ids.length||new Set(row.ids).size!==row.ids.length||(row.kind==="sync"&&row.ids.length<2))
+            return {ok:false,error:"invalid-playback",operations:[]}
+        var collection=row.collectionId||""
+        if(collection.indexOf("draft-set:")===0){
+            collection=(result.collectionIds||{})[collection]
+            if(!collection)return {ok:false,error:"collection-mapping",operations:[]}
+        }
+        for(var i=0;i<row.ids.length;i++){
+            var old=row.ids[i],id=old.indexOf("draft:")===0?mapped[old]:old
+            if(!id||used.indexOf(id)>=0)return {ok:false,error:"display-mapping",operations:[]}
+            used.push(id);ids.push(id)
+            if(p.baseline&&p.baseline[old])baseline[id]=p.baseline[old]
+        }
+        if(row.kind==="sync")ops.push({kind:"sync",ids:ids.slice().sort(),seconds:row.seconds,collectionId:collection,baseline:baseline,status:"pending"})
+        else ids.forEach(function(id){
+            var expected={};if(baseline[id])expected[id]=baseline[id]
+            ops.push({kind:"independent",ids:[id],seconds:row.seconds,collectionId:collection,baseline:expected,status:"pending"})
+        })
     }
-    if(p.mode==="sync"&&ids.length<2)return {ok:false,error:"invalid-playback",operations:[]}
-    var ops=p.mode==="sync"?[{kind:"sync",ids:ids.slice().sort(),seconds:p.seconds,baseline:baseline,status:"pending"}]:
-        ids.map(function(id){var expected={};if(baseline[id])expected[id]=baseline[id]
-            return {kind:"independent",ids:[id],seconds:p.seconds,baseline:expected,status:"pending"}})
     return JSON.parse(JSON.stringify({ok:true,operations:ops}))
 }
 // All operations are checked against fresh state before a write. An already
@@ -187,9 +242,12 @@ function handoffProblem(op,context) {
         if(!op.baseline[id])return "endpoint-review-required"
         if(!same(op.baseline[id],playbackBaseline([id],rows)[id]))return "endpoint-changed"
     }
+    if(op.kind==="independent"&&op.collectionId&&!independentCollection(op.collectionId,(context.snapshot||{}).collections,[]))
+        return "no-compatible-collection"
     if(op.kind==="sync"){
         if(reservedGroup(op.ids,context.groups))return "saved-group-conflict"
-        if(!compatibleSets(op.ids,context.sets,[]).length)return "no-compatible-sets"
+        var eligible=op.collectionId?rotationCollectionScenes(op.collectionId,context.sets,[],(context.snapshot||{}).collections,[]):null
+        if(!compatibleSets(op.ids,eligible?{}:context.sets,eligible||[]).length)return "no-compatible-sets"
     }
     return ""
 }

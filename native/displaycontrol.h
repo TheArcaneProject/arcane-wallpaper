@@ -218,13 +218,24 @@ public:
             if(!baseline.contains(id)||QJsonObject::fromVariantMap(baseline.value(id).toMap())!=QJsonObject::fromVariantMap(actual))
                 return failure(tr("A reviewed playback endpoint changed."));
         }
-        if(kind=="sync")return runtime()->startSetupSynchronised(ids,seconds,expected);
+        if(kind=="sync")return runtime()->startSetupSynchronised(ids,seconds,expected,operation.value("collectionId").toString());
         auto *client=libraryClient(ids.first(),registered);
-        QVariant result;
-        if(!client||!client->target_||!QMetaObject::invokeMethod(client->target_.data(),"applySetupInterval",Qt::DirectConnection,
-            Q_RETURN_ARG(QVariant,result),Q_ARG(QVariant,QVariant(seconds)))||!result.toBool())
-            return failure(tr("Independent rotation did not accept the reviewed interval."));
-        return {{"ok",true}};
+        const auto applyInterval=[&](int value){
+            QVariant result;
+            return client&&client->target_&&QMetaObject::invokeMethod(client->target_.data(),"applySetupInterval",Qt::DirectConnection,
+                Q_RETURN_ARG(QVariant,result),Q_ARG(QVariant,QVariant(value)))&&result.toBool();
+        };
+        if(!applyInterval(seconds))return failure(tr("Independent rotation did not accept the reviewed interval."));
+        const auto collection=operation.value("collectionId").toString();
+        if(collection.isEmpty())return {{"ok",true}};
+        const auto bound=runtime()->bindSetupIndependent(ids.first(),collection,expected);
+        if(bound.value("ok").toBool())return bound;
+        // If the guarded catalogue write fails, undo only our interval edit.
+        // Report any failed rollback explicitly rather than treating it as a
+        // fully successful operation or retrying without fresh consent.
+        const auto previous=baseline.value(ids.first()).toMap().value("intervalSeconds").toInt();
+        if(!applyInterval(previous))return failure(bound.value("error").toString()+tr(" The interval changed and could not be restored; review the display before retrying."));
+        return bound;
     }
     Q_INVOKABLE QString setPlaybackInterval(const QString &kind,const QString &id,const QVariantMap &registered,int seconds){
         if(seconds<5||seconds>86400)return tr("Interval must be between 5 seconds and 24 hours.");
