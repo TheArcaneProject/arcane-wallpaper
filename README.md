@@ -4,15 +4,16 @@
 
 Part of The Arcane Project. Organise your artwork, build coordinated wallpaper sets and give each display its own personality. Designed for local-first wallpaper management, with optional Wallhaven browsing.
 
-Current version: **1.6.1**.
+Current version: **1.7.0**.
 
 ## Features
 
 - Central wallpaper library, recursive folder discovery and aspect-ratio inventory.
-- Folder-backed and manual collections, companion-set discovery and explicit display assignments.
-- Independent and synchronised rotation, persistent playback queues and history, countdowns and queue editing.
+- Folder-backed and manual sets, companion-scene discovery, explicit display assignments and saved custom/filename sequences.
+- Independent and synchronised shuffle or sequential rotation, persistent playback queues and history, countdowns and queue editing.
 - Display identification and registration, including multi-monitor layouts.
-- Optional seven-stage setup wizard with preview, explicit Apply and recovery for partial playback failures.
+- Optional seven-stage setup wizard with scene/set drafts, per-rotation choices, isolated desktop demonstration, explicit Apply and recovery for partial playback failures.
+- Unified artwork-focused workspace, integrated zoom/pan preview, and custom/system/optional Arcane Core appearance controls.
 - Local wallpaper folders and unauthenticated Wallhaven searches.
 - KDE desktop context-menu integration; no mandatory Arcane Core dependency.
 
@@ -57,7 +58,7 @@ bash scripts/test-all.sh
 
 The runner builds isolated native and Qt Quick tests and runs JavaScript regressions without installing the wallpaper or changing live wallpaper configuration. See [testing](docs/testing.md).
 
-The v1.6.0 implementation passed feature-branch CI #43, release-candidate CI #44, local regression tests and [main CI #45](https://github.com/TheArcaneProject/arcane-wallpaper/actions/runs/47961120556), with scoped real Plasma desktop acceptance. Not every distribution, Qt style or physical hardware/recovery combination has been tested.
+The v1.7.0 implementation passed [CI #120](https://github.com/TheArcaneProject/arcane-wallpaper/actions/runs/49223540392) (15 native/QML suites and 14 JavaScript test files), followed by seven maintainer-confirmed desktop smoke checks. Not every distribution, Qt style or physical hardware/recovery combination has been tested.
 
 ## Privacy and artwork
 
@@ -65,6 +66,7 @@ Local wallpaper management works without a mandatory online account. Wallhaven s
 
 ## Documentation
 
+- [v1.7.0 release notes](docs/release-1.7.0.md)
 - [v1.6.1 release notes](docs/release-1.6.1.md)
 - [v1.6.0 release notes](docs/release-1.6.0.md)
 - [Central library](docs/central-library.md)
