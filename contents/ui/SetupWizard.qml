@@ -566,15 +566,19 @@ QQC.Dialog {
                             property var row:selectedDisplayPanel.row
                             columns:2;Layout.fillWidth:true;columnSpacing:20;rowSpacing:8
                             Repeater {
-                                model:[{label:qsTr("Connection"),value:displayFacts.row.connector||qsTr("Unknown")},
-                                    {label:qsTr("Resolution"),value:displayFacts.row.width?displayFacts.row.width+" × "+displayFacts.row.height:"—"},
-                                    {label:qsTr("Aspect ratio"),value:displayFacts.row.width?LibraryLayout.exactRatio(displayFacts.row.width,displayFacts.row.height):"—"},
-                                    {label:qsTr("Role"),value:displayFacts.row.primary?qsTr("Primary"):qsTr("Secondary")}]
+                                model:[qsTr("Connection"),qsTr("Resolution"),qsTr("Aspect ratio"),qsTr("Role")]
                                 delegate:ColumnLayout {
-                                    required property var modelData
+                                    required property string modelData
+                                    required property int index
                                     Layout.fillWidth:true;Layout.preferredWidth:1;spacing:2
-                                    QQC.Label {text:modelData.label;color:Native.Appearance.colors.muted}
-                                    QQC.Label {text:modelData.value;color:Native.Appearance.colors.text;Layout.fillWidth:true;elide:Text.ElideRight}
+                                    QQC.Label {text:modelData;color:Native.Appearance.colors.muted}
+                                    QQC.Label {
+                                        text:[displayFacts.row.connector||qsTr("Unknown"),
+                                            displayFacts.row.width?displayFacts.row.width+" × "+displayFacts.row.height:"—",
+                                            displayFacts.row.width?LibraryLayout.exactRatio(displayFacts.row.width,displayFacts.row.height):"—",
+                                            displayFacts.row.primary?qsTr("Primary"):qsTr("Secondary")][index]
+                                        color:Native.Appearance.colors.text;Layout.fillWidth:true;elide:Text.ElideRight
+                                    }
                                 }
                             }
                         }
@@ -698,13 +702,13 @@ QQC.Dialog {
                         id:playbackRepeater
                         model:[{key:"independent",title:qsTr("Independent rotation"),detail:qsTr("Each display changes its own wallpapers without affecting other displays. The main application allows a different set and interval for each display.")},
                             {key:"sync",title:qsTr("Synchronised rotation"),detail:qsTr("Selected displays form an arrangement. Each change advances all participating displays to the next matching scene.")},
-                            {key:"keep",title:root.firstRun&&root.liveEndpoints.every(function(d){return !d.playbackLabel})?qsTr("Configure rotation later"):qsTr("Keep my current settings"),detail:qsTr("Leave your current wallpaper rotation unchanged.")}]
+                            {key:"keep",title:qsTr("Keep my current settings"),detail:qsTr("Leave your current wallpaper rotation unchanged.")}]
                         delegate:QQC.RadioButton {
                             id:modeCard
                             required property var modelData
                             objectName:"wizardPlayback_"+modelData.key
                             Layout.fillWidth:true;leftPadding:40;rightPadding:12;topPadding:8;bottomPadding:8
-                            text:modelData.title;checked:root.playbackMode===modelData.key
+                            text:modelData.key==="keep"&&root.firstRun&&root.liveEndpoints.every(function(d){return !d.playbackLabel})?qsTr("Configure rotation later"):modelData.title;checked:root.playbackMode===modelData.key
                             QQC.ButtonGroup.group:playbackChoice
                             Accessible.description:modelData.detail
                             onClicked:root.setPlaybackMode(modelData.key)
@@ -743,7 +747,11 @@ QQC.Dialog {
                     RowLayout {
                         visible:root.playbackMode!=="keep";Layout.fillWidth:true
                         QQC.Label {text:qsTr("Change every");font.bold:true;color:Native.Appearance.colors.text}
-                        ClockDurationEditor {id:duration;Layout.fillWidth:true;onEdited:function(value){root.playbackSeconds=value}}
+                        Item {
+                            Layout.fillWidth:true;Layout.minimumWidth:220
+                            Layout.preferredHeight:width>=470?90:132
+                            ClockDurationEditor {id:duration;objectName:"wizardIntervalEditor";anchors.fill:parent;onEdited:function(value){root.playbackSeconds=value}}
+                        }
                         Item {Layout.fillWidth:true}
                     }
                     QQC.Label {visible:root.playbackMode==="independent";text:qsTr("Each selected display uses this interval. Displays that are paused stay paused.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}

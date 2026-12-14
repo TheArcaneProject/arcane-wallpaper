@@ -121,8 +121,16 @@ Item {
             compare(wizard.playbackMode,"sync")
             verify(wizard.playbackCard(1).checked)
             verify(!wizard.playbackCard(2).checked)
-            verify(!!findChild(wizard,"clockMinutes"))
-            verify(!!findChild(wizard,"intervalPreset300"))
+            var editor=findChild(wizard,"wizardIntervalEditor")
+            verify(!!editor)
+            verify(!!findChild(editor,"clockMinutes"))
+            // Repeater controls are visual children of the Flow; exercise
+            // the same preset path directly, as well as the real clock fields.
+            editor.preset(900)
+            compare(wizard.playbackSeconds,900)
+            compare(editor.draftSeconds,900)
+            editor.preset(300)
+            compare(wizard.playbackSeconds,300)
             verify(!wizard.playbackValid)
             wizard.togglePlaybackTarget("fixture-wide",true)
             verify(!wizard.playbackValid)
