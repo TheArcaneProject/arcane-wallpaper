@@ -88,7 +88,7 @@ function reviewPlan(state) {
     var plan={expected:state.expected,names:names,folders:state.folders,
         changeFolders:!same(state.folders,state.sourceBaseline.folders),
         sourceBaseline:state.sourceBaseline,registrations:state.registrations,
-        companions:state.companions,reviewedFiles:Array.prototype.slice.call(state.files||[]).sort(),
+        companions:state.companions,collections:state.collections||[],reviewedFiles:Array.prototype.slice.call(state.files||[]).sort(),
         playback:{mode:state.playback.mode,ids:state.playback.ids.slice().sort(),seconds:state.playback.seconds,
             baseline:playbackBaseline(state.playback.ids,state.liveEndpoints||[])}}
     return JSON.parse(JSON.stringify(plan))
@@ -120,12 +120,13 @@ function reviewProblems(plan,context) {
 // repeats its own checks under the lock; this check also covers playback.
 function catalogueConflicts(plan,latest) {
     var expected=plan.expected||{},fields=["displays","libraryFolders"]
-    if(plan.companions.length||plan.playback.mode!=="keep")fields.push("sets","assignments")
+    if(plan.companions.length||(plan.collections||[]).length||plan.playback.mode!=="keep")fields.push("sets","assignments")
+    if((plan.collections||[]).length)fields.push("collections")
     if(plan.playback.mode!=="keep")fields.push("rotationGroups","displayCollections","collections")
     return fields.filter(function(key){return !same(expected[key],latest[key])})
 }
 function catalogueEdits(plan) {
-    return Object.keys(plan.names).length>0||plan.changeFolders||plan.registrations.length>0||plan.companions.length>0
+    return Object.keys(plan.names).length>0||plan.changeFolders||plan.registrations.length>0||plan.companions.length>0||(plan.collections||[]).length>0
 }
 function finalReviewProblems(plan,current,context,latest) {
     var problems=reviewProblems(plan,context)

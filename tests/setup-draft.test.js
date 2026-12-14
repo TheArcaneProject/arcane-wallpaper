@@ -152,3 +152,8 @@ assert.equal(accepted.operations[0].status,"applied");
 assert.equal(accepted.operations[1].baseline.b.intervalSeconds,480);
 assert.equal(ctx.handoffProblem(accepted.operations[1],changedContext),"");
 assert.equal(ctx.handoffProblem(accepted.operations[1],{error:"catalogue-conflict"}),"catalogue-conflict");
+
+const setOnly=ctx.reviewPlan({...reviewState,collections:[{draftKey:"draft-set:1",name:"Landscapes",sceneRefs:[],images:["file:///a.png"]}]});
+assert.equal(setOnly.collections.length,1);
+assert.equal(ctx.catalogueEdits({...setOnly,names:{},changeFolders:false,registrations:[],companions:[]}),true);
+assert.equal(ctx.catalogueConflicts(setOnly,{...setOnly.expected,collections:{external:{name:"Other"}}}).includes("collections"),true);

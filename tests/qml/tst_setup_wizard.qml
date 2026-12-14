@@ -122,7 +122,17 @@ Item {
             compare(wizard.manualScenes.length,1)
             compare(wizard.chosenSets.length,1)
             compare(engine.writes,0)
+            wizard.setName="Test rotation set"
+            var key=wizard.sceneOptions.find(function(s){return s.name==="Manual landscape"}).key
+            wizard.toggleSetScene(key,true)
+            verify(wizard.addDraftCollection())
+            compare(wizard.collectionDrafts.length,1)
+            compare(wizard.currentReviewPlan().collections[0].sceneRefs[0],key)
+            compare(engine.writes,0)
             wizard.removeManualScene(0)
+            compare(wizard.collectionIssues().length,1)
+            wizard.removeDraftCollection(wizard.collectionDrafts[0].draftKey)
+            compare(wizard.collectionIssues().length,0)
             wizard.approveCompanion(ready.id,true)
             compare(wizard.chosenSets.length,1)
             wizard.next()

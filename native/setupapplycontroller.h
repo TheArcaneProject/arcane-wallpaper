@@ -15,7 +15,7 @@ public:
     struct Request {
         QVariantMap expected, names, folders;
         bool changeFolders=false,guardPlayback=false;
-        QVariantList registrations, companions;
+        QVariantList registrations, companions, collections;
         QStringList reviewedFiles;
     };
     using ScreenProvider=std::function<QVariantList()>;
@@ -37,6 +37,7 @@ public:
         request.changeFolders=plan.value("changeFolders").toBool();
         request.registrations=plan.value("registrations").toList();
         request.companions=plan.value("companions").toList();
+        request.collections=plan.value("collections").toList();
         request.reviewedFiles=plan.value("reviewedFiles").toStringList();
         const auto mode=plan.value("playback").toMap().value("mode").toString();
         request.guardPlayback=mode=="independent"||mode=="sync";
@@ -107,6 +108,23 @@ private:
                     return tr("An approved companion image is outside the reviewed sources.");
             }
         }
+        for(const auto &value:request.collections){
+            const auto draft=value.toMap();
+            for(const auto &image:draft.value("images").toList()){
+                const auto key=catalogue_.canonicalImage(image.toUrl());
+                if(key.isEmpty()||!files.contains(key))return tr("A selected set wallpaper is outside the reviewed sources.");
+            }
+            const auto folder=draft.value("folder").toString();
+            if(!folder.isEmpty()){
+                const auto source=request.folders.value(folder).toMap();
+                if(!source.value("enabled").toBool()||!source.value("recursive").toBool()||status.value(folder).toString()!="ready")
+                    return tr("A linked folder is not a ready recursive source.");
+                const auto folderFiles=canonicalFiles(scan.value("details").toMap().value(folder).toMap().value("files").toStringList());
+                QStringList seen;
+                for(const auto &entry:draft.value("seen").toList())seen.append(entry.toUrl().toString());
+                if(canonicalFiles(seen)!=folderFiles)return tr("Linked folder contents changed. Review setup again.");
+            }
+        }
         return {};
     }
     QVariantMap validateAndSave(const Request &request){
@@ -127,7 +145,7 @@ private:
         // Playback-only and unchanged drafts still undergo the source scan
         // and synchronous final review guard, but never rewrite the catalogue.
         if(requireApproval_&&request.names.isEmpty()&&!request.changeFolders&&
-            request.registrations.isEmpty()&&request.companions.isEmpty()){
+            request.registrations.isEmpty()&&request.companions.isEmpty()&&request.collections.isEmpty()){
             if(!catalogue_.reload())return failure(catalogue_.error());
             const auto latest=catalogue_.data();
             if(!WallpaperCatalogue::setupPlaybackSnapshotMatches(request.expected,latest))
@@ -136,7 +154,7 @@ private:
                 {"setIds",QStringList{}},{"snapshot",latest}};
         }
         return catalogue_.saveSetupTransaction(request.expected,request.names,request.changeFolders,
-            request.folders,request.registrations,live,request.companions,request.guardPlayback);
+            request.folders,request.registrations,live,request.companions,request.guardPlayback,request.collections);
     }
     void connectWatcher(){
         connect(&watcher_,&QFutureWatcher<QVariantMap>::finished,this,[this]{

@@ -34,12 +34,18 @@ int main(int argc,char **argv){
     request.expected=catalogue.data();
     request.names={{id,"Renamed"}};
     request.changeFolders=true;
-    request.folders={{folder,QVariantMap{{"enabled",true},{"recursive",false}}}};
+    request.folders={{folder,QVariantMap{{"enabled",true},{"recursive",true}}}};
     request.reviewedFiles={image.toString(QUrl::FullyEncoded),other.toString()};
     QVariantMap registration=second;
     registration.insert("label","Second");registration.insert("bindToPort",false);registration.insert("portKey","");
     request.registrations={registration};
-    request.companions={QVariantMap{{"name","Pair"},{"members",QVariantMap{{id,image},{"draft:DP-2",other}}}}};
+    request.companions={QVariantMap{{"name","Pair"},{"draftKey","draft-scene:pair"},{"members",QVariantMap{{id,image},{"draft:DP-2",other}}}}};
+    request.collections={
+        QVariantMap{{"draftKey","draft-set:1"},{"name","Linked pair"},{"sceneRefs",QVariantList{"draft-scene:pair"}},
+            {"folder",folder},{"tags",QVariantMap{{id,"21x9"},{"draft:DP-2","16x9"}}},
+            {"seen",QVariantList{image,other}}},
+        QVariantMap{{"draftKey","draft-set:2"},{"name","Solo pool"},{"images",QVariantList{image}}}
+    };
     auto run=[&](const SetupApplyController::Request &r,bool cancel=false){
         QVariantMap result;
         QEventLoop loop;
@@ -75,7 +81,7 @@ int main(int argc,char **argv){
     // delayed approval, denial, or cancellation cannot write the catalogue.
     const QVariantMap plan{{"expected",request.expected},{"names",request.names},{"folders",request.folders},
         {"changeFolders",request.changeFolders},{"registrations",request.registrations},
-        {"companions",request.companions},{"reviewedFiles",request.reviewedFiles}};
+        {"companions",request.companions},{"collections",request.collections},{"reviewedFiles",request.reviewedFiles}};
     auto runReviewed=[&](int mode,const QVariantMap &review){
         QVariantMap result;
         QEventLoop loop;
@@ -98,19 +104,38 @@ int main(int argc,char **argv){
         controller.approvePrepared())return 13;
     const auto cancelled=runReviewed(2,plan);
     if(!cancelled.contains("ok")||cancelled.value("ok").toBool()||bytes()!=before||reads!=2)return 14;
+    auto missingRef=plan;
+    auto invalid=request.collections;
+    auto invalidRow=invalid.first().toMap();
+    invalidRow.insert("sceneRefs",QVariantList{"draft-scene:unknown"});
+    invalid[0]=invalidRow;missingRef.insert("collections",invalid);
+    if(runReviewed(1,missingRef).value("ok").toBool()||bytes()!=before)return 18;
+    auto missingSeen=plan;
+    invalid=request.collections;invalidRow=invalid.first().toMap();
+    invalidRow.insert("seen",QVariantList{image});
+    invalid[0]=invalidRow;missingSeen.insert("collections",invalid);
+    if(runReviewed(1,missingSeen).value("ok").toBool()||bytes()!=before)return 19;
     const auto result=runReviewed(1,plan);
     const auto mapped=result.value("displayIds").toMap().value("draft:DP-2").toString();
     const auto sets=result.value("setIds").toStringList();
-    if(!result.value("ok").toBool()||mapped.isEmpty()||sets.size()!=1||reads!=3||!catalogue.reload())return 11;
+    if(!result.value("ok").toBool()||mapped.isEmpty()||sets.size()!=1||reads!=4||!catalogue.reload())return 11;
     const auto saved=catalogue.data();
     if(saved.value("setupCompleted").toBool()||saved.value("libraryFolders").toMap()!=request.folders||
         saved.value("displays").toMap().value(id).toMap().value("label").toString()!="Renamed"||
         saved.value("sets").toMap().value(sets.first()).toMap().value("members").toMap().value(mapped).toString()!=other.toString(QUrl::FullyEncoded))return 12;
     if(!result.value("catalogueSaved").toBool()||result.value("snapshot").toMap()!=saved)return 15;
+    const auto setMap=result.value("collectionIds").toMap();
+    const auto linked=saved.value("collections").toMap().value(setMap.value("draft-set:1").toString()).toMap();
+    const auto solo=saved.value("collections").toMap().value(setMap.value("draft-set:2").toString()).toMap();
+    const auto rule=linked.value("monitorFolder").toMap();
+    if(setMap.size()!=2||linked.value("sets").toStringList()!=sets||
+        rule.value("path").toString()!=folder||rule.value("tags").toMap().value(mapped).toString()!="16x9"||
+        rule.value("seen").toList().size()!=2||solo.value("images").toList().size()!=1||
+        result.value("sceneIds").toMap().value("draft-scene:pair").toString()!=sets.first())return 20;
     auto noEdits=plan;
     noEdits.insert("expected",saved);noEdits.insert("names",QVariantMap{});
     noEdits.insert("changeFolders",false);noEdits.insert("registrations",QVariantList{});
-    noEdits.insert("companions",QVariantList{});
+    noEdits.insert("companions",QVariantList{});noEdits.insert("collections",QVariantList{});
     noEdits.insert("playback",QVariantMap{{"mode","independent"}});
     const auto committed=bytes();
     const auto noWrite=runReviewed(1,noEdits);

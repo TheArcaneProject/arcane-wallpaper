@@ -137,6 +137,78 @@ QQC.Dialog {
     readonly property var discoveredScenes:analysed?Draft.chosen(proposals,approved):[]
     readonly property var chosenSets:discoveredScenes.concat(manualScenes)
     readonly property var reviewedUrls:Array.prototype.slice.call(scanner.files||[])
+    property var collectionDrafts:[]
+    property int collectionSerial:0
+    property string setName:""
+    property var setSceneRefs:[]
+    property var setImages:[]
+    property string setFolder:""
+    property var setTags:({})
+    property string setNotice:""
+    readonly property var sceneOptions:Object.keys(savedSets).sort().map(function(id){
+        return {key:id,name:savedSets[id].name,members:savedSets[id].members}
+    }).concat(chosenSets.map(function(row){
+        return {key:"draft-scene:"+sceneSignature(row.members),name:row.name,members:row.members}
+    }))
+    readonly property var linkedSourceOptions:Object.keys(folders).sort().filter(function(path){
+        return folders[path].enabled&&folders[path].recursive&&scanner.status[path]==="ready"
+    })
+    function toggleSetScene(key,checked){
+        if(checked&&setSceneRefs.indexOf(key)<0)setSceneRefs=setSceneRefs.concat([key])
+        else if(!checked)setSceneRefs=setSceneRefs.filter(function(k){return k!==key})
+    }
+    function toggleSetImage(url,checked){
+        if(checked&&reviewedUrls.indexOf(url)>=0&&setImages.indexOf(url)<0)setImages=setImages.concat([url])
+        else if(!checked)setImages=setImages.filter(function(k){return k!==url})
+    }
+    function setFolderTag(id,value){
+        var next=copy(setTags),tag=String(value||"").trim().toLowerCase()
+        if(tag)next[id]=tag;else delete next[id]
+        setTags=next
+    }
+    function chooseSetFolder(path){
+        setFolder=path
+        var tags={}
+        if(path)companionDisplays.forEach(function(d){if(d.monitorTag)tags[d.id]=d.monitorTag.toLowerCase()})
+        setTags=tags
+    }
+    function folderSeen(path){
+        return Array.prototype.slice.call((scanner.details[path]||{}).files||[]).sort()
+    }
+    function collectionProblem(row){
+        if(!String(row.name||"").trim())return qsTr("Enter a set name.")
+        if(!row.sceneRefs.length&&!row.images.length&&!row.folder)return qsTr("Select scenes or wallpapers, or link a folder.")
+        if(row.sceneRefs.some(function(key){return !sceneOptions.some(function(s){return s.key===key})}))
+            return qsTr("A selected scene is no longer available.")
+        if(row.images.some(function(url){return reviewedUrls.indexOf(url)<0}))return qsTr("A selected wallpaper is no longer available.")
+        if(row.folder){
+            if(linkedSourceOptions.indexOf(row.folder)<0)return qsTr("Choose an enabled recursive library source.")
+            if(row.images.length)return qsTr("Linked scene sets cannot include individual wallpapers.")
+            var ids=Object.keys(row.tags).sort(),tags=ids.map(function(id){return String(row.tags[id]).trim().toLowerCase()})
+            if(ids.length<2||tags.some(function(t){return !t})||new Set(tags).size!==tags.length||
+                ids.some(function(id){return !companionDisplays.some(function(d){return d.id===id})}))
+                return qsTr("Enter a different monitor tag for at least two connected displays.")
+            if(row.sceneRefs.some(function(key){
+                var scene=sceneOptions.find(function(s){return s.key===key})
+                return !Draft.same(Object.keys(scene.members).sort(),ids)
+            }))return qsTr("Each selected scene must use exactly the linked displays.")
+            if(!Draft.same(row.seen,folderSeen(row.folder)))return qsTr("Linked folder contents changed. Remove and recreate this draft set.")
+        }
+        return ""
+    }
+    function addDraftCollection(){
+        var row={draftKey:"draft-set:"+(collectionSerial+1),name:setName.trim(),sceneRefs:setSceneRefs.slice(),
+            images:setImages.slice(),folder:setFolder,tags:copy(setTags),seen:setFolder?folderSeen(setFolder):[]}
+        setNotice=collectionProblem(row)
+        if(setNotice)return false
+        collectionSerial++;collectionDrafts=collectionDrafts.concat([row])
+        resetSetEditor();return true
+    }
+    function removeDraftCollection(key){collectionDrafts=collectionDrafts.filter(function(row){return row.draftKey!==key})}
+    function resetSetEditor(){setName="";setSceneRefs=[];setImages=[];setFolder="";setTags=({});setNotice=""}
+    function resetCollections(){collectionDrafts=[];collectionSerial=0;resetSetEditor()}
+    function collectionIssues(){return collectionDrafts.some(function(row){return !!collectionProblem(row)})?["draft-collection"]:[]}
+    function reviewedScenes(){return chosenSets.map(function(row){return Object.assign({},row,{draftKey:"draft-scene:"+sceneSignature(row.members)})})}
     function sceneSignature(members){
         var canonical={}
         Object.keys(members||{}).forEach(function(id){canonical[id]=catalogue.canonicalImage(members[id])})
@@ -183,14 +255,14 @@ QQC.Dialog {
         }))return ["manual-scene"]
         return []
     }
-    function resetManualScenes(){manualScenes=[];manualName="";manualMembers=({});manualNotice=""}
+    function resetManualScenes(){manualScenes=[];manualName="";manualMembers=({});manualNotice="";resetCollections()}
     onCompanionSignatureChanged:if(analysedSignature&&analysedSignature!==companionSignature)clearCompanions()
     onSourceReadyChanged:if(!sourceReady&&sourceIssues.length)clearCompanions()
     property bool existingManaged:false
     property string inventoryError:""
     readonly property color accent:engine&&engine.nightshade?Native.Appearance.colors.accent:Native.Appearance.colors.accent
     readonly property var stages:[qsTr("Welcome"),qsTr("Displays"),qsTr("Sources"),qsTr("Scene discovery"),qsTr("Scenes & Sets"),qsTr("Rotation"),qsTr("Review"),qsTr("Complete")]
-    readonly property bool dirty:displayDirty||registrations.length>0||chosenSets.length>0||playbackMode!=="keep"||JSON.stringify(folders)!==JSON.stringify(originalFolders)
+    readonly property bool dirty:displayDirty||registrations.length>0||chosenSets.length>0||collectionDrafts.length>0||playbackMode!=="keep"||JSON.stringify(folders)!==JSON.stringify(originalFolders)
     readonly property var ratios: {
         var counts=Object.create(null),details=index.details
         Array.prototype.forEach.call(scanner.files,function(url){
@@ -319,7 +391,7 @@ QQC.Dialog {
     function currentReviewPlan(){
         return Draft.reviewPlan({expected:catalogueSnapshot,registered:registered,names:displayNames,
             sourceBaseline:{managed:existingManaged,folders:originalFolders},folders:folders,
-            registrations:registrations,companions:chosenSets,files:scanner.files,liveEndpoints:liveEndpoints,
+            registrations:registrations,companions:reviewedScenes(),collections:collectionDrafts,files:scanner.files,liveEndpoints:liveEndpoints,
             playback:{mode:playbackMode,ids:playbackIds,seconds:playbackSeconds}})
     }
     function refreshReview(){
@@ -331,7 +403,7 @@ QQC.Dialog {
         var liveSources=engine.libraryFolderSettings()
         reviewIssues=Draft.reviewProblems(reviewSnapshot,{inventoryError:inventoryError,sourceReady:sourceReady,
             liveSources:copy(liveSources),screens:displays,companionDisplays:companionDisplays,
-            liveEndpoints:liveEndpoints,savedSets:savedSets}).concat(manualSceneIssues())
+            liveEndpoints:liveEndpoints,savedSets:savedSets}).concat(manualSceneIssues(),collectionIssues())
     }
     function finalPreflight(plan){
         // Read fresh engine endpoint/source state and a separate native
@@ -345,7 +417,7 @@ QQC.Dialog {
             sourceReady:sourceReady,liveSources:copy(liveSources),screens:displays,
             companionDisplays:companionDisplays,liveEndpoints:liveEndpoints,
             savedSets:copy(preflightCatalogue.data.sets)
-        },copy(preflightCatalogue.data)).concat(manualSceneIssues())
+        },copy(preflightCatalogue.data)).concat(manualSceneIssues(),collectionIssues())
     }
     function beginReviewedCatalogue(){
         if(!visible||step!==6||catalogueApplying||pendingCataloguePlan||committed||!reviewSnapshot)return false
@@ -441,6 +513,7 @@ QQC.Dialog {
         case "rename":return qsTr("Check that your renamed display is connected and has a name.")
         case "companion":return qsTr("A display in a selected scene is no longer available.")
         case "manual-scene":return qsTr("A manually created scene contains a wallpaper or display that is no longer available. Review Scenes & Sets.")
+        case "draft-collection":return qsTr("A draft set needs attention. Check Scenes & Sets before applying.")
         case "playback":return qsTr("Check your selected displays and scenes on the Rotation page.")
         default:return qsTr("Review required.")
         }
@@ -474,6 +547,28 @@ QQC.Dialog {
                     }
                 }
             }
+        }
+    }
+    QQC.Dialog {
+        id:setImagePicker
+        parent:root.contentItem;anchors.centerIn:parent
+        z:100;width:Math.min(650,parent.width-24);height:Math.min(470,parent.height-24)
+        title:qsTr("Select wallpapers for set");modal:true;standardButtons:QQC.Dialog.Close
+        background:ArcaneAmbient {radius:8;border.color:Native.Appearance.colors.border}
+        contentItem:GridView {
+            clip:true;model:root.reviewedUrls;cellWidth:145;cellHeight:120
+            delegate:QQC.CheckBox {
+                id:setImageChoice
+                required property string modelData
+                width:137;height:112
+                text:modelData.split("/").pop();checked:root.setImages.indexOf(modelData)>=0
+                onToggled:root.toggleSetImage(modelData,checked)
+                contentItem:ColumnLayout {
+                    Image {source:setImageChoice.modelData;Layout.fillWidth:true;Layout.fillHeight:true;fillMode:Image.PreserveAspectFit;asynchronous:true;sourceSize.width:250;sourceSize.height:150}
+                    QQC.Label {text:setImageChoice.text;Layout.fillWidth:true;elide:Text.ElideMiddle;color:Native.Appearance.colors.text;font.pixelSize:11}
+                }
+            }
+            QQC.ScrollBar.vertical:QQC.ScrollBar {}
         }
     }
     QQC.Dialog {
@@ -835,6 +930,73 @@ QQC.Dialog {
                                     }
                                 }
                             }
+                            Rectangle {Layout.fillWidth:true;implicitHeight:1;color:Native.Appearance.colors.border}
+                            QQC.Label {text:qsTr("Create a set");font.bold:true;font.pixelSize:16;color:Native.Appearance.colors.text}
+                            QQC.Label {text:qsTr("Group existing or newly created scenes, individual wallpapers, or both. Linked folders discover future matching scenes automatically.");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:Native.Appearance.colors.muted}
+                            ArcaneTextField {objectName:"wizardSetName";Layout.fillWidth:true;placeholderText:qsTr("Set name");text:root.setName;onTextEdited:root.setName=text}
+                            QQC.Label {text:qsTr("Select scenes");font.bold:true;color:Native.Appearance.colors.text;visible:root.sceneOptions.length>0}
+                            Repeater {
+                                model:root.sceneOptions
+                                delegate:QQC.CheckBox {
+                                    id:sceneChoice
+                                    required property var modelData
+                                    Layout.fillWidth:true
+                                    text:modelData.name
+                                    checked:root.setSceneRefs.indexOf(modelData.key)>=0
+                                    onToggled:root.toggleSetScene(modelData.key,checked)
+                                }
+                            }
+                            RowLayout {
+                                Layout.fillWidth:true
+                                QQC.Label {text:qsTr("%1 individual wallpapers selected").arg(root.setImages.length);Layout.fillWidth:true;color:Native.Appearance.colors.muted}
+                                ArcaneButton {text:qsTr("Choose wallpapers…");enabled:root.sourceReady&&root.reviewedUrls.length>0&&!root.setFolder;onClicked:setImagePicker.open()}
+                                ArcaneButton {text:qsTr("Clear");visible:root.setImages.length>0;onClicked:root.setImages=[]}
+                            }
+                            QQC.Label {text:qsTr("Link a folder for future scenes");font.bold:true;color:Native.Appearance.colors.text}
+                            QQC.ComboBox {
+                                id:linkFolderChoice
+                                objectName:"wizardLinkedFolder"
+                                Layout.fillWidth:true
+                                model:[qsTr("No linked folder")].concat(root.linkedSourceOptions)
+                                currentIndex:Math.max(0,root.linkedSourceOptions.indexOf(root.setFolder)+1)
+                                onActivated:function(i){root.chooseSetFolder(i>0?root.linkedSourceOptions[i-1]:"")}
+                            }
+                            QQC.Label {visible:!!root.setFolder;text:qsTr("Choose distinct filename tags for the participating displays. Leave a tag empty to exclude that display. Existing files are not imported automatically; select their scenes above. New files will be discovered after Apply.");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:Native.Appearance.colors.muted}
+                            Repeater {
+                                model:root.setFolder?root.companionDisplays:[]
+                                delegate:RowLayout {
+                                    id:tagRow
+                                    required property var modelData
+                                    Layout.fillWidth:true
+                                    QQC.Label {text:tagRow.modelData.label;Layout.fillWidth:true;elide:Text.ElideRight;color:Native.Appearance.colors.text}
+                                    ArcaneTextField {Layout.preferredWidth:145;placeholderText:qsTr("e.g. 21x9");text:root.setTags[tagRow.modelData.id]||"";onTextEdited:root.setFolderTag(tagRow.modelData.id,text)}
+                                }
+                            }
+                            QQC.Label {visible:!!root.setNotice;text:root.setNotice;Layout.fillWidth:true;wrapMode:Text.WordWrap;color:Native.Appearance.colors.warning}
+                            ArcaneButton {objectName:"wizardAddSet";text:qsTr("Add set");highlighted:true;enabled:root.sourceReady;onClicked:root.addDraftCollection()}
+                            QQC.Label {text:qsTr("Sets to save · %1").arg(root.collectionDrafts.length);font.bold:true;color:Native.Appearance.colors.text}
+                            Repeater {
+                                model:root.collectionDrafts
+                                delegate:RowLayout {
+                                    id:draftSetRow
+                                    required property var modelData
+                                    Layout.fillWidth:true
+                                    ColumnLayout {
+                                        Layout.fillWidth:true
+                                        QQC.Label {text:draftSetRow.modelData.name;font.bold:true;color:Native.Appearance.colors.text;Layout.fillWidth:true;elide:Text.ElideRight}
+                                        QQC.Label {text:qsTr("%1 scenes · %2 wallpapers").arg(draftSetRow.modelData.sceneRefs.length).arg(draftSetRow.modelData.images.length)+(draftSetRow.modelData.folder?qsTr(" · Linked folder"):"");color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight}
+                                        QQC.Label {visible:text!=="";text:root.collectionProblem(draftSetRow.modelData);color:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                                    }
+                                    ArcaneToolButton {text:qsTr("Remove draft set");display:QQC.AbstractButton.IconOnly
+                                        contentItem:ArcaneGlyph {glyph:"cancel";color:root.accent}
+                                        onClicked:root.removeDraftCollection(draftSetRow.modelData.draftKey)}
+                                }
+                            }
+                            QQC.Label {text:qsTr("Existing sets · %1").arg(Object.keys(root.catalogueSnapshot.collections||{}).length);font.bold:true;color:Native.Appearance.colors.text}
+                            Repeater {
+                                model:Object.keys(root.catalogueSnapshot.collections||{}).sort()
+                                delegate:QQC.Label {required property string modelData;text:root.catalogueSnapshot.collections[modelData].name;Layout.fillWidth:true;color:Native.Appearance.colors.muted;elide:Text.ElideRight}
+                            }
                             QQC.Label {text:qsTr("Existing scenes · %1").arg(root.savedSetCount);font.bold:true;color:Native.Appearance.colors.text;Layout.fillWidth:true}
                             Repeater {
                                 model:Object.keys(root.savedSets).sort()
@@ -927,7 +1089,7 @@ QQC.Dialog {
                         model:[
                             {glyph:"displays",name:qsTr("Displays"),value:root.plannedDisplayCount?root.readyDisplayText(root.plannedDisplayCount):qsTr("No displays ready"),detail:root.displaySummary()+(root.registrations.length?" · "+qsTr("%1 to add").arg(root.registrations.length):"")+(root.displayDirty?" · "+qsTr("Names updated"):""),good:root.plannedDisplayCount===root.displays.length&&root.plannedDisplayCount>0},
                             {glyph:"sources",name:qsTr("Wallpaper folders"),value:qsTr("%1 wallpapers from %2 %3").arg(scanner.files.length).arg(root.enabledSourceCount).arg(root.enabledSourceCount===1?qsTr("folder"):qsTr("folders")),detail:root.sourcesChanged?qsTr("Your selected folders will be saved."):qsTr("Existing folders retained."),good:root.sourceReady},
-                            {glyph:"sets",name:qsTr("Scenes"),value:qsTr("%1 scenes").arg(root.savedSetCount+root.chosenSets.length),detail:root.chosenSets.length?qsTr("%1 new scenes to add").arg(root.chosenSets.length):qsTr("Existing scenes retained."),good:true},
+                            {glyph:"sets",name:qsTr("Scenes"),value:qsTr("%1 scenes").arg(root.savedSetCount+root.chosenSets.length),detail:qsTr("%1 new scenes · %2 new sets").arg(root.chosenSets.length).arg(root.collectionDrafts.length),good:true},
                             {glyph:"playing",name:qsTr("Wallpaper rotation"),value:root.playbackMode==="keep"?qsTr("Keep current settings"):root.playbackMode==="sync"?qsTr("Synchronised rotation"):qsTr("Independent rotation"),detail:root.playbackMode==="keep"?qsTr("Your rotation preferences stay as they are."):qsTr("%1 · every %2").arg(root.playbackIds.map(function(id){return root.companionLabel(id)}).join(", ")).arg(root.intervalText(root.playbackSeconds)),good:root.playbackValid}
                         ]
                         delegate:Rectangle {

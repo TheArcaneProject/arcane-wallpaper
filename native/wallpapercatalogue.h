@@ -160,13 +160,14 @@ public:
     QVariantMap saveSetupTransaction(const QVariantMap &expected,const QVariantMap &names,
                                      bool changeFolders,const QVariantMap &folders,
                                      const QVariantList &registrations,const QVariantList &liveScreens,
-                                     const QVariantList &companionDrafts = {},bool guardPlayback=false) {
-        if(names.isEmpty()&&!changeFolders&&registrations.isEmpty()&&companionDrafts.isEmpty()){
+                                     const QVariantList &companionDrafts = {},bool guardPlayback=false,
+                                     const QVariantList &collectionDrafts = {}) {
+        if(names.isEmpty()&&!changeFolders&&registrations.isEmpty()&&companionDrafts.isEmpty()&&collectionDrafts.isEmpty()){
             fail(tr("No setup edits to save."));
             return {{"ok",false},{"error",error_}};
         }
         const auto snapshot=QJsonObject::fromVariantMap(expected);
-        QVariantMap ids;
+        QVariantMap ids, sceneIds, collectionIds;
         QStringList created;
         const bool ok=mutate([&](QJsonObject &doc,QString &message){
             if(!valid(snapshot)||doc.value("displays")!=snapshot.value("displays")||
@@ -176,9 +177,12 @@ public:
             if(guardPlayback&&!setupPlaybackSnapshotMatches(expected,doc.toVariantMap())){
                 message=tr("Playback configuration changed elsewhere. Review setup again.");return false;
             }
-            if(!companionDrafts.isEmpty()&&(doc.value("sets")!=snapshot.value("sets")||
+            if((!companionDrafts.isEmpty()||!collectionDrafts.isEmpty())&&(doc.value("sets")!=snapshot.value("sets")||
                 doc.value("assignments")!=snapshot.value("assignments"))){
                 message=tr("Wallpaper sets or assignments changed elsewhere. Review setup again.");return false;
+            }
+            if(!collectionDrafts.isEmpty()&&doc.value("collections")!=snapshot.value("collections")){
+                message=tr("Saved sets changed elsewhere. Review setup again.");return false;
             }
             auto displays=doc.value("displays").toObject();
             for(auto it=names.cbegin();it!=names.cend();++it){
@@ -257,13 +261,88 @@ public:
                     }
                     if(!appendCompanionSet(sets,displays,draft.value("name").toString(),remapped,created,message))
                         return false;
+                    const auto draftKey=draft.value("draftKey").toString();
+                    if(!draftKey.isEmpty()){
+                        if(!draftKey.startsWith("draft-scene:")||sceneIds.contains(draftKey)){
+                            message=tr("Invalid or duplicate scene draft reference.");return false;
+                        }
+                        sceneIds.insert(draftKey,created.last());
+                    }
                 }
                 doc.insert("sets",sets);
+            }
+            if(!collectionDrafts.isEmpty()){
+                const auto sets=doc.value("sets").toObject();
+                auto collections=doc.value("collections").toObject();
+                for(const auto &value:collectionDrafts){
+                    const auto draft=value.toMap();
+                    const auto key=draft.value("draftKey").toString(),name=draft.value("name").toString().trimmed();
+                    if(!key.startsWith("draft-set:")||collectionIds.contains(key)||name.isEmpty()){
+                        message=tr("Invalid or duplicate set draft.");return false;
+                    }
+                    QJsonArray refs,images;
+                    for(const auto &ref:draft.value("sceneRefs").toList()){
+                        const auto old=ref.toString(),id=old.startsWith("draft-scene:")?sceneIds.value(old).toString():old;
+                        if(id.isEmpty()||!sets.contains(id)||refs.contains(id)){
+                            message=tr("A selected scene is missing or duplicated.");return false;
+                        }
+                        refs.append(id);
+                    }
+                    for(const auto &value:draft.value("images").toList()){
+                        const auto url=imageKey(value.toUrl());
+                        const QFileInfo file(QUrl(url).toLocalFile());
+                        if(url.isEmpty()||images.contains(url)||!file.isFile()||!file.isReadable()){
+                            message=tr("A selected wallpaper is unavailable or duplicated.");return false;
+                        }
+                        images.append(url);
+                    }
+                    const auto folder=draft.value("folder").toString();
+                    if(refs.isEmpty()&&images.isEmpty()&&folder.isEmpty()){
+                        message=tr("Choose wallpapers, scenes or a linked folder for the set.");return false;
+                    }
+                    QJsonObject record{{"name",name},{"images",images},{"sets",refs}};
+                    if(!folder.isEmpty()){
+                        const auto source=folders.value(folder).toMap();
+                        const QFileInfo info(folder);
+                        if(!source.value("enabled").toBool()||!source.value("recursive").toBool()||!info.isDir()||!info.isReadable()){
+                            message=tr("Linked folders must be readable recursive library sources.");return false;
+                        }
+                        QJsonObject tags;
+                        const auto draftTags=draft.value("tags").toMap();
+                        for(auto it=draftTags.cbegin();it!=draftTags.cend();++it){
+                            const auto id=it.key().startsWith("draft:")?ids.value(it.key()).toString():it.key();
+                            if(id.isEmpty()||tags.contains(id)){
+                                message=tr("A linked folder display could not be resolved.");return false;
+                            }
+                            tags.insert(id,it.value().toString().trimmed().toLower());
+                        }
+                        QJsonArray seen;
+                        for(const auto &value:draft.value("seen").toList()){
+                            const auto url=imageKey(value.toUrl());
+                            if(url.isEmpty()){message=tr("Invalid linked folder image.");return false;}
+                            if(!seen.contains(url))seen.append(url);
+                        }
+                        QJsonObject rule{{"path",folder},{"tags",tags},{"seen",seen}};
+                        if(!validMonitorFolder(rule,displays)||!images.isEmpty()){
+                            message=tr("Choose distinct monitor tags for a linked scene set.");return false;
+                        }
+                        for(const auto &ref:refs){
+                            if(sets.value(ref.toString()).toObject().value("members").toObject().keys()!=tags.keys()){
+                                message=tr("Every scene in a linked set must use its selected displays.");return false;
+                            }
+                        }
+                        rememberMonitorImages(rule,refs,sets);
+                        record.insert("monitorFolder",rule);
+                    }
+                    const auto id=QUuid::createUuid().toString(QUuid::WithoutBraces);
+                    collections.insert(id,record);collectionIds.insert(key,id);
+                }
+                doc.insert("collections",collections);
             }
             return true;
         });
         if(!ok)return {{"ok",false},{"error",error_}};
-        return {{"ok",true},{"displayIds",ids},{"setIds",created},{"catalogueSaved",true},{"snapshot",data()}};
+        return {{"ok",true},{"displayIds",ids},{"setIds",created},{"sceneIds",sceneIds},{"collectionIds",collectionIds},{"catalogueSaved",true},{"snapshot",data()}};
     }
     Q_INVOKABLE bool saveFollowWindowDisplay(bool enabled){
         return mutate([&](QJsonObject &doc,QString &){doc.insert("followWindowDisplay",enabled);return true;});
