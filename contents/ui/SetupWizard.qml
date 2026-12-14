@@ -35,8 +35,8 @@ QQC.Dialog {
     function playbackCard(index){return playbackRepeater.itemAt(index)}
     function canVisit(index){
         return visible&&!catalogueApplying&&!committed&&Number.isInteger(index)&&
-            index>=0&&index<=furthestVisited&&index<=5&&index!==step&&
-            (index!==5||playbackValid)
+            index>=0&&index<=furthestVisited&&index<=6&&index!==step&&
+            (index!==6||playbackValid)
     }
     function visitSection(index){
         if(!canVisit(index))return false
@@ -44,12 +44,12 @@ QQC.Dialog {
         return true
     }
     function navigateTo(index){
-        if(catalogueApplying||committed||index<0||index>5||(index===5&&!playbackValid))return
-        if(index<5){reviewSnapshot=null;reviewIssues=[];catalogueApplyResult=null;catalogueApplyError=""}
+        if(catalogueApplying||committed||index<0||index>6||(index===6&&!playbackValid))return
+        if(index<6){reviewSnapshot=null;reviewIssues=[];catalogueApplyResult=null;catalogueApplyError=""}
         step=index
         furthestVisited=Math.max(furthestVisited,index)
         if(step>=2)scanStarted=true
-        if(step===5)refreshReview()
+        if(step===6)refreshReview()
     }
     property var originalFolders:({})
     property var catalogueSnapshot:({})
@@ -66,7 +66,7 @@ QQC.Dialog {
     property string completionError:""
     readonly property bool firstRun:catalogueSnapshot.setupCompleted===false&&!inventoryError
     readonly property bool committed:!!catalogueApplyResult&&catalogueApplyResult.ok
-    readonly property bool canApply:step===5&&!catalogueApplying&&!committed&&reviewCurrent&&sourceReady&&reviewIssues.length===0
+    readonly property bool canApply:step===6&&!catalogueApplying&&!committed&&reviewCurrent&&sourceReady&&reviewIssues.length===0
     readonly property bool playbackHandoffComplete:Draft.handoffComplete(playbackHandoffPlan)
     property string catalogueApplyError:""
     readonly property bool catalogueApplying:applyController.busy
@@ -130,13 +130,66 @@ QQC.Dialog {
     readonly property var companionDisplays:Draft.companionDisplays(liveEndpoints,displayNames,registrations,displays,LibraryLayout.ratioCategory)
     readonly property string companionSignature:JSON.stringify([folders,companionDisplays,Array.prototype.slice.call(scanner.files).sort()])
     readonly property bool analysed:!!analysedSignature&&analysedSignature===companionSignature
-    readonly property var chosenSets:analysed?Draft.chosen(proposals,approved):[]
+    property var manualScenes:[]
+    property string manualName:""
+    property var manualMembers:({})
+    property string manualNotice:""
+    readonly property var discoveredScenes:analysed?Draft.chosen(proposals,approved):[]
+    readonly property var chosenSets:discoveredScenes.concat(manualScenes)
+    readonly property var reviewedUrls:Array.prototype.slice.call(scanner.files||[])
+    function sceneSignature(members){
+        var canonical={}
+        Object.keys(members||{}).forEach(function(id){canonical[id]=catalogue.canonicalImage(members[id])})
+        return Draft.stable(canonical)
+    }
+    function manualSceneProblem(name,members){
+        if(!String(name||"").trim())return qsTr("Enter a scene name.")
+        var ids=Object.keys(members||{})
+        if(ids.length<2)return qsTr("Choose wallpapers for at least two displays.")
+        if(!sourceReady)return qsTr("Wait for the wallpaper folders to finish scanning.")
+        var available=reviewedUrls.map(function(url){return catalogue.canonicalImage(url)})
+        var used=[]
+        for(var i=0;i<ids.length;i++){
+            var id=ids[i],key=catalogue.canonicalImage(members[id])
+            if(!companionDisplays.some(function(d){return d.id===id})||!key||available.indexOf(key)<0||used.indexOf(key)>=0)
+                return qsTr("Choose distinct available wallpapers for connected displays.")
+            used.push(key)
+        }
+        var signature=sceneSignature(members)
+        if(Object.keys(savedSets).some(function(id){return sceneSignature(savedSets[id].members)===signature})||
+            chosenSets.some(function(row){return sceneSignature(row.members)===signature}))
+            return qsTr("That scene already exists or is selected for setup.")
+        return ""
+    }
+    function chooseManualWallpaper(id,url){
+        if(!companionDisplays.some(function(d){return d.id===id})||reviewedUrls.indexOf(String(url))<0)return false
+        var next=copy(manualMembers);next[id]=String(url);manualMembers=next;manualNotice="";return true
+    }
+    function clearManualWallpaper(id){var next=copy(manualMembers);delete next[id];manualMembers=next;manualNotice=""}
+    function addManualScene(){
+        manualNotice=manualSceneProblem(manualName,manualMembers)
+        if(manualNotice)return false
+        manualScenes=manualScenes.concat([{name:manualName.trim(),members:copy(manualMembers)}])
+        manualName="";manualMembers=({});return true
+    }
+    function removeManualScene(i){manualScenes=manualScenes.filter(function(row,n){return i!==n})}
+    function manualSceneIssues(){
+        var files=reviewedUrls.map(function(url){return catalogue.canonicalImage(url)})
+        if(manualScenes.some(function(scene){
+            return Object.keys(scene.members).some(function(id){
+                return files.indexOf(catalogue.canonicalImage(scene.members[id]))<0||
+                    !companionDisplays.some(function(d){return d.id===id})
+            })
+        }))return ["manual-scene"]
+        return []
+    }
+    function resetManualScenes(){manualScenes=[];manualName="";manualMembers=({});manualNotice=""}
     onCompanionSignatureChanged:if(analysedSignature&&analysedSignature!==companionSignature)clearCompanions()
     onSourceReadyChanged:if(!sourceReady&&sourceIssues.length)clearCompanions()
     property bool existingManaged:false
     property string inventoryError:""
     readonly property color accent:engine&&engine.nightshade?Native.Appearance.colors.accent:Native.Appearance.colors.accent
-    readonly property var stages:[qsTr("Welcome"),qsTr("Displays"),qsTr("Sources"),qsTr("Scenes"),qsTr("Rotation"),qsTr("Review"),qsTr("Complete")]
+    readonly property var stages:[qsTr("Welcome"),qsTr("Displays"),qsTr("Sources"),qsTr("Scene discovery"),qsTr("Scenes & Sets"),qsTr("Rotation"),qsTr("Review"),qsTr("Complete")]
     readonly property bool dirty:displayDirty||registrations.length>0||chosenSets.length>0||playbackMode!=="keep"||JSON.stringify(folders)!==JSON.stringify(originalFolders)
     readonly property var ratios: {
         var counts=Object.create(null),details=index.details
@@ -151,7 +204,7 @@ QQC.Dialog {
     Native.SetupApplyController {
         id:applyController
         onPrepared:{
-            if(!root.pendingCataloguePlan||!root.visible||root.step!==5)return
+            if(!root.pendingCataloguePlan||!root.visible||root.step!==6)return
             var problems=root.finalPreflight(root.pendingCataloguePlan)
             root.reviewIssues=problems
             if(!problems.length)approvePrepared()
@@ -165,7 +218,7 @@ QQC.Dialog {
             root.catalogueApplyError=result.ok?"":String(result.error||qsTr("Catalogue apply failed."))
             root.playbackExpected=result.ok?root.catalogueApplyResult.snapshot:null
             if(result.ok){
-                root.step=6
+                root.step=7
                 root.attemptReviewedPlayback()
             }
             // Global first-run completion remains a separate explicit action.
@@ -212,7 +265,12 @@ QQC.Dialog {
         analysedSignature=companionSignature
         return true
     }
-    function approveCompanion(id,checked){if(analysed)approved=Draft.approval(proposals,approved,id,checked)}
+    function approveCompanion(id,checked){
+        if(!analysed)return
+        var row=proposals.find(function(p){return p.id===id})
+        if(checked&&row&&manualScenes.some(function(s){return sceneSignature(s.members)===sceneSignature(row.members)}))return
+        approved=Draft.approval(proposals,approved,id,checked)
+    }
     function companionLabel(id){var row=companionDisplays.find(function(d){return d.id===id});return row?row.label:id}
     function setPlaybackMode(mode){
         if(["keep","independent","sync"].indexOf(mode)<0)return
@@ -228,7 +286,7 @@ QQC.Dialog {
     function openDraft(){
         if(catalogueApplying||visible)return
         completionError=""
-        step=0;furthestVisited=0;scanStarted=false;inspectedDisplayId="";clearCompanions();resetPlayback();inventoryError=""
+        step=0;furthestVisited=0;scanStarted=false;inspectedDisplayId="";clearCompanions();resetManualScenes();resetPlayback();inventoryError=""
         if(!catalogue.reload())inventoryError=catalogue.error
         catalogueSnapshot=copy(catalogue.data)
         reviewSnapshot=null;reviewIssues=[];catalogueApplyResult=null;playbackHandoffPlan=null;playbackExpected=null;renewalReview=[];recoveryNotice="";catalogueApplyError=""
@@ -273,7 +331,7 @@ QQC.Dialog {
         var liveSources=engine.libraryFolderSettings()
         reviewIssues=Draft.reviewProblems(reviewSnapshot,{inventoryError:inventoryError,sourceReady:sourceReady,
             liveSources:copy(liveSources),screens:displays,companionDisplays:companionDisplays,
-            liveEndpoints:liveEndpoints,savedSets:savedSets})
+            liveEndpoints:liveEndpoints,savedSets:savedSets}).concat(manualSceneIssues())
     }
     function finalPreflight(plan){
         // Read fresh engine endpoint/source state and a separate native
@@ -287,10 +345,10 @@ QQC.Dialog {
             sourceReady:sourceReady,liveSources:copy(liveSources),screens:displays,
             companionDisplays:companionDisplays,liveEndpoints:liveEndpoints,
             savedSets:copy(preflightCatalogue.data.sets)
-        },copy(preflightCatalogue.data))
+        },copy(preflightCatalogue.data)).concat(manualSceneIssues())
     }
     function beginReviewedCatalogue(){
-        if(!visible||step!==5||catalogueApplying||pendingCataloguePlan||committed||!reviewSnapshot)return false
+        if(!visible||step!==6||catalogueApplying||pendingCataloguePlan||committed||!reviewSnapshot)return false
         var plan=copy(reviewSnapshot)
         reviewIssues=finalPreflight(plan)
         if(reviewIssues.length)return false
@@ -299,7 +357,7 @@ QQC.Dialog {
         return true
     }
     function attemptReviewedPlayback(){
-        if(!visible||step!==6||applyController.busy||!catalogueApplyResult||!catalogueApplyResult.ok||
+        if(!visible||step!==7||applyController.busy||!catalogueApplyResult||!catalogueApplyResult.ok||
             !playbackHandoffPlan||!playbackHandoffPlan.ok)return false
         renewalReview=[];recoveryNotice=""
         var expected=playbackExpected
@@ -329,7 +387,7 @@ QQC.Dialog {
         close();return true
     }
     function finishSetup(){
-        if(!visible||step!==6||!committed||!playbackHandoffComplete)return false
+        if(!visible||step!==7||!committed||!playbackHandoffComplete)return false
         if(!persistCompletion())return false
         close();return true
     }
@@ -338,7 +396,7 @@ QQC.Dialog {
         return Draft.handoffContext(playbackExpected,copy(engine.setupPlaybackContext()))
     }
     function prepareRenewal(){
-        if(!committed||step!==6||playbackHandoffComplete)return false
+        if(!committed||step!==7||playbackHandoffComplete)return false
         var context=recoveryContext()
         renewalReview=Draft.renewedOperations(playbackHandoffPlan,context)
         recoveryNotice=renewalReview.length?qsTr("Review the current display settings below before confirming."):
@@ -347,7 +405,7 @@ QQC.Dialog {
         return renewalReview.length>0
     }
     function confirmRenewal(){
-        if(!committed||step!==6||!renewalReview.length)return false
+        if(!committed||step!==7||!renewalReview.length)return false
         var renewed=Draft.acceptRenewal(playbackHandoffPlan,renewalReview,recoveryContext())
         renewalReview=[]
         if(!renewed){recoveryNotice=qsTr("Playback changed again. Review the current settings before retrying.");return false}
@@ -382,13 +440,14 @@ QQC.Dialog {
         case "registration":return qsTr("A new display needs to be checked again.")
         case "rename":return qsTr("Check that your renamed display is connected and has a name.")
         case "companion":return qsTr("A display in a selected scene is no longer available.")
+        case "manual-scene":return qsTr("A manually created scene contains a wallpaper or display that is no longer available. Review Scenes & Sets.")
         case "playback":return qsTr("Check your selected displays and scenes on the Rotation page.")
         default:return qsTr("Review required.")
         }
     }
-    function next(){if(step<5)navigateTo(step+1)}
+    function next(){if(step<6)navigateTo(step+1)}
     function back(){if(step>0)navigateTo(step-1)}
-    onClosed:{completionError="";applyController.cancel();pendingCataloguePlan=null;catalogueApplyResult=null;playbackHandoffPlan=null;playbackExpected=null;renewalReview=[];recoveryNotice="";catalogueApplyError="";reviewSnapshot=null;reviewIssues=[];catalogueSnapshot=({});resetPlayback();clearCompanions();scanStarted=false;savedSets=({});liveEndpoints=[];folders=({});originalFolders=({});displays=[];registered=({});displayNames=({});registrations=[];displayNotice="";step=0;furthestVisited=0;inventoryError=""}
+    onClosed:{completionError="";applyController.cancel();pendingCataloguePlan=null;catalogueApplyResult=null;playbackHandoffPlan=null;playbackExpected=null;renewalReview=[];recoveryNotice="";catalogueApplyError="";reviewSnapshot=null;reviewIssues=[];catalogueSnapshot=({});resetPlayback();clearCompanions();resetManualScenes();scanStarted=false;savedSets=({});liveEndpoints=[];folders=({});originalFolders=({});displays=[];registered=({});displayNames=({});registrations=[];displayNotice="";step=0;furthestVisited=0;inventoryError=""}
     QQC.Dialog {
         id:registrationDialog
         parent:root.contentItem
@@ -418,8 +477,35 @@ QQC.Dialog {
         }
     }
     QQC.Dialog {
+        id:manualPicker
+        property string targetId:""
+        z:100
+        parent:root.contentItem;anchors.centerIn:parent
+        width:Math.min(650,parent.width-24);height:Math.min(470,parent.height-24)
+        title:qsTr("Choose wallpaper for %1").arg(root.companionLabel(targetId))
+        modal:true;standardButtons:QQC.Dialog.Cancel
+        background:ArcaneAmbient {radius:8;border.color:Native.Appearance.colors.border}
+        contentItem:GridView {
+            clip:true;model:root.reviewedUrls;cellWidth:145;cellHeight:110
+            delegate:ArcaneButton {
+                id:pickerImage
+                required property string modelData
+                width:137;height:102
+                text:modelData.split("/").pop()
+                Accessible.name:text
+                contentItem:ColumnLayout {
+                    Image {source:pickerImage.modelData;Layout.fillWidth:true;Layout.fillHeight:true;fillMode:Image.PreserveAspectFit;asynchronous:true;sourceSize.width:250;sourceSize.height:150}
+                    QQC.Label {text:pickerImage.text;Layout.fillWidth:true;elide:Text.ElideMiddle;color:Native.Appearance.colors.text;font.pixelSize:11}
+                }
+                onClicked:if(root.chooseManualWallpaper(manualPicker.targetId,modelData))manualPicker.close()
+            }
+            QQC.ScrollBar.vertical:QQC.ScrollBar {}
+        }
+    }
+    QQC.Dialog {
         id:folderPreview
         property var urls:[]
+        z:100
         parent:root.contentItem;anchors.centerIn:parent
         width:Math.min(620,parent.width-24);height:Math.min(420,parent.height-24)
         modal:true;standardButtons:QQC.Dialog.Close
@@ -656,7 +742,7 @@ QQC.Dialog {
                         QQC.Label {text:qsTr("%1 wallpapers · %2 available displays").arg(scanner.files.length).arg(root.companionDisplays.length);Layout.fillWidth:true;color:Native.Appearance.colors.muted;elide:Text.ElideRight}
                         ArcaneButton {text:qsTr("Find scenes");enabled:root.sourceReady&&root.companionDisplays.length>=2&&scanner.files.length>=2&&!root.inventoryError;onClicked:root.analyseCompanions()}
                     }
-                    QQC.Label {visible:root.analysed;text:qsTr("%1 selected · %2 need a closer look · %3 already saved").arg(root.chosenSets.length).arg(root.proposals.filter(function(p){return p.status==="review"}).length).arg(root.proposals.filter(function(p){return p.status==="existing"}).length);Layout.fillWidth:true;color:root.accent;wrapMode:Text.WordWrap}
+                    QQC.Label {visible:root.analysed;text:qsTr("%1 selected · %2 need a closer look · %3 already saved").arg(root.discoveredScenes.length).arg(root.proposals.filter(function(p){return p.status==="review"}).length).arg(root.proposals.filter(function(p){return p.status==="existing"}).length);Layout.fillWidth:true;color:root.accent;wrapMode:Text.WordWrap}
                     ListView {
                         id:companionList;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:8
                         model:root.analysed?root.proposals:[]
@@ -669,7 +755,7 @@ QQC.Dialog {
                                 id:proposalDetails;anchors.fill:parent;anchors.margins:8;spacing:5
                                 RowLayout {
                                     Layout.fillWidth:true
-                                    QQC.CheckBox {visible:proposalCard.modelData.status==="ready";checked:root.approved.indexOf(proposalCard.modelData.id)>=0;onToggled:root.approveCompanion(proposalCard.modelData.id,checked)}
+                                    QQC.CheckBox {visible:proposalCard.modelData.status==="ready";enabled:!root.manualScenes.some(function(s){return root.sceneSignature(s.members)===root.sceneSignature(proposalCard.modelData.members)});checked:root.approved.indexOf(proposalCard.modelData.id)>=0;onToggled:root.approveCompanion(proposalCard.modelData.id,checked)}
                                     QQC.Label {text:proposalCard.modelData.name;Layout.fillWidth:true;color:Native.Appearance.colors.text;font.bold:true;elide:Text.ElideRight}
                                     QQC.Label {text:proposalCard.modelData.status==="ready"?qsTr("Ready"):proposalCard.modelData.status==="existing"?qsTr("Saved"):qsTr("Needs review");color:proposalCard.modelData.status==="review"?Native.Appearance.colors.warning:Native.Appearance.colors.success}
                                 }
@@ -693,7 +779,68 @@ QQC.Dialog {
                             }
                         }
                     }
-                    QQC.Label {visible:root.analysed;text:qsTr("Tick the scenes you want to keep. Uncertain matches can be reviewed in Sets.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {visible:root.analysed;text:qsTr("Select the scenes you want to keep. You can create your own scenes on the next page.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                }
+                ColumnLayout {
+                    spacing:8
+                    QQC.Label {text:qsTr("Organise your wallpapers your way");font.pixelSize:18;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {text:qsTr("Create a scene by choosing a wallpaper for each participating display. Your filenames and folder structure do not matter. A set can group multiple scenes for rotation.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.ScrollView {
+                        id:manualScroll
+                        Layout.fillWidth:true;Layout.fillHeight:true;clip:true
+                        contentWidth:availableWidth;QQC.ScrollBar.horizontal.policy:QQC.ScrollBar.AlwaysOff
+                        ColumnLayout {
+                            width:manualScroll.availableWidth;spacing:8
+                            QQC.Label {text:qsTr("New scene");font.bold:true;color:Native.Appearance.colors.text}
+                            ArcaneTextField {objectName:"wizardManualSceneName";Layout.fillWidth:true;placeholderText:qsTr("Scene name");text:root.manualName;onTextEdited:root.manualName=text}
+                            Repeater {
+                                model:root.companionDisplays
+                                delegate:Rectangle {
+                                    id:manualCard
+                                    required property var modelData
+                                    Layout.fillWidth:true;implicitHeight:74;radius:6;color:Native.Appearance.colors.panel
+                                    RowLayout {
+                                        anchors.fill:parent;anchors.margins:6;spacing:8
+                                        Rectangle {
+                                            Layout.preferredWidth:116;Layout.fillHeight:true;color:Native.Appearance.colors.background;radius:4;clip:true
+                                            Image {anchors.fill:parent;anchors.margins:2;source:root.manualMembers[manualCard.modelData.id]||"";fillMode:Image.PreserveAspectFit;asynchronous:true;sourceSize.width:232;sourceSize.height:128}
+                                        }
+                                        ColumnLayout {
+                                            Layout.fillWidth:true
+                                            QQC.Label {text:manualCard.modelData.label;Layout.fillWidth:true;color:Native.Appearance.colors.text;font.bold:true;elide:Text.ElideRight}
+                                            QQC.Label {text:root.manualMembers[manualCard.modelData.id]?root.manualMembers[manualCard.modelData.id].split("/").pop():qsTr("No wallpaper selected");Layout.fillWidth:true;color:Native.Appearance.colors.muted;elide:Text.ElideMiddle}
+                                        }
+                                        ArcaneButton {text:qsTr("Choose…");enabled:root.sourceReady&&root.reviewedUrls.length>0;onClicked:{manualPicker.targetId=manualCard.modelData.id;manualPicker.open()}}
+                                        ArcaneToolButton {text:qsTr("Clear");display:QQC.AbstractButton.IconOnly;visible:!!root.manualMembers[manualCard.modelData.id];contentItem:ArcaneGlyph {glyph:"cancel";color:root.accent};onClicked:root.clearManualWallpaper(manualCard.modelData.id)}
+                                    }
+                                }
+                            }
+                            QQC.Label {visible:!!root.manualNotice;text:root.manualNotice;Layout.fillWidth:true;wrapMode:Text.WordWrap;color:Native.Appearance.colors.warning}
+                            ArcaneButton {objectName:"wizardAddManualScene";text:qsTr("Add scene");highlighted:true;enabled:root.companionDisplays.length>=2&&root.sourceReady;onClicked:root.addManualScene()}
+                            QQC.Label {text:qsTr("Scenes to save · %1").arg(root.chosenSets.length);font.bold:true;color:Native.Appearance.colors.text;Layout.fillWidth:true}
+                            Repeater {
+                                model:root.chosenSets
+                                delegate:RowLayout {
+                                    required property var modelData
+                                    required property int index
+                                    Layout.fillWidth:true
+                                    QQC.Label {text:modelData.name;Layout.fillWidth:true;elide:Text.ElideRight;color:Native.Appearance.colors.text}
+                                    QQC.Label {text:qsTr("%1 displays").arg(Object.keys(modelData.members).length);color:Native.Appearance.colors.muted}
+                                    ArcaneToolButton {
+                                        text:qsTr("Remove draft scene");display:QQC.AbstractButton.IconOnly
+                                        visible:index>=root.discoveredScenes.length
+                                        contentItem:ArcaneGlyph {glyph:"cancel";color:root.accent}
+                                        onClicked:root.removeManualScene(index-root.discoveredScenes.length)
+                                    }
+                                }
+                            }
+                            QQC.Label {text:qsTr("Existing scenes · %1").arg(root.savedSetCount);font.bold:true;color:Native.Appearance.colors.text;Layout.fillWidth:true}
+                            Repeater {
+                                model:Object.keys(root.savedSets).sort()
+                                delegate:QQC.Label {required property string modelData;text:root.savedSets[modelData].name||modelData;color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight}
+                            }
+                        }
+                    }
                 }
                 ColumnLayout {
                     QQC.Label {text:qsTr("How would you like your wallpapers to change?");font.pixelSize:18;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
@@ -884,9 +1031,9 @@ QQC.Dialog {
                 ArcaneButton {
                     objectName:"wizardNext"
                     highlighted:true
-                    text:root.step===6?(root.playbackHandoffComplete?qsTr("Finish"):qsTr("Close and finish later")):root.step===5?qsTr("Apply settings"):qsTr("Next")
-                    enabled:root.step===5?root.canApply:!root.catalogueApplying&&(root.step!==4||root.playbackValid)
-                    onClicked:if(root.step===6){if(root.playbackHandoffComplete)root.finishSetup();else root.close()}else if(root.step===5)root.beginReviewedCatalogue();else root.next()
+                    text:root.step===7?(root.playbackHandoffComplete?qsTr("Finish"):qsTr("Close and finish later")):root.step===6?qsTr("Apply settings"):qsTr("Next")
+                    enabled:root.step===6?root.canApply:!root.catalogueApplying&&(root.step!==5||root.playbackValid)
+                    onClicked:if(root.step===7){if(root.playbackHandoffComplete)root.finishSetup();else root.close()}else if(root.step===6)root.beginReviewedCatalogue();else root.next()
                 }
             }
         }
