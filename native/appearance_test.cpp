@@ -4,6 +4,7 @@
 #include <QThread>
 #include <QDebug>
 #include <functional>
+#include <cstdio>
 
 class MockCore : public QObject {
     Q_OBJECT
@@ -40,7 +41,8 @@ static bool samePalette(const QVariantMap &actual,const QVariantMap &expected){
     return true;
 }
 static int failed(int code,const char *description){
-    qWarning()<<"Appearance test failed at check"<<code<<description;
+    std::fprintf(stderr,"Appearance test failed at check %d: %s\n",code,description);
+    std::fflush(stderr);
     return code;
 }
 
@@ -87,7 +89,8 @@ int main(int argc,char **argv){
         for(const auto &surface:{"background","panel","raised","header","selectionGlow"}){
             for(const auto &role:{"text","muted","accentText"}){
                 if(contrast(p.value(role).value<QColor>(),p.value(surface).value<QColor>())<4.49){
-                    qWarning()<<"Insufficient contrast"<<accent<<surface<<role;
+                    std::fprintf(stderr,"Insufficient contrast: %s / %s / %s\n",accent,surface,role);
+                    std::fflush(stderr);
                     return failed(18,"text contrast");
                 }
             }

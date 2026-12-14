@@ -165,30 +165,45 @@ private:
         // Brightness modifies surfaces, not the user-selected hue. Light system
         // palettes remain light; dark palettes gain a restrained neutral lift.
         const double lift=brightness/100.0, energy=intensity/100.0;
-        const bool dark=luminance(bg)<0.25;
+        const bool dark=contrast(Qt::white,bg)>=contrast(Qt::black,bg);
         const QColor neutral=dark?QColor("#d9d5e0"):QColor("#ffffff");
         bg=mix(bg,neutral,lift*(dark?0.085:0.06));
         panel=mix(panel,neutral,lift*(dark?0.13:0.09));
         // Keep each layer distinguishable even with very dark Core palettes.
         panel=mix(panel,raw,energy*(dark?0.055:0.035));
-        const QColor raised=mix(panel,neutral,lift*(dark?0.075:0.04));
-        const QColor ambient=mix(bg,raw,energy*(dark?0.12:0.065));
-        const QColor header=mix(ambient,neutral,lift*(dark?0.045:0.025));
+        QColor raised=mix(panel,neutral,lift*(dark?0.075:0.04));
+        QColor ambient=mix(bg,raw,energy*(dark?0.12:0.065));
+        QColor header=mix(ambient,neutral,lift*(dark?0.045:0.025));
         selected=mix(mix(selected,bg,0.20),raw,energy*0.19);
         hover=mix(mix(hover,bg,0.28),raw,energy*0.085);
         border=mix(border,raw,energy*0.14);
         primary=mix(primary,raw,energy*0.20);
-        const QColor selectionGlow=mix(selected,raw,energy*0.16);
-        const QColor primaryGlow=mix(primary,raw,energy*0.10);
-        const QColor buttonTop=mix(panel,neutral,lift*0.045);
+        QColor selectionGlow=mix(selected,raw,energy*0.16);
+        QColor primaryGlow=mix(primary,raw,energy*0.10);
+        QColor buttonTop=mix(panel,neutral,lift*0.045);
+        // Bright accents (including white) must not push shared surfaces
+        // across the contrast boundary for the base palette's text polarity.
+        const QColor textTarget=dark?QColor(Qt::white):QColor(Qt::black);
+        const QColor surfaceTarget=dark?QColor(Qt::black):QColor(Qt::white);
+        auto constrainSurface=[&](QColor &surface){
+            if(contrast(textTarget,surface)>=4.65)return;
+            double lo=0.0,hi=1.0;
+            for(int i=0;i<20;++i){
+                const double mid=(lo+hi)/2;
+                if(contrast(textTarget,mix(surface,surfaceTarget,mid))>=4.65)hi=mid;
+                else lo=mid;
+            }
+            surface=mix(surface,surfaceTarget,hi);
+        };
+        for(auto *surface:{&bg,&panel,&raised,&ambient,&header,&selected,&hover,&selectionGlow,&buttonTop})
+            constrainSurface(*surface);
         // Evaluate text against the least favourable of the shared surfaces.
         const QList<QColor> surfaces{bg,panel,raised,ambient,header,selected,hover,selectionGlow,buttonTop};
         auto worst=[&](QColor text){QColor result=bg;for(const auto &surface:surfaces)
             if(contrast(text,surface)<contrast(text,result))result=surface;return result;};
         auto safeText=[&](QColor text){
-            const QColor target=dark?QColor(Qt::white):QColor(Qt::black);
-            for(int i=0;i<30&&contrast(text,worst(text))<4.5;++i)text=mix(text,target,0.15);
-            return text;
+            for(int i=0;i<30&&contrast(text,worst(text))<4.5;++i)text=mix(text,textTarget,0.15);
+            return contrast(text,worst(text))>=4.5?text:textTarget;
         };
         fg=safeText(fg);muted=safeText(muted);
         const QColor primaryWorst=contrast(fg,primary)<contrast(fg,primaryGlow)?primary:primaryGlow;
