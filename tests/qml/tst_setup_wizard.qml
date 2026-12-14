@@ -179,12 +179,41 @@ Item {
             var beforeDemo=JSON.stringify(engine.endpoints)
             var beforeCatalogue=JSON.stringify(statusCatalogue.data)
             var beforeCalls=JSON.stringify(engine.playbackCalls)
+            var demoPreview=findChild(wizard,"wizardReviewPreview")
+            var reviewScroll=findChild(wizard,"wizardReviewScroll")
+            var playButton=findChild(wizard,"wizardDemoPlay")
+            var elapsed=findChild(wizard,"wizardDemoElapsed")
+            var countdown=findChild(wizard,"wizardDemoCountdown")
+            verify(demoPreview&&reviewScroll&&playButton&&elapsed&&countdown)
+            tryVerify(function(){return demoPreview.width>0&&playButton.width>0&&elapsed.width>0})
+            compare(elapsed.text,"00:00:00")
+            compare(countdown.text,"00:10:00")
+            var screen=findChild(demoPreview,"desktopScreen_fixture-wide")
+            function geometry(item){return [item.x,item.y,item.width,item.height]}
+            var previewGeometry=geometry(demoPreview),buttonGeometry=geometry(playButton)
+            var elapsedGeometry=geometry(elapsed),screenGeometry=screen?geometry(screen):null
+            wizard.demoSeconds=599
+            wait(0)
+            compare(elapsed.text,"00:09:59")
+            compare(countdown.text,"00:00:01")
+            compare(geometry(demoPreview),previewGeometry)
+            compare(geometry(elapsed),elapsedGeometry)
+            wizard.demoSeconds=0
             wizard.moveDemo(1)
             compare(wizard.demoSeconds,600)
+            compare(elapsed.text,"00:10:00")
+            compare(countdown.text,"00:10:00")
             verify(JSON.stringify(wizard.demoImages)!==initial)
             wizard.moveDemo(-1)
             compare(wizard.demoSeconds,0)
             compare(JSON.stringify(wizard.demoImages),initial)
+            wizard.demoPlaying=true
+            wait(0)
+            compare(geometry(playButton),buttonGeometry)
+            compare(geometry(demoPreview),previewGeometry)
+            if(screen)compare(geometry(screen),screenGeometry)
+            wizard.demoPlaying=false
+            verify(demoPreview.width<=reviewScroll.availableWidth+1)
             wizard.demoPlaying=true
             tryVerify(function(){return wizard.demoSeconds>0})
             wizard.demoPlaying=false
