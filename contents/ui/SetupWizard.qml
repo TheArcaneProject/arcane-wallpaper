@@ -811,7 +811,8 @@ QQC.Dialog {
                                             QQC.Label {text:root.manualMembers[manualCard.modelData.id]?root.manualMembers[manualCard.modelData.id].split("/").pop():qsTr("No wallpaper selected");Layout.fillWidth:true;color:Native.Appearance.colors.muted;elide:Text.ElideMiddle}
                                         }
                                         ArcaneButton {text:qsTr("Choose…");enabled:root.sourceReady&&root.reviewedUrls.length>0;onClicked:{manualPicker.targetId=manualCard.modelData.id;manualPicker.open()}}
-                                        ArcaneToolButton {text:qsTr("Clear");display:QQC.AbstractButton.IconOnly;visible:!!root.manualMembers[manualCard.modelData.id];contentItem:ArcaneGlyph {glyph:"cancel";color:root.accent};onClicked:root.clearManualWallpaper(manualCard.modelData.id)}
+                                        ArcaneToolButton {text:qsTr("Clear");display:QQC.AbstractButton.IconOnly;visible:!!root.manualMembers[manualCard.modelData.id];contentItem:ArcaneGlyph {glyph:"cancel";color:root.accent}
+                                            onClicked:root.clearManualWallpaper(manualCard.modelData.id)}
                                     }
                                 }
                             }
