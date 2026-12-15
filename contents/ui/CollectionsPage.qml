@@ -159,7 +159,7 @@ Item {
     function chooseMonitorMode(mode){
         if(editing||dirty||mode===monitorMode)return
         monitorMode=mode
-        browseFallback()
+        load(collectionList.length?collectionList[0].id:"")
     }
     readonly property var setList:Object.keys(sets).map(function(id){return {id:id,label:sets[id].name}}).sort(function(a,b){return a.label.localeCompare(b.label)||a.id.localeCompare(b.id)})
     property string editId:""
@@ -406,7 +406,7 @@ Item {
         if(checked && setIds.indexOf(id)<0)setIds=setIds.concat([id])
         else if(!checked){setIds=setIds.filter(function(s){return s!==id});setOrder=setOrder.filter(function(s){return s!==id})}
     }
-    onVisibleChanged:if(visible){reload();if(!sidebarPreferencesLoaded)restoreSidebarPreferences();if(!started||(!editId&&!editing&&!matrix.active)){started=true;browseFallback()}}
+    onVisibleChanged:if(visible){reload();if(!sidebarPreferencesLoaded)restoreSidebarPreferences();if(!started||(!collections[editId]&&!editing&&!matrix.active)){started=true;browseFallback()}}
     Component.onCompleted:if(visible&&!started){reload();restoreSidebarPreferences();started=true;browseFallback()}
     Timer {interval:2000;repeat:true;running:win.visible;onTriggered:win.reload()}
     QQC.Dialog {
