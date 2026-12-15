@@ -1165,7 +1165,17 @@ Item {
                     readonly property bool singleSceneColumn:win.setsMode&&(baseWidth>availableWidth/2||win.thumbnailWidth===400)
                     cellWidth:singleSceneColumn?availableWidth:Math.min(availableWidth,baseWidth)
                     cellHeight:win.setsMode?Math.max(100,Math.ceil(cellWidth*0.29)+36):Math.max(90,Math.ceil(cellWidth*0.57)+24)
-                    model:win.showingCollection&&!win.sequenceActive?win.galleryItems:[]
+                    // Keep a bounded offscreen buffer so images can decode before
+                    // entering the viewport, and survive short reverse scrolls.
+                    cacheBuffer:Math.min(720,Math.max(256,Math.ceil(cellHeight*2)))
+                    readonly property var candidateItems:win.showingCollection&&!win.sequenceActive?win.galleryItems:[]
+                    property var stableItems:[]
+                    function updateItems(){
+                        if(JSON.stringify(stableItems)!==JSON.stringify(candidateItems))stableItems=Array.prototype.slice.call(candidateItems)
+                    }
+                    onCandidateItemsChanged:updateItems()
+                    Component.onCompleted:updateItems()
+                    model:stableItems
                     QQC.ScrollBar.vertical:QQC.ScrollBar {}
                     Keys.onPressed:function(event){
                          if(event.key===Qt.Key_Delete&&event.modifiers===Qt.NoModifier){
@@ -1177,10 +1187,16 @@ Item {
                         id:tile;required property string modelData;required property int index
                         width:gallery.cellWidth;height:gallery.cellHeight
                         readonly property var members:win.setsMode?((win.sets[modelData]||{}).members||{}):({"wallpaper":modelData})
-                        readonly property var monitorRows:win.setsMode?win.galleryMonitors(members):[]
+                        readonly property var computedMonitorRows:win.setsMode?win.galleryMonitors(members):[]
+                        property var monitorRows:[]
+                        function updateMonitorRows(){
+                            if(JSON.stringify(monitorRows)!==JSON.stringify(computedMonitorRows))monitorRows=computedMonitorRows
+                        }
+                        onComputedMonitorRowsChanged:updateMonitorRows()
+                        Component.onCompleted:updateMonitorRows()
                         readonly property string label:win.setsMode?((win.sets[modelData]||{}).name||modelData):engine.filenameFor(modelData)
                         readonly property bool marked:win.editing&&win.selected.indexOf(modelData)>=0
-                        ArcaneSelectionSurface {anchors.fill:parent;anchors.margins:3;selected:tile.marked;hovered:tileMouse.containsMouse;border.color:tile.marked?Native.Appearance.colors.accent:"transparent";border.width:tile.marked?2:0}
+                        ArcaneSelectionSurface {anchors.fill:parent;anchors.margins:3;selected:tile.marked;hovered:tileMouse.containsMouse&&!gallery.moving;border.color:tile.marked?Native.Appearance.colors.accent:"transparent";border.width:tile.marked?2:0}
                         ColumnLayout {
                             anchors.fill:parent;anchors.margins:5;spacing:3
                             Item {
@@ -1216,7 +1232,8 @@ Item {
                             onClicked:function(mouse){gallery.forceActiveFocus();if(win.editing){win.selectItem(tile.modelData,mouse.modifiers,mouse.button===Qt.RightButton);if(mouse.button===Qt.RightButton)itemMenu.popup()}else if(mouse.button===Qt.RightButton&&!win.setsMode){win.selected=[tile.modelData];itemMenu.popup()}}
                             onDoubleClicked:function(mouse){if(!win.setsMode&&mouse.button===Qt.LeftButton&&!(mouse.modifiers&(Qt.ControlModifier|Qt.ShiftModifier)))Qt.openUrlExternally(tile.modelData)}
                         }
-                        QQC.ToolTip.visible:tileMouse.containsMouse&&!itemMenu.visible
+                        QQC.ToolTip.visible:tileMouse.containsMouse&&!gallery.moving&&!itemMenu.visible
+                        QQC.ToolTip.delay:500
                         QQC.ToolTip.text:tile.label+(win.setsMode?"\n"+Object.keys(tile.members).map(function(id){return win.displayLabel(id)}).join(", "):"\n"+Companions.directory(tile.modelData))
                     }
                     QQC.Label {anchors.centerIn:parent;visible:win.showingCollection&&!gallery.count;text:win.setsMode?qsTr("No scenes in this set"):qsTr("No wallpapers in this collection");color:Native.Appearance.colors.muted}
