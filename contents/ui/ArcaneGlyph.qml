@@ -36,6 +36,9 @@ Canvas {
             path([2,19,2,5,9,5,12,8,22,8,22,19],true);path([8,13,16,13]);path([12,9.5,12,16.5]);break
         case "refresh":
             c.beginPath();c.arc(12,12,8,-Math.PI/4,Math.PI*1.5);c.stroke();path([8,1,12,4,8,8]);break
+        case "linked":
+        case "unlinked":
+            c.strokeRect(2,5,8,9);c.strokeRect(14,5,8,9);path([6,14,6,19,3,19,9,19]);path([18,14,18,19,15,19,21,19]);if(glyph==="linked")path([10,9,14,9]);break
         case "settings":
             var teeth=[];for(var i=0;i<32;i++){var angle=i*Math.PI/16,rr=(i%4===0||i%4===3)?8:10;teeth.push(12+rr*Math.cos(angle),12+rr*Math.sin(angle))}path(teeth,true);circle(12,12,3.5);break
         case "more":
