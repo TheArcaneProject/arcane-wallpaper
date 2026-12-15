@@ -64,18 +64,19 @@ ColumnLayout {
             enabled:view.editing
             onActivated:view.modeRequested(["shuffle","custom","filename"][currentIndex])
         }
-        QQC.Label {text:qsTr("Thumbnails");height:sizeSlider.height;verticalAlignment:Text.AlignVCenter;color:Native.Appearance.colors.muted}
-        ArcaneSlider {id:sizeSlider;objectName:"sequenceThumbnailSize";from:180;to:500;stepSize:20;value:view.thumbnailWidth;width:130;onMoved:view.thumbnailWidthRequested(Math.round(value))}
+        GalleryZoomBar {id:sizeSlider;sliderName:"sequenceThumbnailSize";from:180;to:500;stepSize:20;value:view.thumbnailWidth;onMoved:view.thumbnailWidthRequested(Math.round(value))}
     }
     QQC.Label {
         text:(view.forSets?qsTr("Synchronised playback uses the saved scene order."):qsTr("Independent playback uses the saved order."))+" "+(view.orderMode==="shuffle"?qsTr("Shuffle remains active; custom order is retained."):view.orderMode==="filename"?qsTr("Entries play in natural name order."):qsTr("Each cycle starts at the first saved entry. New entries follow in natural name order."))
         wrapMode:Text.WordWrap;Layout.fillWidth:true;color:Native.Appearance.colors.muted
     }
+    Item {
+        Layout.fillWidth:true;Layout.fillHeight:true
     GridView {
         id:grid;objectName:"collectionSequenceGrid"
-        Layout.fillWidth:true;Layout.fillHeight:true;clip:true;focus:true
-        readonly property var metrics:LibraryLayout.thumbnailMetrics(Math.max(1,width-12),view.thumbnailWidth)
-        cellWidth:Math.max(1,(width-12)/metrics.columns)
+        anchors.fill:parent;clip:true;focus:true
+        readonly property var metrics:({columns:Math.max(1,Math.floor(width/cellWidth))})
+        cellWidth:Math.min(Math.max(1,width-12),view.thumbnailWidth)
         cellHeight:Math.max(150,Math.ceil(cellWidth*0.57)+54)
         model:view.entries
         QQC.ScrollBar.vertical:QQC.ScrollBar {}
@@ -107,7 +108,7 @@ ColumnLayout {
                             required property string modelData
                             source:tile.members[modelData]||""
                             Layout.fillWidth:true;Layout.fillHeight:true
-                            fillMode:Image.PreserveAspectFit;sourceSize.width:Math.ceil(grid.cellWidth*1.5);sourceSize.height:Math.ceil(grid.cellHeight*1.5)
+                            fillMode:Image.PreserveAspectFit;sourceSize.width:750;sourceSize.height:510
                             asynchronous:true
                         }
                     }
@@ -184,6 +185,8 @@ ColumnLayout {
             QQC.ToolTip.text:view.labelFor(tile.modelData)+(view.forSets?"":"\n"+view.folderFor(tile.modelData))
         }
         QQC.Label {anchors.centerIn:parent;visible:!grid.count;text:view.forSets?qsTr("No scenes in this set"):qsTr("No wallpapers in this collection");color:Native.Appearance.colors.muted}
+    }
+    GalleryZoomWheel {anchors.fill:parent;onZoomRequested:function(steps){view.thumbnailWidthRequested(Math.max(180,Math.min(500,Math.round(view.thumbnailWidth+20*steps))))}}
     }
     Flow {
         Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:5
