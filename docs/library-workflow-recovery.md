@@ -45,3 +45,12 @@ without mutation on cancel. Existing standalone fallback stays intact. The
 review-to-Library path adds artwork to the existing draft rather than rebuilding
 it, so manual pairings and ordering are retained. Test dispatch and single draft
 addition; actual matrix round-trip and visual acceptance still require validation.
+
+Functional CI for edfe746 passed all configured tests (run 49602154449).
+Next gate: enable the existing performance workflow on this branch and compare
+HEAD directly with the protected 54cbd7e recovery revision on the same worker.
+Add a real MonitorMatrix draft test for zoom width, preservation of manual
+edits and monitor columns across hide/show, and appending a second pair via
+shared selection. This tests the editor lifecycle, not a full interactive
+LibraryWindow round trip or physical desktop rendering. No production changes
+in this verification commit.

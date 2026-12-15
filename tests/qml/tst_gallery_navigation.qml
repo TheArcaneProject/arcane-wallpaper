@@ -35,6 +35,8 @@ Item {
         when:windowShown
         property string temporaryCollection:""
         function cleanup(){
+            var review=findChild(collectionPage,"monitorReviewLoader")
+            if(review&&review.active)review.active=false
             collectionPage.useSharedLibrary=false
             sharedRequest.clear()
             findChild(collectionPage,"setSourceMenu").close()
@@ -128,6 +130,45 @@ Item {
             compare(collectionPage.images.length,2)
             clickControl(collectionPage,"discardCollection")
             compare(collectionPage.editing,false)
+        }
+        function test_sharedMatrixAdditions(){
+            setPage.visible=false
+            collectionPage.visible=true
+            collectionPage.reload()
+            collectionPage.useSharedLibrary=true
+            collectionPage.requestMultiSet([testFixture.urls.starWide,testFixture.urls.starRegular])
+            var loader=findChild(collectionPage,"monitorReviewLoader")
+            verify(loader&&loader.active&&loader.item)
+            var review=loader.item
+            tryCompare(review,"phase","review",5000)
+            tryVerify(function(){return review.rows.length>0})
+            review.update(0,{name:"Manually edited scene"})
+            var before=JSON.stringify(review.rows[0])
+            var count=review.rows.length
+            var cols=JSON.stringify(review.columns)
+            review.thumbnail=72
+            var compact=review.reviewMetrics.width
+            review.thumbnail=640
+            verify(review.reviewMetrics.width>compact)
+            verify(review.reviewMetrics.width<=review.width-24+0.01)
+            review.libraryRequested()
+            compare(sharedRequest.count,1)
+            compare(sharedRequest.signalArguments[0][0],"matrix-add")
+            // Leaving and returning without accepting must retain the live draft.
+            collectionPage.visible=false
+            wait(80)
+            collectionPage.visible=true
+            verify(loader.item===review)
+            compare(JSON.stringify(review.rows[0]),before)
+            compare(JSON.stringify(review.columns),cols)
+            // Accept a second pair via the same dispatch path used by the shared Library.
+            collectionPage.completeSharedLibrarySelection("matrix-add",[testFixture.urls.parkWide,testFixture.urls.parkRegular],"")
+            tryCompare(review,"phase","review",5000)
+            tryVerify(function(){return review.rows.length>count},5000)
+            compare(JSON.stringify(review.rows[0]),before)
+            compare(JSON.stringify(review.columns),cols)
+            review.cancelled()
+            compare(loader.active,false)
         }
         function test_libraryFolderCreation(){
             setPage.visible=false
