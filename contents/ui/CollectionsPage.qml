@@ -245,12 +245,12 @@ Item {
             Object.keys(rules).sort().map(function(p){return [p,!!rules[p].enabled,!!rules[p].recursive]}),
             Array.prototype.slice.call(excluded).sort(),mode,Array.prototype.slice.call(orderedImages),Array.prototype.slice.call(orderedSets)])
     }
-    function addFolder(url){
+    function addFolder(url,recursive){
         var path=folderScanner.localPath(url)
         if(!path){announce(qsTr("Choose an absolute local folder."),true);return}
         if(folders[path])return
         var next=Object.assign({},folders)
-        next[path]={enabled:true,recursive:false}
+        next[path]={enabled:true,recursive:!!recursive}
         folders=next
     }
     function setFolder(path,enabled,recursive){
@@ -556,12 +556,13 @@ Item {
         property bool creating:false
         property bool addingToMatrix:false
         property string folderFilter:""
-        readonly property var libraryFolders:[{path:"",label:qsTr("All library folders")}].concat(Array.from(new Set(win.pool.map(function(u){return Companions.directory(u)}).filter(function(p){return !!p}))).sort().map(function(p){return {path:p,label:p.replace(/^file:\/\//,"")}}))
-        readonly property var candidates:win.pool.filter(function(u){return (creating||addingToMatrix||!win.images.some(function(v){return catalogue.canonicalImage(v)===catalogue.canonicalImage(u)}))&&(!folderFilter||Companions.directory(u)===folderFilter||Companions.directory(u).indexOf(folderFilter+"/")===0)&&(engine.filenameFor(u)+" "+u).toLowerCase().indexOf(pickerSearch.text.toLowerCase())>=0})
+        function folderUrl(url){var s=String(url);return s.slice(0,s.lastIndexOf("/"))}
+        readonly property var libraryFolders:[{path:"",label:qsTr("All library folders")}].concat(Array.from(new Set(win.pool.map(function(u){return picker.folderUrl(u)}).filter(function(p){return !!p}))).sort().map(function(p){return {path:p,label:LibraryLayout.folder(p+"/image")}}))
+        readonly property var candidates:win.pool.filter(function(u){return (creating||addingToMatrix||!win.images.some(function(v){return catalogue.canonicalImage(v)===catalogue.canonicalImage(u)}))&&(!folderFilter||picker.folderUrl(u)===folderFilter||picker.folderUrl(u).indexOf(folderFilter+"/")===0)&&(engine.filenameFor(u)+" "+u).toLowerCase().indexOf(pickerSearch.text.toLowerCase())>=0})
         function openForCreation(){addingToMatrix=false;creating=true;open()}
         function useFolder(){
             if(!creating||!folderFilter)return
-            var path=folderFilter;close();win.createFromFolder(path)
+            var path=folderFilter;close();win.createFromFolder(path,true)
         }
         function openForMatrix(){creating=false;addingToMatrix=true;open()}
         property string rangeAnchor:""
@@ -856,13 +857,13 @@ Item {
         nameFilters:[qsTr("Wallpapers (*.png *.jpg *.jpeg *.webp *.bmp *.avif)"),qsTr("All files (*)")]
         onAccepted:win.createFromImages(selectedFiles)
     }
-    function createFromFolder(url){
+    function createFromFolder(url,recursive){
         if(editing||dirty||matrix.active)return
         var path=folderScanner.localPath(url)
         if(!path){announce(qsTr("Choose a local wallpaper folder."),true);return}
         if(monitorMode==="multi"){openMatrix(path,"");return}
         draft([])
-        addFolder(url)
+        addFolder(url,recursive)
         nameField.text=path.split("/").pop()||qsTr("New set")
     }
     function createFromImages(urls){
