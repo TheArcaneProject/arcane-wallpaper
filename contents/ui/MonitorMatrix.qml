@@ -36,6 +36,7 @@ Item {
     property string mode: "shuffle"
     property bool advanced: false
     property bool expertControls:false
+    readonly property Item settingsHost:matrixFooter
     property string initialSignature:""
     readonly property bool playing:!!setId&&Object.keys(groups).some(function(id){return groups[id].enabled&&groups[id].collectionId===setId})
     function draftSignature(){return JSON.stringify([titleField.text,columns,rows,mode,linkFolder])}
@@ -514,6 +515,8 @@ Item {
             text:root.columns.length<2?qsTr("Choose at least two displays."):root.incompleteEdit?qsTr("Complete or untick each edited scene before saving."):qsTr("Unchecked and incomplete scenes will not be included.")
         }
         RowLayout {
+            id:matrixFooter
+            Layout.fillWidth:true
             ArcaneButton {
                 objectName: "matrixAddLibraryArtwork"
                 text: qsTr("Add Wallpapers from Library…")
