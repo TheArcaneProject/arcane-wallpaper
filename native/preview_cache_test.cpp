@@ -32,6 +32,26 @@ int main(int argc,char **argv){
     if(!ArcanePreviews::load(QUrl("https://example.org/a.png"),256,dir,budget).isNull())return 11;
     ArcanePreviews::trim(dir,0);
     if(!QDir(dir).entryList({"*.preview"},QDir::Files).isEmpty()||!QFileInfo::exists(original))return 12;
+    // Foreground cache misses write only the requested tier. Full prewarm
+    // completes the remaining tiers without replacing that ready file.
+    const auto coldDir=temp.filePath("cold");
+    const auto changedKey=ArcanePreviews::fingerprint(url);
+    if(ArcanePreviews::load(url,256,coldDir,budget).isNull())return 13;
+    const auto coldFile=ArcanePreviews::path(coldDir,changedKey,256);
+    if(!ArcanePreviews::present(coldFile)||QDir(coldDir).entryList({"*.preview"},QDir::Files).size()!=1)return 14;
+    const auto coldTime=QFileInfo(coldFile).lastModified();
+    if(!ArcanePreviews::ensure(url,coldDir,budget)||QDir(coldDir).entryList({"*.preview"},QDir::Files).size()!=4||
+        QFileInfo(coldFile).lastModified()!=coldTime)return 15;
+    // A locked fingerprint simulates another process preparing the source.
+    const auto busyDir=temp.filePath("busy");
+    if(!QDir().mkpath(busyDir))return 16;
+    QLockFile busy(QDir(busyDir).filePath(changedKey+".lock"));
+    if(!busy.tryLock(0))return 17;
+    if(ArcanePreviews::load(url,512,busyDir,budget).size()!=changed.size())return 18;
+    if(!QDir(busyDir).entryList({"*.preview"},QDir::Files).isEmpty())return 19;
+    busy.unlock();
+    if(ArcanePreviews::load(url,512,busyDir,budget).isNull()||
+        !ArcanePreviews::present(ArcanePreviews::path(busyDir,changedKey,512)))return 20;
     qInfo()<<"Persistent preview cache checks passed";
     return 0;
 }

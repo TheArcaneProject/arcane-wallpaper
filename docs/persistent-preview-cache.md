@@ -15,8 +15,12 @@ to 2048 MiB, range 128–16384 MiB; oldest modified/accessed preview entries are
 evicted. Read/write failure falls back to a bounded original decode. No source
 file modifications. Remote sources bypass the provider.
 
-Shared process worker pool with two threads; interactive requests jump ahead
-of queued prewarm work. Qt retains loaded textures while new tiers load.
+Two foreground workers and a separate single-thread prewarm pool prevent
+queued background generation from occupying both visible-preview workers.
+Foreground misses generate only the requested tier, and a busy source lock
+falls back to a bounded decode instead of waiting for all tiers. Background
+prewarm fills missing tiers in one pass. Qt retains loaded textures while new
+tiers load.
 Cache is persistent across tabs, engines and restarts; Qt's existing texture
 cache remains the in-memory layer. Original wallpaper rendering unchanged.
 
@@ -34,3 +38,9 @@ zoom, 1024 for Sets, 2048 for large preview. Split zoom preference writes from
 refresh. Prewarm after source scan or Library discovery. Budget control in
 Advanced settings. Compare against workflow branch; cold first request includes
 generation cost. Warm restart and large Library layout tests still needed.
+
+Cold benchmark at 06ac097 (three repetitions, synthetic desktop JPEGs):
+first gallery tile median 122 ms versus 879 ms before caching; last-tile scroll
+1404 ms versus 0 ms; first forward playback step 1122 ms versus 2 ms.
+The foreground-only miss path and separate prewarm pool address these stalls;
+repeat the comparison and test real artwork before accepting the change.

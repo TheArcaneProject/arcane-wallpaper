@@ -80,6 +80,19 @@ inline void touch(const QString &file) {
     QFile f(file);
     if(f.open(QIODevice::ReadOnly))f.setFileTime(QDateTime::currentDateTimeUtc(),QFileDevice::FileModificationTime);
 }
+// Decode only the resolution needed for a foreground request; prewarming
+// can use the largest tier to build the complete set in one pass.
+inline QImage decode(const QUrl &url,int edge) {
+    QImageReader reader(url.toLocalFile());
+    reader.setAutoTransform(true);
+    const auto size=reader.size();
+    if(size.isValid()&&qMax(size.width(),size.height())>edge&&reader.supportsOption(QImageIOHandler::ScaledSize))
+        reader.setScaledSize(size.scaled(edge,edge,Qt::KeepAspectRatio));
+    auto image=reader.read();
+    if(!image.isNull()&&image.colorSpace().isValid()&&image.colorSpace()!=QColorSpace(QColorSpace::SRgb))
+        image.convertToColorSpace(QColorSpace(QColorSpace::SRgb));
+    return resized(image,edge);
+}
 // The fingerprint lock also coordinates separate Plasma engines/processes.
 // Decode the original once, generate all tiers atomically, never enlarge originals.
 inline bool ensure(const QUrl &url,const QString &dir,qint64 budget) {
@@ -90,16 +103,8 @@ inline bool ensure(const QUrl &url,const QString &dir,qint64 budget) {
     QLockFile lock(QDir(dir).filePath(key+".lock"));
     if(!lock.tryLock(10000))return false;
     if(complete())return true;
-    QImageReader reader(url.toLocalFile());
-    reader.setAutoTransform(true);
-    const auto size=reader.size();
-    if(size.isValid()&&qMax(size.width(),size.height())>tiers.last()&&reader.supportsOption(QImageIOHandler::ScaledSize))
-        reader.setScaledSize(size.scaled(tiers.last(),tiers.last(),Qt::KeepAspectRatio));
-    auto image=reader.read();
+    auto image=decode(url,tiers.last());
     if(image.isNull()||fingerprint(url)!=key)return false;
-    if(image.colorSpace().isValid()&&image.colorSpace()!=QColorSpace(QColorSpace::SRgb))
-        image.convertToColorSpace(QColorSpace(QColorSpace::SRgb));
-    image=resized(image,tiers.last());
     // Opaque photos are compressed; preserve true transparency in PNG.
     bool ok=true;
     for(int n:tiers) {
@@ -112,28 +117,46 @@ inline bool ensure(const QUrl &url,const QString &dir,qint64 budget) {
 inline QImage load(const QUrl &url,int edge,const QString &dir,qint64 budget) {
     const auto key=fingerprint(url);
     if(key.isEmpty())return {};
+    edge=tier(edge);
     const auto file=path(dir,key,edge);
-    if(present(file)) {
+    auto cached=[&] {
         QImage result(file);
-        if(!result.isNull()){touch(file);return result;}
+        if(!result.isNull())touch(file);
+        return result;
+    };
+    if(present(file)) {
+        auto result=cached();
+        if(!result.isNull())return result;
+    }
+    if(!QDir().mkpath(dir))return decode(url,edge);
+    QLockFile lock(QDir(dir).filePath(key+".lock"));
+    // A prewarm or another Plasma process must never make a visible tile
+    // wait for all four resolutions. Read any newly published tier, otherwise
+    // decode the requested resolution without competing for the cache write.
+    if(!lock.tryLock(0)) {
+        if(present(file)) {
+            auto result=cached();
+            if(!result.isNull())return result;
+        }
+        return decode(url,edge);
+    }
+    if(present(file)) {
+        auto result=cached();
+        if(!result.isNull())return result;
         QFile::remove(file);
     }
-    ensure(url,dir,budget);
-    QImage result(file);
-    if(!result.isNull()){touch(file);return result;}
-    // Cache failure must not prevent previewing readable artwork.
-    QImageReader reader(url.toLocalFile());reader.setAutoTransform(true);
-    const auto size=reader.size();
-    if(size.isValid()&&qMax(size.width(),size.height())>edge&&reader.supportsOption(QImageIOHandler::ScaledSize))
-        reader.setScaledSize(size.scaled(edge,edge,Qt::KeepAspectRatio));
-    return resized(reader.read(),edge);
+    auto result=decode(url,edge);
+    if(!result.isNull()&&fingerprint(url)==key&&write(file,result))
+        trim(dir,budget,key);
+    return result;
 }
 struct Workers {
     QMutex mutex;
     QSet<QString> queued;
     QThreadPool pool;
-    Workers(){pool.setMaxThreadCount(2);}
-    ~Workers(){pool.waitForDone();}
+    QThreadPool prewarm;
+    Workers(){pool.setMaxThreadCount(2);prewarm.setMaxThreadCount(1);}
+    ~Workers(){prewarm.waitForDone();pool.waitForDone();}
 };
 inline Workers &workers(){static Workers w;return w;}
 inline qint64 budgetBytes(){return qint64(budgetMiB())*1024*1024;}
@@ -148,7 +171,7 @@ inline void prepare(const QStringList &urls) {
             if(w.queued.contains(id))continue;
             w.queued.insert(id);
         }
-        w.pool.start(QRunnable::create([url,id]{
+        w.prewarm.start(QRunnable::create([url,id]{
             ensure(url,directory(),budgetBytes());
             auto &state=workers();
             QMutexLocker guard(&state.mutex);state.queued.remove(id);
@@ -169,7 +192,7 @@ public:
         QDir().mkpath(QFileInfo(ArcanePreviews::settingsPath()).absolutePath());
         QSettings s(ArcanePreviews::settingsPath(),QSettings::IniFormat);
         s.setValue("budgetMiB",value);s.sync();emit budgetChanged();
-        ArcanePreviews::workers().pool.start(QRunnable::create([]{ArcanePreviews::trim(ArcanePreviews::directory(),ArcanePreviews::budgetBytes());}),-1);
+        ArcanePreviews::workers().prewarm.start(QRunnable::create([]{ArcanePreviews::trim(ArcanePreviews::directory(),ArcanePreviews::budgetBytes());}),-1);
     }
     int revision()const{return revision_;}
     Q_INVOKABLE QUrl sourceFor(const QUrl &url,int edge)const {
