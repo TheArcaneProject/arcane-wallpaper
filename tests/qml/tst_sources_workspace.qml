@@ -113,6 +113,22 @@ Item {
             compare(list.mapToItem(page,0,0).y,listY)
             compare(status.text,"Ready")
         }
+        function test_scanTimeTooltipUsesMinutes(){
+            var original=fakeScanner.details
+            var status=folderItem("folderStatus")
+            verify(status)
+            var next={}
+            next[host.folder]={count:2,subfolders:1,bytes:1024,scannedAt:new Date(2026,11,15,5,30,23).getTime(),files:[]}
+            fakeScanner.details=next
+            fakeScanner.changed()
+            tryCompare(status,"scanTooltip","Last scanned: 15 Dec 2026 · 05:30")
+            next={};next[host.folder]={count:2,subfolders:1,bytes:1024,scannedAt:new Date(2026,11,15,5,30,53).getTime(),files:[]}
+            fakeScanner.details=next
+            fakeScanner.changed()
+            compare(status.scanTooltip,"Last scanned: 15 Dec 2026 · 05:30")
+            fakeScanner.details=original
+            fakeScanner.changed()
+        }
         function test_draftAndNotice(){
             var apply=findChild(page,"applySourceChanges")
             var discard=findChild(page,"discardFolderChanges")
