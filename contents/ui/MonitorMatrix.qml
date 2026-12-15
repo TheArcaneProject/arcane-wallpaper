@@ -402,13 +402,12 @@ Item {
                             Layout.fillHeight: true
                             color: drop.containsDrag ? "#604379" : Native.Appearance.colors.background
                             opacity: line.modelData.included ? 1 : 0.5
-                            Image {
+                            ArcanePreview {
                                 anchors.fill: parent
                                 anchors.bottomMargin: 24
-                                source: cell.url
+                                originalSource: cell.url
                                 // Keep the existing decode bound at small zoom; increase it only for large review.
-                                sourceSize.width: root.thumbnail<=280?640:1600
-                                sourceSize.height: root.thumbnail<=280?320:700
+                                previewEdge:root.thumbnail<=280?1024:2048
                                 asynchronous: true
                                 fillMode: Image.PreserveAspectFit
                             }
@@ -484,11 +483,11 @@ Item {
                 required property int index
                 width: 160
                 height: 98
-                Image {
+                ArcanePreview {
                     width: parent.width
                     height: 74
-                    source: candidate.modelData
-                    sourceSize.width: 240
+                    originalSource: candidate.modelData
+                    previewEdge:256
                     asynchronous: true
                     fillMode: Image.PreserveAspectFit
                 }

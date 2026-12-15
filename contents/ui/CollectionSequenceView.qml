@@ -104,11 +104,11 @@ ColumnLayout {
                     columns:Math.max(1,Math.min(2,Object.keys(tile.members).length))
                     Repeater {
                         model:Object.keys(tile.members).sort()
-                        delegate:Image {
+                        delegate:ArcanePreview {
                             required property string modelData
-                            source:tile.members[modelData]||""
+                            originalSource:tile.members[modelData]||""
                             Layout.fillWidth:true;Layout.fillHeight:true
-                            fillMode:Image.PreserveAspectFit;sourceSize.width:750;sourceSize.height:510
+                            fillMode:Image.PreserveAspectFit;previewEdge:1024
                             asynchronous:true
                         }
                     }

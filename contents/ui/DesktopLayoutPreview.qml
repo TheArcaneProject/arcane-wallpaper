@@ -71,13 +71,12 @@ Rectangle {
                     border.color: root.selectedId===modelData.id?Native.Appearance.colors.accentText:modelData.primary?Native.Appearance.colors.accent:Native.Appearance.colors.border
                     border.width: root.selectedId===modelData.id?3:2
                     clip: true
-                    Image {
+                    ArcanePreview {
                         anchors.fill: parent
                         anchors.margins: 2
-                        source: root.members[screenCard.modelData.id] || ""
+                        originalSource: root.members[screenCard.modelData.id] || ""
                         fillMode: Image.PreserveAspectCrop
-                        sourceSize.width: root.previewImageWidth
-                        sourceSize.height: root.previewImageHeight
+                        previewEdge:Math.max(root.previewImageWidth,root.previewImageHeight)
                         asynchronous: true
                     }
                     Rectangle {

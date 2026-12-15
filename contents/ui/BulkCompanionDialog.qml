@@ -188,7 +188,7 @@ QQC.Dialog {
                                 required property string modelData
                                 readonly property string mapped:Object.keys(row.modelData.members).find(function(id){return row.modelData.members[id]===modelData})||""
                                 Layout.fillWidth:true;Layout.preferredWidth:1
-                                Image {source:modelData;Layout.fillWidth:true;Layout.preferredHeight:90;fillMode:Image.PreserveAspectFit;sourceSize.width:240;sourceSize.height:140;asynchronous:true}
+                                ArcanePreview {originalSource:modelData;Layout.fillWidth:true;Layout.preferredHeight:90;fillMode:Image.PreserveAspectFit;previewEdge:256;asynchronous:true}
                                 QQC.Label {text:mapped?win.displayName(mapped):qsTr("Unassigned");color:mapped?Native.Appearance.colors.muted:Native.Appearance.colors.warning;Layout.fillWidth:true;elide:Text.ElideRight}
                                 QQC.Label {text:engine.filenameFor(modelData);color:Native.Appearance.colors.muted;font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideMiddle}
                             }

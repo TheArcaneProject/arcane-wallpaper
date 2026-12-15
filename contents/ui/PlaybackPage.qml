@@ -554,14 +554,14 @@ Item {
                                         onItemAdded:revision++
                                         onItemRemoved:revision++
                                         model:previewCache
-                                        delegate:Image {
+                                        delegate:ArcanePreview {
                                             required property string previewUrl
                                             readonly property bool current:previewUrl===monitorPreview.currentSource
                                             objectName:current?"currentPreview_"+monitorPreview.modelData:"cachedPreview"
                                             anchors.fill:parent
-                                            source:previewUrl
+                                            originalSource:previewUrl
                                             fillMode:Image.PreserveAspectFit
-                                            sourceSize.width:1200;sourceSize.height:700
+                                            previewEdge:2048;retainWhileLoading:false
                                             asynchronous:true;cache:true
                                             visible:current&&page.previewsReady&&status===Image.Ready
                                         }
@@ -720,9 +720,9 @@ Item {
                             QQC.Label {text:(queueRow.index<9?"0":"")+String(queueRow.index+1);color:Native.Appearance.colors.muted;Layout.preferredWidth:24;horizontalAlignment:Text.AlignHCenter}
                             Repeater {
                                 model:Object.keys(queueRow.modelData.images||{})
-                                delegate:Image {
+                                delegate:ArcanePreview {
                                     required property string modelData
-                                    objectName:"queuePreview";source:page.queuePreviewsStarted?queueRow.modelData.images[modelData]:"";Layout.minimumWidth:0;Layout.preferredWidth:queueRow.previewWidth;Layout.maximumWidth:queueRow.previewWidth;Layout.fillHeight:true;fillMode:Image.PreserveAspectFit;sourceSize.width:180;sourceSize.height:100;asynchronous:true
+                                    objectName:"queuePreview";originalSource:page.queuePreviewsStarted?queueRow.modelData.images[modelData]:"";Layout.minimumWidth:0;Layout.preferredWidth:queueRow.previewWidth;Layout.maximumWidth:queueRow.previewWidth;Layout.fillHeight:true;fillMode:Image.PreserveAspectFit;previewEdge:256;retainWhileLoading:false;asynchronous:true
                                 }
                             }
                             QQC.Label {objectName:"queueSceneName";text:queueRow.modelData.name||"";color:Native.Appearance.colors.text;Layout.fillWidth:true;Layout.minimumWidth:queueRow.nameMinimum;wrapMode:Text.Wrap;maximumLineCount:2;elide:Text.ElideRight

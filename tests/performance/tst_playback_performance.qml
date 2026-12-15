@@ -45,7 +45,7 @@ Item {
         when:windowShown
         function ready(id,url) {
             var image=findChild(page,"currentPreview_"+id)
-            return !!image && String(image.source)===String(url) &&
+            return !!image && String(image.originalSource!==undefined?image.originalSource:image.source)===String(url) &&
                    image.status===Image.Ready && image.visible &&
                    image.paintedWidth>0 && image.paintedHeight>0
         }

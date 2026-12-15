@@ -26,3 +26,11 @@ processes. Disk preparation progress and memory usage require further
 instrumentation; provider does not guarantee seamless zoom if delegates are
 destroyed. Validate native tests, QML integration, cold/warm timings and real
 large-collection zoom before release.
+
+Integration: common ArcanePreview in Library, Sets, scene review, playback,
+queue, sequence view, desktop layout previews, and legacy companion/scene tools.
+Full-size image viewer and desktop source unchanged. Stable 512 tier for Library
+zoom, 1024 for Sets, 2048 for large preview. Split zoom preference writes from
+refresh. Prewarm after source scan or Library discovery. Budget control in
+Advanced settings. Compare against workflow branch; cold first request includes
+generation cost. Warm restart and large Library layout tests still needed.

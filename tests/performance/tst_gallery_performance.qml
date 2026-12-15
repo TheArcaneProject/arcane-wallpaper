@@ -75,7 +75,7 @@ Item {
         }
         function previewReady(id,index){
             var image=findChild(playback,"currentPreview_"+id)
-            return !!image&&String(image.source)===String(perfScenes[index][id])&&
+            return !!image&&String(image.originalSource!==undefined?image.originalSource:image.source)===String(perfScenes[index][id])&&
                 image.status===Image.Ready&&image.visible&&image.paintedWidth>0&&image.paintedHeight>0
         }
         function test_galleryAndTabContention(){

@@ -135,6 +135,13 @@ Window {
                 spacing:10
                 ArcaneCheckBox {objectName:"expertControlsPreference";text:qsTr("Enable expert controls");checked:library.expertControls;onToggled:{if(!setupStatus.saveExpertControls(checked)){advancedPreferences.problem=setupStatus.error;checked=library.expertControls}else if(!checked&&library.pageIndex===2)library.navigate(1)}}
                 QQC.Label {text:qsTr("Expose standalone scene administration and additional playback controls. Your wallpaper configuration is unchanged.");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:library.muted}
+                QQC.Label {text:qsTr("Persistent preview cache");font.bold:true;color:Native.Appearance.colors.text}
+                RowLayout {
+                    Layout.fillWidth:true
+                    QQC.Label {text:qsTr("Disk budget (MiB)");Layout.fillWidth:true}
+                    QQC.SpinBox {objectName:"previewCacheBudget";from:128;to:16384;stepSize:128;editable:true;value:Native.PreviewCache.budgetMiB;onValueModified:Native.PreviewCache.budgetMiB=value}
+                }
+                QQC.Label {text:qsTr("Prepared previews are shared across tabs and retained between sessions. Original wallpapers are never modified.");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:library.muted}
                 QQC.Label {visible:!!advancedPreferences.problem;text:advancedPreferences.problem;Layout.fillWidth:true;wrapMode:Text.WordWrap;color:Native.Appearance.colors.danger}
                 ArcaneButton {text:qsTr("Done");Layout.alignment:Qt.AlignRight;onClicked:advancedPreferences.close()}
             }
@@ -327,11 +334,14 @@ Window {
             if(error){actionNotice=error;actionError=true}
             rebuildRows()
         }
-        function preferencesChanged() {
+        function saveGalleryPreferences() {
             if(loadingPreferences)return
             var error=engine.saveLibraryPreferences(grouping.currentIndex,sorting.currentIndex,Math.round(thumbnail.value))
             if(error){actionNotice=error;actionError=true}
-            refresh()
+        }
+        function preferencesChanged() {
+            saveGalleryPreferences()
+            if(!loadingPreferences)refresh()
         }
         // Preserve the existing internal page IDs used by desktop actions.
         // IDs 1 and 2 now share one visible Sets workspace.
@@ -642,7 +652,7 @@ Window {
             engine.updatePairIndex();
             var query=search.text.toLowerCase(); var mode=filter.currentIndex;
             var pool=engine.sourceMode===0?(thisDisplay.checked?engine.libraryFilesForDisplay():engine.centralFiles()):engine.files();
-            if(engine.sourceMode===0)engine.indexLibraryImages(engine.centralFiles());
+            if(engine.sourceMode===0){engine.indexLibraryImages(engine.centralFiles());Native.PreviewCache.prepare(engine.centralFiles())}
             // Do not recreate menu delegates while a context menu is open.
             if (!imageMenu.visible) {
                 var nextDisplays=engine.centralDisplays()
@@ -705,7 +715,7 @@ Window {
                     objectName:"workspaceRefresh";text:qsTr("Refresh");icon.name:"view-refresh";display:QQC.AbstractButton.IconOnly
                     Layout.preferredWidth:40;Layout.preferredHeight:40
                     Accessible.name:text;QQC.ToolTip.visible:hovered;QQC.ToolTip.text:text
-                    onClicked:{engine.reloadAssignments();engine.rescanLibraryFolders();engine.refreshLibraryImageIndex();library.refresh();if(displaysLoader.item)displaysLoader.item.refresh()}
+                    onClicked:{engine.reloadAssignments();engine.rescanLibraryFolders();engine.refreshLibraryImageIndex();Native.PreviewCache.refresh();library.refresh();if(displaysLoader.item)displaysLoader.item.refresh()}
                 }
                 ArcaneWizardButton {accent:library.accent;enabled:engine.sourceMode===0;onClicked:library.openSetupWizard()}
             }
@@ -894,7 +904,7 @@ Window {
                             id:thumbnail;sliderName:"libraryThumbnailSize";from:80;to:400;value:240
                             onMoved:thumbnailSave.restart()
                         }
-                        Timer {id:thumbnailSave;interval:250;onTriggered:library.preferencesChanged()}
+                        Timer {id:thumbnailSave;interval:250;onTriggered:library.saveGalleryPreferences()}
                     }
             Item {
                 Layout.fillWidth:true;Layout.fillHeight:true
@@ -975,7 +985,7 @@ Window {
                     ColumnLayout { anchors.fill: parent; anchors.margins: library.compactTiles?4:5; spacing: library.compactTiles?1:3
                         Item {
                             Layout.fillWidth:true;Layout.fillHeight:true
-                            Image { anchors.fill:parent;source:tile.modelData;fillMode:Image.PreserveAspectFit;sourceSize.width:600;sourceSize.height:360;asynchronous:true }
+                            ArcanePreview { anchors.fill:parent;originalSource:tile.modelData;previewEdge:512 }
                             QQC.Label {
                                 anchors.left:parent.left;anchors.bottom:parent.bottom;anchors.margins:3
                                 readonly property var info:library.libraryPickContext[tile.modelData]||({})

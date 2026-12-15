@@ -1,7 +1,7 @@
 name: Playback performance comparison
 on:
   push:
-    branches: ['perf/v1.7.1-recovery', 'fix/v1.7.1-library-workflow']
+    branches: ['perf/v1.7.1-recovery', 'fix/v1.7.1-library-workflow', 'perf/persistent-preview-cache']
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,6 +19,8 @@ jobs:
         run: |
           if [ "$GITHUB_REF_NAME" = 'fix/v1.7.1-library-workflow' ]; then
             bash scripts/benchmark-playback.sh 54cbd7ee52e780e5281ca0b10bc5c72d02c6f15b HEAD
+          elif [ "$GITHUB_REF_NAME" = 'perf/persistent-preview-cache' ]; then
+            bash scripts/benchmark-playback.sh 5643513c1963c21069c16d585f03be1b37679cd9 HEAD
           else
             bash scripts/benchmark-playback.sh
           fi

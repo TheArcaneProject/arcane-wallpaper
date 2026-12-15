@@ -12,7 +12,7 @@ Native.DisplayControl {
     readonly property bool managedLibrary: catalogue && catalogue.data.libraryFolders!==undefined
     property QtObject sourceScanner: Native.LibrarySourceScanner {
         folders: bridge.managedLibrary && bridge.engine.sourceMode===0 ? bridge.catalogue.data.libraryFolders : ({})
-        onChanged: if(bridge.engine.initialized) bridge.engine.refreshLibrary()
+        onChanged: if(bridge.engine.initialized) {if(!scanning)Native.PreviewCache.prepare(files);bridge.engine.refreshLibrary()}
     }
     property QtObject catalogue: Native.WallpaperCatalogue {
         onChanged: bridge.publishCatalogue()

@@ -641,7 +641,7 @@ Item {
                     Rectangle {anchors.fill:parent;anchors.margins:3;radius:5;color:picker.chosen.indexOf(tile.modelData)>=0?Native.Appearance.colors.selection:Native.Appearance.colors.panel;border.color:picker.chosen.indexOf(tile.modelData)>=0?Native.Appearance.colors.accent:tile.context.kind==="suggested"?Native.Appearance.colors.success:"transparent"}
                     ColumnLayout {
                         anchors.fill:parent;anchors.margins:7;spacing:3
-                        Image {source:tile.modelData;Layout.fillWidth:true;Layout.fillHeight:true;fillMode:Image.PreserveAspectFit;sourceSize.width:220;sourceSize.height:130;asynchronous:true}
+                        ArcanePreview {originalSource:tile.modelData;Layout.fillWidth:true;Layout.fillHeight:true;fillMode:Image.PreserveAspectFit;previewEdge:256;asynchronous:true}
                         QQC.Label {text:engine.filenameFor(tile.modelData);Layout.fillWidth:true;elide:Text.ElideMiddle;font.pixelSize:11;color:Native.Appearance.colors.text}
                         QQC.Label {visible:tile.context.kind!=="other";text:tile.context.kind==="included"?qsTr("✓ Included"):tile.context.scene?qsTr("Missing: %1").arg(tile.context.scene):qsTr("Suggested");Layout.fillWidth:true;elide:Text.ElideRight;font.pixelSize:10;color:tile.context.kind==="included"?Native.Appearance.colors.muted:Native.Appearance.colors.success}
                     }
@@ -683,11 +683,11 @@ Item {
                         anchors.fill:parent;anchors.margins:6
                         Repeater {
                             model:Object.keys((win.sets[setChoice.modelData.id]||{}).members||{}).sort()
-                            delegate:Image {
+                            delegate:ArcanePreview {
                                 required property string modelData
-                                source:(win.sets[setChoice.modelData.id]||{}).members[modelData]||""
+                                originalSource:(win.sets[setChoice.modelData.id]||{}).members[modelData]||""
                                 Layout.preferredWidth:95;Layout.fillHeight:true
-                                fillMode:Image.PreserveAspectFit;sourceSize.width:180;sourceSize.height:100;asynchronous:true
+                                fillMode:Image.PreserveAspectFit;previewEdge:256;asynchronous:true
                             }
                         }
                         ArcaneCheckBox {
@@ -774,7 +774,7 @@ Item {
                     width:Math.max(1,excludedList.width-12);height:58;radius:5;color:Native.Appearance.colors.panel
                     RowLayout {
                         anchors.fill:parent;anchors.margins:5
-                        Image {source:excludedRow.modelData;Layout.preferredWidth:72;Layout.fillHeight:true;fillMode:Image.PreserveAspectFit;sourceSize.width:120;sourceSize.height:80;asynchronous:true}
+                        ArcanePreview {originalSource:excludedRow.modelData;Layout.preferredWidth:72;Layout.fillHeight:true;fillMode:Image.PreserveAspectFit;previewEdge:256;asynchronous:true}
                         QQC.Label {text:engine.filenameFor(excludedRow.modelData);Layout.fillWidth:true;elide:Text.ElideMiddle;color:Native.Appearance.colors.text}
                         ArcaneButton {text:qsTr("Restore");onClicked:win.restoreExcluded(excludedRow.modelData)}
                     }
@@ -1031,7 +1031,7 @@ Item {
                             Rectangle {
                                 id:cover;anchors.left:parent.left;anchors.leftMargin:7;anchors.verticalCenter:parent.verticalCenter
                                 width:48;height:38;radius:4;color:"transparent"
-                                Image {id:coverImage;anchors.fill:parent;anchors.margins:2;source:win.coverFor(collectionRow.modelData.id,collectionRow.record);fillMode:Image.PreserveAspectFit;sourceSize.width:104;sourceSize.height:96;asynchronous:true}
+                                ArcanePreview {id:coverImage;anchors.fill:parent;anchors.margins:2;originalSource:win.coverFor(collectionRow.modelData.id,collectionRow.record);fillMode:Image.PreserveAspectFit;previewEdge:256;asynchronous:true}
                                 QQC.Label {anchors.centerIn:parent;visible:!coverImage.source.toString()||coverImage.status===Image.Error;text:"▣";color:Native.Appearance.colors.accent;font.pixelSize:20}
                             }
                             ColumnLayout {
@@ -1228,17 +1228,17 @@ Item {
                                     anchors.fill:parent;spacing:3
                                     Repeater {
                                         model:tile.monitorRows
-                                        delegate:Image {
+                                        delegate:ArcanePreview {
                                             required property var modelData
-                                            source:tile.members[modelData.id]||""
+                                            originalSource:tile.members[modelData.id]||""
                                             width:Matrix.columnWidth(modelData,tile.monitorRows,Math.max(1,artwork.width-3*(tile.monitorRows.length-1)))
                                             height:artwork.height
-                                            fillMode:Image.PreserveAspectFit;sourceSize.width:900;sourceSize.height:420
+                                            fillMode:Image.PreserveAspectFit;previewEdge:1024
                                             asynchronous:true
                                         }
                                     }
                                 }
-                                Image {anchors.fill:parent;visible:!win.setsMode;source:win.setsMode?"":tile.modelData;fillMode:Image.PreserveAspectFit;sourceSize.width:900;sourceSize.height:420;asynchronous:true}
+                                ArcanePreview {anchors.fill:parent;visible:!win.setsMode;originalSource:win.setsMode?"":tile.modelData;fillMode:Image.PreserveAspectFit;previewEdge:1024;asynchronous:true}
                             }
                             QQC.Label {text:tile.label;Layout.fillWidth:true;elide:Text.ElideMiddle;color:Native.Appearance.colors.text}
                             QQC.Label {visible:!win.setsMode&&win.hasFolders;text:win.origin(tile.modelData);font.pixelSize:11;color:Native.Appearance.colors.muted}
