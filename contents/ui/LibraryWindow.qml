@@ -467,9 +467,16 @@ Window {
                 onTriggered:library.openAssignments(library.markedImages())
             }
             QQC.MenuItem {
-                visible:engine.sourceMode===0 && !library.multiSelected
-                text:library.related.setIds.length===1?qsTr("Open scene…"):qsTr("Create scene from related images…")
-                enabled:visible && Object.keys(engine.assignmentDisplays).length>=2 && !engine.assignmentError && (library.related.urls.length>0 || library.related.setIds.length>0)
+                objectName:"contextShowRelated"
+                text:qsTr("Show Related in Library")
+                visible:engine.sourceMode===0&&!library.multiSelected&&!!library.selected&&library.related.urls.some(function(u){return library.entries.indexOf(u)<0})
+                onTriggered:library.showRelated()
+            }
+            QQC.MenuItem {
+                objectName:"contextOpenRelatedScene"
+                visible:engine.sourceMode===0&&!library.multiSelected&&!!library.selected&&(library.related.urls.length>0||library.related.setIds.length>0)
+                text:library.related.setIds.length===1?qsTr("Open Scene…"):qsTr("Create Scene from Related Images…")
+                enabled:Object.keys(engine.assignmentDisplays).length>=2&&!engine.assignmentError
                 onTriggered:library.createRelatedSet()
             }
             QQC.MenuSeparator {visible:!library.multiSelected}
@@ -950,16 +957,6 @@ Window {
                     QQC.Label {visible:library.entries.length===0;text:qsTr("No wallpapers match this view.");color:library.muted;Layout.alignment:Qt.AlignHCenter}
                 }
             }
-            Flow {
-                Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:6
-                visible:!library.multiSelected && library.selected!=="" && (library.related.urls.length>0 || library.related.setIds.length>0)
-                QQC.Label {
-                    text:library.related.kind==="saved"?qsTr("%1 available companions in saved scenes").arg(library.related.urls.length):qsTr("%1 %2").arg(library.related.urls.length).arg(library.related.kind==="detected"?qsTr("detected companions"):qsTr("same-folder suggestions"))
-                    color:library.relationColour(library.related.kind);padding:6
-                }
-                ArcaneButton {text:qsTr("Show related in library");enabled:library.related.urls.some(function(u){return library.entries.indexOf(u)<0});onClicked:library.showRelated()}
-                ArcaneButton {text:library.related.setIds.length===1?qsTr("Open scene…"):qsTr("Create scene…");enabled:!engine.assignmentError && Object.keys(engine.assignmentDisplays).length>=2;onClicked:library.createRelatedSet()}
-            }
             QQC.Label {visible:library.actionNotice!=="";text:library.actionNotice;color:library.actionError?Native.Appearance.colors.danger:library.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
 
                 }
@@ -1027,6 +1024,8 @@ Window {
                             QQC.MenuItem {text:qsTr("Create scene…");visible:engine.sourceMode===0 && library.multiSelected && library.marked.length<=Object.keys(engine.assignmentDisplays).length;enabled:!engine.assignmentError;onTriggered:library.createSelectedSet()}
                             QQC.MenuItem { text: engine.favourites.indexOf(library.selected)>=0 ? qsTr("Remove favourite") : qsTr("Add favourite"); visible:library.selected!==""&&!library.multiSelected; enabled: !library.multiSelected && library.selected!=="" && engine.files().indexOf(library.selected)>=0; onTriggered: engine.toggleLibraryFavourite(library.selected) }
                             QQC.MenuItem { text: engine.excluded.indexOf(library.selected)>=0 ? qsTr("Include in solo rotation") : qsTr("Exclude from solo rotation"); visible:library.selected!==""&&!library.multiSelected; enabled: !library.multiSelected && library.selected!=="" && engine.files().indexOf(library.selected)>=0; onTriggered: engine.toggleExcluded(library.selected) }
+                            QQC.MenuItem {objectName:"moreShowRelated";text:qsTr("Show Related in Library");visible:engine.sourceMode===0&&!library.multiSelected&&!!library.selected&&library.related.urls.some(function(u){return library.entries.indexOf(u)<0});onTriggered:library.showRelated()}
+                            QQC.MenuItem {objectName:"moreOpenRelatedScene";text:library.related.setIds.length===1?qsTr("Open Scene…"):qsTr("Create Scene from Related Images…");visible:engine.sourceMode===0&&!library.multiSelected&&!!library.selected&&(library.related.urls.length>0||library.related.setIds.length>0);enabled:Object.keys(engine.assignmentDisplays).length>=2&&!engine.assignmentError;onTriggered:library.createRelatedSet()}
                             QQC.MenuItem {text:qsTr("Preview");visible:library.selected!==""&&!library.multiSelected;onTriggered:library.openImagePreview(library.selected)}
                             QQC.MenuItem { text: qsTr("Open image"); visible:library.selected!==""&&!library.multiSelected; enabled: !library.multiSelected && library.selected!==""; onTriggered: Qt.openUrlExternally(library.selected) }
                             QQC.MenuItem { text: qsTr("Statistics"); visible:library.expertControls; onTriggered: { engine.account(); dashboard.refresh(); dashboard.show(); dashboard.raise(); dashboard.requestActivate() } }
