@@ -51,6 +51,15 @@ Item {
         var rows=(showHistory?previous:upcoming)||[]
         if(JSON.stringify(rows)===JSON.stringify(renderedQueue))return
         renderedQueue=rows
+        // Remove entries which have left the queue before moving survivors.
+        // Count occurrences as playback history can contain repeated IDs.
+        var counts=Object.create(null)
+        rows.forEach(function(row){var key=String(row.id||"");counts[key]=(counts[key]||0)+1})
+        for(var n=0;n<queueModel.count;){
+            var key=queueModel.get(n).queueId
+            if(counts[key]>0){counts[key]--;n++}
+            else queueModel.remove(n)
+        }
         for(var i=0;i<rows.length;i++){
             var row=rows[i],id=String(row.id||""),name=String(row.name||""),images=JSON.stringify(row.images||{})
             var match=-1
@@ -641,6 +650,9 @@ Item {
                         HoverHandler {id:queueHover}
                         Rectangle {anchors.bottom:parent.bottom;anchors.left:parent.left;anchors.right:parent.right;height:1;color:Native.Appearance.colors.border;opacity:0.5}
                         readonly property bool editable:page.queueEditable&&!page.showHistory
+                        readonly property int imageCount:Object.keys(modelData.images).length
+                        readonly property real nameMinimum:Math.min(120,Math.max(70,width*0.32))
+                        readonly property real previewWidth:Math.min(100,Math.max(12,Math.min(width*0.40,width-nameMinimum-(editable?126:66))/Math.max(1,imageCount)))
                         RowLayout {
                             anchors.fill:parent;anchors.margins:6;spacing:6
                             Item {
@@ -689,10 +701,10 @@ Item {
                                 model:Object.keys(queueRow.modelData.images||{})
                                 delegate:Image {
                                     required property string modelData
-                                    source:queueRow.modelData.images[modelData];Layout.preferredWidth:Math.min(100,Math.max(20,queueRow.width*0.40/Math.max(1,Object.keys(queueRow.modelData.images).length)));Layout.fillHeight:true;fillMode:Image.PreserveAspectFit;sourceSize.width:180;sourceSize.height:100;asynchronous:true
+                                    source:queueRow.modelData.images[modelData];Layout.minimumWidth:0;Layout.preferredWidth:queueRow.previewWidth;Layout.maximumWidth:queueRow.previewWidth;Layout.fillHeight:true;fillMode:Image.PreserveAspectFit;sourceSize.width:180;sourceSize.height:100;asynchronous:true
                                 }
                             }
-                            QQC.Label {objectName:"queueSceneName";text:queueRow.modelData.name||"";color:Native.Appearance.colors.text;Layout.fillWidth:true;Layout.minimumWidth:70;wrapMode:Text.Wrap;maximumLineCount:2;elide:Text.ElideRight
+                            QQC.Label {objectName:"queueSceneName";text:queueRow.modelData.name||"";color:Native.Appearance.colors.text;Layout.fillWidth:true;Layout.minimumWidth:queueRow.nameMinimum;wrapMode:Text.Wrap;maximumLineCount:2;elide:Text.ElideRight
                                 QQC.ToolTip.visible:nameHover.hovered&&truncated;QQC.ToolTip.text:text
                                 HoverHandler {id:nameHover}
                             }

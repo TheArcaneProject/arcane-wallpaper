@@ -85,7 +85,7 @@ Item {
             verify(viewport&&artwork&&preset&&preview&&queueName)
             tryVerify(function(){return artwork.height>=170&&preview.paintedWidth>=200&&preview.paintedHeight>=85},3000,"Current artwork should use available space")
             tryVerify(function(){return preset.mapToItem(page,0,preset.height).y<=page.height},3000,"Interval controls must fit at desktop size")
-            verify(queueName.width>=120,"Queue names need readable space")
+            tryVerify(function(){return queueName.width>=120},3000,"Queue names need readable space")
             host.height=360
             tryVerify(function(){return viewport.contentHeight>viewport.height})
             viewport.contentY=viewport.contentHeight-viewport.height
@@ -123,15 +123,15 @@ Item {
             page.refresh()
             tryCompare(page,"previewsReady",true)
             tryCompare(queue,"count",1)
-            compare(findChild(page,"previewMonitor_normal"),normal)
-            compare(findChild(page,"previewMonitor_third"),third)
-            compare(normal.currentItem,warmedNormal)
-            compare(third.currentItem,warmedThird)
+            verify(findChild(page,"previewMonitor_normal")===normal,"Retain normal across playback changes")
+            verify(findChild(page,"previewMonitor_third")===third,"Retain third across playback changes")
+            verify(normal.currentItem===warmedNormal,"Retain warmedNormal across playback changes")
+            verify(third.currentItem===warmedThird,"Retain warmedThird across playback changes")
             compare(normal.currentItem.visible,true)
             compare(third.currentItem.visible,true)
             compare(oldNormal.visible,false)
             compare(oldThird.visible,false)
-            compare(queue.itemAtIndex(0),survivingQueueRow)
+            verify(queue.itemAtIndex(0)===survivingQueueRow,"Retain survivingQueueRow across playback changes")
             verify(normal.cachedCount<=3&&third.cachedCount<=3)
             // Reverse playback should promote the still-cached previous scene.
             group=Object.assign({},group,{images:first,current:"scene1",setName:"First",
@@ -139,8 +139,8 @@ Item {
             fake.rows=[fake.rows[0],fake.rows[1],group]
             page.refresh()
             tryCompare(page,"previewsReady",true)
-            compare(normal.currentItem,oldNormal)
-            compare(third.currentItem,oldThird)
+            verify(normal.currentItem===oldNormal,"Retain oldNormal across playback changes")
+            verify(third.currentItem===oldThird,"Retain oldThird across playback changes")
             compare(normal.currentItem.visible,true)
             compare(third.currentItem.visible,true)
             // A failed image must not leave its healthy companion hidden indefinitely.
