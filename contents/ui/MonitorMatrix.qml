@@ -152,7 +152,7 @@ Item {
                     LibraryLayout.bestFit, function(u) { return catalogue.canonicalImage(u) })
             })
         if (addingArtwork) {
-            rows = Matrix.appendRows(rows, result.rows, function(u){return catalogue.canonicalImage(u)})
+            rows = Matrix.appendRows(rows, result.rows, function(u){return catalogue.canonicalImage(u)}, true)
             unmatched = Array.from(new Set(unmatched.concat(result.unmatched)))
             files = Array.from(new Set(files.concat(pendingFiles)))
             pendingFiles = []; addingArtwork = false; phase = "review"
