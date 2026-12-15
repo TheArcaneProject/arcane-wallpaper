@@ -10,13 +10,15 @@ Item {
         property string assignmentDisplayId:"wide"
         property var assignmentDisplays:({wide:{label:"Ultrawide"},normal:{label:"Other display"},third:{label:"Third display"}})
         property int commands:0
+        property string lastCommand:""
+        property string commandTarget:""
         property int intervalWrites:0
         property int submittedInterval:0
         property string submittedTarget:""
         property bool follow:false
         property var rows:[]
         function reset(){
-            commands=0;intervalWrites=0;submittedInterval=0;submittedTarget=""
+            commands=0;lastCommand="";commandTarget="";intervalWrites=0;submittedInterval=0;submittedTarget=""
             rows=[
                 {kind:"display",id:"wide",label:"Ultrawide",available:true,local:true,interval:300000,timerRunning:true,canNext:true,canShuffle:true,count:3,upcoming:[testFixture.urls.starWide,testFixture.urls.parkWide]},
                 {kind:"display",id:"normal",label:"Other display",available:true,local:true,interval:60000,timerRunning:true,count:2},
@@ -30,7 +32,7 @@ Item {
         function followWindowDisplay(){return follow}
         function saveFollowWindowDisplay(value){follow=value;return ""}
         function filenameFor(url){return String(url).split("/").pop()}
-        function requestPlaybackCommand(kind,id,action){commands++;return ""}
+        function requestPlaybackCommand(kind,id,action){commands++;lastCommand=action;commandTarget=kind+":"+id;return ""}
         function requestPlaybackInterval(kind,id,seconds){
             intervalWrites++;submittedInterval=seconds;submittedTarget=kind+":"+id
             rows=rows.map(function(row){return row.kind===kind&&row.id===id?Object.assign({},row,{interval:seconds*1000}):row})
@@ -51,6 +53,69 @@ Item {
             verify(item,name)
             tryVerify(function(){return item.visible&&item.enabled&&item.width>0&&item.height>0},2000,name)
             wait(50);mouseClick(item)
+        }
+        function test_transportKeyboardNavigation(){
+            var left=findChild(page,"previousPlaybackShortcut")
+            var right=findChild(page,"nextPlaybackShortcut")
+            verify(left&&right)
+            page.forceActiveFocus()
+            tryVerify(function(){return page.activeFocus&&right.enabled})
+            verify(!left.enabled)
+            keyClick(Qt.Key_Left)
+            compare(fake.commands,0)
+            keyClick(Qt.Key_Right)
+            tryCompare(fake,"commands",1)
+            compare(fake.lastCommand,"next")
+            compare(fake.commandTarget,"display:wide")
+            fake.rows=fake.rows.map(function(row){
+                return Object.assign({},row,{canPrevious:true,canNext:true})
+            })
+            page.refresh()
+            tryCompare(left,"enabled",true)
+            keyClick(Qt.Key_Left)
+            tryCompare(fake,"commands",2)
+            compare(fake.lastCommand,"previous")
+            compare(fake.commandTarget,"display:wide")
+            page.inspectSession("group")
+            page.forceActiveFocus()
+            tryCompare(right,"enabled",true)
+            keyClick(Qt.Key_Right)
+            tryCompare(fake,"commands",3)
+            compare(fake.commandTarget,"group:duo")
+            keyClick(Qt.Key_Left)
+            tryCompare(fake,"commands",4)
+            compare(fake.lastCommand,"previous")
+            compare(fake.commandTarget,"group:duo")
+            var field=findChild(page,"clockMinutes")
+            field.contentItem.forceActiveFocus()
+            tryCompare(right,"enabled",false)
+            keyClick(Qt.Key_Right)
+            keyClick(Qt.Key_Left)
+            compare(fake.commands,4)
+            var combo=findChild(page,"sessionTarget")
+            combo.forceActiveFocus()
+            tryCompare(left,"enabled",false)
+            keyClick(Qt.Key_Left)
+            compare(fake.commands,4)
+            combo.popup.open()
+            tryCompare(combo.popup,"visible",true)
+            verify(!right.enabled)
+            combo.popup.close()
+            page.forceActiveFocus()
+            tryCompare(right,"enabled",true)
+            var dialog=findChild(page,"renameArrangementDialog")
+            dialog.open()
+            tryCompare(dialog,"visible",true)
+            tryCompare(right,"enabled",false)
+            keyClick(Qt.Key_Right)
+            compare(fake.commands,4)
+            dialog.close()
+            page.forceActiveFocus()
+            tryCompare(right,"enabled",true)
+            page.visible=false
+            tryCompare(right,"enabled",false)
+            keyClick(Qt.Key_Right)
+            compare(fake.commands,4)
         }
         function test_sessionInspection(){
             compare(page.targetKey,"display:wide")

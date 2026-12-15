@@ -112,3 +112,10 @@ return values, per-instance isolation, empty operations and exception cleanup.
 The isolated tests do not run Plasma's WallpaperItem or KConfig backend;
 repeat desktop journal measurements and session restart validation before
 accepting the new persistence path.
+
+Now Displaying keyboard navigation: Left/Right invoke the same Previous/Next
+commands as the transport buttons for the inspected display or synchronised
+arrangement. Shortcuts are scoped to the visible page and respect transport
+availability, focused value editors and open popups. Auto-repeat is disabled
+to avoid accidental rapid-fire changes when holding a key. Transport tooltips
+advertise these shortcuts only in the workspace where they are enabled.

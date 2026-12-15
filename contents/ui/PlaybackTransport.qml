@@ -10,6 +10,7 @@ Item {
     property bool canPrevious:false
     property bool canPause:false
     property bool canNext:false
+    property bool keyboardNavigation:false
     signal command(string action)
     implicitHeight:52
     implicitWidth:168
@@ -26,7 +27,7 @@ Item {
             enabled:root.canPrevious
             Layout.preferredWidth:40;Layout.preferredHeight:40
             onClicked:root.command("previous")
-            QQC.ToolTip.visible:hovered;QQC.ToolTip.text:text
+            QQC.ToolTip.visible:hovered;QQC.ToolTip.text:root.keyboardNavigation?qsTr("%1 (Left arrow)").arg(text):text
         }
         QQC.ToolButton {
             id:toggle
@@ -99,7 +100,7 @@ Item {
             enabled:root.canNext
             Layout.preferredWidth:40;Layout.preferredHeight:40
             onClicked:root.command("next")
-            QQC.ToolTip.visible:hovered;QQC.ToolTip.text:text
+            QQC.ToolTip.visible:hovered;QQC.ToolTip.text:root.keyboardNavigation?qsTr("%1 (Right arrow)").arg(text):text
         }
     }
 }

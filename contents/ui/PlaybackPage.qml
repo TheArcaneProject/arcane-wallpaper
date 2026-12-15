@@ -1,6 +1,7 @@
 import QtQuick
 import Arcane.Wallpaper.Native 1.0 as Native
 import QtQuick.Controls as QQC
+import QtQuick.Templates as T
 import QtQuick.Layouts
 import QtQuick.Window
 
@@ -158,6 +159,38 @@ Item {
     readonly property bool countdownActive:!!selected.available&&!selected.paused&&!!selected.timerRunning&&!selected.legacy&&remainingMs>=0&&selected.interval>0
     readonly property real rotationProgress:countdownActive?Math.max(0,Math.min(1,1-remainingMs/selected.interval)):0
     readonly property var workspaceWindow:page.Window.window
+    readonly property var keyboardFocusItem:workspaceWindow?workspaceWindow.activeFocusItem:null
+    // A window shortcut works after clicking a preview or transport button,
+    // but must never steal arrows from a focused value editor or popup.
+    function focusUsesArrows(item){
+        for(var current=item;current;current=current.parent){
+            if(current instanceof TextInput||current instanceof TextEdit||
+               current instanceof T.ComboBox||current instanceof T.SpinBox||
+               current instanceof T.Slider||current instanceof T.RangeSlider||
+               current instanceof T.Dial||current instanceof T.Tumbler||
+               current instanceof T.Switch||current instanceof T.ScrollBar||
+               current instanceof T.TabBar)return true
+        }
+        return false
+    }
+    readonly property bool transportKeysAvailable:visible&&!!workspaceWindow&&
+        !focusUsesArrows(keyboardFocusItem)&&
+        !(QQC.Overlay.overlay&&QQC.Overlay.overlay.visible)&&
+        !queueMenu.visible&&!arrangementMenu.visible&&!synchronise.visible&&
+        !arrangementPicker.visible&&!renameDialog.visible&&!advanced.visible&&
+        !choice.popup.visible&&!orderChoice.popup.visible
+    Shortcut {
+        objectName:"previousPlaybackShortcut"
+        sequence:"Left";context:Qt.WindowShortcut;autoRepeat:false
+        enabled:page.transportKeysAvailable&&transport.canPrevious
+        onActivated:page.command("previous")
+    }
+    Shortcut {
+        objectName:"nextPlaybackShortcut"
+        sequence:"Right";context:Qt.WindowShortcut;autoRepeat:false
+        enabled:page.transportKeysAvailable&&transport.canNext
+        onActivated:page.command("next")
+    }
     function followWindow(){
         if(!followDisplay||!workspaceWindow)return
         applyInterval()
@@ -747,6 +780,8 @@ Item {
                         color:Native.Appearance.colors.muted
                     }
                     PlaybackTransport {
+                    id:transport
+                    keyboardNavigation:true
                     Layout.fillWidth:true
                     paused:!!page.selected.paused
                     canPrevious:!!page.selected.available&&!!page.selected.canPrevious
@@ -761,7 +796,7 @@ Item {
                     Layout.fillWidth:true
                     QQC.Label {text:qsTr("Rotation Interval");color:Native.Appearance.colors.text;font.bold:true;Layout.fillWidth:true}
                     ArcaneComboBox {
-                        objectName:"playbackOrderMode"
+                        id:orderChoice;objectName:"playbackOrderMode"
                         visible:!!page.playingSetId
                         model:[qsTr("Shuffle"),qsTr("Name Order"),qsTr("Custom Order")]
                         currentIndex:Math.max(0,["shuffle","filename","custom"].indexOf(page.selected.orderMode||"shuffle"))
