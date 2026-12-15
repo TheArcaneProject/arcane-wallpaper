@@ -444,9 +444,14 @@ Item {
                 text: qsTr("No automatic matches. Add a scene and choose an image for each monitor.")
             }
         }
+        GalleryZoomWheel {
+            anchors.fill:parent
+            onZoomRequested:function(steps){root.thumbnail=Math.max(72,Math.min(280,Math.round(root.thumbnail+16*steps)))}
+        }
+        }
         ArcaneToolButton {
             visible: root.remaining.length > 0
-            text: root.showUnmatched ? qsTr("Hide unmatched images") : qsTr("Review %1 unmatched images…").arg(root.remaining.length)
+            text: root.showUnmatched ? qsTr("Hide Unmatched Images") : qsTr("Review %1 Unmatched Images…").arg(root.remaining.length)
             onClicked: root.showUnmatched = !root.showUnmatched
         }
         ListView {
@@ -498,20 +503,20 @@ Item {
         QQC.Label {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            text: root.incompleteEdit ? qsTr("Complete or untick each edited scene before saving.") : qsTr("%1 of %2 scenes to save • %3 matching this layout • %4 s").arg(root.selected.length).arg(root.rows.length).arg(root.playable.length).arg(interval.seconds)
-                + (root.groupId ? qsTr(" • Switch existing arrangement") : "")
-                + (root.selected.length < root.rows.length ? qsTr(" • Unselected and incomplete drafts will be skipped") : "")
+            visible:root.incompleteEdit||root.selected.length<root.rows.length||root.columns.length<2
+            color:Native.Appearance.colors.warning
+            text:root.columns.length<2?qsTr("Choose at least two displays."):root.incompleteEdit?qsTr("Complete or untick each edited scene before saving."):qsTr("Unchecked and incomplete scenes will not be included.")
         }
         RowLayout {
             ArcaneButton {
                 objectName: "matrixAddLibraryArtwork"
-                text: qsTr("Add wallpapers from Library…")
+                text: qsTr("Add Wallpapers from Library…")
                 icon.name: "list-add"
                 enabled: root.phase === "review"
                 onClicked: root.libraryRequested()
             }
             ArcaneButton {
-                text: qsTr("Add scene manually")
+                text: qsTr("Add Scene Manually")
                 enabled: root.phase === "review"
                 onClicked: {
                     root.rows = root.rows.concat([{id:"",name:qsTr("Scene %1").arg(root.rows.length+1),members:{},included:true}])
@@ -519,11 +524,12 @@ Item {
                 }
             }
             Item { Layout.fillWidth: true }
-            ArcaneButton { text: qsTr("Cancel"); onClicked: root.cancelled() }
-            ArcaneButton { text: qsTr("Save set"); enabled: root.ready; onClicked: root.commit(false) }
+            ArcaneButton { text: root.dirty?qsTr("Cancel"):qsTr("Close"); onClicked: root.cancelled() }
+            ArcaneButton { objectName:"matrixSave";text:root.playing?qsTr("Save Changes"):qsTr("Save");visible:root.dirty;enabled:root.ready;highlighted:root.playing;onClicked:root.commit(false) }
             ArcaneButton {
                 objectName: "matrixPlay"
-                text: qsTr("Save and play")
+                text: qsTr("Save and Play")
+                visible:root.dirty&&!root.playing
                 icon.name: "media-playback-start"
                 highlighted: true
                 enabled: root.ready && root.playable.length > 0
