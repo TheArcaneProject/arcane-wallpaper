@@ -30,6 +30,7 @@ Item {
     property var selected:[]
     property string anchor:""
     property int thumbnailWidth:240
+    function setGalleryZoom(value){thumbnailWidth=Math.max(120,Math.min(400,Math.round(value)))}
     property bool sequenceActive:false
     property int sequenceThumbnailWidth:300
     readonly property bool setsMode:tabs.currentIndex===1
@@ -1138,14 +1139,24 @@ Item {
                     Row {
                         spacing:8
                         ArcaneGlyph {glyph:"gallery-small";color:Native.Appearance.colors.muted;width:16;height:16;anchors.verticalCenter:parent.verticalCenter}
-                        ArcaneSlider {id:thumb;objectName:"setsThumbnailSize";from:120;to:400;stepSize:10;value:win.thumbnailWidth;width:120;onMoved:win.thumbnailWidth=Math.round(value);Accessible.name:qsTr("Thumbnail size");QQC.ToolTip.visible:hovered||pressed;QQC.ToolTip.text:qsTr("Thumbnail size: %1 px").arg(Math.round(value))}
+                        ArcaneSlider {id:thumb;objectName:"setsThumbnailSize";from:120;to:400;stepSize:10;value:win.thumbnailWidth;width:120;onMoved:win.setGalleryZoom(value);Accessible.name:qsTr("Thumbnail size");QQC.ToolTip.visible:hovered||pressed;QQC.ToolTip.text:qsTr("Thumbnail size: %1 px").arg(Math.round(value))}
                         ArcaneGlyph {glyph:"gallery-large";color:Native.Appearance.colors.muted;width:21;height:21;anchors.verticalCenter:parent.verticalCenter}
                     }
                 }
                 GridView {
-                    id:gallery;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;focus:visible;visible:!win.sequenceActive
-                    readonly property var metrics:LibraryLayout.thumbnailMetrics(Math.max(1,width-12),win.setsMode?Math.max(300,win.thumbnailWidth*1.5):win.thumbnailWidth)
-                    cellWidth:Math.max(1,(width-12)/metrics.columns)
+                    id:gallery;objectName:"setsPreviewGallery";Layout.fillWidth:true;Layout.fillHeight:true;clip:true;focus:visible;visible:!win.sequenceActive
+                    // Use the requested size directly rather than stretching to fill a whole number of columns.
+                    cellWidth:Math.min(Math.max(1,width-12),win.thumbnailWidth*(win.setsMode?1.5:1))
+                    WheelHandler {
+                        target:null
+                        acceptedModifiers:Qt.ControlModifier
+                        onWheel:function(event){
+                            var delta=event.angleDelta.y
+                            if(delta===0)delta=event.pixelDelta.y*3
+                            if(delta!==0)win.setGalleryZoom(win.thumbnailWidth+20*delta/120)
+                            event.accepted=true
+                        }
+                    }
                     cellHeight:win.setsMode?Math.max(100,Math.ceil(cellWidth*0.29)+36):Math.max(90,Math.ceil(cellWidth*0.57)+24)
                     model:win.showingCollection&&!win.sequenceActive?win.galleryItems:[]
                     QQC.ScrollBar.vertical:QQC.ScrollBar {}
