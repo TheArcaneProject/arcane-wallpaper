@@ -35,6 +35,11 @@ Item {
     property string error: ""
     property string mode: "shuffle"
     property bool advanced: false
+    property bool expertControls:false
+    property string initialSignature:""
+    readonly property bool playing:!!setId&&Object.keys(groups).some(function(id){return groups[id].enabled&&groups[id].collectionId===setId})
+    function draftSignature(){return JSON.stringify([titleField.text,columns,rows,mode,linkFolder])}
+    readonly property bool dirty:!setId||initialSignature!==draftSignature()
     property int thumbnail: 100
     readonly property int rowControlsWidth: 148
     readonly property int scrollbarGutter: 16
@@ -168,6 +173,7 @@ Item {
         choose(ids)
         phase = "review"
         advanced = !items.length || items.some(function(r) { return !Matrix.complete(r, ids) })
+        initialSignature=draftSignature()
     }
     function choose(ids) {
         columns = ids
@@ -228,8 +234,7 @@ Item {
         RowLayout {
             QQC.Label { text: qsTr("Scenes"); font.pixelSize: 21; font.bold: true }
             ArcaneTextField { id: titleField; Layout.fillWidth: true; placeholderText: qsTr("Set name") }
-            ArcaneButton { text: root.showDesktopPreview ? qsTr("Hide preview") : qsTr("Desktop preview"); checkable: true; checked: root.showDesktopPreview; enabled: root.phase === "review"; onClicked: root.showDesktopPreview = checked }
-            ArcaneButton { text: qsTr("Layout and playback options"); checkable: true; checked: root.advanced; onClicked: root.advanced = checked }
+            ArcaneButton { visible:root.expertControls; text: root.showDesktopPreview ? qsTr("Hide Preview") : qsTr("Desktop Preview"); checkable: true; checked: root.showDesktopPreview; enabled: root.phase === "review"; onClicked: root.showDesktopPreview = checked }
         }
         QQC.Label {
             Layout.fillWidth: true
@@ -250,7 +255,7 @@ Item {
         }
         DesktopLayoutPreview {
             objectName: "matrixDesktopPreview"
-            visible: root.showDesktopPreview && root.phase === "review"
+            visible: root.expertControls && root.showDesktopPreview && root.phase === "review"
             Layout.fillWidth: true
             Layout.preferredHeight: 140
             displays: root.monitors
@@ -258,7 +263,7 @@ Item {
             heading: root.rows[root.previewRow] ? qsTr("Preview · %1").arg(root.rows[root.previewRow].name) : qsTr("Desktop layout")
         }
         Flow {
-            visible: root.advanced
+            visible: root.phase==="review" && root.displays.length>0
             Layout.fillWidth: true
             Layout.preferredHeight: childrenRect.height
             Repeater {
@@ -273,21 +278,19 @@ Item {
             }
         }
         RowLayout {
-            visible: root.advanced
+            visible: root.expertControls
             ArcaneComboBox {
                 model: [qsTr("Shuffle"), qsTr("Custom order"), qsTr("Name order (A–Z)")]
                 currentIndex: ["shuffle","custom","filename"].indexOf(root.mode)
                 onActivated: root.mode = ["shuffle","custom","filename"][currentIndex]
             }
-            DurationEditor { id: interval }
+            DurationEditor { id: interval;visible:false }
             Item {Layout.fillWidth:true}
         }
         RowLayout {
             Layout.fillWidth:true
-            QQC.Label {text:qsTr("Thumbnail size");color:Native.Appearance.colors.muted}
-            ArcaneSlider {from:72;to:280;stepSize:4;value:root.thumbnail;Layout.preferredWidth:150;onMoved:root.thumbnail=Math.round(value);Accessible.name:qsTr("Thumbnail height")}
             Item {Layout.fillWidth:true}
-            QQC.Label {text:qsTr("%1 scenes").arg(root.rows.length);color:Native.Appearance.colors.muted}
+            GalleryZoomBar {sliderName:"matrixThumbnailSize";from:72;to:280;stepSize:4;value:root.thumbnail;onMoved:root.thumbnail=Math.round(value)}
         }
         RowLayout {
             Layout.fillWidth: true
@@ -308,10 +311,12 @@ Item {
             }
             Item { Layout.preferredWidth: root.scrollbarGutter-root.cellSpacing }
         }
+        Item {
+            Layout.fillWidth:true;Layout.fillHeight:true
         ListView {
             id: list
-            Layout.fillWidth: true
-            Layout.fillHeight: true
+            objectName:"matrixPreviewGallery"
+            anchors.fill:parent
             clip: true
             spacing: 6
             // Keep delegates and the scroll position when a checkbox or cell changes.
