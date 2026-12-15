@@ -63,6 +63,24 @@ public:
         if(!validStyle(mode,accent,brightness,intensity))return {};
         return buildPalette(mode,accent.toLower(),brightness,intensity);
     }
+    // A live preview is owned by its popup and never writes settings.
+    Q_INVOKABLE bool setLivePreview(QObject *owner,const QString &mode,const QString &accent,int brightness,int intensity){
+        if(!owner||!validStyle(mode,accent,brightness,intensity))return false;
+        if(previewOwner!=owner){
+            QObject::disconnect(previewDestroyed);
+            previewOwner=owner;
+            previewDestroyed=connect(owner,&QObject::destroyed,this,[this,owner]{clearLivePreview(owner);});
+        }
+        previewMode=mode;previewAccent=accent.toLower();previewBrightness=brightness;previewIntensity=intensity;
+        rebuild();
+        return true;
+    }
+    Q_INVOKABLE void clearLivePreview(QObject *owner){
+        if(!owner||previewOwner!=owner)return;
+        QObject::disconnect(previewDestroyed);
+        previewOwner=nullptr;
+        rebuild();
+    }
     Q_INVOKABLE bool configure(const QString &mode,const QString &accent){
         return configureStyle(mode,accent,chosenBrightness,chosenIntensity);
     }
@@ -71,6 +89,7 @@ public:
         settings.setValue("mode",mode);settings.setValue("accent",accent.toLower());
         settings.setValue("surfaceBrightness",brightness);settings.setValue("accentIntensity",intensity);settings.sync();
         if(settings.status()!=QSettings::NoError)return false;
+        QObject::disconnect(previewDestroyed);previewOwner=nullptr;
         explicitSettings=true;chosenMode=mode;chosenAccent=accent.toLower();
         chosenBrightness=brightness;chosenIntensity=intensity;
         ++requestGeneration;core.clear();setStatus("inactive");rebuild();emit settingsChanged();
@@ -107,7 +126,7 @@ signals:
     void coreStatusChanged();
 protected:
     bool eventFilter(QObject *obj,QEvent *event)override{
-        if(event->type()==QEvent::ApplicationPaletteChange&&chosenMode=="system")rebuild();
+        if(event->type()==QEvent::ApplicationPaletteChange&&(chosenMode=="system"||(previewOwner&&previewMode=="system")))rebuild();
         return QObject::eventFilter(obj,event);
     }
 private slots:
@@ -120,6 +139,10 @@ private:
     quint64 requestGeneration=0;
     CorePalette core;
     QVariantMap palette;
+    QObject *previewOwner=nullptr;
+    QMetaObject::Connection previewDestroyed;
+    QString previewMode,previewAccent;
+    int previewBrightness=55,previewIntensity=50;
     QDBusServiceWatcher *watcher=nullptr;
     static bool validAccent(const QString &value){return QRegularExpression("^#[0-9a-fA-F]{6}$").match(value).hasMatch();}
     static bool validStyle(const QString &mode,const QString &accent,int brightness,int intensity){
@@ -220,7 +243,7 @@ private:
         return next;
     }
     void rebuild(){
-        const auto next=buildPalette(chosenMode,chosenAccent,chosenBrightness,chosenIntensity);
+        const auto next=previewOwner?buildPalette(previewMode,previewAccent,previewBrightness,previewIntensity):buildPalette(chosenMode,chosenAccent,chosenBrightness,chosenIntensity);
         if(next!=palette){palette=next;emit colorsChanged();}
     }
 };

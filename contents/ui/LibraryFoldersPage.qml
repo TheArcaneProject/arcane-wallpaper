@@ -175,7 +175,19 @@ Item {
                 readonly property string statusLabel:folderStatus==="unsaved"?qsTr("Unsaved"):folderStatus==="disabled"?qsTr("Disabled"):folderStatus==="unavailable"?qsTr("Unavailable"):folderStatus==="scanning"?qsTr("Scanning"):folderStatus==="ready"?qsTr("Ready"):qsTr("Pending")
                 readonly property color statusColour:folderStatus==="ready"?Native.Appearance.colors.success:folderStatus==="unavailable"||folderStatus==="unsaved"?Native.Appearance.colors.warning:Native.Appearance.colors.muted
                 objectName:"libraryFolder_"+modelData
-                width:Math.max(1,list.width-12);height:sourceColumn.implicitHeight+18;radius:5;color:"transparent"
+                width:Math.max(1,list.width-12);height:sourceColumn.implicitHeight+18;radius:5
+                readonly property bool canBrowse:!!info.count&&(win.managed||win.draftMode)
+                color:canBrowse&&(rowHover.hovered||activeFocus)?Native.Appearance.colors.hover:"transparent"
+                activeFocusOnTab:canBrowse
+                Accessible.name:qsTr("Browse wallpapers from %1").arg(modelData)
+                Keys.onReturnPressed:if(canBrowse)win.browseSource(modelData,info.files)
+                Keys.onSpacePressed:if(canBrowse)win.browseSource(modelData,info.files)
+                HoverHandler {id:rowHover;enabled:folderRow.canBrowse}
+                MouseArea {
+                    objectName:"browseFolder_"+folderRow.modelData
+                    anchors.fill:parent;enabled:folderRow.canBrowse;cursorShape:Qt.PointingHandCursor
+                    onClicked:win.browseSource(folderRow.modelData,folderRow.info.files)
+                }
                 ColumnLayout {
                     id:sourceColumn;anchors.fill:parent;anchors.margins:9;spacing:7
                     RowLayout {
@@ -205,18 +217,10 @@ Item {
                             }
                         }
                     }
-                    RowLayout {
-                        Layout.fillWidth:true
-                        ArcaneButton {
-                            id:browseFolderButton
-                            objectName:"browseFolder_"+folderRow.modelData
-                            flat:true;text:folderRow.info.count!==undefined?qsTr("%1 wallpapers").arg(folderRow.info.count):qsTr("Not scanned")
-                            enabled:!!folderRow.info.count&&(win.managed||win.draftMode)
-                            onClicked:win.browseSource(folderRow.modelData,folderRow.info.files)
-                            QQC.ToolTip {parent:browseFolderButton;z:10000;visible:browseFolderButton.hovered;delay:500;text:win.draftMode?qsTr("Preview wallpapers from this folder"):qsTr("Browse wallpapers from this folder in Library")}
-                        }
-                        QQC.Label {visible:folderRow.info.count!==undefined;text:qsTr("%1 subfolders · %2").arg(folderRow.info.subfolders||0).arg(win.sizeText(folderRow.info.bytes||0));color:Native.Appearance.colors.muted}
-                        Item {Layout.fillWidth:true}
+                    QQC.Label {
+                        Layout.fillWidth:true;color:Native.Appearance.colors.muted
+                        text:folderRow.info.count!==undefined?qsTr("%1 wallpapers · %2 subfolders · %3").arg(folderRow.info.count).arg(folderRow.info.subfolders||0).arg(win.sizeText(folderRow.info.bytes||0)):qsTr("Not scanned")
+                        elide:Text.ElideRight
                     }
                     Rectangle {
                         visible:folderRow.ratioTotal>0;Layout.fillWidth:true;Layout.preferredHeight:8;radius:3;color:Native.Appearance.colors.border;clip:true
@@ -246,8 +250,8 @@ Item {
                     }
                     GridLayout {
                         Layout.fillWidth:true;columns:folderRow.width>=690?3:2;columnSpacing:12;rowSpacing:3
-                        QQC.CheckBox {objectName:"folderEnabled_"+folderRow.modelData;text:qsTr("Enabled");checked:!!folderRow.draft.enabled;onToggled:win.edit(folderRow.modelData,"enabled",checked)}
-                        QQC.CheckBox {objectName:"folderRecursive_"+folderRow.modelData;text:qsTr("Include Subfolders");checked:!!folderRow.draft.recursive;onToggled:win.edit(folderRow.modelData,"recursive",checked)}
+                        ArcaneCheckBox {objectName:"folderEnabled_"+folderRow.modelData;text:qsTr("Enabled");checked:!!folderRow.draft.enabled;onToggled:win.edit(folderRow.modelData,"enabled",checked)}
+                        ArcaneCheckBox {objectName:"folderRecursive_"+folderRow.modelData;text:qsTr("Include Subfolders");checked:!!folderRow.draft.recursive;onToggled:win.edit(folderRow.modelData,"recursive",checked)}
                         QQC.Label {
                             visible:folderRow.info.count!==undefined
                             Layout.fillWidth:true;Layout.columnSpan:folderRow.width>=690?1:2

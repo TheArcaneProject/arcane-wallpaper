@@ -594,7 +594,7 @@ Item {
             ArcaneComboBox {id:libraryFolderChoice;objectName:"setLibraryFolderFilter";Layout.fillWidth:true;model:picker.libraryFolders;textRole:"label";currentIndex:0;onActivated:{picker.folderFilter=picker.libraryFolders[currentIndex].path;picker.rangeAnchor=""}}
             RowLayout {
                 visible:!picker.creating;Layout.fillWidth:true
-                QQC.CheckBox {objectName:"suggestedArtworkOnly";text:qsTr("Suggested additions (%1)").arg(picker.suggestedCount);checked:picker.suggestionsOnly;onToggled:{picker.suggestionsOnly=checked;picker.rangeAnchor=""}}
+                ArcaneCheckBox {objectName:"suggestedArtworkOnly";text:qsTr("Suggested additions (%1)").arg(picker.suggestedCount);checked:picker.suggestionsOnly;onToggled:{picker.suggestionsOnly=checked;picker.rangeAnchor=""}}
                 QQC.Label {text:qsTr("From folders already used by this set");color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight}
             }
             QQC.Label {text:qsTr("Click to toggle individual images. Shift-click to add a range.");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:Native.Appearance.colors.muted}
@@ -667,7 +667,7 @@ Item {
                                 fillMode:Image.PreserveAspectFit;sourceSize.width:180;sourceSize.height:100;asynchronous:true
                             }
                         }
-                        QQC.CheckBox {
+                        ArcaneCheckBox {
                             Layout.fillWidth:true;text:setChoice.modelData.label
                             checked:setPicker.chosen.indexOf(setChoice.modelData.id)>=0
                             onToggled:{
@@ -724,8 +724,8 @@ Item {
                         QQC.Label {text:folderRow.modelData;Layout.fillWidth:true;elide:Text.ElideMiddle;color:Native.Appearance.colors.text;QQC.ToolTip.visible:folderPathHover.hovered;QQC.ToolTip.text:folderRow.modelData;HoverHandler{id:folderPathHover}}
                         RowLayout {
                             Layout.fillWidth:true
-                            QQC.CheckBox {text:qsTr("Enabled");checked:!!folderRow.rule.enabled;onToggled:win.setFolder(folderRow.modelData,checked,!!folderRow.rule.recursive)}
-                            QQC.CheckBox {text:qsTr("Include subfolders");checked:!!folderRow.rule.recursive;onToggled:win.setFolder(folderRow.modelData,!!folderRow.rule.enabled,checked)}
+                            ArcaneCheckBox {text:qsTr("Enabled");checked:!!folderRow.rule.enabled;onToggled:win.setFolder(folderRow.modelData,checked,!!folderRow.rule.recursive)}
+                            ArcaneCheckBox {text:qsTr("Include subfolders");checked:!!folderRow.rule.recursive;onToggled:win.setFolder(folderRow.modelData,!!folderRow.rule.enabled,checked)}
                             QQC.Label {
                                 Layout.fillWidth:true;elide:Text.ElideRight
                                 text:!folderRow.rule.enabled?qsTr("Disabled"):folderRow.status==="ready"?qsTr("%1 images").arg((folderScanner.details[folderRow.modelData]||{}).count||0):folderRow.status==="unavailable"?qsTr("Unavailable"):qsTr("Waiting")

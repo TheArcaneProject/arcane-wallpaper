@@ -133,7 +133,7 @@ Window {
             onOpened:{setupStatus.reload();problem=""}
             contentItem:ColumnLayout {
                 spacing:10
-                QQC.CheckBox {objectName:"expertControlsPreference";text:qsTr("Enable expert controls");checked:library.expertControls;onToggled:{if(!setupStatus.saveExpertControls(checked)){advancedPreferences.problem=setupStatus.error;checked=library.expertControls}else if(!checked&&library.pageIndex===2)library.navigate(1)}}
+                ArcaneCheckBox {objectName:"expertControlsPreference";text:qsTr("Enable expert controls");checked:library.expertControls;onToggled:{if(!setupStatus.saveExpertControls(checked)){advancedPreferences.problem=setupStatus.error;checked=library.expertControls}else if(!checked&&library.pageIndex===2)library.navigate(1)}}
                 QQC.Label {text:qsTr("Expose standalone scene administration and additional playback controls. Your wallpaper configuration is unchanged.");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:library.muted}
                 QQC.Label {visible:!!advancedPreferences.problem;text:advancedPreferences.problem;Layout.fillWidth:true;wrapMode:Text.WordWrap;color:Native.Appearance.colors.danger}
                 ArcaneButton {text:qsTr("Done");Layout.alignment:Qt.AlignRight;onClicked:advancedPreferences.close()}
@@ -545,7 +545,7 @@ Window {
                             model:Object.keys(engine.assignmentDisplays).sort(function(a,b){
                                 return engine.assignmentDisplays[a].label.localeCompare(engine.assignmentDisplays[b].label)
                             })
-                            delegate:QQC.CheckBox {
+                            delegate:ArcaneCheckBox {
                                 required property string modelData
                                 text:engine.assignmentDisplays[modelData].label
                                 checked:assignmentDialog.chosen.indexOf(modelData)>=0
@@ -719,7 +719,7 @@ Window {
                             QQC.Label {text:qsTr("Library view");font.bold:true;color:Native.Appearance.colors.text}
                             Flow {
                                 Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:5
-                                QQC.CheckBox {id:sections;visible:library.navigationMode!==0;enabled:library.navigationKey===null;text:qsTr("Sections");onToggled:library.sectionPreferencesChanged()}
+                                ArcaneCheckBox {id:sections;visible:library.navigationMode!==0;enabled:library.navigationKey===null;text:qsTr("Sections");onToggled:library.sectionPreferencesChanged()}
                                 ArcaneToolButton {visible:sections.visible&&sections.checked;text:qsTr("Expand all");icon.name:"go-down";enabled:sections.enabled&&library.collapsed.length>0;onClicked:library.expandAll()}
                                 ArcaneToolButton {visible:sections.visible&&sections.checked;text:qsTr("Collapse all");icon.name:"go-up";enabled:sections.enabled&&library.navigationGroups.some(function(g){return library.collapsed.indexOf(g.key)<0});onClicked:library.collapseAll()}
                             }
@@ -729,13 +729,13 @@ Window {
                                 QQC.Label {text:qsTr("Section order")}
                                 ArcaneComboBox {id:sectionSort;Layout.fillWidth:true;model:[qsTr("Folder name A–Z"),qsTr("Smallest first"),qsTr("Largest first"),qsTr("Folder name Z–A")];currentIndex:2;onActivated:library.sectionPreferencesChanged()}
                             }
-                            QQC.CheckBox {id:compactSections;visible:sections.checked&&library.navigationMode!==0&&library.navigationKey===null;text:qsTr("Compact sections");checked:true;onToggled:library.sectionPreferencesChanged()}
-                            QQC.CheckBox {text:qsTr("Show detailed thumbnail captions");checked:library.showTileDetails;onToggled:library.showTileDetails=checked}
-                            QQC.CheckBox {text:qsTr("Show usage statistics on thumbnails");checked:library.showTileUsage;onToggled:library.showTileUsage=checked}
+                            ArcaneCheckBox {id:compactSections;visible:sections.checked&&library.navigationMode!==0&&library.navigationKey===null;text:qsTr("Compact sections");checked:true;onToggled:library.sectionPreferencesChanged()}
+                            ArcaneCheckBox {text:qsTr("Show detailed thumbnail captions");checked:library.showTileDetails;onToggled:library.showTileDetails=checked}
+                            ArcaneCheckBox {text:qsTr("Show usage statistics on thumbnails");checked:library.showTileUsage;onToggled:library.showTileUsage=checked}
                         }
                     }
                 }
-                QQC.CheckBox {id:thisDisplay;visible:engine.sourceMode===0;text:qsTr("This display only");onToggled:library.refresh()}
+                ArcaneCheckBox {id:thisDisplay;visible:engine.sourceMode===0;text:qsTr("This display only");onToggled:library.refresh()}
                 ArcaneButton {visible:!!library.sourceFilter;text:qsTr("Clear source filter");onClicked:library.clearSourceFilter();QQC.ToolTip.visible:hovered;QQC.ToolTip.text:library.sourceFilter}
                 }
             }
@@ -940,7 +940,7 @@ Window {
                         }
                         onDoubleClicked:function(mouse){if (mouse.button===Qt.LeftButton && !library.assignmentMode && !library.multiSelected && !(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier))) {library.openImagePreview(tile.modelData)}}
                     }
-                    QQC.CheckBox {
+                    ArcaneCheckBox {
                         visible:library.assignmentMode
                         anchors.top:parent.top;anchors.right:parent.right;anchors.margins:5
                         checked:library.marked.indexOf(tile.modelData)>=0
@@ -1033,14 +1033,20 @@ Window {
                 }
                 }
                 Item {visible:library.pageIndex!==0;Layout.fillWidth:true}
-                ArcaneToolButton {
-                    objectName:"workspaceSettings";text:qsTr("Settings");display:QQC.AbstractButton.IconOnly
+                Item {
+                    objectName:"settingsFooterSpace"
                     parent:library.activeSettingsHost||globalFooter
-                    contentItem:Item {ArcaneGlyph {anchors.centerIn:parent;width:20;height:20;glyph:"settings";color:Native.Appearance.colors.text}}
-                    Layout.preferredWidth:34;Layout.preferredHeight:34
-                    Accessible.name:text;QQC.ToolTip.visible:hovered;QQC.ToolTip.text:text
-                    onClicked:advancedPreferences.open()
+                    Layout.preferredWidth:42;Layout.minimumWidth:42;Layout.preferredHeight:34
                 }
             }
+        }
+        ArcaneToolButton {
+                    objectName:"workspaceSettings";text:qsTr("Settings");display:QQC.AbstractButton.IconOnly
+                    parent:library.contentItem;z:10
+                    anchors.right:parent.right;anchors.bottom:parent.bottom;anchors.rightMargin:12;anchors.bottomMargin:15
+                    contentItem:Item {ArcaneGlyph {anchors.centerIn:parent;width:20;height:20;glyph:"settings";color:Native.Appearance.colors.text}}
+                    width:34;height:34
+                    Accessible.name:text;QQC.ToolTip.visible:hovered;QQC.ToolTip.text:text
+                    onClicked:advancedPreferences.open()
         }
     }

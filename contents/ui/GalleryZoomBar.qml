@@ -17,7 +17,7 @@ Row {
         from:80;to:400;stepSize:1;width:120;value:240
         Accessible.name:qsTr("Thumbnail Size")
         QQC.ToolTip.visible:hovered||pressed
-        QQC.ToolTip.text:qsTr("Thumbnail Size: %1").arg(Math.round(value))
+        QQC.ToolTip.text:qsTr("Thumbnail Size")
         onMoved:bar.moved(value)
     }
     ArcaneGlyph {glyph:"gallery-large";color:Native.Appearance.colors.muted;width:21;height:21;anchors.verticalCenter:parent.verticalCenter}

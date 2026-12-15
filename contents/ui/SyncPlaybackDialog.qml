@@ -73,7 +73,7 @@ QQC.Dialog {
             id:list;Layout.fillWidth:true;Layout.fillHeight:true;clip:true
             model:dialog.displays;spacing:4
             QQC.ScrollBar.vertical:QQC.ScrollBar {}
-            delegate:QQC.CheckBox {
+            delegate:ArcaneCheckBox {
                 required property var modelData
                 width:Math.max(1,list.width-16)
                 text:modelData.label+(!modelData.available?qsTr(" (offline)"):modelData.linked||!modelData.local?qsTr(" (incompatible mode)"):"")

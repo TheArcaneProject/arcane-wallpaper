@@ -142,7 +142,7 @@ Item {
                 width:Math.max(1,displayList.width-12);height:52;radius:5;color:"#25202e"
                 RowLayout {
                     anchors.fill:parent;anchors.margins:8
-                    QQC.CheckBox {
+                    ArcaneCheckBox {
                         checked:win.chosen.indexOf(member.modelData)>=0
                         enabled:!member.reservedBy && !win.original.enabled
                         onToggled:win.toggle(member.modelData,checked)

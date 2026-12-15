@@ -31,6 +31,11 @@ Item {
     property string inspectedScreen:""
     property bool detailsExpanded:false
     readonly property string displayCount:qsTr("%1 connected · %2 registered").arg(desktopScreens.length).arg(resolved.registered.length)
+    function playbackSourceLabel(value){
+        var label=String(value||"")
+        var parts=label.split(" — ")
+        return parts.length===2&&parts[0].trim()===parts[1].trim()?parts[0].trim():label
+    }
     component DisplayFact: ColumnLayout {
         id:fact
         property string label:""
@@ -211,7 +216,7 @@ Item {
                 ArcaneTextField {id:folderField;Layout.fillWidth:true}
                 ArcaneButton {text:qsTr("Browse…");onClicked:folderPicker.open()}
             }
-            QQC.CheckBox {id:scanField;text:qsTr("Include subfolders")}
+            ArcaneCheckBox {id:scanField;text:qsTr("Include subfolders")}
             QQC.Label {text:qsTr("Monitor tag (optional)")}
             ArcaneTextField {id:monitorField;Layout.fillWidth:true;placeholderText:qsTr("e.g. 21x9")}
             QQC.Label {text:qsTr("Companion tag (optional)")}
@@ -325,7 +330,7 @@ Item {
                 text: qsTr("No unique serial number. This registration will follow the connector and model, not the physical panel if identical monitors swap ports.")
                 wrapMode: Text.WordWrap; Layout.fillWidth: true
             }
-            QQC.CheckBox {
+            ArcaneCheckBox {
                 id: consent
                 visible: !registration.renameOnly && !registration.target.uniqueHardware
                 text: qsTr("Remember this connector and model")
@@ -450,7 +455,7 @@ Item {
                                 DisplayFact {label:qsTr("Aspect Ratio");value:win.aspect(modelData.width,modelData.height)}
                                 DisplayFact {
                                     label:qsTr("Playback Source")
-                                    value:displayCard.playback.playbackLabel||qsTr("No active playback source")
+                                    value:win.playbackSourceLabel(displayCard.playback.playbackLabel)||qsTr("No active playback source")
                                     valueColor:Native.Appearance.colors.accentText
                                 }
                                 DisplayFact {
@@ -474,19 +479,23 @@ Item {
                                 checkable:true;checked:win.detailsExpanded
                                 onClicked:win.detailsExpanded=checked
                             }
-                            ColumnLayout {
+                            GridLayout {
                                 objectName:"advancedDetails_"+(win.desktopScreens[displayCard.index]||{}).id
-                                visible:win.detailsExpanded&&displayCard.visible;Layout.fillWidth:true;spacing:5
-                                QQC.Label {text:qsTr("Connector: %1 · KDE priority: %2").arg(modelData.connector||qsTr("Unknown")).arg(modelData.priorityKnown?modelData.priority:qsTr("Unknown"));color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                                QQC.Label {text:[modelData.manufacturer,modelData.model].filter(function(v){return v}).join(" ")||qsTr("Unknown hardware");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                                QQC.Label {text:qsTr("Serial: %1 · UUID: %2").arg(modelData.serial||qsTr("Unavailable")).arg(modelData.outputUuid||qsTr("Unavailable"));color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                                QQC.Label {text:qsTr("Position (%1, %2) · scale %3").arg(modelData.x).arg(modelData.y).arg(modelData.scale);color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                                visible:win.detailsExpanded&&displayCard.visible;Layout.fillWidth:true
+                                columns:width>=560?2:1;columnSpacing:20;rowSpacing:5
+                                DisplayFact {label:qsTr("Connector");value:modelData.connector||qsTr("Unknown")}
+                                DisplayFact {label:qsTr("KDE Priority");value:modelData.priorityKnown?String(modelData.priority):qsTr("Unknown")}
+                                DisplayFact {label:qsTr("Hardware");value:[modelData.manufacturer,modelData.model].filter(function(v){return v}).join(" ")||qsTr("Unknown hardware")}
+                                DisplayFact {label:qsTr("Serial Number");value:modelData.serial||qsTr("Unavailable")}
+                                DisplayFact {label:qsTr("Position");value:"("+modelData.x+", "+modelData.y+")"}
+                                DisplayFact {label:qsTr("Scale");value:String(modelData.scale)}
+                                DisplayFact {Layout.columnSpan:parent.columns;label:qsTr("Display UUID");value:modelData.outputUuid||qsTr("Unavailable")}
                                 QQC.Label {
+                                    Layout.columnSpan:parent.columns
                                     text:modelData.status==="matched"?(modelData.matchMethod==="port"?qsTr("Recognised by confirmed connector and model"):qsTr("Recognised by hardware identity")):modelData.status==="ambiguous"?qsTr("Ambiguous identity — confirmation required"):qsTr("Registration required")
                                     color:modelData.status==="matched"?Native.Appearance.colors.success:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap
                                 }
-                                QQC.Label {visible:!!displayCard.endpoint.available&&displayCard.endpoint.sourceMode===0;text:qsTr("Fallback folder: %1 · tag: %2").arg(displayCard.endpoint.folder||qsTr("None")).arg(displayCard.endpoint.monitorTag||qsTr("None"));color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
-
+                                QQC.Label {Layout.columnSpan:parent.columns;visible:!!displayCard.endpoint.available&&displayCard.endpoint.sourceMode===0;text:qsTr("Fallback folder: %1 · tag: %2").arg(displayCard.endpoint.folder||qsTr("None")).arg(displayCard.endpoint.monitorTag||qsTr("None"));color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                             }
                         }
                     }

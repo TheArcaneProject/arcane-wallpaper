@@ -694,7 +694,7 @@ QQC.Dialog {
             QQC.Label {text:registrationDialog.targetRow.connector||"";font.bold:true}
             ArcaneTextField {id:registrationName;Layout.fillWidth:true;placeholderText:qsTr("Display name")}
             QQC.Label {text:registrationDialog.serial?qsTr("Use the unique hardware identity for this display."):qsTr("This monitor cannot be uniquely recognised. You can identify it by its connection instead; another monitor plugged into that port may be treated as the same display.");Layout.fillWidth:true;wrapMode:Text.WordWrap}
-            QQC.CheckBox {id:portConsent;visible:!registrationDialog.serial;text:qsTr("Remember this display by its connection")}
+            ArcaneCheckBox {id:portConsent;visible:!registrationDialog.serial;text:qsTr("Remember this display by its connection")}
             RowLayout {
                 Item {Layout.fillWidth:true}
                 ArcaneButton {text:qsTr("Cancel");onClicked:registrationDialog.close()}
@@ -717,7 +717,7 @@ QQC.Dialog {
         background:ArcaneAmbient {radius:8;border.color:Native.Appearance.colors.border}
         contentItem:GridView {
             clip:true;model:root.reviewedUrls;cellWidth:145;cellHeight:120
-            delegate:QQC.CheckBox {
+            delegate:ArcaneCheckBox {
                 id:setImageChoice
                 required property string modelData
                 width:137;height:112
@@ -1010,7 +1010,7 @@ QQC.Dialog {
                                 id:proposalDetails;anchors.fill:parent;anchors.margins:8;spacing:5
                                 RowLayout {
                                     Layout.fillWidth:true
-                                    QQC.CheckBox {visible:proposalCard.modelData.status==="ready";enabled:!root.manualScenes.some(function(s){return root.sceneSignature(s.members)===root.sceneSignature(proposalCard.modelData.members)});checked:root.approved.indexOf(proposalCard.modelData.id)>=0;onToggled:root.approveCompanion(proposalCard.modelData.id,checked)}
+                                    ArcaneCheckBox {visible:proposalCard.modelData.status==="ready";enabled:!root.manualScenes.some(function(s){return root.sceneSignature(s.members)===root.sceneSignature(proposalCard.modelData.members)});checked:root.approved.indexOf(proposalCard.modelData.id)>=0;onToggled:root.approveCompanion(proposalCard.modelData.id,checked)}
                                     QQC.Label {text:proposalCard.modelData.name;Layout.fillWidth:true;color:Native.Appearance.colors.text;font.bold:true;elide:Text.ElideRight}
                                     QQC.Label {text:proposalCard.modelData.status==="ready"?qsTr("Ready"):proposalCard.modelData.status==="existing"?qsTr("Saved"):qsTr("Needs review");color:proposalCard.modelData.status==="review"?Native.Appearance.colors.warning:Native.Appearance.colors.success}
                                 }
@@ -1097,7 +1097,7 @@ QQC.Dialog {
                             QQC.Label {text:qsTr("Select scenes");font.bold:true;color:Native.Appearance.colors.text;visible:root.sceneOptions.length>0}
                             Repeater {
                                 model:root.sceneOptions
-                                delegate:QQC.CheckBox {
+                                delegate:ArcaneCheckBox {
                                     id:sceneChoice
                                     required property var modelData
                                     Layout.fillWidth:true
@@ -1229,7 +1229,7 @@ QQC.Dialog {
                         id:playbackList;visible:root.playbackMode!=="keep";Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:4
                         model:root.availablePlaybackTargets
                         QQC.ScrollBar.vertical:QQC.ScrollBar {}
-                        delegate:QQC.CheckBox {
+                        delegate:ArcaneCheckBox {
                             required property var modelData
                             width:Math.max(1,playbackList.width-12)
                             text:modelData.label+(modelData.id.indexOf("draft:")===0?qsTr(" (new display)"):"")

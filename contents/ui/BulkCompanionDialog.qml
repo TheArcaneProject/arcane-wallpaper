@@ -119,7 +119,7 @@ QQC.Dialog {
         }
         RowLayout {
             Layout.fillWidth:true
-            QQC.CheckBox {visible:!!win.folderPath;text:qsTr("Include subfolders");checked:win.recursive;onToggled:win.recursive=checked}
+            ArcaneCheckBox {visible:!!win.folderPath;text:qsTr("Include subfolders");checked:win.recursive;onToggled:win.recursive=checked}
             QQC.Label {
                 Layout.fillWidth:true;elide:Text.ElideRight
                 text:scanner.scanning?qsTr("Scanning…"):metadata.indexing?qsTr("Reading image sizes…"):win.folderPath&&scanner.status[win.folderPath]==="unavailable"?qsTr("Folder unavailable"):qsTr("%1 images in scope").arg(win.scope.length)
@@ -146,7 +146,7 @@ QQC.Dialog {
                     anchors.left:parent.left;anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter;anchors.margins:8;spacing:5
                     RowLayout {
                         Layout.fillWidth:true
-                        QQC.CheckBox {visible:row.modelData.status==="ready";checked:win.approved.indexOf(row.modelData.id)>=0;onToggled:win.toggle(row.modelData.id,checked)}
+                        ArcaneCheckBox {visible:row.modelData.status==="ready";checked:win.approved.indexOf(row.modelData.id)>=0;onToggled:win.toggle(row.modelData.id,checked)}
                         QQC.TextField {
                             objectName:"proposalName"
                             visible:row.modelData.status==="ready"

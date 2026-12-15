@@ -11,6 +11,13 @@ ArcaneToolButton {
     property int draftBrightness:Native.Appearance.surfaceBrightness
     property int draftIntensity:Native.Appearance.accentIntensity
     readonly property string draftMode:["core","system","custom"][Math.max(0,modes.currentIndex)]
+    function updateLivePreview(){
+        if(options&&options.visible)Native.Appearance.setLivePreview(button,draftMode,draftAccent,draftBrightness,draftIntensity)
+    }
+    onDraftModeChanged:updateLivePreview()
+    onDraftAccentChanged:updateLivePreview()
+    onDraftBrightnessChanged:updateLivePreview()
+    onDraftIntensityChanged:updateLivePreview()
     function setDraft(value) {
         draftAccent=value.toString().toLowerCase()
         hex.text=draftAccent
@@ -32,6 +39,8 @@ ArcaneToolButton {
         width:410
         padding:14
         focus:true
+        onOpened:button.updateLivePreview()
+        onAboutToHide:Native.Appearance.clearLivePreview(button)
         background:Rectangle {radius:9;color:Native.Appearance.colors.raised;border.color:Native.Appearance.colors.border}
         contentItem:ColumnLayout {
             spacing:8

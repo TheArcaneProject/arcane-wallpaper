@@ -346,7 +346,7 @@ Item {
                             width:24;height:24;radius:12;y:2;x:sessionSwitch.checked?parent.width-width-2:2
                             color:Native.Appearance.colors.accent
                             Behavior on x {NumberAnimation {duration:120}}
-                            ArcaneGlyph {anchors.centerIn:parent;width:16;height:16;glyph:sessionSwitch.checked?"linked":"unlinked";color:Native.Appearance.colors.onPrimary}
+                            ArcaneGlyph {anchors.centerIn:parent;width:20;height:20;glyph:sessionSwitch.checked?"linked":"unlinked";color:Native.Appearance.colors.onPrimary}
                         }
                     }
                     QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Choose which playback sessions to view. Does not start or stop playback.")
@@ -396,7 +396,7 @@ Item {
         }
         Flow {
             Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:6
-            QQC.CheckBox {text:qsTr("Follow window’s display");checked:page.followDisplay;onToggled:page.setFollow(checked)}
+            ArcaneCheckBox {text:qsTr("Follow window’s display");checked:page.followDisplay;onToggled:page.setFollow(checked)}
             QQC.Label {
                 visible:page.grouped&&!!page.selected.id
                 text:page.groupMembers(page.selected);color:Native.Appearance.colors.accentText

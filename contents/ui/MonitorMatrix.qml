@@ -246,7 +246,7 @@ Item {
                 : !root.setId ? qsTr("%1 selected wallpapers").arg(root.files.length)
                 : qsTr("Drag the handles to reorder. Untick to remove from this set. Edit images to make a separate copy.")
         }
-        QQC.CheckBox {
+        ArcaneCheckBox {
             visible: !!root.folder && root.phase === "review"
             enabled: root.canLinkFolder
             checked: root.linkFolder && root.canLinkFolder
@@ -270,7 +270,7 @@ Item {
             QQC.Label {text:qsTr("Add Display:");color:Native.Appearance.colors.muted}
             Repeater {
                 model: root.displays.filter(function(d){return root.columns.indexOf(d.id)<0})
-                QQC.CheckBox {
+                ArcaneCheckBox {
                     required property var modelData
                     text: modelData.label + (modelData.available ? "" : qsTr(" (offline)"))
                     checked: root.columns.indexOf(modelData.id) >= 0
@@ -305,7 +305,7 @@ Item {
                     Layout.preferredWidth: root.columnWidth(modelData)
                     Layout.minimumWidth:0;Layout.maximumWidth:root.columnWidth(modelData)
                     Layout.preferredHeight:monitorCheck.implicitHeight
-                    QQC.CheckBox {
+                    ArcaneCheckBox {
                         id:monitorCheck
                         anchors.horizontalCenter:parent.horizontalCenter
                         width:Math.min(parent.width,implicitWidth)
@@ -346,7 +346,7 @@ Item {
                         Layout.preferredWidth: root.rowControlsWidth
                         Layout.minimumWidth: root.rowControlsWidth
                         Layout.maximumWidth: root.rowControlsWidth
-                        QQC.CheckBox {
+                        ArcaneCheckBox {
                             text: line.modelData.name
                             Layout.fillWidth:true
                             QQC.ToolTip.visible:hovered

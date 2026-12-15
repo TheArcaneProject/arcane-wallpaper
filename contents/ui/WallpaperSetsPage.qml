@@ -192,7 +192,7 @@ Item {
         contentItem:ColumnLayout {
             spacing:8
             ArcaneTextField {id:imageSearch;Layout.fillWidth:true;placeholderText:qsTr("Search the central library…")}
-            QQC.CheckBox {id:suggestedOnly;visible:win.suggestedUrls.length>0 && !win.explicitSelection;text:qsTr("Suggested images only")}
+            ArcaneCheckBox {id:suggestedOnly;visible:win.suggestedUrls.length>0 && !win.explicitSelection;text:qsTr("Suggested images only")}
             QQC.Label {text:qsTr("%1 images").arg(picker.filtered.length)}
             GridView {
                 id:imageGrid;Layout.fillWidth:true;Layout.fillHeight:true;clip:true
