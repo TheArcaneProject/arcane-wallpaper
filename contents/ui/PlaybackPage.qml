@@ -42,12 +42,29 @@ Item {
     property bool followDisplay:true
     property int remainingMs:-1
     property var renderedQueue:[]
+    ListModel {id:queueModel}
+    // Update rows in place, preserving the thumbnails of surviving queue entries.
     property bool queueDragging:false
     readonly property bool queueEditable:!!selected.id&&!!selected.available&&!selected.waiting&&!selected.legacy&&(grouped||!!selected.local)
     function syncQueueRows(){
         if(queueDragging||(queueMenu&&queueMenu.visible))return
         var rows=(showHistory?previous:upcoming)||[]
-        if(JSON.stringify(rows)!==JSON.stringify(renderedQueue))renderedQueue=rows
+        if(JSON.stringify(rows)===JSON.stringify(renderedQueue))return
+        renderedQueue=rows
+        for(var i=0;i<rows.length;i++){
+            var row=rows[i],id=String(row.id||""),name=String(row.name||""),images=JSON.stringify(row.images||{})
+            var match=-1
+            for(var j=i;j<queueModel.count;j++){
+                if(queueModel.get(j).queueId===id){match=j;break}
+            }
+            if(match<0)queueModel.insert(i,{queueId:id,queueName:name,queueImagesJson:images})
+            else {
+                if(match!==i)queueModel.move(match,i,1)
+                if(queueModel.get(i).queueName!==name)queueModel.setProperty(i,"queueName",name)
+                if(queueModel.get(i).queueImagesJson!==images)queueModel.setProperty(i,"queueImagesJson",images)
+            }
+        }
+        if(queueModel.count>rows.length)queueModel.remove(rows.length,queueModel.count-rows.length)
     }
     function queueContext(item){
         return {target:targetKey,item:item||"",current:selected.current||"",
@@ -154,6 +171,29 @@ Item {
     readonly property var upcoming:grouped?(selected.upcomingRows||[]):(selected.upcoming||[]).map(function(u){return {id:u,name:engine.filenameFor(u),images:{"display":u}}})
     readonly property var previous:grouped?(selected.historyRows||[]):(selected.history||[]).map(function(u){return {id:u,name:engine.filenameFor(u),images:{"display":u}}})
     readonly property var currentImages:grouped?(selected.images||{}):(selected.current?{"display":selected.current}:({}))
+    // Keep one preview column per monitor, even when a new scene is selected.
+    readonly property var candidateMonitorIds:Object.keys(currentImages)
+    property var previewMonitorIds:[]
+    function syncPreviewMonitors(){
+        if(JSON.stringify(previewMonitorIds)!==JSON.stringify(candidateMonitorIds))previewMonitorIds=candidateMonitorIds.slice()
+    }
+    onCandidateMonitorIdsChanged:syncPreviewMonitors()
+    function previewSources(id){
+        if(!visible)return []
+        var next=upcoming.length?(upcoming[0].images||{})[id]:""
+        var back=previous.length?(previous[0].images||{})[id]:""
+        var urls=[currentImages[id],next,back].filter(function(url){return !!url}).map(String)
+        return urls.filter(function(url,i){return urls.indexOf(url)===i})
+    }
+    readonly property bool previewsReady:{
+        var revision=monitorPreviews.revision
+        if(!previewMonitorIds.length||monitorPreviews.count!==previewMonitorIds.length)return false
+        for(var i=0;i<monitorPreviews.count;i++){
+            var item=monitorPreviews.itemAt(i)
+            if(!item||!item.readyForCurrent)return false
+        }
+        return true
+    }
     function refresh(){
         var rows=engine.playbackTargets()
         if(JSON.stringify(rows)!==JSON.stringify(targets))targets=rows
@@ -208,7 +248,7 @@ Item {
         engine.reloadAssignments();refresh()
     }
     onVisibleChanged:{if(visible){engine.reloadAssignments();followDisplay=engine.followWindowDisplay();refresh();renameCatalogue.reload()}else applyInterval()}
-    Component.onCompleted:if(visible){followDisplay=engine.followWindowDisplay();refresh();followWindow()}
+    Component.onCompleted:{syncPreviewMonitors();if(visible){followDisplay=engine.followWindowDisplay();refresh();followWindow()}}
     QQC.Menu {
         id:queueMenu
         property var context:null
@@ -435,16 +475,76 @@ Item {
                     GridLayout {
                         anchors.fill:parent;anchors.margins:2;columnSpacing:8;rowSpacing:4;columns:Math.max(1,Math.min(2,Object.keys(page.currentImages).length))
                         Repeater {
-                            model:Object.keys(page.currentImages)
+                            id:monitorPreviews
+                            property int revision:0
+                            onItemAdded:revision++
+                            onItemRemoved:revision++
+                            model:page.previewMonitorIds
                             delegate:ColumnLayout {
+                                id:monitorPreview
                                 required property string modelData
+                                objectName:"previewMonitor_"+modelData
                                 Layout.fillWidth:true;Layout.fillHeight:true;Layout.preferredWidth:1;Layout.minimumWidth:0;spacing:3
-                                Image {objectName:"currentPreview_"+modelData;source:page.currentImages[modelData]||"";Layout.fillWidth:true;Layout.fillHeight:true;Layout.minimumHeight:0;Layout.preferredHeight:180;fillMode:Image.PreserveAspectFit;sourceSize.width:1200;sourceSize.height:700;asynchronous:true}
+                                readonly property string currentSource:String(page.currentImages[modelData]||"")
+                                readonly property var wantedSources:page.previewSources(modelData)
+                                // Maintain at most three full-quality previews per monitor.
+                                // Promotion of an already loaded neighbour never changes its source.
+                                ListModel {id:previewCache}
+                                function syncCache(){
+                                    if(!previewCache)return
+                                    var urls=wantedSources
+                                    for(var i=previewCache.count-1;i>=0;i--)
+                                        if(urls.indexOf(previewCache.get(i).previewUrl)<0)previewCache.remove(i)
+                                    for(var j=0;j<urls.length;j++){
+                                        var found=false
+                                        for(var k=0;k<previewCache.count;k++)
+                                            if(previewCache.get(k).previewUrl===urls[j]){found=true;break}
+                                        if(!found)previewCache.append({previewUrl:urls[j]})
+                                    }
+                                }
+                                onWantedSourcesChanged:syncCache()
+                                Component.onCompleted:syncCache()
+                                readonly property var currentItem:{
+                                    var revision=previewImages.revision
+                                    for(var i=0;i<previewImages.count;i++){
+                                        var item=previewImages.itemAt(i)
+                                        if(item&&item.previewUrl===currentSource)return item
+                                    }
+                                    return null
+                                }
+                                readonly property bool readyForCurrent:!currentSource||!!currentItem&&(currentItem.status===Image.Ready||currentItem.status===Image.Error)
+                                Item {
+                                    Layout.fillWidth:true;Layout.fillHeight:true;Layout.minimumHeight:0;Layout.preferredHeight:180
+                                    Repeater {
+                                        id:previewImages
+                                        property int revision:0
+                                        onItemAdded:revision++
+                                        onItemRemoved:revision++
+                                        model:previewCache
+                                        delegate:Image {
+                                            required property string previewUrl
+                                            readonly property bool current:previewUrl===monitorPreview.currentSource
+                                            objectName:current?"currentPreview_"+monitorPreview.modelData:"cachedPreview"
+                                            anchors.fill:parent
+                                            source:previewUrl
+                                            fillMode:Image.PreserveAspectFit
+                                            sourceSize.width:1200;sourceSize.height:700
+                                            asynchronous:true;cache:true
+                                            visible:current&&page.previewsReady&&status===Image.Ready
+                                        }
+                                    }
+                                    QQC.Label {
+                                        anchors.centerIn:parent
+                                        visible:page.previewsReady&&monitorPreview.currentItem&&monitorPreview.currentItem.status===Image.Error
+                                        text:qsTr("Preview unavailable");color:Native.Appearance.colors.muted
+                                    }
+                                }
                                 QQC.Label {text:page.displayName(modelData);color:Native.Appearance.colors.muted;Layout.alignment:Qt.AlignHCenter}
                             }
                         }
                     }
-                    QQC.Label {anchors.centerIn:parent;visible:!Object.keys(page.currentImages).length;text:qsTr("No current wallpaper available");color:Native.Appearance.colors.muted}
+                    QQC.Label {anchors.centerIn:parent;visible:!page.previewMonitorIds.length;text:qsTr("No current wallpaper available");color:Native.Appearance.colors.muted}
+                    QQC.Label {objectName:"previewLoading";anchors.centerIn:parent;visible:page.previewMonitorIds.length>0&&!page.previewsReady;text:qsTr("Loading previews…");color:Native.Appearance.colors.muted}
                 }
                 RowLayout {
                     Layout.fillWidth:true
@@ -526,11 +626,13 @@ Item {
                     color:Native.Appearance.colors.muted;font.pixelSize:11;Layout.fillWidth:true;wrapMode:Text.WordWrap
                 }
                 ListView {
-                    id:queueList;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:5
-                    model:page.renderedQueue
+                    id:queueList;objectName:"playbackQueue";Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:5
+                    cacheBuffer:150
+                    model:queueModel
                     QQC.ScrollBar.vertical:QQC.ScrollBar {}
                     delegate:Rectangle {
-                        id:queueRow;required property var modelData;required property int index
+                        id:queueRow;required property string queueId;required property string queueName;required property string queueImagesJson;required property int index
+                        readonly property var modelData:({id:queueId,name:queueName,images:JSON.parse(queueImagesJson)})
                         width:Math.max(1,queueList.width-16);height:72;radius:7;color:"transparent"
                         ArcaneSelectionSurface {anchors.fill:parent;hovered:queueHover.hovered}
                         HoverHandler {id:queueHover}
