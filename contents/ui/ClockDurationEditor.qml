@@ -11,6 +11,7 @@ GridLayout {
     property int seconds:300
     readonly property int draftSeconds:hours.value*3600+minutes.value*60+secs.value
     signal edited(int value)
+    signal presetSelected(int value)
     function bounded(value){
         var raw=Number(value)
         return Math.max(5,Math.min(86400,isFinite(raw)?Math.round(raw):300))
@@ -22,7 +23,7 @@ GridLayout {
         secs.value=seconds%60
     }
     function commit(){seconds=bounded(draftSeconds);edited(seconds)}
-    function preset(value){load(value);edited(seconds)}
+    function preset(value){load(value);edited(seconds);presetSelected(seconds)}
     Component.onCompleted:load(seconds)
     component TimeField: Basic.SpinBox {
         id:field
