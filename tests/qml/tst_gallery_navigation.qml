@@ -122,7 +122,12 @@ Item {
             verify(catalogue.reload(),catalogue.error)
             compare(catalogue.data.libraryPreferences.setsSidebarOpen,false)
             compare(catalogue.data.libraryPreferences.setsSidebarWidth,280)
-            // The fallback remains reachable without a visible sidebar or selected set.
+            // Standard mode hides standalone scene administration; expert mode retains it.
+            compare(collectionPage.expertControls,false)
+            var hiddenManage=findChild(collectionPage,"manageScenesAction")
+            verify(hiddenManage)
+            compare(hiddenManage.visible,false)
+            collectionPage.expertControls=true
             var before=host.manageCount
             clickControl(collectionPage,"setActionsMenuButton")
             var menu=findChild(collectionPage,"setActionsMenu")
@@ -132,6 +137,8 @@ Item {
             mouseClick(manage)
             tryCompare(menu,"opened",false)
             compare(host.manageCount,before+1)
+            collectionPage.expertControls=false
+            compare(manage.visible,false)
             clickControl(collectionPage,"setsSidebarToggle")
             tryCompare(sidebar,"reveal",1)
             tryCompare(sidebar,"width",280)
