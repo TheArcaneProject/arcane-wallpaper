@@ -317,7 +317,7 @@ Item {
         nameField.text=original.name||""
         tabs.currentIndex=monitorMode==="multi"||( !(original.images||[]).length&&!Object.keys(original.folders||{}).length&&(original.sets||[]).length)?1:0
         clearSelection()
-        notice="";problem=false
+        successNoticeTimer.stop();notice="";problem=false
     }
     function uniqueImages(urls){
         var keys={},result=[]
@@ -342,7 +342,8 @@ Item {
         if(dirty){discard.pendingId=id;discard.pendingImages=[];discard.createDraft=!!create;discard.open();return}
         if(create)draft([]);else load(id)
     }
-    function announce(message,error){notice=message;problem=error}
+    Timer {id:successNoticeTimer;interval:5000;repeat:false;onTriggered:if(!win.problem)win.notice=""}
+    function announce(message,error){successNoticeTimer.stop();notice=message;problem=error;if(message&&!error)successNoticeTimer.restart()}
     function save(play){
         if(!editing)return
         var id=catalogue.saveCollectionOrdered(editId,original,nameField.text,images,setIds,folders,excludedImages,orderMode,imageOrder,setOrder)
@@ -592,10 +593,19 @@ Item {
         id:setPicker;title:qsTr("Add saved scenes");modal:true;anchors.centerIn:parent
         width:Math.min(win.width-24,720);height:Math.min(win.height-24,560)
         property var chosen:[]
-        readonly property var candidates:win.setList.filter(function(r){return win.setIds.indexOf(r.id)<0})
-        onOpened:{win.reload();chosen=[]}
+        property string query:""
+        readonly property var candidates:win.setList.filter(function(r){return win.setIds.indexOf(r.id)<0 && r.label.toLowerCase().indexOf(query.trim().toLowerCase())>=0})
+        function selectVisible(){var next=chosen.slice();candidates.forEach(function(r){if(next.indexOf(r.id)<0)next.push(r.id)});chosen=next}
+        onOpened:{win.reload();chosen=[];query="";sceneSearch.text="";sceneSearch.forceActiveFocus()}
         contentItem:ColumnLayout {
             QQC.Label {text:qsTr("Select saved scenes to add.");Layout.fillWidth:true;wrapMode:Text.WordWrap}
+            RowLayout {
+                Layout.fillWidth:true
+                ArcaneTextField {id:sceneSearch;objectName:"savedSceneSearch";Layout.fillWidth:true;placeholderText:qsTr("Search saved scenes…");onTextChanged:setPicker.query=text}
+                ArcaneButton {objectName:"selectVisibleScenes";text:qsTr("Select all visible");enabled:setPicker.candidates.length>0;onClicked:setPicker.selectVisible()}
+                ArcaneButton {text:qsTr("Clear selection");enabled:setPicker.chosen.length>0;onClicked:setPicker.chosen=[]}
+            }
+            QQC.Label {text:qsTr("%1 matching · %2 selected").arg(setPicker.candidates.length).arg(setPicker.chosen.length);color:Native.Appearance.colors.muted;Layout.fillWidth:true}
             ListView {
                 id:setChoices;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:5
                 model:setPicker.candidates
@@ -626,7 +636,7 @@ Item {
                     }
                 }
             }
-            QQC.Label {visible:!setChoices.count;text:qsTr("No additional saved scenes available.");Layout.fillWidth:true;wrapMode:Text.WordWrap}
+            QQC.Label {visible:!setChoices.count;text:setPicker.query.trim()?qsTr("No saved scenes match your search."):qsTr("No additional saved scenes available.");Layout.fillWidth:true;wrapMode:Text.WordWrap}
             RowLayout {
                 Item {Layout.fillWidth:true}
                 ArcaneButton {text:qsTr("Cancel");onClicked:setPicker.close()}
@@ -966,7 +976,7 @@ Item {
                                 id:hover;anchors.fill:parent;hoverEnabled:true;acceptedButtons:Qt.LeftButton|Qt.RightButton
                                 onClicked:function(mouse){
                                     if(mouse.button===Qt.RightButton){setContext.targetId=collectionRow.modelData.id;setContext.popup()}
-                                    else if(win.editId!==collectionRow.modelData.id)win.requestLoad(collectionRow.modelData.id)
+                                    else {if(win.editId!==collectionRow.modelData.id)win.requestLoad(collectionRow.modelData.id);gallery.forceActiveFocus()}
                                 }
                             }
                             QQC.ToolTip.visible:hover.containsMouse
@@ -1110,6 +1120,10 @@ Item {
                     Keys.onPressed:function(event){
                         if(win.editing&&event.key===Qt.Key_A&&(event.modifiers&Qt.ControlModifier)){win.selectAll();event.accepted=true}
                         else if(event.key===Qt.Key_Escape){win.clearSelection();event.accepted=true}
+                         else if(event.key===Qt.Key_Delete&&event.modifiers===Qt.NoModifier){
+                             if(win.editing&&win.selected.length){win.removeSelected();event.accepted=true}
+                             else if(!win.editing&&!win.dirty&&win.editId){win.requestDelete(win.editId);event.accepted=true}
+                         }
                     }
                     delegate:Item {
                         id:tile;required property string modelData;required property int index
