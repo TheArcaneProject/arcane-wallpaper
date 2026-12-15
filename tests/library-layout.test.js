@@ -118,3 +118,13 @@ assert.equal(ctx.galleryPreviewEdge(80,2,1024),256);
     assert.deepEqual(Array.from(ctx.prioritiseViewport(entries,200,300,1),e=>e.entryKey),["2","3","4","1","0"]);
     assert.deepEqual(Array.from(ctx.prioritiseViewport(entries,200,300,-1),e=>e.entryKey),["2","1","0","3","4"]);
 }
+
+// Empty space, exact tile edges, partial rows and grouped headers.
+assert.equal(ctx.artworkAt(g1.tiles,10,10),"");
+assert.equal(ctx.artworkAt(g1.tiles,0,32),g1.tiles[0].artworkUrl);
+assert.equal(ctx.artworkAt(g1.tiles,200,32),g1.tiles[1].artworkUrl);
+assert.equal(ctx.artworkAt(g1.tiles,600,32),"");
+assert.equal(ctx.artworkAt(g1.tiles,10,152),"");
+assert.equal(ctx.retainedGalleryTiles(256),96);
+assert.equal(ctx.retainedGalleryTiles(512),24);
+assert.equal(ctx.retainedGalleryTiles(1024),6);

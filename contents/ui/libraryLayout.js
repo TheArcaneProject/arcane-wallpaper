@@ -86,6 +86,21 @@ function viewportEntries(entries,top,bottom) {
     return result;
 }
 
+// Geometry hit testing uses the same row extents as rubber-band selection.
+function artworkAt(entries,x,y){
+    var row=viewportEntries(entries,y,y+0.001);
+    for(var i=0;i<row.length;i++){
+        var e=row[i];
+        if(x>=e.itemX&&x<e.itemX+e.itemWidth&&y>=e.itemY&&y<e.itemY+e.itemHeight)return e.artworkUrl;
+    }
+    return "";
+}
+// Bound extra ready images by a conservative decoded + texture estimate.
+// This is separate from the on-disk preview budget and the active viewport.
+function retainedGalleryTiles(edge){
+    return Math.min(128,Math.floor(48*1024*1024/(8*Math.max(256,edge)*Math.max(256,edge))));
+}
+
 // Visible artwork gets first chance at the image provider's worker queue.
 // Nearby artwork in the direction of travel is requested before trailing rows.
 function prioritiseViewport(entries,top,bottom,direction){

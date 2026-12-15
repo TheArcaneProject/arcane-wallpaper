@@ -12,6 +12,8 @@ Item {
         tileWidth:120;tileHeight:100;cacheBuffer:120
         rows:Layout.packRows([{key:"",items:host.urls}],0,Math.max(1,Math.floor((width-12)/tileWidth)),[],false)
         tileDelegate:Item {
+            required property bool parked
+            visible:!parked
             required property string artworkUrl
             required property real itemX
             required property real itemY
@@ -23,6 +25,29 @@ Item {
     }
     TestCase {
         name:"LibraryGalleryViewport";when:windowShown
+        function test_parkedArtworkReused(){
+            gallery.retainedTileLimit=24
+            gallery.tileWidth=120;gallery.tileHeight=100
+            gallery.positionViewAtBeginning()
+            tryVerify(function(){return !!gallery.tileForUrl(host.urls[0])})
+            var first=gallery.tileForUrl(host.urls[0])
+            compare(gallery.artworkAt(1,1),host.urls[0])
+            gallery.contentY=350
+            tryVerify(function(){return gallery.retainedTileCount>0&&!gallery.tileForUrl(host.urls[0])})
+            compare(gallery.cachedTileForUrl(host.urls[0]),first)
+            verify(!first.visible)
+            var hits=gallery.retainedTileHits
+            gallery.positionViewAtBeginning()
+            tryVerify(function(){return gallery.tileForUrl(host.urls[0])===first&&first.visible})
+            verify(gallery.retainedTileHits>hits)
+            gallery.contentY=gallery.contentHeight-gallery.height
+            tryVerify(function(){return !!gallery.tileForUrl(host.urls[189])})
+            verify(gallery.retainedTileCount<=24)
+            gallery.retainedTileLimit=0
+            tryCompare(gallery,"retainedTileCount",0)
+            gallery.positionViewAtBeginning()
+            tryVerify(function(){return !!gallery.tileForUrl(host.urls[0])})
+        }
         function test_recyclesDuringDenseScroll(){
             gallery.tileWidth=80;gallery.tileHeight=78
             gallery.positionViewAtBeginning()

@@ -10,6 +10,12 @@ Flickable {
     property real tileHeight:170
     property real cacheBuffer:480
     property real rowSpacing:3
+    // Extra, hidden URL-keyed slots retain ready textures for short reversals.
+    // Production supplies a resolution-aware limit; zero preserves the
+    // ordinary strictly viewport-sized pool for other callers.
+    property int retainedTileLimit:0
+    property int retainedTileCount:0
+    property int retainedTileHits:0
     property Component tileDelegate
     property Component headerDelegate
     readonly property var galleryGeometry:Layout.galleryGeometry(rows,Math.max(1,width-12),tileWidth,tileHeight,rowSpacing)
@@ -29,8 +35,18 @@ Flickable {
     clip:true
     function positionViewAtBeginning(){cancelFlick();contentY=0}
     function visibleArtwork(){return Layout.viewportEntries(galleryGeometry.tiles,contentY,contentY+height)}
-    function tileForUrl(url){
+    function artworkAt(x,y){
+        return Layout.artworkAt(galleryGeometry.tiles,x+contentX,y+contentY)
+    }
+    function cachedTileForUrl(url){
         for(var i=0;i<tiles.count;i++)if(tiles.get(i).entryKey===url)return artwork.itemAt(i)
+        return null
+    }
+    function tileForUrl(url){
+        for(var i=0;i<tiles.count;i++){
+            var row=tiles.get(i)
+            if(row.entryKey===url&&!row.parked)return artwork.itemAt(i)
+        }
         return null
     }
     function queueSync(){if(visible&&!syncFrame.running)syncFrame.start()}
@@ -38,37 +54,50 @@ Flickable {
     onContentYChanged:queueSync()
     onHeightChanged:queueSync()
     onCacheBufferChanged:queueSync()
+    onRetainedTileLimitChanged:{geometryDirty=true;queueSync()}
     onVisibleChanged:queueSync()
     onMovingChanged:queueSync()
     Component.onCompleted:queueSync()
     Timer {id:syncFrame;interval:16;onTriggered:gallery.syncVisible()}
     function reconcile(model,desired,countRecycled){
-        var wanted=Object.create(null),existing=Object.create(null),free=[]
+        var wanted=Object.create(null),existing=Object.create(null),free=[],incoming=[]
         desired.forEach(function(item){wanted[item.entryKey]=true})
         for(var i=0;i<model.count;i++){
-            var key=model.get(i).entryKey
+            var row=model.get(i),key=row.entryKey
             if(wanted[key])existing[key]=i
-            else free.push(i)
+            else free.push({index:i,y:row.itemY,height:row.itemHeight})
         }
-        var used=0
         desired.forEach(function(item){
             var index=existing[item.entryKey]
-            if(index===undefined){
-                if(used<free.length){
-                    // Change URL and geometry in one model update. The image
-                    // delegate must not retain the previous URL's pixels.
-                    model.set(free[used++],item)
-                    if(countRecycled)gallery.recycledTileCount++
-                }else model.append(item)
-                return
-            }
-            var current=model.get(index),changed=false
+            if(index===undefined){incoming.push(item);return}
+            var current=model.get(index),changed=!!current.parked
+            if(current.parked&&countRecycled)gallery.retainedTileHits++
             Object.keys(item).forEach(function(role){if(current[role]!==item[role])changed=true})
-            if(changed)model.set(index,item)
+            if(changed)model.set(index,Object.assign({},item,{parked:false}))
         })
-        // Keep the pool bounded by the buffered viewport; do not keep every
-        // visited item alive. Remove only surplus slots, never survivors.
-        for(var j=free.length-1;j>=used;j--)model.remove(free[j])
+        // Retain the nearest departed URLs, not arbitrary stale geometry.
+        // A filter/zoom/layout change drops old parked entries; it cannot
+        // leave a hidden tile positioned over a different piece of artwork.
+        var limit=countRecycled&&!geometryDirty?Math.max(0,retainedTileLimit):0
+        var centre=contentY+height/2
+        free.sort(function(a,b){
+            return Math.abs(a.y+a.height/2-centre)-Math.abs(b.y+b.height/2-centre)||a.index-b.index
+        })
+        var keep=free.slice(0,limit),reusable=free.slice(keep.length)
+        var used=0
+        incoming.forEach(function(item){
+            var data=Object.assign({},item,{parked:false})
+            if(used<reusable.length){
+                model.set(reusable[used++].index,data)
+                if(countRecycled)gallery.recycledTileCount++
+            }else model.append(data)
+        })
+        keep.forEach(function(slot){
+            if(!model.get(slot.index).parked)model.setProperty(slot.index,"parked",true)
+        })
+        // Never accumulate an unbounded gallery of invisible delegates.
+        reusable.slice(used).map(function(slot){return slot.index}).sort(function(a,b){return b-a}).forEach(function(index){model.remove(index)})
+        if(countRecycled)gallery.retainedTileCount=keep.length
     }
     function span(entries){
         return entries.length?entries[0].entryKey+"\n"+entries[entries.length-1].entryKey+"\n"+entries.length:""

@@ -737,7 +737,7 @@ Window {
             canSelectAll:!!engine&&engine.sourceMode===0
             hasSelection:library.marked.length>0||!!library.selected
             onSelectAllRequested:library.selectVisible()
-            onClearRequested:library.setSelection([],"")
+            onClearRequested:{contextClick.cancelDrag();library.dragBase=[];library.setSelection([],"")}
         }
         ArcaneAmbient {objectName:"workspaceAmbient";anchors.fill:parent;z:-1}
         ColumnLayout {
@@ -978,6 +978,7 @@ Window {
                     if(event.key===Qt.Key_Space && library.selected && !library.assignmentMode){library.openImagePreview(library.selected);event.accepted=true}
                 }
                 cacheBuffer:LibraryLayout.galleryCacheBuffer(library.tileHeight+3,480)
+                retainedTileLimit:LibraryLayout.retainedGalleryTiles(library.galleryPreviewEdge)
                 QQC.ScrollBar.vertical: QQC.ScrollBar {}
                 headerDelegate:Item {
                     id:line
@@ -1000,6 +1001,8 @@ Window {
                 }
                 tileDelegate:Item {
                     id:tile
+                    required property bool parked
+                    visible:!parked
                     required property string artworkUrl
                     required property real itemX
                     required property real itemY
@@ -1082,16 +1085,14 @@ Window {
                                 }
                             }
                         }
-                        acceptedButtons:Qt.LeftButton | Qt.RightButton
+                        acceptedButtons:Qt.LeftButton
                         onClicked:function(mouse){
                             if(engine.sourceMode===0) {
-                                if(mouse.button===Qt.RightButton){if(!library.libraryPickMode)library.openDisplayMenu(tile.modelData);return}
                                 grid.forceActiveFocus()
                                 if(mouse.modifiers & Qt.ShiftModifier)library.selectRange(tile.modelData,!!library.libraryPickMode||!!(mouse.modifiers & Qt.ControlModifier))
                                 else library.selectTile(tile.modelData,(library.libraryPickMode||(mouse.modifiers & Qt.ControlModifier))?"toggle":"single")
                             } else {
                                 library.setSelection([tile.modelData],tile.modelData)
-                                if(mouse.button===Qt.RightButton)library.openDisplayMenu(tile.modelData)
                             }
                         }
                         onDoubleClicked:function(mouse){if (mouse.button===Qt.LeftButton && !library.assignmentMode && !library.multiSelected && !(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier))) {library.openImagePreview(tile.modelData)}}
@@ -1105,9 +1106,23 @@ Window {
 
                 }
             }
+                    GalleryContextClick {
+                        id:contextClick;anchors.fill:grid;z:3
+                        gallery:grid;bands:[rubberBand,additiveBand]
+                        enabled:library.galleryShortcutAvailable
+                        onClearRequested:{library.dragBase=[];library.setSelection([],"");grid.forceActiveFocus()}
+                        onArtworkRequested:function(url){
+                            if(engine.sourceMode===0){
+                                if(!library.libraryPickMode)library.openDisplayMenu(url)
+                            }else{
+                                library.setSelection([url],url)
+                                library.openDisplayMenu(url)
+                            }
+                        }
+                    }
                     Rectangle {
-                        readonly property rect activeRect:additiveBand.active?additiveBand.selectionRect:rubberBand.selectionRect
-                        visible:rubberBand.active||additiveBand.active;z:2
+                        readonly property rect activeRect:additiveBand.selecting?additiveBand.selectionRect:rubberBand.selectionRect
+                        visible:rubberBand.selecting||additiveBand.selecting;z:2
                         x:activeRect.x;y:activeRect.y
                         width:activeRect.width;height:activeRect.height
                         color:Qt.rgba(Native.Appearance.colors.accent.r,Native.Appearance.colors.accent.g,Native.Appearance.colors.accent.b,0.20)

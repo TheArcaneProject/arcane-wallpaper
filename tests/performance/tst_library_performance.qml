@@ -37,6 +37,9 @@ Item {
         function test_denseScroll(){
             if(!perfDenseUrls.length)skip("Dense fixtures unavailable")
             host.denseMode=true
+            // Optional property for compatibility with archived revisions.
+            if(typeof gallery.retainedTileLimit!=="undefined")
+                gallery.retainedTileLimit=Layout.retainedGalleryTiles(256)
             // Both revisions run identical positions. The new tier selection
             // helper is optional so the same harness can measure the baseline.
             host.denseEdge=typeof Layout.galleryPreviewEdge==="function"?Layout.galleryPreviewEdge(80,1,512):512
@@ -56,8 +59,9 @@ Item {
                 }
                 samples.push(times)
             }
-            console.log("ARCANE_LIBRARY_SCROLL "+JSON.stringify({artworkCount:perfDenseUrls.length,previewEdge:host.denseEdge,samplesMs:samples,created:gallery.createdTileCount-created,recycled:(gallery.recycledTileCount||0)-recycled,peakRssKiB:perfMetrics.peakRssKiB()}))
+            console.log("ARCANE_LIBRARY_SCROLL "+JSON.stringify({artworkCount:perfDenseUrls.length,previewEdge:host.denseEdge,samplesMs:samples,created:gallery.createdTileCount-created,recycled:(gallery.recycledTileCount||0)-recycled,retainedHits:gallery.retainedTileHits||0,retained:gallery.retainedTileCount||0,peakRssKiB:perfMetrics.peakRssKiB()}))
             host.denseMode=false
+            if(typeof gallery.retainedTileLimit!=="undefined")gallery.retainedTileLimit=0
             gallery.tileWidth=240;gallery.tileHeight=169
             gallery.positionViewAtBeginning()
             tryVerify(ready,15000)

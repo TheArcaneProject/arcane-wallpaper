@@ -135,3 +135,16 @@ preview tier hysteresis and directional ordering. The benchmark adds 360
 unique synthetic image paths and two full scroll passes in both cold and warm
 processes; readiness timings include polling delay and are not GPU frame times.
 Real desktop scroll pacing and interaction checks remain necessary.
+
+Scroll reversal refinement: keep a bounded set of recently departed URL-keyed
+slots (nearest the current viewport) hidden, rather than immediately replacing
+their ready image objects. The extra retention estimate is at most 48 MiB of
+decoded pixels plus textures (96 slots at 256px, 24 at 512px, six at 1024px).
+The visible and directional buffer still have their existing allocation. A
+geometry change discards surplus old slots. The estimate is not a hard RSS
+limit. First-time and sufficiently distant artwork can still load; the fix
+is intended to reduce, not guarantee elimination of, scrolling flashes.
+The right-button-only Gallery context overlay resolves the clicked artwork
+from current geometry. Empty space clears selection, an artwork opens its
+existing menu, and cancellation suppresses further rubber-band updates until
+release. Escape also cancels an active band and clears the selection.
