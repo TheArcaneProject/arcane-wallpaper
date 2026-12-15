@@ -91,6 +91,67 @@ Item {
             viewport.contentY=viewport.contentHeight-viewport.height
             tryVerify(function(){return preset.mapToItem(page,0,preset.height).y<=page.height+1},2000,"Controls remain accessible in a shorter window")
         }
+        function test_preloadAndPromoteScenes(){
+            var first={normal:testFixture.urls.starRegular,third:testFixture.urls.starWide}
+            var second={normal:testFixture.urls.parkRegular,third:testFixture.urls.parkWide}
+            var group=Object.assign({},fake.rows[2],{
+                images:first,current:"scene1",setName:"First",
+                upcomingRows:[{id:"scene2",name:"Second",images:second},{id:"scene3",name:"Third",images:first}],
+                historyRows:[]
+            })
+            fake.rows=[fake.rows[0],fake.rows[1],group]
+            page.refresh()
+            click("synchronisedSession")
+            var normal=findChild(page,"previewMonitor_normal")
+            var third=findChild(page,"previewMonitor_third")
+            var queue=findChild(page,"playbackQueue")
+            verify(normal&&third&&queue)
+            tryCompare(page,"previewsReady",true,4000)
+            tryVerify(function(){
+                var a=normal.cachedItemFor(second.normal),b=third.cachedItemFor(second.third)
+                return a&&b&&a.status===Image.Ready&&b.status===Image.Ready
+            },4000)
+            var warmedNormal=normal.cachedItemFor(second.normal),warmedThird=third.cachedItemFor(second.third)
+            var oldNormal=normal.currentItem
+            var oldThird=third.currentItem
+            tryVerify(function(){return !!queue.itemAtIndex(1)})
+            var survivingQueueRow=queue.itemAtIndex(1)
+            group=Object.assign({},group,{images:second,current:"scene2",setName:"Second",
+                upcomingRows:[{id:"scene3",name:"Third",images:first}],
+                historyRows:[{id:"scene1",name:"First",images:first}]})
+            fake.rows=[fake.rows[0],fake.rows[1],group]
+            page.refresh()
+            tryCompare(page,"previewsReady",true)
+            tryCompare(queue,"count",1)
+            compare(findChild(page,"previewMonitor_normal"),normal)
+            compare(findChild(page,"previewMonitor_third"),third)
+            compare(normal.currentItem,warmedNormal)
+            compare(third.currentItem,warmedThird)
+            compare(normal.currentItem.visible,true)
+            compare(third.currentItem.visible,true)
+            compare(oldNormal.visible,false)
+            compare(oldThird.visible,false)
+            compare(queue.itemAtIndex(0),survivingQueueRow)
+            verify(normal.cachedCount<=3&&third.cachedCount<=3)
+            // Reverse playback should promote the still-cached previous scene.
+            group=Object.assign({},group,{images:first,current:"scene1",setName:"First",
+                upcomingRows:[{id:"scene2",name:"Second",images:second},{id:"scene3",name:"Third",images:first}],historyRows:[]})
+            fake.rows=[fake.rows[0],fake.rows[1],group]
+            page.refresh()
+            tryCompare(page,"previewsReady",true)
+            compare(normal.currentItem,oldNormal)
+            compare(third.currentItem,oldThird)
+            compare(normal.currentItem.visible,true)
+            compare(third.currentItem.visible,true)
+            // A failed image must not leave its healthy companion hidden indefinitely.
+            group=Object.assign({},group,{images:{normal:"file:///nonexistent/arcane-missing-preview.png",third:first.third},current:"missing"})
+            fake.rows=[fake.rows[0],fake.rows[1],group]
+            page.refresh()
+            tryVerify(function(){return normal.currentItem&&normal.currentItem.status===Image.Error},4000)
+            tryCompare(page,"previewsReady",true)
+            compare(third.currentItem.visible,true)
+            compare(normal.currentItem.visible,false)
+        }
         function test_intervalWheelAutosave(){
             var editor=findChild(page,"playbackInterval")
             var hours=findChild(editor,"clockHours")
