@@ -29,6 +29,9 @@ for i in "${!refs[@]}"; do
     git -c safe.directory="$root" archive "$sha" | tar -x -C "$src"
     cp tests/performance/qml_test_main.cpp "$src/native/qml_test_main.cpp"
     cp tests/performance/tst_playback_performance.qml tests/performance/tst_gallery_performance.qml "$src/tests/qml/"
+    if [[ -f "$src/contents/ui/LibraryGalleryViewport.qml" && -f tests/performance/tst_library_performance.qml ]]; then
+        cp tests/performance/tst_library_performance.qml "$src/tests/qml/"
+    fi
     # The released gallery predates this test objectName. Only name the existing
     # GridView in the temporary exported copy; no production logic is altered.
     if ! grep -q 'objectName:"setsPreviewGallery"' "$src/contents/ui/CollectionsPage.qml"; then
@@ -44,12 +47,14 @@ for ((r=0;r<repetitions;r++)); do
     for ((n=0;n<${#refs[@]};n++)); do
         i=$(((n+r)%${#refs[@]}))
         src="$tmp/source-$i"
-        for suite in playback gallery; do
+        suites=(playback gallery)
+        [[ ! -f "$src/tests/qml/tst_library_performance.qml" ]] || suites+=(library)
+        for suite in "${suites[@]}"; do
             # Unique cache for every revision/repetition/suite; warm run gets
             # the exact same source paths and disk cache in a fresh process.
             cache_root="$tmp/fixtures-$i-$r-$suite"
             for phase in cold warm; do
-                if [[ "$suite" == playback ]]; then marker=ARCANE_PERF_RUN; else marker=ARCANE_GALLERY_RUN; fi
+                case "$suite" in playback) marker=ARCANE_PERF_RUN;; gallery) marker=ARCANE_GALLERY_RUN;; library) marker=ARCANE_LIBRARY_RUN;; esac
                 printf '%s revision=%s repetition=%s phase=%s\n' "$marker" "$i" "$((r+1))" "$phase"
                 ARCANE_PERF_ROOT="$cache_root" QML_IMPORT_PATH="$src/build/test-imports" QML2_IMPORT_PATH="$src/build/test-imports" \
                   "$src/build/arcane_qml_test" -input "$src/tests/qml/tst_${suite}_performance.qml" -import "$src/build/test-imports"

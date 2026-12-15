@@ -186,22 +186,14 @@ Window {
         property var dragBase:[]
         function selectRectangle(rect,add){
             var tiles=[]
-            for(var i=0;i<grid.count;i++){
-                var row=grid.itemAtIndex(i)
-                if(!row||row.modelData.header)continue
-                var p=row.mapToItem(grid,0,row.modelData.packed?32:0)
-                if(p.y>=grid.height||p.y+tileHeight<=0)continue
-                var urls=row.modelData.urls||[]
-                for(var j=0;j<urls.length;j++){
-                    var x=p.x+j*tileWidth
-                    if(x>=grid.width||x+tileWidth<=0)continue
-                    // Clip to the viewport so offscreen cached tiles cannot be selected.
-                    var left=Math.max(0,x),top=Math.max(0,p.y)
-                    tiles.push({url:urls[j],x:left,y:top,
-                        width:Math.min(grid.width,x+tileWidth)-left,
-                        height:Math.min(grid.height,p.y+tileHeight)-top})
-                }
-            }
+            grid.visibleArtwork().forEach(function(item){
+                var x=item.itemX-grid.contentX,y=item.itemY-grid.contentY
+                if(x>=grid.width||x+item.itemWidth<=0)return
+                var left=Math.max(0,x),top=Math.max(0,y)
+                tiles.push({url:item.artworkUrl,x:left,y:top,
+                    width:Math.min(grid.width,x+item.itemWidth)-left,
+                    height:Math.min(grid.height,y+item.itemHeight)-top})
+            })
             var chosen=Selection.rectangleSelection(tiles,rect,dragBase,add)
             if(JSON.stringify(chosen)!==JSON.stringify(marked))setSelection(chosen,selected)
         }
@@ -289,14 +281,22 @@ Window {
         property bool showTileUsage:false
         property bool showTileDetails:false
         property bool loadingPreferences: false
-        readonly property var thumbnailMetrics: LibraryLayout.thumbnailMetrics(Math.max(1,grid.width-12),thumbnail.value)
+        property real appliedThumbnailWidth:240
+        readonly property var thumbnailMetrics: LibraryLayout.thumbnailMetrics(Math.max(1,grid.width-12),appliedThumbnailWidth)
+        function queueThumbnailZoom(){
+            if(loadingPreferences){appliedThumbnailWidth=thumbnail.value;return}
+            if(!zoomFrame.running)zoomFrame.start()
+        }
+        Timer {id:zoomFrame;interval:16;onTriggered:library.appliedThumbnailWidth=thumbnail.value}
         property int columns: thumbnailMetrics.columns
         property real tileWidth: thumbnailMetrics.width
         property real tileHeight: showTileDetails?thumbnailMetrics.height:Math.ceil(tileWidth*0.57+(showTileUsage?48:32))
         readonly property bool compactTiles: tileWidth<150
         readonly property bool mediumTiles: tileWidth>=150 && tileWidth<220
         property var layoutRows: []
-        onColumnsChanged: rebuildRows()
+        property var sortedSections: []
+        property int packedSectionMode:0
+        onColumnsChanged: repackRows()
         function groupLabel(key) {
             if(key===undefined||key===null)return ""
             if (grouping.currentIndex===4) return key
@@ -306,8 +306,13 @@ Window {
         }
         function rebuildRows() {
             if(!engine || !grouping || !sorting || !sections || !sectionSort || !compactSections) return
-            var rows=LibraryLayout.rows(entries,sections.checked && navigationKey===null ? navigationMode : 0,columns,
-                collapsed,usage,function(u){return engine.assignmentLabel(u)},function(u){return engine.filenameFor(u)},sorting.currentIndex,function(u){return library.ratioFor(u)},sectionSort.currentIndex,compactSections.checked)
+            packedSectionMode=sections.checked && navigationKey===null ? navigationMode : 0
+            sortedSections=LibraryLayout.sectionsFor(entries,packedSectionMode,usage,function(u){return engine.assignmentLabel(u)},function(u){return engine.filenameFor(u)},sorting.currentIndex,function(u){return library.ratioFor(u)},sectionSort.currentIndex)
+            repackRows()
+        }
+        function repackRows(){
+            if(!compactSections)return
+            var rows=LibraryLayout.packRows(sortedSections,packedSectionMode,columns,collapsed,compactSections.checked)
             if(JSON.stringify(rows)!==JSON.stringify(layoutRows)) layoutRows=rows
         }
         function toggleGroup(key) {
@@ -902,25 +907,27 @@ Window {
                         QQC.Label {text:engine.libraryImageIndexing?qsTr("Reading image dimensions…"):qsTr("%1 images").arg(library.entries.length);color:library.muted}
                         GalleryZoomBar {
                             id:thumbnail;sliderName:"libraryThumbnailSize";from:80;to:400;value:240
+                            onValueChanged:library.queueThumbnailZoom()
                             onMoved:thumbnailSave.restart()
                         }
                         Timer {id:thumbnailSave;interval:250;onTriggered:library.saveGalleryPreferences()}
                     }
             Item {
                 Layout.fillWidth:true;Layout.fillHeight:true
-            ListView {
-                id:grid;objectName:"libraryPreviewGallery";anchors.fill:parent;clip:true;spacing:3
+            LibraryGalleryViewport {
+                id:grid;objectName:"libraryPreviewGallery";anchors.fill:parent;clip:true
+                rows:library.layoutRows;tileWidth:library.tileWidth;tileHeight:library.tileHeight
                 focus:true
                 // Mouse drags select tiles; wheel/touch scrolling remains available.
                 acceptedButtons:Qt.NoButton
                 GalleryRubberBand {
-                    id:rubberBand
+                    id:rubberBand;parent:grid
                     enabled:library.galleryShortcutAvailable&&engine.sourceMode===0
                     onSelectionStarted:function(add){library.dragBase=add?library.markedImages():[];grid.forceActiveFocus()}
                     onSelectionChanged:function(rect,add){library.selectRectangle(rect,add)}
                 }
                 GalleryRubberBand {
-                    id:additiveBand
+                    id:additiveBand;parent:grid
                     enabled:rubberBand.enabled
                     acceptedModifiers:Qt.ControlModifier
                     onSelectionStarted:function(add){library.dragBase=library.markedImages();grid.forceActiveFocus()}
@@ -929,54 +936,36 @@ Window {
                 Keys.onPressed:function(event){
                     if(event.key===Qt.Key_Space && library.selected && !library.assignmentMode){library.openImagePreview(library.selected);event.accepted=true}
                 }
-                // Preserve neighbouring rows while the user scrolls, without loading the entire library.
                 cacheBuffer:LibraryLayout.galleryCacheBuffer(library.tileHeight+3,480)
-                model:library.layoutRows
                 QQC.ScrollBar.vertical: QQC.ScrollBar {}
-                delegate: Item {
+                headerDelegate:Item {
                     id:line
-                    required property var modelData
-                    width:Math.max(1,grid.width-12)
-                    height:modelData.header?32:modelData.packed?32+library.tileHeight:library.tileHeight
-                    Item {
-                        visible:line.modelData.header
-                        anchors.fill:parent
-                        RowLayout {
-                            anchors.fill:parent;anchors.leftMargin:8;anchors.rightMargin:8
-                            QQC.Label {text:library.collapsed.indexOf(line.modelData.key)>=0?"▸":"▾";color:library.accent}
-                            QQC.Label {text:library.groupLabel(line.modelData.key);color:Native.Appearance.colors.text;font.bold:true;elide:Text.ElideMiddle;Layout.maximumWidth:parent.width*0.7}
-                            QQC.Label {text:line.modelData.count===undefined?"":String(line.modelData.count);color:library.muted}
-                            Rectangle {Layout.fillWidth:true;height:1;color:library.panel}
-                        }
-                        MouseArea {anchors.fill:parent;onClicked:library.toggleGroup(line.modelData.key)}
+                    required property string groupKey
+                    required property bool packedHeader
+                    required property int groupCount
+                    required property real itemX
+                    required property real itemY
+                    required property real itemWidth
+                    required property real itemHeight
+                    x:itemX;y:itemY;width:itemWidth;height:itemHeight
+                    RowLayout {
+                        anchors.fill:parent;anchors.leftMargin:line.packedHeader?7:8;anchors.rightMargin:line.packedHeader?7:8
+                        QQC.Label {text:library.collapsed.indexOf(line.groupKey)>=0?"▸":"▾";color:library.accent}
+                        QQC.Label {text:library.groupLabel(line.groupKey);color:Native.Appearance.colors.text;font.bold:true;elide:Text.ElideMiddle;Layout.fillWidth:line.packedHeader;Layout.maximumWidth:line.packedHeader?parent.width:parent.width*0.7}
+                        QQC.Label {text:String(line.groupCount);color:library.muted}
+                        Rectangle {visible:!line.packedHeader;Layout.fillWidth:true;height:1;color:library.panel}
                     }
-                    Repeater {
-                        model:line.modelData.groups||[]
-                        delegate:Rectangle {
-                            id:packedHeader
-                            required property var modelData
-                            x:modelData.start*library.tileWidth+4;y:2
-                            width:Math.max(1,modelData.count*library.tileWidth-8);height:28;radius:4;color:"transparent"
-                            RowLayout {
-                                anchors.fill:parent;anchors.leftMargin:7;anchors.rightMargin:7;spacing:4
-                                QQC.Label {text:"▾";color:library.accent}
-                                QQC.Label {text:library.groupLabel(packedHeader.modelData.key);font.bold:true;color:Native.Appearance.colors.text;elide:Text.ElideMiddle;Layout.fillWidth:true}
-                                QQC.Label {text:String(packedHeader.modelData.count);color:library.muted}
-                            }
-                            MouseArea {anchors.fill:parent;hoverEnabled:true;onClicked:library.toggleGroup(packedHeader.modelData.key);QQC.ToolTip.visible:containsMouse&&!grid.moving;QQC.ToolTip.delay:500;QQC.ToolTip.text:library.groupLabel(packedHeader.modelData.key)}
-                        }
-                    }
-                    Row {
-                        anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top
-                        anchors.topMargin:line.modelData.packed?32:0
-                        height:library.tileHeight
-                        visible:!line.modelData.header
-                        Repeater {
-                            model:line.modelData.urls
-                            delegate:Item {
-                                id:tile
-                                required property string modelData
-                                width:library.tileWidth;height:library.tileHeight
+                    MouseArea {anchors.fill:parent;hoverEnabled:true;onClicked:library.toggleGroup(line.groupKey);QQC.ToolTip.visible:line.packedHeader&&containsMouse&&!grid.moving;QQC.ToolTip.delay:500;QQC.ToolTip.text:library.groupLabel(line.groupKey)}
+                }
+                tileDelegate:Item {
+                    id:tile
+                    required property string artworkUrl
+                    required property real itemX
+                    required property real itemY
+                    required property real itemWidth
+                    required property real itemHeight
+                    readonly property string modelData:artworkUrl
+                    x:itemX;y:itemY;width:itemWidth;height:itemHeight
                                 readonly property string relation:library.relationFor(modelData)
                                 readonly property bool selectedTile:library.selected===modelData||library.marked.indexOf(modelData)>=0
                                 readonly property string displayingOn:library.displayNames(modelData)
@@ -1045,9 +1034,6 @@ Window {
                         onToggled:library.toggleMarked(tile.modelData,checked)
                     }
 
-                            }
-                        }
-                    }
                 }
             }
                     Rectangle {

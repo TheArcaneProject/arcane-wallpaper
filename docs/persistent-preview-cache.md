@@ -56,3 +56,13 @@ for each phase. Each revision, repetition and suite gets its own cache root.
 This measures actual reuse across process restart without touching live data.
 Synthetic readiness measurements do not establish desktop frame pacing or
 real artwork performance; no acceptance is implied.
+
+Warm restart benchmark d65c818 passed: median gallery first tile 43 ms,
+last tile 42 ms, initial playback 26 ms. Desktop feedback nevertheless showed
+Library zoom remained unsatisfactory. Library now separates sorting/grouping
+from column packing and virtualises by artwork URL rather than row identity.
+Retained tiles receive geometry changes without reloading textures; zoom
+input and visible model reconciliation are coalesced per frame. Regression
+coverage exercises identity, bounds, scroll and grouped geometry; the new
+Library viewport benchmark uses real preview components and a zoom sweep.
+Full-window desktop frame pacing and interaction acceptance remain required.

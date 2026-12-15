@@ -91,3 +91,18 @@ const parentImages=["file:///wall/Duo/AC/Egypt/21x9-a.png","file:///wall/Duo/AC/
 assert.deepEqual(plain(ctx.navigationFilter(parentImages,1,"/wall/Duo/AC",usage,assign)),parentImages.slice(0,3));
 assert.deepEqual(plain(ctx.navigationFilter(parentImages,1,"/wall/Duo/AC/Egypt",usage,assign)),parentImages.slice(0,1));
 assert.deepEqual(plain(ctx.navigationFilter(parentImages,1,"/",usage,assign)),parentImages);
+
+let nameCalls=0;
+const buckets=ctx.sectionsFor([a,b,c],1,usage,assign,u=>{nameCalls++;return name(u)},0,null,0);
+const callsAfterSort=nameCalls;
+const packed=ctx.packRows(buckets,1,3,[],true);
+const separate=ctx.packRows(buckets,1,1,[],true);
+assert.equal(nameCalls,callsAfterSort);
+const g1=plain(ctx.galleryGeometry(packed,600,200,120,3));
+const g2=plain(ctx.galleryGeometry(separate,600,400,230,3));
+assert.deepEqual(g1.tiles.map(x=>x.entryKey),g2.tiles.map(x=>x.entryKey));
+assert.deepEqual(g1.tiles.map(x=>[x.itemX,x.itemY]),[[0,32],[200,32],[400,32]]);
+assert.deepEqual(g1.headers.map(x=>[x.groupKey,x.packedHeader]),[["/a",true],["/b",true]]);
+assert.equal(g1.height,152);
+assert.equal(ctx.viewportEntries(g1.tiles,152,300).length,0);
+assert.equal(ctx.viewportEntries(g2.tiles,0,100).length,1);
