@@ -545,18 +545,24 @@ Item {
         }
     }
     QQC.Dialog {
-        id:picker;objectName:"addWallpapersPicker";title:qsTr("Add wallpapers");modal:true;anchors.centerIn:parent
+        id:picker;objectName:"addWallpapersPicker";title:creating?qsTr("Choose wallpapers from Library"):qsTr("Add wallpapers");modal:true;anchors.centerIn:parent
         width:Math.min(win.width-24,940);height:Math.min(win.height-24,640)
         property var chosen:[]
-        readonly property var candidates:win.pool.filter(function(u){return !win.images.some(function(v){return catalogue.canonicalImage(v)===catalogue.canonicalImage(u)})&&(engine.filenameFor(u)+" "+u).toLowerCase().indexOf(pickerSearch.text.toLowerCase())>=0})
+        property bool creating:false
+        property string folderFilter:""
+        readonly property var libraryFolders:[{path:"",label:qsTr("All library folders")}].concat(Array.from(new Set(win.pool.map(function(u){return Companions.directory(u)}).filter(function(p){return !!p}))).sort().map(function(p){return {path:p,label:p.replace(/^file:\/\//,"")}}))
+        readonly property var candidates:win.pool.filter(function(u){return (creating||!win.images.some(function(v){return catalogue.canonicalImage(v)===catalogue.canonicalImage(u)}))&&(!folderFilter||Companions.directory(u)===folderFilter||Companions.directory(u).indexOf(folderFilter+"/")===0)&&(engine.filenameFor(u)+" "+u).toLowerCase().indexOf(pickerSearch.text.toLowerCase())>=0})
+        function openForCreation(){creating=true;open()}
         property string rangeAnchor:""
         function select(url,modifiers){
             chosen=Selection.pickerChoice(chosen,candidates,rangeAnchor,url,!!(modifiers&Qt.ShiftModifier))
             if(!(modifiers&Qt.ShiftModifier)||candidates.indexOf(rangeAnchor)<0)rangeAnchor=url
         }
-        onOpened:{chosen=[];rangeAnchor="";pickerSearch.text="";win.reload()}
+        onOpened:{chosen=[];rangeAnchor="";folderFilter="";libraryFolderChoice.currentIndex=0;pickerSearch.text="";win.reload()}
+        onClosed:creating=false
         contentItem:ColumnLayout {
             ArcaneTextField {id:pickerSearch;Layout.fillWidth:true;placeholderText:qsTr("Search library…");onTextChanged:picker.rangeAnchor=""}
+            ArcaneComboBox {id:libraryFolderChoice;objectName:"setLibraryFolderFilter";Layout.fillWidth:true;model:picker.libraryFolders;textRole:"label";currentIndex:0;onActivated:{picker.folderFilter=picker.libraryFolders[currentIndex].path;picker.rangeAnchor=""}}
             QQC.Label {text:qsTr("Click to toggle individual images. Shift-click to add a range.");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:Native.Appearance.colors.muted}
             RowLayout {
                 Layout.fillWidth:true
@@ -585,7 +591,7 @@ Item {
             RowLayout {
                 Item {Layout.fillWidth:true}
                 ArcaneButton {text:qsTr("Cancel");onClicked:picker.close()}
-                ArcaneButton {text:qsTr("Add selected");enabled:picker.chosen.length>0;onClicked:{win.addManual(picker.chosen);picker.close()}}
+                ArcaneButton {objectName:"confirmLibrarySelection";text:picker.creating?(win.monitorMode==="multi"?qsTr("Review scenes"):qsTr("Create set")):qsTr("Add selected");enabled:picker.chosen.length>0;onClicked:{var urls=picker.chosen.slice(),create=picker.creating;picker.close();if(create)win.createFromImages(urls);else win.addManual(urls)}}
             }
         }
     }
@@ -731,7 +737,7 @@ Item {
         if(editing||dirty)return
         chooseMonitorMode(mode)
         if(source==="folder")sourceFolder.open()
-        else if(source==="images")sourceImages.open()
+        else if(source==="images")picker.openForCreation()
         else requestLoad("",true)
     }
     // The toolbar and both sidebar menus share the same creation paths.
@@ -754,10 +760,10 @@ Item {
     }
     QQC.Action {
         id:fromImages
-        text:qsTr("Choose wallpapers…")
+        text:qsTr("Choose from Library…")
         icon.name:"folder-pictures"
         enabled:!win.editing&&!win.dirty
-        onTriggered:sourceImages.open()
+        onTriggered:picker.openForCreation()
     }
     QQC.Menu {
         id:createMenu
@@ -765,14 +771,14 @@ Item {
         QQC.Menu {
             id:singleCreationMenu;objectName:"singleSetSourceMenu"
             title:qsTr("Single monitor")
-            QQC.MenuItem {text:qsTr("From folder…");onTriggered:win.startCreation("single","folder")}
-            QQC.MenuItem {text:qsTr("Choose wallpapers…");onTriggered:win.startCreation("single","images")}
+            QQC.MenuItem {text:qsTr("Link external folder…");onTriggered:win.startCreation("single","folder")}
+            QQC.MenuItem {text:qsTr("Choose from Library…");onTriggered:win.startCreation("single","images")}
             QQC.MenuItem {objectName:"blankSingleSetAction";text:qsTr("Blank set");onTriggered:win.startCreation("single","blank")}
         }
         QQC.Menu {
             title:qsTr("Multi-monitor")
-            QQC.MenuItem {text:qsTr("From folder…");onTriggered:win.startCreation("multi","folder")}
-            QQC.MenuItem {text:qsTr("Choose wallpapers…");onTriggered:win.startCreation("multi","images")}
+            QQC.MenuItem {text:qsTr("Link external folder…");onTriggered:win.startCreation("multi","folder")}
+            QQC.MenuItem {text:qsTr("Choose from Library…");onTriggered:win.startCreation("multi","images")}
             QQC.MenuItem {objectName:"blankSetAction";text:qsTr("Blank set (advanced)");onTriggered:win.startCreation("multi","blank")}
         }
     }
