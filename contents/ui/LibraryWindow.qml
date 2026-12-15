@@ -314,6 +314,7 @@ Window {
         // IDs 1 and 2 now share one visible Sets workspace.
         property int pageIndex:0
         readonly property int workspaceIndex:pageIndex>1?pageIndex-1:pageIndex
+        readonly property Item activeSettingsHost:pageIndex===1&&collectionsLoader.item?collectionsLoader.item.settingsHost:pageIndex===2&&setsLoader.item?setsLoader.item.settingsHost:pageIndex===5&&foldersLoader.item?foldersLoader.item.settingsHost:null
         function navigate(index){
             if(index<0||index>5||(index>0&&engine.sourceMode!==0))return false
             var loader=[null,collectionsLoader,setsLoader,playbackLoader,displaysLoader,foldersLoader][index]
@@ -978,6 +979,7 @@ Window {
                             onLoaded:if(item){item.embeddedWorkspace=true;item.expertControls=Qt.binding(function(){return library.expertControls})}
                         }
                         Loader {id:setsLoader;active:false;asynchronous:false
+                            onLoaded:if(item)item.sharedSettings=true
                             Connections {target:setsLoader.item;function onReturnToLibrary(){library.navigate(1)}}
                         }
                     }
@@ -997,7 +999,9 @@ Window {
                 }
             }
             RowLayout {
+                id:globalFooter
                 objectName:"workspaceFooter"
+                visible:!library.activeSettingsHost
                 Layout.fillWidth:true;spacing:0
                 Layout.preferredHeight:40
                 Layout.minimumHeight:40
@@ -1032,6 +1036,7 @@ Window {
                 Item {visible:library.pageIndex!==0;Layout.fillWidth:true}
                 ArcaneToolButton {
                     objectName:"workspaceSettings";text:qsTr("Settings");display:QQC.AbstractButton.IconOnly
+                    parent:library.activeSettingsHost||globalFooter
                     contentItem:Item {ArcaneGlyph {anchors.centerIn:parent;width:20;height:20;glyph:"settings";color:Native.Appearance.colors.text}}
                     Layout.preferredWidth:34;Layout.preferredHeight:34
                     Accessible.name:text;QQC.ToolTip.visible:hovered;QQC.ToolTip.text:text
