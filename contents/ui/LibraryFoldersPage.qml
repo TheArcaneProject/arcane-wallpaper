@@ -113,12 +113,12 @@ Item {
         width:Math.min(920,Math.max(1,parent.width-(win.draftMode?0:32)));spacing:12
         RowLayout {
             Layout.fillWidth:true
-            QQC.Label {text:qsTr("Library folders");visible:!win.draftMode;font.pixelSize:22;font.bold:true;color:Native.Appearance.colors.text}
+            QQC.Label {text:qsTr("Source Folders");visible:!win.draftMode;font.pixelSize:22;font.bold:true;color:Native.Appearance.colors.text}
             Item {Layout.fillWidth:true}
             ArcaneButton {
                 id:addFolderButton
                 objectName:"addLibraryFolder"
-                text:qsTr("Add folder…");display:QQC.AbstractButton.IconOnly;highlighted:true
+                text:qsTr("Add Source Folder…");display:QQC.AbstractButton.IconOnly;highlighted:true
                 Layout.preferredWidth:38;Layout.preferredHeight:36;Accessible.name:text
                 contentItem:ArcaneGlyph {glyph:"folder-add";color:Native.Appearance.colors.onPrimary}
                 QQC.ToolTip {parent:addFolderButton;z:10000;visible:addFolderButton.hovered;delay:500;text:addFolderButton.text}
@@ -138,9 +138,9 @@ Item {
         RowLayout {
             Layout.fillWidth:true;spacing:8
             Repeater {
-                model:[{label:win.draftMode?qsTr("Selected folders"):qsTr("Saved folders"),value:String(Object.keys(win.draftMode?win.folders:win.committed).length)},
-                    {label:qsTr("Unique wallpapers"),value:String(win.scanner?win.scanner.files.length:0)},
-                    {label:qsTr("Total size"),value:win.sizeText(win.scanner?win.scanner.uniqueBytes:0)}]
+                model:[{label:win.draftMode?qsTr("Selected Sources"):qsTr("Saved Sources"),value:String(Object.keys(win.draftMode?win.folders:win.committed).length)},
+                    {label:qsTr("Unique Wallpapers"),value:String(win.scanner?win.scanner.files.length:0)},
+                    {label:qsTr("Total Size"),value:win.sizeText(win.scanner?win.scanner.uniqueBytes:0)}]
                 delegate:Rectangle {
                     required property var modelData
                     Layout.fillWidth:true;Layout.preferredWidth:1;Layout.minimumWidth:0;implicitHeight:58;radius:6;color:"transparent"
@@ -246,7 +246,7 @@ Item {
                     GridLayout {
                         Layout.fillWidth:true;columns:folderRow.width>=690?3:2;columnSpacing:12;rowSpacing:3
                         QQC.CheckBox {objectName:"folderEnabled_"+folderRow.modelData;text:qsTr("Enabled");checked:!!folderRow.draft.enabled;onToggled:win.edit(folderRow.modelData,"enabled",checked)}
-                        QQC.CheckBox {objectName:"folderRecursive_"+folderRow.modelData;text:qsTr("Include subfolders");checked:!!folderRow.draft.recursive;onToggled:win.edit(folderRow.modelData,"recursive",checked)}
+                        QQC.CheckBox {objectName:"folderRecursive_"+folderRow.modelData;text:qsTr("Include Subfolders");checked:!!folderRow.draft.recursive;onToggled:win.edit(folderRow.modelData,"recursive",checked)}
                         QQC.Label {
                             visible:folderRow.info.count!==undefined
                             Layout.fillWidth:true;Layout.columnSpan:folderRow.width>=690?1:2
