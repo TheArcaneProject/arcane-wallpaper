@@ -17,6 +17,7 @@ Item {
     signal returnToLibrary()
     signal manageSavedGroups()
     property bool embeddedWorkspace:false
+    readonly property Item settingsHost:matrix.active&&matrix.item?matrix.item.settingsHost:collectionFooter
     property bool expertControls:!embeddedWorkspace
     function requestMultiSet(urls){
         if(editing||dirty||matrix.active){announce(qsTr("Finish or cancel the current set edit first."),true);return}
@@ -1249,6 +1250,8 @@ Item {
                 }
                 QQC.Label {visible:!!win.notice||!!catalogue.error;text:win.notice||catalogue.error;color:win.problem||catalogue.error?Native.Appearance.colors.danger:Native.Appearance.colors.success;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                 RowLayout {
+                    id:collectionFooter
+                    visible:win.editing||win.embeddedWorkspace
                     Layout.fillWidth:true
                     QQC.Label {text:win.dirty?qsTr("Unsaved Changes"):"";color:Native.Appearance.colors.warning;Layout.fillWidth:true;elide:Text.ElideRight}
                     ArcaneButton {objectName:"discardCollection";visible:win.editing;text:win.dirty?qsTr("Cancel"):qsTr("Close");onClicked:if(win.editId)win.load(win.editId);else win.browseFallback()}
