@@ -8,20 +8,34 @@ Item {
     property var urls:perfScenes.reduce(function(out,scene){return out.concat([scene.normal,scene.wide])},[])
     property bool denseMode:false
     property int denseEdge:512
+    // The same harness is copied into older revisions, where the new
+    // Library-only component is absent. Keep their original image path.
+    property var layeredPreview:Qt.createComponent("../../contents/ui/LibraryTilePreview.qml")
+    readonly property bool hasLayeredPreview:layeredPreview.status===Component.Ready
+    Component {id:legacyPreview;UI.ArcanePreview {retainWhileLoading:false}}
     UI.LibraryGalleryViewport {
         id:gallery;anchors.fill:parent
         tileWidth:240;tileHeight:169
         rows:Layout.packRows([{key:"",items:host.denseMode?perfDenseUrls:host.urls}],0,Math.max(1,Math.floor((width-12)/tileWidth)),[],false)
         cacheBuffer:Layout.galleryCacheBuffer(tileHeight+3,480)
-        tileDelegate:UI.ArcanePreview {
+        tileDelegate:Item {
+            id:tile
             required property string artworkUrl
             required property real itemX
             required property real itemY
             required property real itemWidth
             required property real itemHeight
-            originalSource:artworkUrl;previewEdge:host.denseMode?host.denseEdge:512
-            retainWhileLoading:false
+            readonly property int status:picture.item?picture.item.status:Image.Loading
+            readonly property var previewItem:picture.item
             x:itemX;y:itemY;width:itemWidth;height:itemHeight
+            Loader {
+                id:picture;anchors.fill:parent
+                sourceComponent:host.hasLayeredPreview?host.layeredPreview:legacyPreview
+                onLoaded:{
+                    item.originalSource=Qt.binding(function(){return tile.artworkUrl})
+                    item.previewEdge=Qt.binding(function(){return host.denseMode?host.denseEdge:512})
+                }
+            }
         }
         headerDelegate:Item {}
     }
@@ -63,6 +77,29 @@ Item {
             host.denseMode=false
             if(typeof gallery.retainedTileLimit!=="undefined")gallery.retainedTileLimit=0
             gallery.tileWidth=240;gallery.tileHeight=169
+            gallery.positionViewAtBeginning()
+            tryVerify(ready,15000)
+        }
+        function test_resolutionHandoff(){
+            if(!host.hasLayeredPreview)skip("Layered preview unavailable in this revision")
+            host.denseMode=true;host.denseEdge=256
+            gallery.tileWidth=80;gallery.tileHeight=78
+            gallery.positionViewAtBeginning()
+            tryVerify(ready,15000)
+            var entries=gallery.visibleArtwork()
+            var start=Date.now(),blankSamples=0
+            host.denseEdge=512
+            while(!ready()&&Date.now()-start<15000){
+                entries.forEach(function(entry){
+                    var tile=gallery.tileForUrl(entry.artworkUrl)
+                    if(!tile||!tile.previewItem.hasArtwork)blankSamples++
+                })
+                wait(10)
+            }
+            verify(ready())
+            compare(blankSamples,0)
+            console.log("ARCANE_LIBRARY_HANDOFF "+JSON.stringify({artworkCount:entries.length,elapsedMs:Date.now()-start,blankSamples:blankSamples,peakRssKiB:perfMetrics.peakRssKiB()}))
+            host.denseMode=false;gallery.tileWidth=240;gallery.tileHeight=169
             gallery.positionViewAtBeginning()
             tryVerify(ready,15000)
         }

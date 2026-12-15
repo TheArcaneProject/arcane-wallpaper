@@ -148,3 +148,15 @@ The right-button-only Gallery context overlay resolves the clicked artwork
 from current geometry. Empty space clears selection, an artwork opens its
 existing menu, and cancellation suppresses further rubber-band updates until
 release. Escape also cancels an active band and clears the selection.
+
+Library resolution handoff: a dedicated LibraryTilePreview owns two image
+layers. The old tier stays visible only while its artwork identity still
+matches the tile; the new tier is promoted after Image.Ready and a current
+source/identity check. The old layer is then released. Recycled URLs hide old
+artwork immediately, and stale responses cannot promote. Parked tiles retain
+their current tier without requesting upgrades until reactivated. The second
+image is transient; both tiers can coexist during an upgrade, so peak memory
+can temporarily exceed the steady-state retention estimate. Other preview
+consumers and desktop rendering are unchanged. Tests cover continuity, rapid
+changes, recycled identity, errors, parked tiles and dense tier handoff. CI
+readiness samples are not a guarantee of physical GPU presentation timing.

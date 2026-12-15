@@ -1018,11 +1018,11 @@ Window {
                     ColumnLayout { anchors.fill: parent; anchors.margins: library.compactTiles?4:5; spacing: library.compactTiles?1:3
                         Item {
                             Layout.fillWidth:true;Layout.fillHeight:true
-                            ArcanePreview {
-                                anchors.fill:parent;originalSource:tile.modelData;previewEdge:library.galleryPreviewEdge
-                                // A recycled tile represents a different URL;
-                                // never show the departed artwork under its new name.
-                                retainWhileLoading:false
+                            LibraryTilePreview {
+                                anchors.fill:parent
+                                originalSource:tile.modelData
+                                previewEdge:library.galleryPreviewEdge
+                                suspended:tile.parked
                             }
                             QQC.Label {
                                 anchors.left:parent.left;anchors.bottom:parent.bottom;anchors.margins:3
