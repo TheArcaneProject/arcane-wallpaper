@@ -131,10 +131,17 @@ Item {
             ArcaneToolButton {
                 id:rescanButton
                 objectName:"rescanLibraryFolders"
-                text:win.draftMode?qsTr("Rescan folders"):qsTr("Rescan saved folders");display:QQC.AbstractButton.IconOnly;enabled:!win.scanning
+                text:win.draftMode?qsTr("Rescan folders"):qsTr("Rescan saved folders");display:QQC.AbstractButton.IconOnly;enabled:!!win.scanner
                 Layout.preferredWidth:36;Layout.preferredHeight:36;Accessible.name:text
                 contentItem:ArcaneGlyph {glyph:"refresh";color:rescanButton.enabled?Native.Appearance.colors.accentText:Native.Appearance.colors.disabled}
-                onClicked:{if(!win.draftMode&&!win.dirty)win.reload();if(win.scanner)win.scanner.rescan();if(win.draftMode&&win.draftIndex)win.draftIndex.refresh();else metadata.refresh()}
+                // An existing scan already satisfies a refresh request. Do not disable
+                // or recolour this button during routine background scans.
+                onClicked:{
+                    if(win.scanning)return
+                    if(!win.draftMode&&!win.dirty)win.reload()
+                    if(win.scanner)win.scanner.rescan()
+                    if(win.draftMode&&win.draftIndex)win.draftIndex.refresh();else metadata.refresh()
+                }
                 QQC.ToolTip {parent:rescanButton;z:10000;visible:rescanButton.hovered;delay:500;text:rescanButton.text}
             }
             // Reserve a fixed slot and avoid flashing a spinner for quick background scans.
