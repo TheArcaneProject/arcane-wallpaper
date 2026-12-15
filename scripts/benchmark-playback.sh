@@ -23,10 +23,10 @@ if (( ${#refs[@]} == 0 )); then
 fi
 for i in "${!refs[@]}"; do
     ref="${refs[i]}"
-    sha="$(git rev-parse --verify "$ref^{commit}")"
+    sha="$(git -c safe.directory="$root" rev-parse --verify "$ref^{commit}")"
     src="$tmp/source-$i"
     mkdir "$src"
-    git archive "$sha" | tar -x -C "$src"
+    git -c safe.directory="$root" archive "$sha" | tar -x -C "$src"
     cp tests/performance/qml_test_main.cpp "$src/native/qml_test_main.cpp"
     cp tests/performance/tst_playback_performance.qml "$src/tests/qml/"
     cmake -S "$src/native" -B "$src/build" -DBUILD_TESTING=ON -DARCANE_QML_TESTS=ON -DARCANE_QML_INSTALL_DIR="$qml_dir"
