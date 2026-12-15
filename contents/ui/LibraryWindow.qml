@@ -1011,6 +1011,7 @@ Window {
                     Connections {target:playbackLoader.item;function onReturnToLibrary(){library.navigate(0)}}
                 }
                 Loader {id:displaysLoader;active:false;asynchronous:false
+                    onLoaded:if(item)item.expertControls=Qt.binding(function(){return library.expertControls})
                     Connections {target:displaysLoader.item;function onReturnToLibrary(){library.navigate(0)}
                         function onShowGroups(){library.navigate(3)}}
                 }
