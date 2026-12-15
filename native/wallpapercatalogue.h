@@ -1057,6 +1057,19 @@ public:
         });
         return ok?key:QString();
     }
+    // Rename only: do not rewrite membership, source, duration or enabled state.
+    Q_INVOKABLE bool renameArrangement(const QString &id,const QString &expectedName,const QString &name){
+        if(id.isEmpty()||name.trimmed().isEmpty()){fail(tr("Enter an arrangement name."));return false;}
+        return mutate([&](QJsonObject &doc,QString &message){
+            auto groups=doc.value("rotationGroups").toObject();
+            auto record=groups.value(id).toObject();
+            if(record.isEmpty()||record.value("name").toString()!=expectedName){
+                message=tr("Arrangement name changed elsewhere. Reopen the rename dialogue.");return false;
+            }
+            record.insert("name",name.trimmed());groups.insert(id,record);
+            doc.insert("rotationGroups",groups);return true;
+        });
+    }
     // Direct synchronised playback: find an existing exact member layout or create
     // an internal record. Validate the complete pool before committing anything.
     Q_INVOKABLE QString startSynchronisedPlayback(QStringList members,const QString &collectionId,int seconds){
