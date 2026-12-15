@@ -22,6 +22,11 @@ Item {
             onSelectionStarted:function(add){drags++;additive=add}
             onSelectionChanged:function(rect,add){lastRect=rect}
         }
+        UI.GalleryRubberBand {
+            acceptedModifiers:Qt.ControlModifier
+            onSelectionStarted:function(add){drags++;additive=add}
+            onSelectionChanged:function(rect,add){lastRect=rect}
+        }
     }
     TestCase {
         name:"GalleryRubberBand";when:windowShown

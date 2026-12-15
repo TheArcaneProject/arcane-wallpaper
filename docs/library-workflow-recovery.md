@@ -30,3 +30,9 @@ width, size monitor columns proportional to aspect, cap by available workspace,
 scale row height along with width, preserve drag/drop and all row controls.
 Increase zoom range to 640 and use larger decode bounds for the larger preview;
 this needs real desktop performance and visual validation. No playback changes.
+
+Initial phase 1 CI caught Ctrl modifier loss during mouse drag (ordinary drag,
+click and geometry checks passed before that assertion). Use separate explicit
+modifier handlers rather than infer modifier state after the grab. Retain the
+existing matrix decode bounds for zoom <=280, larger bounds only above that.
+Add a functional shared-Library creation dispatch and completion check.

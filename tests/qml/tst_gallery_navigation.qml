@@ -29,11 +29,14 @@ Item {
     UI.WallpaperSetsPage {id:setPage;anchors.fill:parent;engine:fakeEngine;embedded:true;visible:true}
     UI.CollectionsPage {id:collectionPage;anchors.fill:parent;engine:fakeEngine;embeddedWorkspace:true;visible:false;onManageSavedGroups:host.manageCount++}
     property int manageCount:0
+    SignalSpy {id:sharedRequest;target:collectionPage;signalName:"sharedLibraryRequested"}
     TestCase {
         name:"GalleryNavigation"
         when:windowShown
         property string temporaryCollection:""
         function cleanup(){
+            collectionPage.useSharedLibrary=false
+            sharedRequest.clear()
             findChild(collectionPage,"setSourceMenu").close()
             if(!collectionPage.setsSidebarOpen)collectionPage.toggleSetsSidebar()
             collectionPage.setSidebarWidth=0;collectionPage.saveSidebarPreferences()
@@ -101,6 +104,21 @@ Item {
             compare(collectionPage.editing,true)
             compare(collectionPage.editId,"")
             compare(findChild(collectionPage,"saveCollection").enabled,false)
+            clickControl(collectionPage,"discardCollection")
+            compare(collectionPage.editing,false)
+        }
+        function test_sharedLibraryCreation(){
+            setPage.visible=false
+            collectionPage.visible=true
+            collectionPage.reload()
+            collectionPage.useSharedLibrary=true
+            collectionPage.startCreation("single","images")
+            compare(sharedRequest.count,1)
+            compare(sharedRequest.signalArguments[0][0],"single")
+            compare(findChild(collectionPage,"addWallpapersPicker").visible,false)
+            collectionPage.completeSharedLibrarySelection("single",[testFixture.urls.parkWide],"")
+            compare(collectionPage.editing,true)
+            compare(collectionPage.images.length,1)
             clickControl(collectionPage,"discardCollection")
             compare(collectionPage.editing,false)
         }

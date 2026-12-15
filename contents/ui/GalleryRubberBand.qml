@@ -8,7 +8,8 @@ DragHandler {
     acceptedDevices:PointerDevice.Mouse|PointerDevice.TouchPad
     acceptedButtons:Qt.LeftButton
     grabPermissions:PointerHandler.CanTakeOverFromItems|PointerHandler.CanTakeOverFromHandlersOfDifferentType|PointerHandler.ApprovesTakeOverByAnything
-    property bool additive:false
+    acceptedModifiers:Qt.NoModifier
+    readonly property bool additive:acceptedModifiers===Qt.ControlModifier
     readonly property rect selectionRect:Qt.rect(
         Math.max(0,Math.min(centroid.pressPosition.x,centroid.position.x)),
         Math.max(0,Math.min(centroid.pressPosition.y,centroid.position.y)),
@@ -17,7 +18,6 @@ DragHandler {
     signal selectionStarted(bool add)
     signal selectionChanged(rect rect,bool add)
     onActiveChanged:if(active){
-        additive=!!(centroid.modifiers&Qt.ControlModifier)
         selectionStarted(additive)
         selectionChanged(selectionRect,additive)
     }

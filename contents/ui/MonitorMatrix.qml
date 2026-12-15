@@ -406,8 +406,9 @@ Item {
                                 anchors.fill: parent
                                 anchors.bottomMargin: 24
                                 source: cell.url
-                                sourceSize.width: 1600
-                                sourceSize.height: 700
+                                // Keep the existing decode bound at small zoom; increase it only for large review.
+                                sourceSize.width: root.thumbnail<=280?640:1600
+                                sourceSize.height: root.thumbnail<=280?320:700
                                 asynchronous: true
                                 fillMode: Image.PreserveAspectFit
                             }

@@ -901,6 +901,13 @@ Window {
                     onSelectionStarted:function(add){library.dragBase=add?library.markedImages():[];grid.forceActiveFocus()}
                     onSelectionChanged:function(rect,add){library.selectRectangle(rect,add)}
                 }
+                GalleryRubberBand {
+                    id:additiveBand
+                    enabled:rubberBand.enabled
+                    acceptedModifiers:Qt.ControlModifier
+                    onSelectionStarted:function(add){library.dragBase=library.markedImages();grid.forceActiveFocus()}
+                    onSelectionChanged:function(rect,add){library.selectRectangle(rect,add)}
+                }
                 Keys.onPressed:function(event){
                     if(event.key===Qt.Key_Space && library.selected && !library.assignmentMode){library.openImagePreview(library.selected);event.accepted=true}
                 }
@@ -1018,9 +1025,10 @@ Window {
                 }
             }
                     Rectangle {
-                        visible:rubberBand.active;z:2
-                        x:rubberBand.selectionRect.x;y:rubberBand.selectionRect.y
-                        width:rubberBand.selectionRect.width;height:rubberBand.selectionRect.height
+                        readonly property rect activeRect:additiveBand.active?additiveBand.selectionRect:rubberBand.selectionRect
+                        visible:rubberBand.active||additiveBand.active;z:2
+                        x:activeRect.x;y:activeRect.y
+                        width:activeRect.width;height:activeRect.height
                         color:Qt.rgba(Native.Appearance.colors.accent.r,Native.Appearance.colors.accent.g,Native.Appearance.colors.accent.b,0.20)
                         border.color:Native.Appearance.colors.accent;border.width:1
                     }
