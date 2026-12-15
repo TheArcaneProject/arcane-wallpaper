@@ -12,6 +12,8 @@ Item {
     required property var engine
     signal returnToLibrary()
     property bool embedded:false
+    property bool sharedSettings:false
+    readonly property Item settingsHost:sceneFooter
     property bool editing:false
     property string galleryQuery:""
     readonly property var gallerySets:setList.filter(function(row){return row.label.toLowerCase().indexOf(galleryQuery.toLowerCase())>=0})
@@ -338,7 +340,8 @@ Item {
         QQC.Label {visible:engine.assignmentError!=="";text:engine.assignmentError;color:Native.Appearance.colors.danger;Layout.fillWidth:true;wrapMode:Text.WordWrap}
         QQC.Label {visible:win.notice!=="";text:win.notice;color:win.problem?Native.Appearance.colors.danger:Native.Appearance.colors.success;Layout.fillWidth:true;wrapMode:Text.WordWrap}
         RowLayout {
-            Layout.fillWidth:true;visible:win.editing||!win.embedded
+            id:sceneFooter
+            Layout.fillWidth:true;visible:win.editing||!win.embedded||win.sharedSettings
             QQC.Label {visible:win.editing;text:win.dirty?qsTr("Unsaved changes"):qsTr("No unsaved changes");color:win.dirty?Native.Appearance.colors.warning:Native.Appearance.colors.muted;Layout.fillWidth:true}
             Item {visible:!win.editing;Layout.fillWidth:true}
             ArcaneButton {visible:win.editing;text:qsTr("Discard");onClicked:win.backToGallery()}
