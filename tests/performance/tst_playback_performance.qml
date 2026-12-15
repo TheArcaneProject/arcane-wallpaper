@@ -65,6 +65,7 @@ Item {
                 updateMs:update,normalMs:normal,wideMs:wide,bothMs:Math.max(normal,wide)}))
         }
         function test_previewTimings() {
+            console.log("ARCANE_PERF_RSS_START_KIB "+perfMetrics.peakRssKiB())
             fake.select(0)
             measure("first",0,function(){page.visible=true;page.refresh()})
             for(var i=1;i<=6;i++) {
@@ -80,6 +81,7 @@ Item {
                 wait(250)
                 measure("tab-return",1,function(){page.visible=true;page.refresh()})
             }
+            console.log("ARCANE_PERF_RSS_END_KIB "+perfMetrics.peakRssKiB())
             page.visible=false
         }
     }

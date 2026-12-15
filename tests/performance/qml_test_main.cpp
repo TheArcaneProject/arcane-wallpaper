@@ -17,6 +17,10 @@ class Setup : public QObject {
     Q_OBJECT
 public:
     QString root;
+    Q_INVOKABLE qint64 peakRssKiB() const {
+        struct rusage usage{};
+        return getrusage(RUSAGE_SELF,&usage)==0 ? qint64(usage.ru_maxrss) : -1;
+    }
 public slots:
     void qmlEngineAvailable(QQmlEngine *engine) {
         const QString config = QDir(root).filePath("config");
@@ -69,6 +73,7 @@ public slots:
         }
         if (scenes.size()<8) qFatal("At least eight distinct scene pairs are required");
         engine->rootContext()->setContextProperty("perfScenes",scenes);
+        engine->rootContext()->setContextProperty("perfMetrics",this);
     }
 };
 

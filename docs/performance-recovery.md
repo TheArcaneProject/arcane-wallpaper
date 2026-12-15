@@ -105,3 +105,30 @@ Do not change queue loading, preview sizes, layouts or the paired display
 policy in this experiment. Compare B with A and the original three controls.
 If cold entry improves but navigation worsens, inspect that tradeoff before
 promoting. Full-gallery and real-desktop tests remain necessary.
+
+## Candidate B results — CI run 49484092459
+
+All functional tests and performance comparison passed. Median bothMs:
+
+| Revision | First | Forward | Reverse | Tab-return |
+|---|---:|---:|---:|---:|
+| v1.7.0 | 349 | 108 | 112 | 1 |
+| pre-cache | 424 | 105.5 | 113 | 1 |
+| current | 598 | 3 | 3 | 135 |
+| A | 595 | 2 | 2 | 1 |
+| B | 566 | 2.5 | 2 | 1 |
+
+B improves initial entry modestly, but remains slower than baseline. No desktop
+conclusion yet. Inspection also confirms that the hidden Library refresh path
+already existed in v1.7.0; increased image work due to gallery changes remains
+an untested hypothesis, not a demonstrated cause.
+
+## Candidate C — initial queue decode priority
+
+On B, defer the first queue thumbnail source assignment until the current pair
+has settled (or a selected target has no current images). Keep queue text and
+controls available, and never clear the queue sources on later scene or tab
+changes. Assert queue thumbnails actually load in functional tests. Compare
+with B on the same worker. Also emit process high-water RSS from inside the
+QtTest function so the previous missing post-test memory record can be recovered.
+This includes synthetic fixture generation, not just preview cache memory.

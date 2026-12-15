@@ -87,6 +87,8 @@ Item {
             var queueName=findChild(queue.itemAtIndex(0),"queueSceneName")
             verify(queueName)
             compare(queueName.text,"A long scene name to check the queue layout")
+            tryCompare(page,"queuePreviewsStarted",true)
+            tryVerify(function(){var image=findChild(queue.itemAtIndex(0),"queuePreview");return image&&image.status===Image.Ready},4000,"Queue thumbnails must load after current artwork")
             tryVerify(function(){return artwork.height>=170&&preview.paintedWidth>=200&&preview.paintedHeight>=85},3000,"Current artwork should use available space")
             tryVerify(function(){return preset.mapToItem(page,0,preset.height).y<=page.height},3000,"Interval controls must fit at desktop size")
             tryVerify(function(){return queueName.width>=120},3000,"Queue names need readable space")

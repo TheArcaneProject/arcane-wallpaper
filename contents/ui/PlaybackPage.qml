@@ -205,6 +205,15 @@ Item {
         }
         return true
     }
+    // Delay the first queue thumbnail requests until current artwork has loaded.
+    // Once started, the queue remains warm across scene and tab changes.
+    property bool queuePreviewsStarted:false
+    function startQueuePreviews(){
+        if(visible&&selected.id&&(previewsReady||!candidateMonitorIds.length))
+            queuePreviewsStarted=true
+    }
+    onPreviewsReadyChanged:Qt.callLater(startQueuePreviews)
+    onSelectedChanged:Qt.callLater(startQueuePreviews)
     function refresh(){
         var rows=engine.playbackTargets()
         if(JSON.stringify(rows)!==JSON.stringify(targets))targets=rows
@@ -221,6 +230,7 @@ Item {
         }
         sampleCountdown()
         syncQueueRows()
+        Qt.callLater(startQueuePreviews)
     }
     function command(action){
         notice=engine.requestPlaybackCommand(selected.kind,selected.id,action)
@@ -712,7 +722,7 @@ Item {
                                 model:Object.keys(queueRow.modelData.images||{})
                                 delegate:Image {
                                     required property string modelData
-                                    source:queueRow.modelData.images[modelData];Layout.minimumWidth:0;Layout.preferredWidth:queueRow.previewWidth;Layout.maximumWidth:queueRow.previewWidth;Layout.fillHeight:true;fillMode:Image.PreserveAspectFit;sourceSize.width:180;sourceSize.height:100;asynchronous:true
+                                    objectName:"queuePreview";source:page.queuePreviewsStarted?queueRow.modelData.images[modelData]:"";Layout.minimumWidth:0;Layout.preferredWidth:queueRow.previewWidth;Layout.maximumWidth:queueRow.previewWidth;Layout.fillHeight:true;fillMode:Image.PreserveAspectFit;sourceSize.width:180;sourceSize.height:100;asynchronous:true
                                 }
                             }
                             QQC.Label {objectName:"queueSceneName";text:queueRow.modelData.name||"";color:Native.Appearance.colors.text;Layout.fillWidth:true;Layout.minimumWidth:queueRow.nameMinimum;wrapMode:Text.Wrap;maximumLineCount:2;elide:Text.ElideRight

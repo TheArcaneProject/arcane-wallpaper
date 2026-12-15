@@ -19,7 +19,7 @@ if [[ -n "${ARCANE_PERF_SCENES:-}" ]]; then
 fi
 refs=("$@")
 if (( ${#refs[@]} == 0 )); then
-    refs=(v1.7.0 fe22e4d94d69ac3e9d7bb64fa4a0acac56cce2ac ec326b2e6bb4ee321d46d1185869fd1945cb6451 ed6b1298330b9541728327af1db3c370bf624105 HEAD)
+    refs=(v1.7.0 fe22e4d94d69ac3e9d7bb64fa4a0acac56cce2ac ec326b2e6bb4ee321d46d1185869fd1945cb6451 ed6b1298330b9541728327af1db3c370bf624105 41afbbacec27f86a87c84df00ba19c9c375837ff HEAD)
 fi
 for i in "${!refs[@]}"; do
     ref="${refs[i]}"
