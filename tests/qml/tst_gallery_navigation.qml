@@ -150,6 +150,8 @@ Item {
             var smaller=gallery.cellWidth
             mouseClick(slider,Math.round(slider.width*0.65),Math.round(slider.height/2))
             tryVerify(function(){return gallery.cellWidth>smaller})
+            // Exercise continuous wheel zoom below the single-column transition.
+            collectionPage.setGalleryZoom(180)
             var before=collectionPage.thumbnailWidth
             var tileBefore=gallery.cellWidth
             mouseWheel(gallery,Math.round(gallery.width/2),Math.round(gallery.height/2),0,120,Qt.NoButton,Qt.ControlModifier)
@@ -161,8 +163,23 @@ Item {
             compare(gallery.cellWidth,tileBefore)
             mouseWheel(gallery,Math.round(gallery.width/2),Math.round(gallery.height/2),0,120,Qt.NoButton,Qt.NoModifier)
             compare(collectionPage.thumbnailWidth,before)
+            // Reproduce the regression at every zoom step, not just the maximum.
+            // Any single-column scene gallery must fill its usable width.
+            var sawTwoColumns=false
+            var sawOneColumn=false
+            for(var zoom=120;zoom<=400;zoom+=10){
+                collectionPage.setGalleryZoom(zoom)
+                var columns=Math.floor(gallery.width/gallery.cellWidth)
+                if(columns>=2)sawTwoColumns=true
+                if(columns===1){
+                    sawOneColumn=true
+                    compare(gallery.cellWidth,gallery.availableWidth,"single-column width at zoom "+zoom)
+                }
+            }
+            verify(sawTwoColumns&&sawOneColumn)
             collectionPage.setGalleryZoom(1000)
             compare(collectionPage.thumbnailWidth,400)
+            compare(gallery.cellWidth,gallery.availableWidth)
             // Populate the actual multi-monitor gallery until it overflows.
             // Draft-only IDs exercise delegate hit testing without writing test scenes to disk.
             collectionPage.setIds=Array.from({length:24},function(_,i){return "zoom-test-"+i})
