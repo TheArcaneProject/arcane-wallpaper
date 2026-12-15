@@ -25,6 +25,10 @@ Rectangle {
     readonly property var known: displays.filter(function(d){return d.positioned})
     readonly property var unknown: displays.filter(function(d){return !d.positioned})
     readonly property var bounds: Matrix.desktopBounds(displays)
+    HoverHandler {id:cropHover}
+    QQC.ToolTip.visible:!root.showCropHint&&cropHover.hovered
+    QQC.ToolTip.delay:800
+    QQC.ToolTip.text:qsTr("Preview follows the detected desktop layout; actual crop depends on display settings.")
     color: flat?"transparent":Native.Appearance.colors.panel
     radius: 6
     ColumnLayout {
@@ -32,8 +36,10 @@ Rectangle {
         anchors.margins: 8
         spacing: 4
         RowLayout {
+            visible:root.heading!==""||root.headingDetail!==""
             Layout.fillWidth:true
             QQC.Label {
+                visible:root.heading!==""
                 text:root.heading;font.bold:true;color:Native.Appearance.colors.text
                 Layout.fillWidth:true;elide:Text.ElideRight
             }
