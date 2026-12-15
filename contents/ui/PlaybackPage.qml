@@ -96,9 +96,11 @@ Item {
         queueDragging=false
         syncQueueRows()
     }
-    onShowHistoryChanged:syncQueueRows()
-    onUpcomingChanged:syncQueueRows()
-    onPreviousChanged:syncQueueRows()
+    // Several dependent bindings can change during a single snapshot update.
+    // Reconcile only after they settle, not against an intermediate queue.
+    onShowHistoryChanged:Qt.callLater(syncQueueRows)
+    onUpcomingChanged:Qt.callLater(syncQueueRows)
+    onPreviousChanged:Qt.callLater(syncQueueRows)
     function sampleCountdown(){
         var row=selected
         remainingMs=row.id&&row.available&&!row.paused&&row.timerRunning&&!row.legacy?engine.playbackRemaining(row.kind,row.id):-1
