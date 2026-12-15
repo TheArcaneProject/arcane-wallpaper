@@ -45,7 +45,7 @@ Item {
             page.pendingInterval=null;page.sessionView="";page.targetKey=""
             page.lastIndependent="";page.lastSynchronised="";page.refresh()
         }
-        function cleanup(){page.visible=false;page.previewMemoryBudgetMiB=512;host.width=1200;host.height=850}
+        function cleanup(){page.setTransitionDiagnostics(false);page.visible=false;page.previewMemoryBudgetMiB=512;host.width=1200;host.height=850}
         function click(name){
             var item=findChild(page,name)
             verify(item,name)
@@ -224,6 +224,24 @@ Item {
             verify(!normal.cachedItemFor(pairs[3].normal))
             verify(!third.cachedItemFor(pairs[3].third))
             page.previewMemoryBudgetMiB=512
+        }
+        function test_transitionDiagnostics(){
+            click("synchronisedSession")
+            tryCompare(page,"previewsReady",true,4000)
+            page.setTransitionDiagnostics(true)
+            page.command("next")
+            verify(page.transitionTrace!==null)
+            verify(page.transitionTrace.commandReturnedMs>=0)
+            verify(page.transitionTrace.snapshotMs>=0)
+            verify(page.transitionTrace.queueMs>=0)
+            var group=Object.assign({},fake.rows[2],{images:{normal:testFixture.urls.parkRegular,third:testFixture.urls.parkWide},current:"diagnostic"})
+            fake.rows=[fake.rows[0],fake.rows[1],group]
+            page.refresh()
+            tryVerify(function(){return page.transitionFramePending||page.lastTransitionTrace.result==="frame-swapped"},4000)
+            if(page.transitionFramePending)page.finishTransitionTrace("test-frame")
+            verify(page.lastTransitionTrace.previewsReadyMs>=0)
+            page.setTransitionDiagnostics(false)
+            compare(page.transitionTrace,null)
         }
         function test_intervalWheelAutosave(){
             var editor=findChild(page,"playbackInterval")

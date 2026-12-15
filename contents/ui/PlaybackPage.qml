@@ -34,6 +34,50 @@ Item {
         else targetKey=""
         notice="";showHistory=false;syncQueueRows()
     }
+    // Opt-in diagnostics: timings only; no paths or image contents.
+    property bool transitionDiagnostics:false
+    property var transitionTrace:null
+    property int transitionSerial:0
+    property bool transitionFramePending:false
+    property var lastTransitionTrace:({})
+    function setTransitionDiagnostics(enabled){
+        transitionDiagnostics=enabled
+        if(engine&&engine.displayEndpoint&&typeof engine.displayEndpoint.setPlaybackDiagnostics==="function")
+            engine.displayEndpoint.setPlaybackDiagnostics(enabled)
+        if(!enabled){transitionTrace=null;transitionFramePending=false;transitionTimeout.stop()}
+    }
+    function traceStage(stage,extra){
+        if(!transitionTrace)return
+        var next=Object.assign({},transitionTrace)
+        next[stage+"Ms"]=Date.now()-next.started
+        if(extra)Object.keys(extra).forEach(function(k){next[k]=extra[k]})
+        transitionTrace=next
+    }
+    function finishTransitionTrace(result){
+        if(!transitionTrace)return
+        traceStage("finished",{result:result})
+        lastTransitionTrace=transitionTrace
+        var report=Object.assign({},lastTransitionTrace)
+        delete report.before
+        delete report.target
+        console.log("ARCANE_TRANSITION "+JSON.stringify(report))
+        transitionTrace=null;transitionFramePending=false;transitionTimeout.stop()
+    }
+    function considerTransitionReady(){
+        if(!transitionTrace||transitionFramePending||!previewsReady)return
+        if(targetKey!==transitionTrace.target){finishTransitionTrace("target-changed");return}
+        if(JSON.stringify(currentImages)===transitionTrace.before)return
+        traceStage("previewsReady")
+        transitionFramePending=true
+    }
+    Timer {id:transitionTimeout;interval:3000;onTriggered:page.finishTransitionTrace("timeout-or-no-change")}
+    Connections {
+        target:page.workspaceWindow
+        enabled:page.transitionFramePending
+        ignoreUnknownSignals:true
+        function onFrameSwapped(){if(page.transitionFramePending)page.finishTransitionTrace("frame-swapped")}
+    }
+    onTransitionDiagnosticsChanged:if(!transitionDiagnostics&&transitionTrace)finishTransitionTrace("disabled")
     property string notice:""
     property bool showHistory:false
     property var pendingInterval:null
@@ -204,7 +248,7 @@ Item {
         presentedTarget=targetKey
         presentedImages=images
     }
-    onCurrentImagesChanged:Qt.callLater(rememberPresented)
+    onCurrentImagesChanged:{Qt.callLater(rememberPresented);Qt.callLater(considerTransitionReady)}
     function previewSources(id){
         if(!visible)return []
         var next=upcoming.length?(upcoming[0].images||{})[id]:""
@@ -230,11 +274,13 @@ Item {
     }
     onPreviewsReadyChanged:{
         Qt.callLater(startQueuePreviews)
-        if(previewsReady)Qt.callLater(rememberPresented)
+        if(previewsReady){Qt.callLater(rememberPresented);Qt.callLater(considerTransitionReady)}
     }
     onSelectedChanged:Qt.callLater(startQueuePreviews)
     function refresh(){
+        var tracing=!!transitionTrace&&!transitionFramePending
         var rows=engine.playbackTargets()
+        if(tracing&&transitionTrace.snapshotMs===undefined)traceStage("snapshot")
         if(JSON.stringify(rows)!==JSON.stringify(targets))targets=rows
         if(!targets.some(function(t){return t.kind+":"+t.id===targetKey})){
             var key=followDisplay&&workspaceWindow?engine.playbackTargetForWindow(workspaceWindow):""
@@ -249,11 +295,20 @@ Item {
         }
         sampleCountdown()
         syncQueueRows()
+        if(tracing&&transitionTrace&&transitionTrace.queueMs===undefined)traceStage("queue")
         Qt.callLater(startQueuePreviews)
+        if(tracing)Qt.callLater(considerTransitionReady)
     }
     function command(action){
+        if(transitionDiagnostics&&(action==="next"||action==="previous")){
+            if(transitionTrace)finishTransitionTrace("superseded")
+            transitionTrace={serial:++transitionSerial,action:action,started:Date.now(),target:targetKey,before:JSON.stringify(currentImages)}
+            transitionTimeout.restart()
+        }
         notice=engine.requestPlaybackCommand(selected.kind,selected.id,action)
+        if(transitionTrace)traceStage("commandReturned")
         refresh()
+        if(transitionTrace&&notice)finishTransitionTrace("command-error")
     }
     function displayName(id){return engine.assignmentDisplays[id]?engine.assignmentDisplays[id].label:selected.label||""}
     function period(ms){
@@ -387,6 +442,14 @@ Item {
         contentItem:Loader {
             id:advancedLoader;active:advanced.visible;source:"RotationGroupsPage.qml"
             Connections {target:advancedLoader.item;function onReturnToLibrary(){advanced.close()}}
+        }
+        footer:QQC.DialogButtonBox {
+            ArcaneCheckBox {
+                objectName:"transitionDiagnostics"
+                text:qsTr("Log playback transition timings")
+                checked:page.transitionDiagnostics
+                onToggled:page.setTransitionDiagnostics(checked)
+            }
         }
         onClosed:{engine.reloadAssignments();page.refresh()}
     }

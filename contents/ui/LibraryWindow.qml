@@ -209,7 +209,7 @@ Window {
         function toggleFolderBranch(key){closedFolderBranches=closedFolderBranches.indexOf(key)>=0?closedFolderBranches.filter(function(k){return k!==key}):closedFolderBranches.concat([key])}
         property var navigationKey: null
         readonly property var imageMetadata: engine ? engine.libraryImageMetadata : ({})
-        onImageMetadataChanged: if(visible)refresh()
+        onImageMetadataChanged: if(visible)requestBackgroundRefresh()
         function ratioFor(url) {
             var m=imageMetadata[url] || {}
             return LibraryLayout.ratioCategory(m.width,m.height)
@@ -351,6 +351,12 @@ Window {
         // Preserve the existing internal page IDs used by desktop actions.
         // IDs 1 and 2 now share one visible Sets workspace.
         property int pageIndex:0
+        property bool deferredLibraryRefresh:false
+        function requestBackgroundRefresh(){
+            if(pageIndex===3){deferredLibraryRefresh=true;return}
+            refresh()
+        }
+        onPageIndexChanged:if(pageIndex!==3&&deferredLibraryRefresh)refresh()
         readonly property int workspaceIndex:pageIndex>1?pageIndex-1:pageIndex
         readonly property Item activeSettingsHost:pageIndex===1&&collectionsLoader.item?collectionsLoader.item.settingsHost:pageIndex===2&&setsLoader.item?setsLoader.item.settingsHost:pageIndex===5&&foldersLoader.item?foldersLoader.item.settingsHost:null
         property string libraryPickMode:""
@@ -653,17 +659,18 @@ Window {
         }
         function refresh() {
             if (!engine || !search || !filter) return;
+            deferredLibraryRefresh=false
             if(engine.sourceMode===0){var roots=Object.keys(engine.libraryFolderSettings().folders||{}).sort();if(JSON.stringify(roots)!==JSON.stringify(sourceRoots))sourceRoots=roots}
             engine.updatePairIndex();
             var query=search.text.toLowerCase(); var mode=filter.currentIndex;
-            var pool=engine.sourceMode===0?(thisDisplay.checked?engine.libraryFilesForDisplay():engine.centralFiles()):engine.files();
-            if(engine.sourceMode===0){engine.indexLibraryImages(engine.centralFiles());Native.PreviewCache.prepare(engine.centralFiles())}
+            var all=engine.sourceMode===0?engine.centralFiles():[]
+            var pool=engine.sourceMode===0?(thisDisplay.checked?engine.libraryFilesForDisplay():all):engine.files();
+            if(engine.sourceMode===0){engine.indexLibraryImages(all);Native.PreviewCache.prepare(all)}
             // Do not recreate menu delegates while a context menu is open.
             if (!imageMenu.visible) {
                 var nextDisplays=engine.centralDisplays()
                 if(JSON.stringify(nextDisplays)!==JSON.stringify(displayRows))displayRows=nextDisplays
             }
-            var all=engine.sourceMode===0?engine.centralFiles():[]
             if(JSON.stringify(all)!==JSON.stringify(centralPool))centralPool=all
             var saved=engine.savedWallpaperSets()
             if(JSON.stringify(saved)!==JSON.stringify(knownSets))knownSets=saved

@@ -154,6 +154,8 @@ public:
         }
         return result;
     }
+    Q_INVOKABLE bool playbackDiagnostics() const {return runtime()->playbackDiagnostics();}
+    Q_INVOKABLE void setPlaybackDiagnostics(bool enabled){runtime()->setPlaybackDiagnostics(enabled);}
     Q_INVOKABLE QVariantList playbackTargets(const QVariantMap &registered) const {
         QVariantList result;
         const auto groups=runtime()->records();
@@ -266,14 +268,19 @@ public:
         return result.toString();
     }
     Q_INVOKABLE QString displayPlaybackCommand(const QString &id,const QVariantMap &registered,const QString &action){
+        QElapsedTimer trace;
+        if(playbackDiagnostics())trace.start();
         runtime()->refresh();
+        if(trace.isValid())qInfo()<<"ARCANE_TRANSITION native independent catalogue-refresh ms"<<trace.elapsed();
         if(!runtime()->error().isEmpty())return runtime()->error();
         auto *client=libraryClient(id,registered);
         if(!client||!groupCompatible(client)||!runtime()->groupFor(id).isEmpty())
             return tr("Independent local display is unavailable.");
         if(action!="next"&&action!="previous"&&action!="pause"&&action!="reshuffle")
             return tr("Unknown playback command.");
+        if(trace.isValid())trace.restart();
         emit client->playbackRequested(action);
+        if(trace.isValid())qInfo()<<"ARCANE_TRANSITION native independent dispatch ms"<<trace.elapsed();
         return {};
     }
     Q_INVOKABLE QVariantList libraryDisplays(const QVariantMap &registered) const {

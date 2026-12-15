@@ -5,6 +5,7 @@
 #include <QHash>
 #include <QPointer>
 #include <QDebug>
+#include <QElapsedTimer>
 #include <QRegularExpression>
 
 // Process-wide runtime, owned by the application rather than any wallpaper.
@@ -18,6 +19,8 @@ public:
     QVariantMap registered()const{return catalogue_.data().value("displays").toMap();}
     QVariantMap records()const{return catalogue_.data().value("rotationGroups").toMap();}
     QString error()const{return catalogue_.error();}
+    bool playbackDiagnostics()const{return playbackDiagnostics_;}
+    void setPlaybackDiagnostics(bool enabled){playbackDiagnostics_=enabled;}
     static QVariantMap eligible(const QVariantMap &record,const QVariantMap &sets,const QVariantMap &collections={}) {
         const auto collectionId=record.value("collectionId").toString();
         const auto allowed=collections.value(collectionId).toMap().value("sets").toStringList();
@@ -231,10 +234,14 @@ public:
         return engine->editQueue(action,item,relative,expected,current);
     }
     QString command(const QString &id,const QString &action,const QString &argument={}){
+        QElapsedTimer trace;
+        if(playbackDiagnostics_)trace.start();
         refresh();
+        if(trace.isValid())qInfo()<<"ARCANE_TRANSITION native group catalogue-refresh ms"<<trace.elapsed();
         if(!error().isEmpty())return error();
         auto *engine=engines_.value(id,nullptr);
         if(!engine)return tr("Rotation group is not enabled.");
+        if(trace.isValid())trace.restart();
         if(action=="next")engine->next();
         else if(action=="previous")engine->previous();
         else if(action=="pause")engine->setPaused(!engine->state().value("paused").toBool());
@@ -244,11 +251,13 @@ public:
         }
         else if(action=="select"){if(!engine->select(argument))return tr("Set is not eligible for this group.");}
         else return tr("Unknown group playback command.");
+        if(trace.isValid())qInfo()<<"ARCANE_TRANSITION native group dispatch ms"<<trace.elapsed();
         return {};
     }
 signals:
     void changed();
 private:
+    bool playbackDiagnostics_=false;
     WallpaperCatalogue catalogue_;
     QTimer poll_;
     LibrarySourceScanner monitorScanner_;
@@ -285,10 +294,13 @@ private:
     }
     void writeSessions(){
         if(!sessionWritable_||restoring_)return;
+        QElapsedTimer trace;
+        if(playbackDiagnostics_)trace.start();
         if(!QDir().mkpath(QFileInfo(sessionPath()).absolutePath())){qWarning()<<"Arcane: cannot create playback session directory";return;}
         QSaveFile f(sessionPath());
         const auto bytes=QJsonDocument(QJsonObject{{"schemaVersion",1},{"groups",sessions_}}).toJson(QJsonDocument::Compact);
         if(!f.open(QIODevice::WriteOnly)||f.write(bytes)!=bytes.size()||!f.commit())qWarning()<<"Arcane: cannot save playback sessions"<<sessionPath();
+        if(trace.isValid())qInfo()<<"ARCANE_TRANSITION native session-persist ms"<<trace.elapsed();
     }
     QJsonObject sessionRecord(const QVariantMap &record,SetRotation *engine)const{
         auto members=record.value("members").toStringList();members.sort();

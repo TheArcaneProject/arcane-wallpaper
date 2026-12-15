@@ -80,3 +80,18 @@ artwork. The existing source, resolution and desktop playback logic are
 unchanged. New regression tests cover a revisit after more than three scenes,
 object identity, budget eviction and holding the prior pair during a miss.
 Performance comparison adds two complete sequential cycles in one process.
+
+403a417 passed regression and playback benchmark: 12 paired scenes retained,
+second cycle median 1 ms and maximum 2 ms in synthetic readiness testing.
+Desktop feedback still reported a slight delay in a three-image set. The
+follow-up defers automatic Library UI refreshes while Now Displaying is
+active; engine snapshots, explicit refreshes and validation still run.
+Deferred UI state is refreshed on leaving playback. Reuse one central image
+list per refresh. Advanced playback includes an opt-in timing checkbox.
+ARCANE_TRANSITION journal records cover command return, first snapshot and
+queue refresh, preview readiness, first subsequent window frame swap, native
+catalogue validation/dispatch and session persistence, desktop source
+assignment and image readiness. Frame swap is a proxy, not physical scanout;
+separate desktop endpoint records can be correlated by timestamps. No paths
+are included in the new timing records. Diagnostics are off by default and
+not persisted. Native rebuild required. Real desktop measurement pending.

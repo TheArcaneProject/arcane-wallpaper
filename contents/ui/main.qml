@@ -810,9 +810,12 @@ WallpaperItem {
     }
     function display(url,returned) {
         if(url===currentImage)return;
+        var started=playbackDiagnosticsEnabled()?Date.now():0
         account(); currentImage=url;
+        traceDesktop("desktop-source-dispatched",started)
         if(url) { var r=Stats.record(statistics,Date.now(),url); r.views++; if(returned)r.returns++; }
         wallpaper.configuration.Statistics=JSON.stringify(statistics); wallpaper.configuration.writeConfig(); persistPlayback();
+        traceDesktop("desktop-state-persisted",started)
     }
     function advance(manual) {
         if(!initialized)return;
@@ -1007,7 +1010,22 @@ WallpaperItem {
         library.refresh(); library.show(); library.raise(); library.requestActivate();
         library.navigate(page===undefined?0:page)
     }
-    function refreshLibrary() { updateLibrarySnapshot(); if (library && library.visible) library.refresh(); }
+    function playbackDiagnosticsEnabled(){
+        return !!displayEndpoint&&typeof displayEndpoint.playbackDiagnostics==="function"&&displayEndpoint.playbackDiagnostics()
+    }
+    function traceDesktop(stage,started){
+        if(started>0)console.log("ARCANE_TRANSITION "+JSON.stringify({stage:stage,at:Date.now(),elapsedMs:Date.now()-started,display:assignmentDisplayId}))
+    }
+    function refreshLibrary() {
+        var started=playbackDiagnosticsEnabled()?Date.now():0
+        updateLibrarySnapshot()
+        traceDesktop("library-snapshot",started)
+        if(library&&library.visible){
+            var uiStart=started?Date.now():0
+            library.requestBackgroundRefresh()
+            traceDesktop(library.deferredLibraryRefresh?"library-deferred":"library-refresh",uiStart)
+        }
+    }
     Rectangle { anchors.fill: parent; color: "black" }
     Rectangle {
         anchors.centerIn:parent
@@ -1067,7 +1085,9 @@ WallpaperItem {
     }
     property int front: 0
     property int pending: -1
+    property double desktopDecodeStarted:0
     function loadWallpaper() {
+        desktopDecodeStarted=playbackDiagnosticsEnabled()?Date.now():0
         fade.stop();
         var visibleImage=front===0?layerA:layerB;
         var incoming=front===0?layerB:layerA;
@@ -1083,6 +1103,8 @@ WallpaperItem {
         var incoming=index===0?layerA:layerB;
         if(incoming.source.toString()!==currentImage)return;
         pending=-1;
+        traceDesktop("desktop-image-ready",desktopDecodeStarted)
+        desktopDecodeStarted=0
         fade.target=incoming; fade.duration=Math.max(0,wallpaper.configuration.TransitionMs);
         front=index; fade.start();
     }
