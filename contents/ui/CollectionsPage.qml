@@ -1251,6 +1251,8 @@ Item {
                 RowLayout {
                     Layout.fillWidth:true
                     QQC.Label {text:win.dirty?qsTr("Unsaved Changes"):"";color:Native.Appearance.colors.warning;Layout.fillWidth:true;elide:Text.ElideRight}
+                    ArcaneButton {objectName:"discardCollection";visible:win.editing;text:win.dirty?qsTr("Cancel"):qsTr("Close");onClicked:if(win.editId)win.load(win.editId);else win.browseFallback()}
+                    ArcaneButton {objectName:"saveCollection";visible:win.editing&&win.dirty;text:win.activeLabels(win.editId).length?qsTr("Save Changes"):qsTr("Save");enabled:win.dirty&&!!nameField.text.trim();highlighted:win.activeLabels(win.editId).length>0;onClicked:win.save()}
                     ArcaneButton {
                         objectName:"saveAndPlaySingle"
                         visible:win.editing&&win.dirty&&win.activeLabels(win.editId).length===0&&win.monitorMode==="single"
@@ -1259,8 +1261,6 @@ Item {
                         enabled:win.dirty&&!!nameField.text.trim()&&win.canPlayIndependent
                         onClicked:win.save(true)
                     }
-                    ArcaneButton {objectName:"saveCollection";visible:win.editing;text:win.activeLabels(win.editId).length?qsTr("Save Changes"):qsTr("Save Set");enabled:win.dirty&&!!nameField.text.trim();onClicked:win.save()}
-                    ArcaneButton {objectName:"discardCollection";visible:win.editing;text:win.dirty?qsTr("Cancel"):qsTr("Close");onClicked:if(win.editId)win.load(win.editId);else win.browseFallback()}
                 }
             }
         }
