@@ -11,6 +11,8 @@ Item {
     id:win
     signal returnToLibrary()
     property bool embedded:false
+    property bool expertControls:false
+    readonly property bool registrationWarning:resolved.registered.some(function(r){return r.status!=="connected"})||desktopScreens.some(function(s){return !s.displayId})
     Native.DisplayDiscovery { id: discovery }
     Native.WallpaperCatalogue { id: catalogue }
     Native.DisplayControl { id: control }
@@ -34,7 +36,7 @@ Item {
         property string label:""
         property string value:""
         property color valueColor:Native.Appearance.colors.text
-        Layout.fillWidth:true;Layout.preferredWidth:1;Layout.minimumWidth:0;Layout.minimumHeight:42
+        Layout.fillWidth:true;Layout.preferredWidth:1;Layout.minimumWidth:0;Layout.minimumHeight:36
         spacing:2
         QQC.Label {text:fact.label;color:Native.Appearance.colors.muted;font.pixelSize:12;Layout.fillWidth:true;elide:Text.ElideRight}
         QQC.Label {
@@ -91,7 +93,7 @@ Item {
         QQC.MenuSeparator {}
         QQC.MenuItem {
             objectName:"advancedDisplayAction"
-            text:qsTr("Advanced details")
+            text:qsTr("Advanced Details")
             checkable:true;checked:win.detailsExpanded&&win.effectiveInspected===displayActions.screenId
             enabled:displayActions.valid
             onTriggered:if(displayActions.valid){win.inspectedScreen=displayActions.screenId;win.detailsExpanded=checked}
@@ -214,7 +216,7 @@ Item {
             ArcaneTextField {id:monitorField;Layout.fillWidth:true;placeholderText:qsTr("e.g. 21x9")}
             QQC.Label {text:qsTr("Companion tag (optional)")}
             ArcaneTextField {id:companionField;Layout.fillWidth:true;placeholderText:qsTr("Automatic for 21x9 / 16x9")}
-            QQC.Label {text:qsTr("Rotation interval")}
+            QQC.Label {text:qsTr("Rotation Interval")}
             DurationEditor {id:durationField}
             QQC.Label {visible:settingsDialog.problem!=="";text:settingsDialog.problem;color:Native.Appearance.colors.danger;wrapMode:Text.WordWrap;Layout.fillWidth:true}
             RowLayout {
@@ -370,6 +372,7 @@ Item {
             contentWidth:availableWidth
             contentHeight:displayContent.implicitHeight+12
             QQC.ScrollBar.horizontal.policy:QQC.ScrollBar.AlwaysOff
+            QQC.ScrollBar.vertical.policy:QQC.ScrollBar.AsNeeded
             Item {
                 width:displayScroll.availableWidth
                 height:displayContent.implicitHeight+12
@@ -378,14 +381,15 @@ Item {
                 objectName:"displayContent"
                 width:Math.min(920,Math.max(1,parent.width-16))
                 anchors.horizontalCenter:parent.horizontalCenter
-                y:4;height:implicitHeight;spacing:12
+                y:4;height:implicitHeight;spacing:6
                 DesktopLayoutPreview {
                     id:desktopPreview
                     objectName:"displaysDesktopArrangement"
                     Layout.fillWidth:true
-                    Layout.preferredHeight:Math.max(155,Math.min(340,win.height*0.51,(displayContent.width-16)*bounds.height/bounds.width+64+(unknown.length?44:0)))
+                    Layout.preferredHeight:Math.max(115,Math.min(340,displayScroll.availableHeight*0.46,(displayContent.width-16)*bounds.height/bounds.width+(win.expertControls?64:18)+(unknown.length?44:0)))
                     displays:win.desktopScreens;members:win.desktopImages
-                    heading:qsTr("Desktop arrangement");headingDetail:win.displayCount
+                    heading:win.expertControls?qsTr("Desktop Arrangement"):"";headingDetail:win.expertControls||win.registrationWarning?win.displayCount:""
+                    showCropHint:win.expertControls
                     showResolution:true;previewImageWidth:1200;previewImageHeight:700
                     interactive:true;contextActions:true;flat:true;selectedId:win.effectiveInspected
                     onDisplaySelected:function(id){win.inspectedScreen=id}
@@ -438,34 +442,34 @@ Item {
                             Rectangle {Layout.fillWidth:true;Layout.preferredHeight:1;color:Native.Appearance.colors.border}
                             GridLayout {
                                 objectName:"displayFacts_"+(win.desktopScreens[displayCard.index]||{}).id
-                                Layout.fillWidth:true;columns:2;columnSpacing:24;rowSpacing:12
+                                Layout.fillWidth:true;columns:2;columnSpacing:24;rowSpacing:6
                                 DisplayFact {
                                     label:qsTr("Resolution")
                                     value:modelData.width>0&&modelData.height>0?qsTr("%1 × %2").arg(modelData.width).arg(modelData.height):qsTr("Unknown")
                                 }
-                                DisplayFact {label:qsTr("Aspect ratio");value:win.aspect(modelData.width,modelData.height)}
+                                DisplayFact {label:qsTr("Aspect Ratio");value:win.aspect(modelData.width,modelData.height)}
                                 DisplayFact {
-                                    label:displayCard.playback.syncActive?qsTr("Playback arrangement"):qsTr("Playback source")
+                                    label:qsTr("Playback Source")
                                     value:displayCard.playback.playbackLabel||qsTr("No active playback source")
                                     valueColor:Native.Appearance.colors.accentText
                                 }
                                 DisplayFact {
-                                    label:qsTr("Rotation interval")
+                                    label:qsTr("Rotation Interval")
                                     value:displayCard.endpoint.available&&displayCard.intervalSeconds>0?win.period(displayCard.intervalSeconds):qsTr("Unavailable")
                                 }
                                 DisplayFact {
-                                    label:qsTr("Current wallpaper")
+                                    label:qsTr("Current Wallpaper")
                                     value:displayCard.playback.current?win.imageName(displayCard.playback.current):qsTr("No current wallpaper")
                                 }
                                 DisplayFact {
-                                    label:qsTr("Playback mode")
+                                    label:qsTr("Playback Mode")
                                     value:!displayCard.endpoint.available?qsTr("Unavailable"):displayCard.playback.syncActive?qsTr("Synchronised"):displayCard.endpoint.linked?qsTr("Legacy duo"):qsTr("Independent")
                                 }
                             }
                             Rectangle {Layout.fillWidth:true;Layout.preferredHeight:1;color:Native.Appearance.colors.border}
                             ArcaneToolButton {
                                 objectName:"advancedDetailsToggle_"+(win.desktopScreens[displayCard.index]||{}).id
-                                text:qsTr("Advanced details")
+                                text:qsTr("Advanced Details")
                                 icon.name:win.detailsExpanded?"go-down":"go-next"
                                 checkable:true;checked:win.detailsExpanded
                                 onClicked:win.detailsExpanded=checked
@@ -487,7 +491,7 @@ Item {
                         }
                     }
                 }
-                QQC.Label {visible:win.resolved.registered.some(function(r){return r.status!=="connected"});text:qsTr("Other saved displays");color:Native.Appearance.colors.text;font.bold:true}
+                QQC.Label {visible:win.resolved.registered.some(function(r){return r.status!=="connected"});text:qsTr("Other Saved Displays");color:Native.Appearance.colors.text;font.bold:true}
                 Repeater {
                     model: win.resolved.registered.filter(function(r){return r.status!=="connected"})
                     delegate: QQC.Label {
