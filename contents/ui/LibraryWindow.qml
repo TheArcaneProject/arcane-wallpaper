@@ -168,7 +168,7 @@ Window {
                 var root=sourceRoots.filter(function(r){return path===r || path.indexOf(r==="/"?"/":r+"/")===0}).sort(function(a,b){return b.length-a.length})[0]
                 return (root.split("/").pop()||"/")+(relative==="."?"":"/"+relative)
             }
-            return relative==="."?qsTr("Root folder"):relative
+            return relative==="."?(path.split("/").pop()||"/"):relative
         }
         function visibleImages(){return Selection.visibleOrder(layoutRows)}
         function selectRange(url,add) {
@@ -652,22 +652,27 @@ Window {
                     spacing:8
             RowLayout {
                 Layout.fillWidth:true
-                Item {
-                    Layout.preferredWidth:filter.implicitWidth;Layout.preferredHeight:36
-                }
                 Item {Layout.fillWidth:true;Layout.preferredWidth:1}
                 ArcaneTextField {id:search;objectName:"librarySearch";placeholderText:qsTr("Search wallpapers…");Layout.fillWidth:true;Layout.preferredWidth:720;Layout.minimumWidth:100;Layout.maximumWidth:720;onTextChanged:if(library.visible)library.refresh()}
                 Item {Layout.fillWidth:true;Layout.preferredWidth:1}
-                ArcaneLibraryFilter {id:filter;objectName:"libraryFilter";enabled:!library.assignmentMode;onActivated:library.refresh()}
             }
-            Flow {
-                Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:8
-                layoutDirection:Qt.RightToLeft
-                Row {
+            RowLayout {
+                Layout.fillWidth:true;spacing:12
+                RowLayout {
+                    objectName:"libraryBrowseToolbar"
+                    visible:engine.sourceMode===0
+                    Layout.alignment:Qt.AlignTop
+                    Layout.preferredWidth:librarySidebar.available&&library.sidebarOpen?library.effectiveSidebarWidth:Math.min(260,library.width*0.35)
+                    Layout.minimumWidth:140
                     spacing:5
-                    QQC.Label {text:qsTr("Browse by");anchors.verticalCenter:parent.verticalCenter}
-                    ArcaneComboBox {id:grouping;enabled:engine.sourceMode===0;model:[qsTr("None"),qsTr("Folder"),qsTr("Favourites"),qsTr("Assigned displays"),qsTr("Aspect ratio")];currentIndex:4;onActivated:{library.collapsed=[];library.navigationKey=null;library.preferencesChanged()}}
+                    QQC.Label {text:qsTr("Browse by")}
+                    ArcaneComboBox {id:grouping;objectName:"libraryBrowseBy";Layout.fillWidth:true;Layout.minimumWidth:75;model:[qsTr("None"),qsTr("Folder"),qsTr("Favourites"),qsTr("Assigned displays"),qsTr("Aspect ratio")];currentIndex:4;onActivated:{library.collapsed=[];library.navigationKey=null;library.preferencesChanged()}}
                 }
+                Flow {
+                objectName:"libraryGalleryToolbar"
+                Layout.fillWidth:true;Layout.minimumWidth:0;Layout.preferredHeight:childrenRect.height;spacing:8
+                layoutDirection:Qt.RightToLeft
+                ArcaneLibraryFilter {id:filter;objectName:"libraryFilter";enabled:!library.assignmentMode;onActivated:library.refresh()}
                 Row {
                     spacing:5
                     QQC.Label {text:qsTr("Sort by");anchors.verticalCenter:parent.verticalCenter}
@@ -718,6 +723,7 @@ Window {
                 }
                 QQC.CheckBox {id:thisDisplay;visible:engine.sourceMode===0;text:qsTr("This display only");onToggled:library.refresh()}
                 ArcaneButton {visible:!!library.sourceFilter;text:qsTr("Clear source filter");onClicked:library.clearSourceFilter();QQC.ToolTip.visible:hovered;QQC.ToolTip.text:library.sourceFilter}
+                }
             }
             QQC.Label {
                 objectName:"libraryStatusWarning"
