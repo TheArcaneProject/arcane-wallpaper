@@ -189,6 +189,8 @@ Item {
             compare(collectionPage.thumbnailWidth,380)
             collectionPage.setGalleryZoom(400)
             wait(100)
+            gallery.positionViewAtIndex(12,GridView.Beginning)
+            wait(100)
             var offset=gallery.contentY
             verify(offset>gallery.originY)
             mouseWheel(gallery,px,py,0,120,Qt.NoButton,Qt.ControlModifier)
