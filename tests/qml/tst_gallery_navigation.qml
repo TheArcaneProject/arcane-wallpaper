@@ -131,6 +131,44 @@ Item {
             clickControl(collectionPage,"discardCollection")
             compare(collectionPage.editing,false)
         }
+        function test_setsPreviewZoom(){
+            setPage.visible=false
+            collectionPage.visible=true
+            collectionPage.reload()
+            collectionPage.monitorMode="multi"
+            collectionPage.draft([])
+            collectionPage.setGalleryZoom(240)
+            compare(collectionPage.setsMode,true)
+            var slider=findChild(collectionPage,"setsThumbnailSize")
+            var gallery=findChild(collectionPage,"setsPreviewGallery")
+            verify(slider&&gallery)
+            tryVerify(function(){return slider.visible&&gallery.visible&&gallery.width>600},2000)
+            wait(80)
+            compare(gallery.cellWidth,360)
+            mouseClick(slider,Math.round(slider.width*0.35),Math.round(slider.height/2))
+            tryVerify(function(){return gallery.cellWidth<360})
+            var smaller=gallery.cellWidth
+            mouseClick(slider,Math.round(slider.width*0.65),Math.round(slider.height/2))
+            tryVerify(function(){return gallery.cellWidth>smaller})
+            var before=collectionPage.thumbnailWidth
+            var tileBefore=gallery.cellWidth
+            mouseWheel(gallery,Math.round(gallery.width/2),Math.round(gallery.height/2),0,120,Qt.NoButton,Qt.ControlModifier)
+            tryCompare(collectionPage,"thumbnailWidth",before+20)
+            verify(gallery.cellWidth>tileBefore)
+            tryCompare(slider,"value",before+20)
+            mouseWheel(gallery,Math.round(gallery.width/2),Math.round(gallery.height/2),0,-120,Qt.NoButton,Qt.ControlModifier)
+            tryCompare(collectionPage,"thumbnailWidth",before)
+            compare(gallery.cellWidth,tileBefore)
+            mouseWheel(gallery,Math.round(gallery.width/2),Math.round(gallery.height/2),0,120,Qt.NoButton,Qt.NoModifier)
+            compare(collectionPage.thumbnailWidth,before)
+            collectionPage.setGalleryZoom(1000)
+            compare(collectionPage.thumbnailWidth,400)
+            collectionPage.setGalleryZoom(-100)
+            compare(collectionPage.thumbnailWidth,120)
+            collectionPage.setGalleryZoom(240)
+            collectionPage.monitorMode="single"
+            collectionPage.load("")
+        }
         function test_setsSidebarAndManagement(){
             setPage.visible=false
             collectionPage.visible=true
