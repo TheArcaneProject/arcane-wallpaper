@@ -559,6 +559,10 @@ Item {
         readonly property var libraryFolders:[{path:"",label:qsTr("All library folders")}].concat(Array.from(new Set(win.pool.map(function(u){return Companions.directory(u)}).filter(function(p){return !!p}))).sort().map(function(p){return {path:p,label:p.replace(/^file:\/\//,"")}}))
         readonly property var candidates:win.pool.filter(function(u){return (creating||addingToMatrix||!win.images.some(function(v){return catalogue.canonicalImage(v)===catalogue.canonicalImage(u)}))&&(!folderFilter||Companions.directory(u)===folderFilter||Companions.directory(u).indexOf(folderFilter+"/")===0)&&(engine.filenameFor(u)+" "+u).toLowerCase().indexOf(pickerSearch.text.toLowerCase())>=0})
         function openForCreation(){addingToMatrix=false;creating=true;open()}
+        function useFolder(){
+            if(!creating||!folderFilter)return
+            var path=folderFilter;close();win.createFromFolder(path)
+        }
         function openForMatrix(){creating=false;addingToMatrix=true;open()}
         property string rangeAnchor:""
         function select(url,modifiers){
@@ -575,6 +579,7 @@ Item {
                 Layout.fillWidth:true
                 QQC.Label {text:qsTr("%1 selected").arg(picker.chosen.length)}
                 Item {Layout.fillWidth:true}
+                ArcaneButton {objectName:"useLibraryFolder";visible:picker.creating&&!!picker.folderFilter;text:qsTr("Use entire folder");onClicked:picker.useFolder();QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Use this existing library folder and keep its membership updated.")}
                 ArcaneButton {text:qsTr("Select all shown");onClicked:picker.chosen=win.uniqueImages(picker.chosen.concat(picker.candidates))}
                 ArcaneButton {text:qsTr("Clear");onClicked:{picker.chosen=[];picker.rangeAnchor=""}}
             }
@@ -760,7 +765,7 @@ Item {
     }
     QQC.Action {
         id:fromFolder
-        text:qsTr("Add folder…")
+        text:qsTr("Link external folder…")
         icon.name:"folder-new"
         enabled:!win.editing&&!win.dirty
         onTriggered:sourceFolder.open()
@@ -778,13 +783,13 @@ Item {
         QQC.Menu {
             id:singleCreationMenu;objectName:"singleSetSourceMenu"
             title:qsTr("Single monitor")
-            QQC.MenuItem {text:qsTr("Link external folder…");onTriggered:win.startCreation("single","folder")}
+            QQC.MenuItem {visible:win.expertControls;text:qsTr("Link external folder…");onTriggered:win.startCreation("single","folder")}
             QQC.MenuItem {text:qsTr("Choose from Library…");onTriggered:win.startCreation("single","images")}
             QQC.MenuItem {objectName:"blankSingleSetAction";text:qsTr("Blank set");onTriggered:win.startCreation("single","blank")}
         }
         QQC.Menu {
             title:qsTr("Multi-monitor")
-            QQC.MenuItem {text:qsTr("Link external folder…");onTriggered:win.startCreation("multi","folder")}
+            QQC.MenuItem {visible:win.expertControls;text:qsTr("Link external folder…");onTriggered:win.startCreation("multi","folder")}
             QQC.MenuItem {text:qsTr("Choose from Library…");onTriggered:win.startCreation("multi","images")}
             QQC.MenuItem {objectName:"blankSetAction";visible:win.expertControls;text:qsTr("Blank set (advanced)");onTriggered:win.startCreation("multi","blank")}
         }
@@ -805,7 +810,7 @@ Item {
         id:sidebarMenu
         objectName:"emptySidebarMenu"
         QQC.MenuItem {action:newSetAction}
-        QQC.MenuItem {action:fromFolder}
+        QQC.MenuItem {action:fromFolder;visible:win.expertControls}
         QQC.MenuItem {action:fromImages}
         QQC.MenuSeparator {visible:win.expertControls&&win.embeddedWorkspace}
         QQC.MenuItem {action:manageGroupsAction;visible:win.expertControls&&win.embeddedWorkspace}
@@ -822,7 +827,7 @@ Item {
         QQC.MenuItem {text:qsTr("Delete set…");enabled:!win.editing&&!win.dirty;onTriggered:win.requestDelete(setContext.targetId)}
         QQC.MenuSeparator {}
         QQC.MenuItem {action:newSetAction}
-        QQC.MenuItem {action:fromFolder}
+        QQC.MenuItem {action:fromFolder;visible:win.expertControls}
         QQC.MenuItem {action:fromImages}
     }
     QQC.Menu {
