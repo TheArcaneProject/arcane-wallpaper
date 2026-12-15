@@ -163,6 +163,39 @@ Item {
             compare(collectionPage.thumbnailWidth,before)
             collectionPage.setGalleryZoom(1000)
             compare(collectionPage.thumbnailWidth,400)
+            // Populate the actual multi-monitor gallery until it overflows.
+            // Draft-only IDs exercise delegate hit testing without writing test scenes to disk.
+            collectionPage.setIds=Array.from({length:24},function(_,i){return "zoom-test-"+i})
+            tryVerify(function(){return gallery.contentHeight>gallery.height+gallery.cellHeight*2})
+            gallery.positionViewAtBeginning()
+            wait(100)
+            var top=gallery.contentY
+            var px=Math.round(gallery.cellWidth/2),py=Math.round(gallery.cellHeight/2)
+            // At maximum zoom, Ctrl-wheel up must not scroll or exceed the limit.
+            mouseWheel(gallery,px,py,0,120,Qt.NoButton,Qt.ControlModifier)
+            wait(250)
+            compare(collectionPage.thumbnailWidth,400)
+            compare(gallery.contentY,top)
+            // Ctrl-wheel down over a real delegate must zoom out, not scroll down.
+            mouseWheel(gallery,px,py,0,-120,Qt.NoButton,Qt.ControlModifier)
+            tryCompare(collectionPage,"thumbnailWidth",380)
+            wait(250)
+            verify(gallery.atYBeginning)
+            tryCompare(slider,"value",380)
+            // Unmodified wheel input still scrolls the overflowing gallery.
+            mouseWheel(gallery,px,py,0,-120,Qt.NoButton,Qt.NoModifier)
+            tryVerify(function(){return gallery.contentY>top+1},2000)
+            tryVerify(function(){return !gallery.moving},2000)
+            compare(collectionPage.thumbnailWidth,380)
+            collectionPage.setGalleryZoom(400)
+            wait(100)
+            var offset=gallery.contentY
+            verify(offset>gallery.originY)
+            mouseWheel(gallery,px,py,0,120,Qt.NoButton,Qt.ControlModifier)
+            wait(300)
+            compare(collectionPage.thumbnailWidth,400)
+            compare(gallery.contentY,offset)
+            collectionPage.setIds=[]
             collectionPage.setGalleryZoom(-100)
             compare(collectionPage.thumbnailWidth,120)
             collectionPage.setGalleryZoom(240)
