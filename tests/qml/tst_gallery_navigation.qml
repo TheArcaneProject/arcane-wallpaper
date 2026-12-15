@@ -104,6 +104,33 @@ Item {
             clickControl(collectionPage,"discardCollection")
             compare(collectionPage.editing,false)
         }
+        function test_libraryFolderCreation(){
+            setPage.visible=false
+            collectionPage.visible=true
+            collectionPage.reload()
+            collectionPage.startCreation("single","images")
+            var picker=findChild(collectionPage,"addWallpapersPicker")
+            verify(picker)
+            tryCompare(picker,"opened",true)
+            verify(picker.libraryFolders.length>1)
+            var folder=picker.libraryFolders[1].path
+            picker.folderFilter=folder
+            verify(picker.candidates.length>0)
+            verify(picker.candidates.every(function(u){
+                var p=picker.folderUrl(u)
+                return p===folder||p.indexOf(folder+"/")===0
+            }))
+            clickControl(collectionPage,"useLibraryFolder")
+            tryCompare(picker,"opened",false)
+            compare(collectionPage.editing,true)
+            compare(collectionPage.editId,"")
+            verify(collectionPage.hasFolders)
+            var keys=Object.keys(collectionPage.folders)
+            compare(keys.length,1)
+            compare(collectionPage.folders[keys[0]].recursive,true)
+            clickControl(collectionPage,"discardCollection")
+            compare(collectionPage.editing,false)
+        }
         function test_setsSidebarAndManagement(){
             setPage.visible=false
             collectionPage.visible=true
