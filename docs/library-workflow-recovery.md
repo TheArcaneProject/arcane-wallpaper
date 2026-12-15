@@ -17,3 +17,16 @@ Design choices: display filter does not mutate assignments or rotation; hidden
 selections across ordinary folder/search filters remain intentional. Rubber band
 selects intersecting visible tiles, including Ctrl additive and reverse drags;
 edge autoscroll is not implemented in this initial pass.
+
+Phase 2 initial integration: new set creation from the embedded Sets workspace
+uses the existing Library, with additive click/shift selection, Select all shown,
+Clear, Cancel, Review/Create, and recursive live-folder linking. Save and restore
+ordinary Library selection and display filter. Keep the standalone picker as a
+fallback and keep existing suggested-additions/edit picker intact for now;
+review-to-Library navigation with preserved manual pairing remains to be designed.
+
+Phase 3 initial geometry: centre review header and list at a common zoom-driven
+width, size monitor columns proportional to aspect, cap by available workspace,
+scale row height along with width, preserve drag/drop and all row controls.
+Increase zoom range to 640 and use larger decode bounds for the larger preview;
+this needs real desktop performance and visual validation. No playback changes.

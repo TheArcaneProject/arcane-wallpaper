@@ -41,12 +41,13 @@ Item {
     readonly property bool playing:!!setId&&Object.keys(groups).some(function(id){return groups[id].enabled&&groups[id].collectionId===setId})
     function draftSignature(){return JSON.stringify([titleField.text,columns,rows,mode,linkFolder])}
     readonly property bool dirty:!setId||initialSignature!==draftSignature()
-    property int thumbnail: 100
+    property int thumbnail: 180
     readonly property int rowControlsWidth: 148
     readonly property int scrollbarGutter: 16
     readonly property int cellSpacing: 6
+    readonly property var reviewMetrics:Matrix.reviewGeometry(monitors,Math.max(1,root.width-24),thumbnail,rowControlsWidth,scrollbarGutter,cellSpacing)
     function columnWidth(display) {
-        return Matrix.columnWidth(display,monitors,Math.max(1,root.width-24-scrollbarGutter-rowControlsWidth-cellSpacing*monitors.length))
+        return Matrix.columnWidth(display,monitors,reviewMetrics.artworkWidth)
     }
     readonly property string groupId: Matrix.arrangement(groups, columns)
     readonly property var playable: rows.filter(function(r) { return r.included && Matrix.complete(r, columns) })
@@ -292,10 +293,12 @@ Item {
         RowLayout {
             Layout.fillWidth:true
             Item {Layout.fillWidth:true}
-            GalleryZoomBar {sliderName:"matrixThumbnailSize";from:72;to:280;stepSize:4;value:root.thumbnail;onMoved:root.thumbnail=Math.round(value)}
+            GalleryZoomBar {sliderName:"matrixThumbnailSize";from:72;to:640;stepSize:4;value:root.thumbnail;onMoved:root.thumbnail=Math.round(value)}
         }
         RowLayout {
-            Layout.fillWidth: true
+            Layout.alignment:Qt.AlignHCenter
+            Layout.preferredWidth:root.reviewMetrics.width
+            Layout.maximumWidth:root.reviewMetrics.width
             spacing:root.cellSpacing
             Item { Layout.preferredWidth: root.rowControlsWidth;Layout.minimumWidth:root.rowControlsWidth;Layout.maximumWidth:root.rowControlsWidth }
             Repeater {
@@ -319,7 +322,10 @@ Item {
             Item { Layout.preferredWidth: root.scrollbarGutter-root.cellSpacing }
         }
         Item {
-            Layout.fillWidth:true;Layout.fillHeight:true
+            Layout.alignment:Qt.AlignHCenter
+            Layout.preferredWidth:root.reviewMetrics.width
+            Layout.maximumWidth:root.reviewMetrics.width
+            Layout.fillHeight:true
         ListView {
             id: list
             objectName:"matrixPreviewGallery"
@@ -335,7 +341,7 @@ Item {
                 readonly property var modelData: root.rows[index]
                 readonly property bool complete: Matrix.complete(modelData, root.columns)
                 width: list.width - root.scrollbarGutter
-                height: Math.max(100, root.thumbnail + 24)
+                height: Math.max(100, root.reviewMetrics.artworkHeight + 24)
                 color: "#26202f"
                 radius: 6
                 RowLayout {
@@ -400,8 +406,8 @@ Item {
                                 anchors.fill: parent
                                 anchors.bottomMargin: 24
                                 source: cell.url
-                                sourceSize.width: 640
-                                sourceSize.height: 320
+                                sourceSize.width: 1600
+                                sourceSize.height: 700
                                 asynchronous: true
                                 fillMode: Image.PreserveAspectFit
                             }
@@ -453,7 +459,7 @@ Item {
         }
         GalleryZoomWheel {
             anchors.fill:parent
-            onZoomRequested:function(steps){root.thumbnail=Math.max(72,Math.min(280,Math.round(root.thumbnail+16*steps)))}
+            onZoomRequested:function(steps){root.thumbnail=Math.max(72,Math.min(640,Math.round(root.thumbnail+16*steps)))}
         }
         }
         ArcaneToolButton {

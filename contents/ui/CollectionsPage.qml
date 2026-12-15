@@ -16,6 +16,14 @@ Item {
     required property var engine
     signal returnToLibrary()
     signal manageSavedGroups()
+    property bool useSharedLibrary:false
+    signal sharedLibraryRequested(string mode,var urls)
+    function completeSharedLibrarySelection(mode,urls,folder){
+        if(editing||dirty||matrix.active)return
+        chooseMonitorMode(mode)
+        if(folder)createFromFolder(folder,true)
+        else createFromImages(urls)
+    }
     property bool embeddedWorkspace:false
     readonly property Item settingsHost:matrix.active&&matrix.item?matrix.item.settingsHost:collectionFooter
     property bool expertControls:!embeddedWorkspace
@@ -576,7 +584,10 @@ Item {
         function folderUrl(url){var s=String(url);return s.slice(0,s.lastIndexOf("/"))}
         readonly property var libraryFolders:[{path:"",label:qsTr("All library folders")}].concat(Array.from(new Set(win.pool.map(function(u){return picker.folderUrl(u)}).filter(function(p){return !!p}))).sort().map(function(p){return {path:p,label:LibraryLayout.folder(p+"/image")}}))
         readonly property var candidates:win.pool.filter(function(u){return (!suggestionsOnly||info(u).kind==="suggested")&&(!folderFilter||picker.folderUrl(u)===folderFilter||picker.folderUrl(u).indexOf(folderFilter+"/")===0)&&(engine.filenameFor(u)+" "+u).toLowerCase().indexOf(pickerSearch.text.toLowerCase())>=0})
-        function openForCreation(){addingToMatrix=false;creating=true;open()}
+        function openForCreation(){
+            if(win.useSharedLibrary){win.sharedLibraryRequested(win.monitorMode,[]);return}
+            addingToMatrix=false;creating=true;open()
+        }
         function useFolder(){
             if(!creating||!folderFilter)return
             var path=folderFilter;close();win.createFromFolder(path,true)

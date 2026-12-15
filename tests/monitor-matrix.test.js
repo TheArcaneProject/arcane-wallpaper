@@ -51,3 +51,14 @@ const geo=m.screenGeometry([{connector:"DP-1",number:1,x:-3440,y:0,width:3440,he
 assert.ok(geo[0].positioned&&geo[1].positioned&&!geo[2].positioned);
 assert.strictEqual(m.desktopBounds(geo).width,6000);
 assert.notStrictEqual(geo[0].id,geo[1].id);
+
+const compactReview=m.reviewGeometry([wide,normal],3400,72,148,16,6)
+const largeReview=m.reviewGeometry([wide,normal],3400,640,148,16,6)
+assert.ok(compactReview.width<600)
+assert.ok(largeReview.width>compactReview.width)
+assert.equal(compactReview.artworkHeight,72)
+assert.equal(largeReview.artworkHeight,640)
+const narrowReview=m.reviewGeometry([wide,normal],650,640,148,16,6)
+assert.equal(narrowReview.width,650)
+assert.ok(narrowReview.artworkHeight<640)
+assert.ok(Math.abs(m.columnWidth(wide,[wide,normal],narrowReview.artworkWidth)+m.columnWidth(normal,[wide,normal],narrowReview.artworkWidth)-narrowReview.artworkWidth)<0.001)

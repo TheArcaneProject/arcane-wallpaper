@@ -164,10 +164,17 @@ function desktopBounds(displays) {
 }
 
 // Keep header and cell widths identical, with a neutral width for unknown geometry.
+function displayWeight(d){return d.width>0&&d.height>0?Math.max(0.4,Math.min(4,d.width/d.height)):1.6}
 function columnWidth(display,monitors,available){
-    function weight(d){return d.width>0&&d.height>0?Math.max(0.4,Math.min(4,d.width/d.height)):1.6}
-    var total=monitors.reduce(function(s,d){return s+weight(d)},0)
-    return total>0?available*weight(display)/total:0
+    var total=monitors.reduce(function(s,d){return s+displayWeight(d)},0)
+    return total>0?available*displayWeight(display)/total:0
+}
+// Zoom sets a common artwork height, not the width of the entire workspace.
+function reviewGeometry(monitors,available,thumbnail,controls,gutter,spacing){
+    var total=monitors.reduce(function(s,d){return s+displayWeight(d)},0)
+    var chrome=controls+gutter+spacing*monitors.length
+    var art=Math.max(0,Math.min(available-chrome,total*thumbnail))
+    return {width:Math.min(available,chrome+art),artworkWidth:art,artworkHeight:total>0?art/total:0}
 }
 
 // Geometry for connected outputs, even before their persistent identities are registered.

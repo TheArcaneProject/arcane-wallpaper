@@ -200,7 +200,8 @@ Window {
         }
         function selectVisible() {
             var order=visibleImages()
-            setSelection(order,order[0]||"")
+            if(libraryPickMode){var next=marked.slice();order.forEach(function(u){if(next.indexOf(u)<0)next.push(u)});setSelection(next,order[0]||selected)}
+            else setSelection(order,order[0]||"")
         }
         property var baseEntries: []
         property var navigationGroups: []
@@ -337,6 +338,32 @@ Window {
         property int pageIndex:0
         readonly property int workspaceIndex:pageIndex>1?pageIndex-1:pageIndex
         readonly property Item activeSettingsHost:pageIndex===1&&collectionsLoader.item?collectionsLoader.item.settingsHost:pageIndex===2&&setsLoader.item?setsLoader.item.settingsHost:pageIndex===5&&foldersLoader.item?foldersLoader.item.settingsHost:null
+        property string libraryPickMode:""
+        property var beforeLibraryPick:({})
+        function beginSetLibrarySelection(mode,urls){
+            if(libraryPickMode)return
+            beforeLibraryPick={marked:marked.slice(),selected:selected,anchor:selectionAnchor,displayOnly:thisDisplay.checked}
+            libraryPickMode=mode
+            thisDisplay.checked=false
+            setSelection(urls||[],"")
+            navigate(0)
+            refresh()
+        }
+        function finishSetLibrarySelection(accept,folder){
+            if(!libraryPickMode)return
+            var mode=libraryPickMode,urls=markedImages(),saved=beforeLibraryPick
+            if(accept&&!folder&&!urls.length)return
+            libraryPickMode="";beforeLibraryPick=({})
+            thisDisplay.checked=!!saved.displayOnly
+            setSelection(saved.marked||[],saved.selected||"")
+            selectionAnchor=saved.anchor||""
+            refresh()
+            if(navigate(1)&&accept)collectionsLoader.item.completeSharedLibrarySelection(mode,urls,folder||"")
+        }
+        function selectedFolderUrl(){
+            if(navigationMode!==1||navigationKey===null)return ""
+            return "file://"+String(navigationKey).split("/").map(encodeURIComponent).join("/")
+        }
         function navigate(index){
             if(index<0||index>5||(index>0&&engine.sourceMode!==0))return false
             var loader=[null,collectionsLoader,setsLoader,playbackLoader,displaysLoader,foldersLoader][index]
@@ -691,12 +718,18 @@ Window {
                 localMode:!!library.engine&&library.engine.sourceMode===0
                 accent:library.accent
                 muted:library.muted
+                enabled:!library.libraryPickMode
                 onRequested:function(index){library.navigate(index>1?index+1:index)}
             }
             StackLayout {
                 Layout.fillWidth:true;Layout.fillHeight:true;currentIndex:library.workspaceIndex
                 ColumnLayout {
                     spacing:8
+            RowLayout {
+                visible:!!library.libraryPickMode;Layout.fillWidth:true
+                QQC.Label {text:library.libraryPickMode==="multi"?qsTr("Choose wallpapers for a Multi-Monitor Set"):qsTr("Choose wallpapers for a Single Monitor Set");font.bold:true;color:Native.Appearance.colors.accentText;Layout.fillWidth:true}
+                ArcaneButton {text:qsTr("Cancel");onClicked:library.finishSetLibrarySelection(false,"")}
+            }
             RowLayout {
                 Layout.fillWidth:true
                 Item {Layout.fillWidth:true;Layout.preferredWidth:1}
@@ -757,7 +790,7 @@ Window {
                         }
                     }
                 }
-                ArcaneCheckBox {id:thisDisplay;objectName:"libraryThisDisplayOnly";visible:engine.sourceMode===0;text:qsTr("This display only");onToggled:library.refresh()}
+                ArcaneCheckBox {id:thisDisplay;objectName:"libraryThisDisplayOnly";visible:engine.sourceMode===0;enabled:!library.libraryPickMode;text:qsTr("This display only");onToggled:library.refresh()}
                 ArcaneButton {visible:!!library.sourceFilter;text:qsTr("Clear source filter");onClicked:library.clearSourceFilter();QQC.ToolTip.visible:hovered;QQC.ToolTip.text:library.sourceFilter}
                 }
             }
@@ -961,10 +994,10 @@ Window {
                         acceptedButtons:Qt.LeftButton | Qt.RightButton
                         onClicked:function(mouse){
                             if(engine.sourceMode===0) {
-                                if(mouse.button===Qt.RightButton){library.openDisplayMenu(tile.modelData);return}
+                                if(mouse.button===Qt.RightButton){if(!library.libraryPickMode)library.openDisplayMenu(tile.modelData);return}
                                 grid.forceActiveFocus()
-                                if(mouse.modifiers & Qt.ShiftModifier)library.selectRange(tile.modelData,!!(mouse.modifiers & Qt.ControlModifier))
-                                else library.selectTile(tile.modelData,(mouse.modifiers & Qt.ControlModifier)?"toggle":"single")
+                                if(mouse.modifiers & Qt.ShiftModifier)library.selectRange(tile.modelData,!!library.libraryPickMode||!!(mouse.modifiers & Qt.ControlModifier))
+                                else library.selectTile(tile.modelData,(library.libraryPickMode||(mouse.modifiers & Qt.ControlModifier))?"toggle":"single")
                             } else {
                                 library.setSelection([tile.modelData],tile.modelData)
                                 if(mouse.button===Qt.RightButton)library.openDisplayMenu(tile.modelData)
@@ -1011,8 +1044,9 @@ Window {
                         Layout.fillWidth:true;Layout.fillHeight:true;currentIndex:library.pageIndex===2?1:0
                         Loader {id:collectionsLoader;active:false;asynchronous:false
                             Connections {target:collectionsLoader.item;function onReturnToLibrary(){library.navigate(0)}
-                                function onManageSavedGroups(){library.navigate(2)}}
-                            onLoaded:if(item){item.embeddedWorkspace=true;item.expertControls=Qt.binding(function(){return library.expertControls})}
+                                function onManageSavedGroups(){library.navigate(2)}
+                                function onSharedLibraryRequested(mode,urls){library.beginSetLibrarySelection(mode,urls)}}
+                            onLoaded:if(item){item.embeddedWorkspace=true;item.useSharedLibrary=true;item.expertControls=Qt.binding(function(){return library.expertControls})}
                         }
                         Loader {id:setsLoader;active:false;asynchronous:false
                             onLoaded:if(item)item.sharedSettings=true
@@ -1044,7 +1078,7 @@ Window {
                 Layout.maximumHeight:40
                 RowLayout {
                     objectName:"libraryFooterActions"
-                    visible:library.pageIndex===0
+                    visible:library.pageIndex===0&&!library.libraryPickMode
                     Layout.fillWidth:true;Layout.minimumWidth:0;spacing:8
                     QQC.Label {text:library.multiSelected?qsTr("%1 images selected (%2 outside this view)").arg(library.marked.length).arg(library.marked.filter(function(u){return library.entries.indexOf(u)<0}).length):library.selected?engine.filenameFor(library.selected):qsTr("Ctrl-click individual images · Shift-click a range");color:Native.Appearance.colors.text;elide:Text.ElideMiddle;Layout.fillWidth:true;Layout.minimumWidth:0;QQC.ToolTip.visible:truncated&&footerHover.hovered;QQC.ToolTip.text:text;HoverHandler {id:footerHover}}
                     QQC.Label {text:engine.groupActive?qsTr("Group: %1").arg(engine.groupState.name):engine.collectionActive?qsTr("%1 · %2 eligible").arg(engine.collectionState.name).arg(engine.eligible().length):engine.linkedRequested?qsTr("Duo: %1").arg(engine.linkedState.status):qsTr("%1 in this display’s rotation").arg(engine.eligible().length);color:library.muted;elide:Text.ElideRight;Layout.maximumWidth:library.width*0.26;Layout.minimumWidth:0;QQC.ToolTip.visible:truncated&&rotationHover.hovered;QQC.ToolTip.text:text;HoverHandler {id:rotationHover}}
@@ -1070,6 +1104,14 @@ Window {
                             QQC.MenuItem { text: qsTr("Statistics"); visible:library.expertControls; onTriggered: { engine.account(); dashboard.refresh(); dashboard.show(); dashboard.raise(); dashboard.requestActivate() } }
                     }
                 }
+                }
+                RowLayout {
+                    visible:library.pageIndex===0&&!!library.libraryPickMode;Layout.fillWidth:true
+                    QQC.Label {text:qsTr("%1 selected · %2 outside this view").arg(library.markedImages().length).arg(library.markedImages().filter(function(u){return library.entries.indexOf(u)<0}).length);Layout.fillWidth:true;color:Native.Appearance.colors.text}
+                    ArcaneButton {text:qsTr("Select all shown");enabled:library.visibleImages().length>0;onClicked:library.selectVisible()}
+                    ArcaneButton {text:qsTr("Clear");enabled:library.markedImages().length>0;onClicked:library.setSelection([],"")}
+                    ArcaneButton {text:qsTr("Use entire folder");visible:!!library.selectedFolderUrl();onClicked:library.finishSetLibrarySelection(true,library.selectedFolderUrl());QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Link this library folder recursively and keep its membership updated.")}
+                    ArcaneButton {objectName:"sharedLibraryConfirm";text:library.libraryPickMode==="multi"?qsTr("Review scenes"):qsTr("Create set");highlighted:true;enabled:library.markedImages().length>0;onClicked:library.finishSetLibrarySelection(true,"")}
                 }
                 Item {visible:library.pageIndex!==0;Layout.fillWidth:true}
                 Item {
