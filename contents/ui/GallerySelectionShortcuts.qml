@@ -4,7 +4,6 @@ import QtQuick.Window
 
 Item {
     id:keys
-    visible:false
     width:0;height:0
     property bool active:false
     property bool canSelectAll:true
