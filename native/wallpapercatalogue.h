@@ -344,6 +344,9 @@ public:
         if(!ok)return {{"ok",false},{"error",error_}};
         return {{"ok",true},{"displayIds",ids},{"setIds",created},{"sceneIds",sceneIds},{"collectionIds",collectionIds},{"catalogueSaved",true},{"snapshot",data()}};
     }
+    Q_INVOKABLE bool saveExpertControls(bool enabled){
+        return mutate([&](QJsonObject &doc,QString &){doc.insert("expertControls",enabled);return true;});
+    }
     Q_INVOKABLE bool saveFollowWindowDisplay(bool enabled){
         return mutate([&](QJsonObject &doc,QString &){doc.insert("followWindowDisplay",enabled);return true;});
     }
@@ -1260,6 +1263,7 @@ private:
             || !doc.value("displays").isObject() || !doc.value("assignments").isObject()
             || !doc.value("sets").isObject()) return false;
         if(doc.contains("followWindowDisplay")&&!doc.value("followWindowDisplay").isBool())return false;
+        if(doc.contains("expertControls")&&!doc.value("expertControls").isBool())return false;
         if (doc.contains("libraryFolders") && (!doc.value("libraryFolders").isObject() || !validFolders(doc.value("libraryFolders").toObject()))) return false;
         if (doc.contains("libraryPreferences")) {
             if (!doc.value("libraryPreferences").isObject()) return false;
