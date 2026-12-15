@@ -54,3 +54,18 @@ edits and monitor columns across hide/show, and appending a second pair via
 shared selection. This tests the editor lifecycle, not a full interactive
 LibraryWindow round trip or physical desktop rendering. No production changes
 in this verification commit.
+
+Verification f007fdd: performance run 49636049382 passed. Medians (recovery ->
+workflow): cold previews 70 -> 69 ms, forward 3 -> 3 ms, tab return 1 -> 1 ms,
+first Sets tile 1131 -> 1127 ms, Sets to playback 85 -> 86 ms, peak playback RSS
+126352 -> 124764 KiB. No measured regression in these synthetic workloads;
+physical desktop and large matrix rendering are not covered.
+Functional run 49636049476 failed only at the new zoom assertion. The gallery
+fixture supplies hardcoded display IDs, but the earlier bulk integration test
+persists the same artwork with real generated display IDs; folderRows reuses
+those saved mappings. Consequently the gallery fixture is not a valid monitor
+layout for this test. Move the round-trip test into BulkCompanionIntegration,
+where matching registered display IDs are available. Assert two actual columns,
+nonzero workspace width, zoom growth, suggested/included context dispatch,
+retention of a manually edited scene and successful addition. No production
+changes; both previously passing drag and shared single-set tests remain.

@@ -16,12 +16,13 @@ Item {
         property var displays: []
         property int reloads: 0
         property string playbackMarker: "unchanged"
+        property var libraryFiles:[]
         function startSynchronisedPlayback(columns, key, seconds) {
             playbackMarker = key
             return ""
         }
         function reloadAssignments() { reloads++ }
-        function centralFiles() { return [] }
+        function centralFiles() { return libraryFiles }
         function centralDisplays() { return displays }
         function filenameFor(u) { return String(u).split("/").pop() }
     }
@@ -252,7 +253,53 @@ Item {
             tryCompare(loader.item, "phase", "review", 10000)
             compare(loader.item.playable.length, 1)
             compare(loader.item.files.length, 2)
+            // Test the shared Library round-trip using the registered display IDs
+            // that actually own these saved scene mappings in the test catalogue.
+            var review=loader.item
+            compare(review.monitors.length,2)
+            tryVerify(function(){return review.width>600})
+            review.thumbnail=72
+            var compact=review.reviewMetrics.width
+            review.thumbnail=640
+            verify(review.reviewMetrics.width>compact,
+                   "Zoom should grow a two-display review: "+compact+" -> "+review.reviewMetrics.width)
+            verify(review.reviewMetrics.width<=review.width-24+0.01)
+            // Make the saved row editable and modify its name. Keep the membership
+            // intact so the append operation must preserve the edited draft.
+            review.update(0,{id:"",name:"Manually edited scene"})
+            var before=JSON.stringify(review.rows[0])
+            var cols=JSON.stringify(review.columns)
+            var count=review.rows.length
+            fakeEngine.libraryFiles=pair.concat([testFixture.urls.parkWide,testFixture.urls.parkRegular])
+            page.useSharedLibrary=true
+            var requests=[]
+            function capture(mode,urls,context){requests.push({mode:mode,urls:urls,context:context})}
+            page.sharedLibraryRequested.connect(capture)
+            review.libraryRequested()
+            compare(requests.length,1)
+            compare(requests[0].mode,"matrix-add")
+            compare(requests[0].context[testFixture.urls.starWide].kind,"included")
+            // Simulate leaving and returning without accepting new artwork.
+            page.visible=false
+            wait(80)
+            page.visible=true
+            verify(loader.item===review)
+            compare(JSON.stringify(review.rows[0]),before)
+            compare(JSON.stringify(review.columns),cols)
+            // A second visit accepts the other saved pair; the existing edit survives.
+            review.libraryRequested()
+            compare(requests.length,2)
+            page.completeSharedLibrarySelection("matrix-add",[testFixture.urls.parkWide,testFixture.urls.parkRegular],"")
+            tryCompare(review,"phase","review",10000)
+            tryVerify(function(){return review.rows.length>count},10000)
+            compare(JSON.stringify(review.rows[0]),before)
+            compare(JSON.stringify(review.columns),cols)
+            compare(review.playable.length,2)
+            page.sharedLibraryRequested.disconnect(capture)
+            page.useSharedLibrary=false
+            fakeEngine.libraryFiles=[]
             loader.item.cancelled()
+            compare(loader.active,false)
             page.createFromFolder("file://" + testFixture.folder)
             tryCompare(loader.item, "phase", "review", 10000)
             compare(loader.item.playable.length, 2)
