@@ -31,6 +31,9 @@ Item {
     readonly property var statuses:scanner?scanner.status:({})
     readonly property var details:scanner?scanner.details:({})
     readonly property bool scanning:!!scanner&&!!scanner.scanning
+    property bool showScanProgress:false
+    onScanningChanged:if(scanning)scanProgressDelay.restart();else {scanProgressDelay.stop();showScanProgress=false}
+    Timer {id:scanProgressDelay;interval:300;onTriggered:win.showScanProgress=win.scanning}
     Native.LibrarySourceScanner {id:legacyScanner;folders:win.visible&&!win.managed&&!win.draftMode?win.committed:({})}
     Native.LibraryImageIndex {id:metadata}
     function requestMetadata(){if(!draftMode&&visible&&scanner)metadata.request(scanner.files)}
@@ -134,21 +137,25 @@ Item {
                 onClicked:{if(!win.draftMode&&!win.dirty)win.reload();if(win.scanner)win.scanner.rescan();if(win.draftMode&&win.draftIndex)win.draftIndex.refresh();else metadata.refresh()}
                 QQC.ToolTip {parent:rescanButton;z:10000;visible:rescanButton.hovered;delay:500;text:rescanButton.text}
             }
-            QQC.BusyIndicator {running:win.scanning;visible:running;Layout.preferredWidth:28;Layout.preferredHeight:28}
+            // Reserve a fixed slot and avoid flashing a spinner for quick background scans.
+            QQC.BusyIndicator {objectName:"sourceScanProgress";running:win.showScanProgress;opacity:running?1:0;Layout.preferredWidth:28;Layout.preferredHeight:28}
         }
         RowLayout {
             Layout.fillWidth:true;spacing:8
             Repeater {
-                model:[{label:win.draftMode?qsTr("Selected Sources"):qsTr("Saved Sources"),value:String(Object.keys(win.draftMode?win.folders:win.committed).length)},
-                    {label:qsTr("Unique Wallpapers"),value:String(win.scanner?win.scanner.files.length:0)},
-                    {label:qsTr("Total Size"),value:win.sizeText(win.scanner?win.scanner.uniqueBytes:0)}]
+                // Stable delegates: scanner notifications update labels, not the entire row.
+                model:3
                 delegate:Rectangle {
-                    required property var modelData
+                    id:summaryCard
+                    required property int index
+                    objectName:"sourceSummary_"+index
+                    readonly property string summaryLabel:index===0?(win.draftMode?qsTr("Selected Sources"):qsTr("Saved Sources")):index===1?qsTr("Unique Wallpapers"):qsTr("Total Size")
+                    readonly property string summaryValue:index===0?String(Object.keys(win.draftMode?win.folders:win.committed).length):index===1?String(win.scanner?win.scanner.files.length:0):win.sizeText(win.scanner?win.scanner.uniqueBytes:0)
                     Layout.fillWidth:true;Layout.preferredWidth:1;Layout.minimumWidth:0;implicitHeight:58;radius:6;color:"transparent"
                     ColumnLayout {
                         anchors.fill:parent;anchors.margins:6;spacing:3
-                        QQC.Label {text:modelData.label;color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight}
-                        QQC.Label {text:modelData.value;color:Native.Appearance.colors.accentText;font.pixelSize:22;font.bold:true;Layout.fillWidth:true;elide:Text.ElideRight}
+                        QQC.Label {text:summaryCard.summaryLabel;color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight}
+                        QQC.Label {text:summaryCard.summaryValue;color:Native.Appearance.colors.accentText;font.pixelSize:22;font.bold:true;Layout.fillWidth:true;elide:Text.ElideRight}
                     }
                 }
             }
@@ -168,10 +175,14 @@ Item {
                 required property string modelData
                 required property int index
                 readonly property var info:(win.draftMode||win.unchanged(modelData))?win.details[modelData]||({}):({})
-                readonly property var ratioRows:win.ratioCounts(info)
+                readonly property var computedRatios:win.ratioCounts(info)
+                property var ratioRows:[]
+                function updateRatioRows(){if(JSON.stringify(ratioRows)!==JSON.stringify(computedRatios))ratioRows=computedRatios}
+                onComputedRatiosChanged:updateRatioRows()
+                Component.onCompleted:updateRatioRows()
                 readonly property int ratioTotal:ratioRows.reduce(function(n,r){return n+r.count},0)
                 readonly property var draft:win.folders[modelData]||({})
-                readonly property string folderStatus:!win.draftMode&&!win.unchanged(modelData)?"unsaved":!draft.enabled?"disabled":win.statuses[modelData]==="unavailable"?"unavailable":win.scanning?"scanning":win.statuses[modelData]==="ready"?"ready":"pending"
+                readonly property string folderStatus:!win.draftMode&&!win.unchanged(modelData)?"unsaved":!draft.enabled?"disabled":win.statuses[modelData]==="unavailable"?"unavailable":win.statuses[modelData]==="ready"?"ready":win.scanning?"scanning":"pending"
                 readonly property string statusLabel:folderStatus==="unsaved"?qsTr("Unsaved"):folderStatus==="disabled"?qsTr("Disabled"):folderStatus==="unavailable"?qsTr("Unavailable"):folderStatus==="scanning"?qsTr("Scanning"):folderStatus==="ready"?qsTr("Ready"):qsTr("Pending")
                 readonly property color statusColour:folderStatus==="ready"?Native.Appearance.colors.success:folderStatus==="unavailable"||folderStatus==="unsaved"?Native.Appearance.colors.warning:Native.Appearance.colors.muted
                 objectName:"libraryFolder_"+modelData
