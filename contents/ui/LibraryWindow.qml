@@ -125,6 +125,20 @@ Window {
             onClosed:grid.forceActiveFocus()
         }
         Native.WallpaperCatalogue {id:setupStatus}
+        readonly property bool expertControls:!!setupStatus.data.expertControls
+        QQC.Dialog {
+            id:advancedPreferences;objectName:"advancedPreferences";parent:library.contentItem;anchors.centerIn:parent;modal:true
+            title:qsTr("Advanced settings");width:Math.min(library.width-32,480)
+            property string problem:""
+            onOpened:{setupStatus.reload();problem=""}
+            contentItem:ColumnLayout {
+                spacing:10
+                QQC.CheckBox {objectName:"expertControlsPreference";text:qsTr("Enable expert controls");checked:library.expertControls;onToggled:{if(!setupStatus.saveExpertControls(checked)){advancedPreferences.problem=setupStatus.error;checked=library.expertControls}else if(!checked&&library.pageIndex===2)library.navigate(1)}}
+                QQC.Label {text:qsTr("Expose standalone scene administration and additional playback controls. Your wallpaper configuration is unchanged.");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:library.muted}
+                QQC.Label {visible:!!advancedPreferences.problem;text:advancedPreferences.problem;Layout.fillWidth:true;wrapMode:Text.WordWrap;color:Native.Appearance.colors.danger}
+                ArcaneButton {text:qsTr("Done");Layout.alignment:Qt.AlignRight;onClicked:advancedPreferences.close()}
+            }
+        }
         readonly property bool setupOffered:engine&&engine.sourceMode===0&&!setupStatus.error&&setupStatus.data.setupCompleted===false
         Connections {
             target:library.setupWizard
@@ -353,7 +367,9 @@ Window {
             if(entries.indexOf(anchor)>=0)selected=anchor
         }
         function createRelatedSet() {
-            if(!selected || !openSets())return
+            if(!selected)return
+            if(!library.expertControls){if(navigate(1))collectionsLoader.item.requestMultiSet([selected].concat(related.urls));return}
+            if(!openSets())return
             if(related.setIds.length===1)setsWindow.requestLoad(related.setIds[0])
             else setsWindow.requestDraft([selected].concat(related.urls),related.name)
         }
@@ -370,7 +386,9 @@ Window {
         }
         function createBulkSets(){
             var urls=markedImages()
-            if(urls.length>=2&&openSets())setsWindow.openBulk(urls)
+            if(urls.length<2)return
+            if(library.expertControls){if(openSets())setsWindow.openBulk(urls)}
+            else if(navigate(1))collectionsLoader.item.requestMultiSet(urls)
         }
         function createSelectedSet() {
             var urls=markedImages()
@@ -418,14 +436,14 @@ Window {
                 onTriggered:library.openCollections(library.markedImages())
             }
             QQC.MenuItem {
-                visible:engine.sourceMode===0 && library.multiSelected
+                visible:library.expertControls&&engine.sourceMode===0 && library.multiSelected
                 text:qsTr("Create scene from %1 selected images…").arg(library.marked.length)
                 enabled:!engine.assignmentError && Object.keys(engine.assignmentDisplays).length>=library.marked.length
                 onTriggered:library.createSelectedSet()
             }
             QQC.MenuItem {
                 visible:engine.sourceMode===0&&library.multiSelected
-                text:qsTr("Discover scenes…")
+                text:library.expertControls?qsTr("Discover scenes…"):qsTr("Create multi-monitor set…")
                 enabled:!engine.assignmentError&&Object.keys(engine.assignmentDisplays).length>=2
                 onTriggered:library.createBulkSets()
             }
@@ -606,6 +624,7 @@ Window {
                 }
                 Item {Layout.fillWidth:true}
                 ArcaneAppearanceButton {}
+                ArcaneToolButton {objectName:"workspaceSettings";text:qsTr("Settings");icon.name:"configure";onClicked:settingsMenu.open();QQC.Menu {id:settingsMenu;QQC.MenuItem {text:qsTr("Advanced…");onTriggered:advancedPreferences.open()}}}
                 ArcaneWizardButton {accent:library.accent;enabled:engine.sourceMode===0;onClicked:library.openSetupWizard()}
                 ArcaneToolButton {text:qsTr("Refresh");icon.name:"view-refresh";onClicked:{engine.reloadAssignments();engine.rescanLibraryFolders();engine.refreshLibraryImageIndex();library.refresh();if(displaysLoader.item)displaysLoader.item.refresh()}}
             }
@@ -941,7 +960,7 @@ Window {
                     QQC.Menu {
                         id:selectionActions
                             QQC.MenuItem {text:qsTr("Create Single Monitor set…");visible:engine.sourceMode===0 && library.multiSelected;enabled:!engine.assignmentError;onTriggered:library.openCollections(library.markedImages())}
-                            QQC.MenuItem {text:qsTr("Discover scenes…");visible:engine.sourceMode===0&&library.multiSelected;enabled:!engine.assignmentError&&Object.keys(engine.assignmentDisplays).length>=2;onTriggered:library.createBulkSets()}
+                            QQC.MenuItem {text:library.expertControls?qsTr("Discover scenes…"):qsTr("Create multi-monitor set…");visible:engine.sourceMode===0&&library.multiSelected;enabled:!engine.assignmentError&&Object.keys(engine.assignmentDisplays).length>=2;onTriggered:library.createBulkSets()}
                             QQC.MenuItem {text:qsTr("Create scene…");visible:engine.sourceMode===0 && library.multiSelected && library.marked.length<=Object.keys(engine.assignmentDisplays).length;enabled:!engine.assignmentError;onTriggered:library.createSelectedSet()}
                             QQC.MenuItem { text: engine.favourites.indexOf(library.selected)>=0 ? qsTr("Remove favourite") : qsTr("Add favourite"); visible:library.selected!==""&&!library.multiSelected; enabled: !library.multiSelected && library.selected!=="" && engine.files().indexOf(library.selected)>=0; onTriggered: engine.toggleLibraryFavourite(library.selected) }
                             QQC.MenuItem { text: engine.excluded.indexOf(library.selected)>=0 ? qsTr("Include in solo rotation") : qsTr("Exclude from solo rotation"); visible:library.selected!==""&&!library.multiSelected; enabled: !library.multiSelected && library.selected!=="" && engine.files().indexOf(library.selected)>=0; onTriggered: engine.toggleExcluded(library.selected) }
@@ -965,7 +984,7 @@ Window {
                         Loader {id:collectionsLoader;active:false;asynchronous:false
                             Connections {target:collectionsLoader.item;function onReturnToLibrary(){library.navigate(0)}
                                 function onManageSavedGroups(){library.navigate(2)}}
-                            onLoaded:if(item)item.embeddedWorkspace=true
+                            onLoaded:if(item){item.embeddedWorkspace=true;item.expertControls=Qt.binding(function(){return library.expertControls})}
                         }
                         Loader {id:setsLoader;active:false;asynchronous:false
                             Connections {target:setsLoader.item;function onReturnToLibrary(){library.navigate(1)}}
@@ -973,6 +992,7 @@ Window {
                     }
                 }
                 Loader {id:playbackLoader;active:false;asynchronous:false
+                    onLoaded:if(item)item.expertControls=Qt.binding(function(){return library.expertControls})
                     Connections {target:playbackLoader.item;function onReturnToLibrary(){library.navigate(0)}}
                 }
                 Loader {id:displaysLoader;active:false;asynchronous:false
