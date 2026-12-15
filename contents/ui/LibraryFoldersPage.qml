@@ -44,7 +44,7 @@ Item {
         if(bytes>=1024)return (bytes/1024).toFixed(1)+" KiB"
         return bytes+" B"
     }
-    function scanTime(ms){return ms?Qt.formatDateTime(new Date(Number(ms)),"dd MMM yyyy · HH:mm:ss"):qsTr("Not scanned")}
+    function scanTime(ms){return ms?Qt.formatDateTime(new Date(Number(ms)),"dd MMM yyyy · HH:mm"):qsTr("Not scanned")}
     function unchanged(path){return !!committed[path]&&JSON.stringify(committed[path])===JSON.stringify(folders[path])}
     function ratioCounts(row){
         var counts=Object.create(null)
@@ -216,7 +216,13 @@ Item {
                             QQC.Label {id:folderPathLabel;text:folderRow.modelData;color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideMiddle;QQC.ToolTip {parent:folderPathLabel;z:10000;visible:sourceHover.hovered;delay:600;text:folderRow.modelData} HoverHandler{id:sourceHover}}
                         }
                         Rectangle {Layout.preferredWidth:7;Layout.preferredHeight:7;radius:4;color:folderRow.statusColour}
-                        QQC.Label {objectName:"folderStatus_"+folderRow.modelData;text:folderRow.statusLabel;color:folderRow.statusColour}
+                        QQC.Label {
+                            id:folderStatusText
+                            objectName:"folderStatus_"+folderRow.modelData;text:folderRow.statusLabel;color:folderRow.statusColour
+                            readonly property string scanTooltip:folderRow.info.scannedAt?qsTr("Last scanned: %1").arg(win.scanTime(folderRow.info.scannedAt)):""
+                            HoverHandler {id:statusHover}
+                            QQC.ToolTip {parent:folderStatusText;z:10000;visible:statusHover.hovered&&!!folderStatusText.scanTooltip;delay:500;text:folderStatusText.scanTooltip}
+                        }
                         ArcaneToolButton {
                             id:folderActions
                             objectName:"folderActions_"+folderRow.modelData
@@ -270,13 +276,7 @@ Item {
                         Layout.fillWidth:true;columns:folderRow.width>=690?3:2;columnSpacing:12;rowSpacing:3
                         ArcaneCheckBox {objectName:"folderEnabled_"+folderRow.modelData;text:qsTr("Enabled");checked:!!folderRow.draft.enabled;onToggled:win.edit(folderRow.modelData,"enabled",checked)}
                         ArcaneCheckBox {objectName:"folderRecursive_"+folderRow.modelData;text:qsTr("Include Subfolders");checked:!!folderRow.draft.recursive;onToggled:win.edit(folderRow.modelData,"recursive",checked)}
-                        QQC.Label {
-                            visible:folderRow.info.count!==undefined
-                            Layout.fillWidth:true;Layout.columnSpan:folderRow.width>=690?1:2
-                            horizontalAlignment:folderRow.width>=690?Text.AlignRight:Text.AlignLeft
-                            text:qsTr("Last scanned: %1").arg(win.scanTime(folderRow.info.scannedAt))
-                            color:Native.Appearance.colors.muted;font.pixelSize:11;elide:Text.ElideRight
-                        }
+                        Item {Layout.fillWidth:true;visible:folderRow.width>=690}
                     }
                     Rectangle {visible:folderRow.index<list.count-1;Layout.fillWidth:true;Layout.preferredHeight:1;color:Native.Appearance.colors.border}
                 }
