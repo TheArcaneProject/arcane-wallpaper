@@ -612,8 +612,13 @@ Window {
             else if(selected && !marked.length && pool.indexOf(selected)<0)selected="";
         }
         readonly property bool galleryShortcutAvailable:pageIndex===0&&visible&&!viewOptions.visible&&!selectionActions.visible&&!imageMenu.visible&&!assignmentDialog.visible&&!imagePreview.visible&&!advancedPreferences.visible&&!(setupWizard&&setupWizard.visible)
-        Shortcut {sequence:"Ctrl+A";enabled:library.galleryShortcutAvailable&&engine.sourceMode===0&&!(library.activeFocusItem instanceof TextInput)&&!(library.activeFocusItem instanceof TextEdit);onActivated:library.selectVisible()}
-        Shortcut {sequence:"Esc";enabled:library.galleryShortcutAvailable&&(library.marked.length>0||!!library.selected);onActivated:library.setSelection([],"")}
+        GallerySelectionShortcuts {
+            active:library.galleryShortcutAvailable
+            canSelectAll:!!engine&&engine.sourceMode===0
+            hasSelection:library.marked.length>0||!!library.selected
+            onSelectAllRequested:library.selectVisible()
+            onClearRequested:library.setSelection([],"")
+        }
         ArcaneAmbient {objectName:"workspaceAmbient";anchors.fill:parent;z:-1}
         ColumnLayout {
             anchors.fill:parent;anchors.margins:12;spacing:8
