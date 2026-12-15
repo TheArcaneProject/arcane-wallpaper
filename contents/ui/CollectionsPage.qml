@@ -556,9 +556,14 @@ Item {
         property bool creating:false
         property bool addingToMatrix:false
         property string folderFilter:""
+        property bool suggestionsOnly:false
+        readonly property var contextRows:creating?[]:addingToMatrix&&matrix.active&&matrix.item?matrix.item.rows:win.effectiveImages.map(function(u){return {members:{image:u},included:true}})
+        readonly property var contextInfo:creating?({}):Matrix.libraryContext(win.pool,contextRows,addingToMatrix&&matrix.active&&matrix.item?matrix.item.columns:[],addingToMatrix?win.sets:{},function(u){return catalogue.canonicalImage(u)},picker.folderUrl)
+        function info(u){return contextInfo[catalogue.canonicalImage(u)]||{kind:"other",scene:""}}
+        readonly property int suggestedCount:win.pool.filter(function(u){return info(u).kind==="suggested"}).length
         function folderUrl(url){var s=String(url);return s.slice(0,s.lastIndexOf("/"))}
         readonly property var libraryFolders:[{path:"",label:qsTr("All library folders")}].concat(Array.from(new Set(win.pool.map(function(u){return picker.folderUrl(u)}).filter(function(p){return !!p}))).sort().map(function(p){return {path:p,label:LibraryLayout.folder(p+"/image")}}))
-        readonly property var candidates:win.pool.filter(function(u){return (creating||addingToMatrix||!win.images.some(function(v){return catalogue.canonicalImage(v)===catalogue.canonicalImage(u)}))&&(!folderFilter||picker.folderUrl(u)===folderFilter||picker.folderUrl(u).indexOf(folderFilter+"/")===0)&&(engine.filenameFor(u)+" "+u).toLowerCase().indexOf(pickerSearch.text.toLowerCase())>=0})
+        readonly property var candidates:win.pool.filter(function(u){return (!suggestionsOnly||info(u).kind==="suggested")&&(!folderFilter||picker.folderUrl(u)===folderFilter||picker.folderUrl(u).indexOf(folderFilter+"/")===0)&&(engine.filenameFor(u)+" "+u).toLowerCase().indexOf(pickerSearch.text.toLowerCase())>=0})
         function openForCreation(){addingToMatrix=false;creating=true;open()}
         function useFolder(){
             if(!creating||!folderFilter)return
@@ -570,11 +575,16 @@ Item {
             chosen=Selection.pickerChoice(chosen,candidates,rangeAnchor,url,!!(modifiers&Qt.ShiftModifier))
             if(!(modifiers&Qt.ShiftModifier)||candidates.indexOf(rangeAnchor)<0)rangeAnchor=url
         }
-        onOpened:{chosen=[];rangeAnchor="";folderFilter="";libraryFolderChoice.currentIndex=0;pickerSearch.text="";win.reload()}
-        onClosed:{creating=false;addingToMatrix=false}
+        onOpened:{chosen=[];rangeAnchor="";folderFilter="";libraryFolderChoice.currentIndex=0;pickerSearch.text="";win.reload();suggestionsOnly=!creating&&suggestedCount>0}
+        onClosed:{creating=false;addingToMatrix=false;suggestionsOnly=false}
         contentItem:ColumnLayout {
             ArcaneTextField {id:pickerSearch;Layout.fillWidth:true;placeholderText:qsTr("Search library…");onTextChanged:picker.rangeAnchor=""}
             ArcaneComboBox {id:libraryFolderChoice;objectName:"setLibraryFolderFilter";Layout.fillWidth:true;model:picker.libraryFolders;textRole:"label";currentIndex:0;onActivated:{picker.folderFilter=picker.libraryFolders[currentIndex].path;picker.rangeAnchor=""}}
+            RowLayout {
+                visible:!picker.creating;Layout.fillWidth:true
+                QQC.CheckBox {objectName:"suggestedArtworkOnly";text:qsTr("Suggested additions (%1)").arg(picker.suggestedCount);checked:picker.suggestionsOnly;onToggled:{picker.suggestionsOnly=checked;picker.rangeAnchor=""}}
+                QQC.Label {text:qsTr("From folders already used by this set");color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight}
+            }
             QQC.Label {text:qsTr("Click to toggle individual images. Shift-click to add a range.");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:Native.Appearance.colors.muted}
             RowLayout {
                 Layout.fillWidth:true
@@ -591,12 +601,14 @@ Item {
                 QQC.ScrollBar.vertical:QQC.ScrollBar {}
                 delegate:Item {
                     id:tile;required property string modelData
+                    readonly property var context:picker.info(modelData)
                     width:pickerGrid.cellWidth;height:pickerGrid.cellHeight
-                    Rectangle {anchors.fill:parent;anchors.margins:3;radius:5;color:picker.chosen.indexOf(tile.modelData)>=0?Native.Appearance.colors.selection:Native.Appearance.colors.panel;border.color:picker.chosen.indexOf(tile.modelData)>=0?Native.Appearance.colors.accent:"transparent"}
+                    Rectangle {anchors.fill:parent;anchors.margins:3;radius:5;color:picker.chosen.indexOf(tile.modelData)>=0?Native.Appearance.colors.selection:Native.Appearance.colors.panel;border.color:picker.chosen.indexOf(tile.modelData)>=0?Native.Appearance.colors.accent:tile.context.kind==="suggested"?Native.Appearance.colors.success:"transparent"}
                     ColumnLayout {
                         anchors.fill:parent;anchors.margins:7;spacing:3
                         Image {source:tile.modelData;Layout.fillWidth:true;Layout.fillHeight:true;fillMode:Image.PreserveAspectFit;sourceSize.width:220;sourceSize.height:130;asynchronous:true}
                         QQC.Label {text:engine.filenameFor(tile.modelData);Layout.fillWidth:true;elide:Text.ElideMiddle;font.pixelSize:11;color:Native.Appearance.colors.text}
+                        QQC.Label {visible:tile.context.kind!=="other";text:tile.context.kind==="included"?qsTr("✓ Included"):tile.context.scene?qsTr("Missing: %1").arg(tile.context.scene):qsTr("Suggested");Layout.fillWidth:true;elide:Text.ElideRight;font.pixelSize:10;color:tile.context.kind==="included"?Native.Appearance.colors.muted:Native.Appearance.colors.success}
                     }
                     MouseArea {anchors.fill:parent;onClicked:function(mouse){picker.select(tile.modelData,mouse.modifiers)}}
                 }
