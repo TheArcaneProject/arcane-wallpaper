@@ -1,0 +1,25 @@
+import QtQuick
+
+// Share a passive mouse grab with the tile click handler until the drag threshold
+// is crossed. Do not intercept wheel input, right clicks or touch scrolling.
+DragHandler {
+    id:band
+    target:null
+    acceptedDevices:PointerDevice.Mouse|PointerDevice.TouchPad
+    acceptedButtons:Qt.LeftButton
+    grabPermissions:PointerHandler.CanTakeOverFromItems|PointerHandler.CanTakeOverFromHandlersOfDifferentType|PointerHandler.ApprovesTakeOverByAnything
+    property bool additive:false
+    readonly property rect selectionRect:Qt.rect(
+        Math.max(0,Math.min(centroid.pressPosition.x,centroid.position.x)),
+        Math.max(0,Math.min(centroid.pressPosition.y,centroid.position.y)),
+        Math.max(0,Math.min(parent.width,Math.max(centroid.pressPosition.x,centroid.position.x))-Math.max(0,Math.min(centroid.pressPosition.x,centroid.position.x))),
+        Math.max(0,Math.min(parent.height,Math.max(centroid.pressPosition.y,centroid.position.y))-Math.max(0,Math.min(centroid.pressPosition.y,centroid.position.y))))
+    signal selectionStarted(bool add)
+    signal selectionChanged(rect rect,bool add)
+    onActiveChanged:if(active){
+        additive=!!(centroid.modifiers&Qt.ControlModifier)
+        selectionStarted(additive)
+        selectionChanged(selectionRect,additive)
+    }
+    onSelectionRectChanged:if(active)selectionChanged(selectionRect,additive)
+}

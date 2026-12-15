@@ -34,3 +34,14 @@ function pickerChoice(current,order,anchor,target,shift){
     if(order.indexOf(target)<0)return current.slice();
     return shift?range(current,order,anchor,target,true):choose(current,target,"toggle");
 }
+
+// Rectangle coordinates are in the viewport; each tile is represented once.
+function rectangleSelection(tiles,rect,current,add) {
+    var result=add?current.slice():[];
+    tiles.forEach(function(tile){
+        if(tile.x<rect.x+rect.width&&tile.x+tile.width>rect.x&&
+           tile.y<rect.y+rect.height&&tile.y+tile.height>rect.y&&
+           result.indexOf(tile.url)<0)result.push(tile.url);
+    });
+    return result;
+}

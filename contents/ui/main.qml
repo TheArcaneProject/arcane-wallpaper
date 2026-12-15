@@ -205,6 +205,12 @@ WallpaperItem {
         allLocalFiles().forEach(function(u){if(result.indexOf(u)<0) result.push(u)})
         return result
     }
+    // Library eligibility must not depend on the currently playing collection.
+    function libraryFilesForDisplay() {
+        return Assignments.eligible(centralFiles(),assignmentDisplayId,
+            function(url){return root.assignmentIds(url);},
+            function(url){return MonitorTags.matches(url,root.monitorTag);});
+    }
     function libraryFolderSettings() {
         if(!displayEndpoint || !displayEndpoint.catalogue)return {managed:false,folders:{}}
         var managed=displayEndpoint.managedLibrary

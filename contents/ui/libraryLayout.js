@@ -76,7 +76,7 @@ function navigationGroups(urls,mode,usage,assigned,ratio) {
 }
 function navigationFilter(urls,mode,key,usage,assigned,ratio) {
     if(!mode || key===null || key===undefined)return urls.slice();
-    return urls.filter(function(u){return groupKey(u,mode,usage,assigned,ratio)===key;});
+    return urls.filter(function(u){var group=groupKey(u,mode,usage,assigned,ratio);return group===key||(mode===1&&group.indexOf(key==="/"?"/":key+"/")===0);});
 }
 function shortFolder(key,keys) {
     var parts=key.split("/").filter(function(p){return p!=="";});
@@ -131,8 +131,7 @@ function escapeHtml(text) {
     return String(text).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 }
 
-// Folder navigation has structural parents, but selecting a folder retains the
-// existing exact-folder filter. A parent without direct images only expands.
+// Structural folder parents are selectable recursively; expansion is independent.
 function folderTreeRows(groups,roots,closed) {
     roots=Array.prototype.slice.call(roots||[]);
     closed=closed||[];

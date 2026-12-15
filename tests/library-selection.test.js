@@ -26,3 +26,8 @@ console.log("Library selection tests passed (18 checks)");
 assert.deepEqual(plain(c.pickerChoice(["hidden","a"],["a","b","c","d"],"a","d",true)),["hidden","a","b","c","d"]);
 assert.deepEqual(plain(c.pickerChoice(["a","b"],["a","b","c"],"a","b",false)),["a"]);
 assert.deepEqual(plain(c.pickerChoice(["hidden"],["a","b"],"hidden","b",true)),["hidden","b"]);
+
+const tiles=[{url:"a",x:0,y:0,width:100,height:80},{url:"b",x:100,y:0,width:100,height:80},{url:"c",x:0,y:80,width:100,height:80}];
+assert.deepEqual(plain(c.rectangleSelection(tiles,{x:10,y:10,width:150,height:60},["hidden"],false)),["a","b"]);
+assert.deepEqual(plain(c.rectangleSelection(tiles,{x:10,y:10,width:150,height:60},["hidden","a"],true)),["hidden","a","b"]);
+assert.deepEqual(plain(c.rectangleSelection(tiles,{x:100,y:0,width:100,height:80},[],false)),["b"]);

@@ -176,6 +176,28 @@ Window {
             if(order.indexOf(selectionAnchor)<0)selectionAnchor=url
             setSelection(Selection.range(marked,order,selectionAnchor,url,add),url,true)
         }
+        property var dragBase:[]
+        function selectRectangle(rect,add){
+            var tiles=[]
+            for(var i=0;i<grid.count;i++){
+                var row=grid.itemAtIndex(i)
+                if(!row||row.modelData.header)continue
+                var p=row.mapToItem(grid,0,row.modelData.packed?32:0)
+                if(p.y>=grid.height||p.y+tileHeight<=0)continue
+                var urls=row.modelData.urls||[]
+                for(var j=0;j<urls.length;j++){
+                    var x=p.x+j*tileWidth
+                    if(x>=grid.width||x+tileWidth<=0)continue
+                    // Clip to the viewport so offscreen cached tiles cannot be selected.
+                    var left=Math.max(0,x),top=Math.max(0,p.y)
+                    tiles.push({url:urls[j],x:left,y:top,
+                        width:Math.min(grid.width,x+tileWidth)-left,
+                        height:Math.min(grid.height,p.y+tileHeight)-top})
+                }
+            }
+            var chosen=Selection.rectangleSelection(tiles,rect,dragBase,add)
+            if(JSON.stringify(chosen)!==JSON.stringify(marked))setSelection(chosen,selected)
+        }
         function selectVisible() {
             var order=visibleImages()
             setSelection(order,order[0]||"")
@@ -586,7 +608,7 @@ Window {
             if(engine.sourceMode===0){var roots=Object.keys(engine.libraryFolderSettings().folders||{}).sort();if(JSON.stringify(roots)!==JSON.stringify(sourceRoots))sourceRoots=roots}
             engine.updatePairIndex();
             var query=search.text.toLowerCase(); var mode=filter.currentIndex;
-            var pool=engine.sourceMode===0 && !thisDisplay.checked?engine.centralFiles():engine.files();
+            var pool=engine.sourceMode===0?(thisDisplay.checked?engine.libraryFilesForDisplay():engine.centralFiles()):engine.files();
             if(engine.sourceMode===0)engine.indexLibraryImages(engine.centralFiles());
             // Do not recreate menu delegates while a context menu is open.
             if (!imageMenu.visible) {
@@ -615,7 +637,7 @@ Window {
             var groups=LibraryLayout.navigationGroups(baseEntries,navigationMode,usage,function(u){return engine.assignmentLabel(u)},function(u){return library.ratioFor(u)})
             if(JSON.stringify(navigationGroups)!==JSON.stringify(groups))navigationGroups=groups
             applyNavigation();
-            var retained=Selection.keep(marked,engine.sourceMode===0?centralPool.concat(pool):pool)
+            var retained=Selection.keep(marked,engine.sourceMode===0&&!thisDisplay.checked?centralPool:pool)
             if(JSON.stringify(retained)!==JSON.stringify(marked))setSelection(retained,selected)
             else if(selected && !marked.length && pool.indexOf(selected)<0)selected="";
         }
@@ -735,7 +757,7 @@ Window {
                         }
                     }
                 }
-                ArcaneCheckBox {id:thisDisplay;visible:engine.sourceMode===0;text:qsTr("This display only");onToggled:library.refresh()}
+                ArcaneCheckBox {id:thisDisplay;objectName:"libraryThisDisplayOnly";visible:engine.sourceMode===0;text:qsTr("This display only");onToggled:library.refresh()}
                 ArcaneButton {visible:!!library.sourceFilter;text:qsTr("Clear source filter");onClicked:library.clearSourceFilter();QQC.ToolTip.visible:hovered;QQC.ToolTip.text:library.sourceFilter}
                 }
             }
@@ -797,10 +819,10 @@ Window {
                                     Item {visible:library.navigationMode===1&&!navItem.modelData.branch;Layout.preferredWidth:18}
                                     ArcaneGlyph {glyph:library.navigationMode===1?"sources":"library";color:library.navigationMode===1?library.folderDepthColour(navItem.modelData.depth||0,navItem.highlighted):navItem.highlighted?library.accent:library.muted;Layout.preferredWidth:16;Layout.preferredHeight:16}
                                     QQC.Label {text:library.navigationMode===1?navItem.modelData.label:library.groupLabel(navItem.modelData.key);color:library.navigationMode===1?library.folderDepthColour(navItem.modelData.depth||0,navItem.highlighted):Native.Appearance.colors.text;font.weight:library.navigationMode===1&&(navItem.modelData.depth||0)===0?Font.DemiBold:Font.Normal;elide:Text.ElideRight;Layout.fillWidth:true}
-                                    QQC.Label {text:String(navItem.modelData.count||navItem.modelData.total||0);color:library.muted}
+                                    QQC.Label {text:String(library.navigationMode===1?navItem.modelData.total:navItem.modelData.count);color:library.muted}
                                 }
                                 background:ArcaneSelectionSurface {selected:navItem.highlighted;hovered:navItem.hovered;selectedFill:Native.Appearance.colors.selection;hoverFill:Native.Appearance.colors.hover}
-                                onClicked:if(library.navigationMode===1&&!modelData.count){if(modelData.branch)library.toggleFolderBranch(modelData.key)}else library.chooseGroup(modelData.key)
+                                onClicked:library.chooseGroup(modelData.key)
                                 QQC.ToolTip.visible:hovered
                                 QQC.ToolTip.text:library.navigationMode===1?modelData.key:library.groupLabel(modelData.key)
                             }
@@ -838,6 +860,14 @@ Window {
             ListView {
                 id:grid;objectName:"libraryPreviewGallery";anchors.fill:parent;clip:true;spacing:3
                 focus:true
+                // Mouse drags select tiles; wheel/touch scrolling remains available.
+                acceptedButtons:Qt.NoButton
+                GalleryRubberBand {
+                    id:rubberBand
+                    enabled:library.galleryShortcutAvailable&&engine.sourceMode===0
+                    onSelectionStarted:function(add){library.dragBase=add?library.markedImages():[];grid.forceActiveFocus()}
+                    onSelectionChanged:function(rect,add){library.selectRectangle(rect,add)}
+                }
                 Keys.onPressed:function(event){
                     if(event.key===Qt.Key_Space && library.selected && !library.assignmentMode){library.openImagePreview(library.selected);event.accepted=true}
                 }
@@ -954,6 +984,13 @@ Window {
                     }
                 }
             }
+                    Rectangle {
+                        visible:rubberBand.active;z:2
+                        x:rubberBand.selectionRect.x;y:rubberBand.selectionRect.y
+                        width:rubberBand.selectionRect.width;height:rubberBand.selectionRect.height
+                        color:Qt.rgba(Native.Appearance.colors.accent.r,Native.Appearance.colors.accent.g,Native.Appearance.colors.accent.b,0.20)
+                        border.color:Native.Appearance.colors.accent;border.width:1
+                    }
                     GalleryZoomWheel {anchors.fill:parent;onZoomRequested:function(steps){thumbnail.value=Math.max(thumbnail.from,Math.min(thumbnail.to,thumbnail.value+20*steps));thumbnailSave.restart()}}
                     }
                     QQC.Label {visible:library.entries.length===0;text:qsTr("No wallpapers match this view.");color:library.muted;Layout.alignment:Qt.AlignHCenter}

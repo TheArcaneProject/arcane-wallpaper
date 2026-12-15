@@ -86,3 +86,8 @@ assert.equal(ctx.bestFit(1870,841,fitDisplays,0.05).close,false);
 assert.equal(ctx.bestFit(1870,841,fitDisplays,0.10).close,true);
 assert.deepEqual(plain(ctx.bestFit(1870,841,fitDisplays,0.10).ids),["wide"]);
 console.log("Aspect ratio presentation and explicit crop tolerance checks passed");
+
+const parentImages=["file:///wall/Duo/AC/Egypt/21x9-a.png","file:///wall/Duo/AC/Paris/16x9-b.png","file:///wall/Duo/AC/direct.png","file:///wall/Duo/AC2/c.png"];
+assert.deepEqual(plain(ctx.navigationFilter(parentImages,1,"/wall/Duo/AC",usage,assign)),parentImages.slice(0,3));
+assert.deepEqual(plain(ctx.navigationFilter(parentImages,1,"/wall/Duo/AC/Egypt",usage,assign)),parentImages.slice(0,1));
+assert.deepEqual(plain(ctx.navigationFilter(parentImages,1,"/",usage,assign)),parentImages);
