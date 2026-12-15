@@ -1194,10 +1194,33 @@ QQC.Dialog {
                                     visible:modeCard.checked;color:root.accent
                                 }
                             }
-                            contentItem:ColumnLayout {
-                                spacing:2
-                                QQC.Label {text:modeCard.text;font.bold:true;color:Native.Appearance.colors.text;Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                                QQC.Label {text:modeCard.modelData.detail;color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                            contentItem:RowLayout {
+                                spacing:12
+                                Item {
+                                    visible:modeCard.modelData.key!=="keep"
+                                    Layout.preferredWidth:92;Layout.preferredHeight:44
+                                    readonly property bool linked:modeCard.modelData.key==="sync"
+                                    Rectangle {
+                                        x:2;y:3;width:49;height:26;radius:3
+                                        color:parent.linked?Native.Appearance.colors.selection:Native.Appearance.colors.raised
+                                        border.color:root.accent
+                                        Rectangle {anchors.horizontalCenter:parent.horizontalCenter;y:parent.height;width:3;height:5;color:root.accent}
+                                        Rectangle {anchors.horizontalCenter:parent.horizontalCenter;y:parent.height+5;width:18;height:2;color:root.accent}
+                                    }
+                                    Rectangle {
+                                        x:58;y:7;width:32;height:22;radius:3
+                                        color:parent.linked?Native.Appearance.colors.selection:Native.Appearance.colors.panel
+                                        border.color:parent.linked?root.accent:Native.Appearance.colors.muted
+                                        Rectangle {anchors.horizontalCenter:parent.horizontalCenter;y:parent.height;width:3;height:5;color:parent.border.color}
+                                        Rectangle {anchors.horizontalCenter:parent.horizontalCenter;y:parent.height+5;width:14;height:2;color:parent.border.color}
+                                    }
+                                    Rectangle {visible:parent.linked;x:49;y:16;width:11;height:2;color:root.accent}
+                                }
+                                ColumnLayout {
+                                    Layout.fillWidth:true;spacing:2
+                                    QQC.Label {text:modeCard.text;font.bold:true;color:Native.Appearance.colors.text;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                                    QQC.Label {text:modeCard.modelData.detail;color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                                }
                             }
                         }
                     }
