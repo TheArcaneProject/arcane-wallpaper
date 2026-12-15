@@ -263,11 +263,12 @@ Item {
             heading: root.rows[root.previewRow] ? qsTr("Preview · %1").arg(root.rows[root.previewRow].name) : qsTr("Desktop layout")
         }
         Flow {
-            visible: root.phase==="review" && root.displays.length>0
+            visible: root.phase==="review" && root.displays.some(function(d){return root.columns.indexOf(d.id)<0})
             Layout.fillWidth: true
             Layout.preferredHeight: childrenRect.height
+            QQC.Label {text:qsTr("Add Display:");color:Native.Appearance.colors.muted}
             Repeater {
-                model: root.displays
+                model: root.displays.filter(function(d){return root.columns.indexOf(d.id)<0})
                 QQC.CheckBox {
                     required property var modelData
                     text: modelData.label + (modelData.available ? "" : qsTr(" (offline)"))
@@ -298,15 +299,20 @@ Item {
             Item { Layout.preferredWidth: root.rowControlsWidth;Layout.minimumWidth:root.rowControlsWidth;Layout.maximumWidth:root.rowControlsWidth }
             Repeater {
                 model: root.monitors
-                QQC.Label {
+                Item {
                     required property var modelData
                     Layout.preferredWidth: root.columnWidth(modelData)
-                    Layout.minimumWidth: 0
-                    Layout.maximumWidth: root.columnWidth(modelData)
-                    horizontalAlignment: Text.AlignHCenter
-                    font.bold: true
-                    elide: Text.ElideRight
-                    text: modelData.label + (modelData.monitorTag ? " · " + modelData.monitorTag : "") + (modelData.available ? "" : qsTr(" (offline)"))
+                    Layout.minimumWidth:0;Layout.maximumWidth:root.columnWidth(modelData)
+                    Layout.preferredHeight:monitorCheck.implicitHeight
+                    QQC.CheckBox {
+                        id:monitorCheck
+                        anchors.horizontalCenter:parent.horizontalCenter
+                        width:Math.min(parent.width,implicitWidth)
+                        checked:true;font.bold:true
+                        text:modelData.label+(modelData.monitorTag?" · "+modelData.monitorTag:"")+(modelData.available?"":qsTr(" (offline)"))
+                        onToggled:if(!checked)root.choose(root.columns.filter(function(k){return k!==modelData.id}))
+                        QQC.ToolTip.visible:hovered;QQC.ToolTip.text:text
+                    }
                 }
             }
             Item { Layout.preferredWidth: root.scrollbarGutter-root.cellSpacing }
