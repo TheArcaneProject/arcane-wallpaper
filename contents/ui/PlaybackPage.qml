@@ -47,7 +47,7 @@ Item {
     property bool queueDragging:false
     readonly property bool queueEditable:!!selected.id&&!!selected.available&&!selected.waiting&&!selected.legacy&&(grouped||!!selected.local)
     function syncQueueRows(){
-        if(queueDragging||(queueMenu&&queueMenu.visible))return
+        if(!queueModel||queueDragging||(queueMenu&&queueMenu.visible))return
         var rows=(showHistory?previous:upcoming)||[]
         if(JSON.stringify(rows)===JSON.stringify(renderedQueue))return
         renderedQueue=rows
@@ -502,16 +502,19 @@ Item {
                                         if(!found)previewCache.append({previewUrl:urls[j]})
                                     }
                                 }
-                                onWantedSourcesChanged:syncCache()
+                                // Coalesce changes to current/next/history from a single snapshot.
+                                onWantedSourcesChanged:Qt.callLater(syncCache)
                                 Component.onCompleted:syncCache()
-                                readonly property var currentItem:{
+                                function cachedItemFor(url){
                                     var revision=previewImages.revision
                                     for(var i=0;i<previewImages.count;i++){
                                         var item=previewImages.itemAt(i)
-                                        if(item&&item.previewUrl===currentSource)return item
+                                        if(item&&item.previewUrl===url)return item
                                     }
                                     return null
                                 }
+                                readonly property int cachedCount:previewCache.count
+                                readonly property var currentItem:cachedItemFor(currentSource)
                                 readonly property bool readyForCurrent:!currentSource||!!currentItem&&(currentItem.status===Image.Ready||currentItem.status===Image.Error)
                                 Item {
                                     Layout.fillWidth:true;Layout.fillHeight:true;Layout.minimumHeight:0;Layout.preferredHeight:180
@@ -632,7 +635,7 @@ Item {
                     QQC.ScrollBar.vertical:QQC.ScrollBar {}
                     delegate:Rectangle {
                         id:queueRow;required property string queueId;required property string queueName;required property string queueImagesJson;required property int index
-                        readonly property var modelData:({id:queueId,name:queueName,images:JSON.parse(queueImagesJson)})
+                        readonly property var modelData:({id:queueId,name:queueName,images:JSON.parse(queueImagesJson||"{}")})
                         width:Math.max(1,queueList.width-16);height:72;radius:7;color:"transparent"
                         ArcaneSelectionSurface {anchors.fill:parent;hovered:queueHover.hovered}
                         HoverHandler {id:queueHover}
