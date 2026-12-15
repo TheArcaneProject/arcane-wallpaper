@@ -1157,14 +1157,13 @@ Item {
                     Layout.fillWidth:true;Layout.fillHeight:true;visible:!win.sequenceActive
                 GridView {
                     id:gallery;objectName:"setsPreviewGallery";anchors.fill:parent;clip:true;focus:visible
-                    // Use the requested size directly rather than stretching to fill a whole number of columns.
                     readonly property real availableWidth:Math.max(1,width-12)
                     readonly property real baseWidth:win.thumbnailWidth*(win.setsMode?1.5:1)
-                    readonly property real threshold:availableWidth/3
-                    // Keep continuous sizing; once a paired preview needs a single column,
-                    // scale towards the full available width at maximum zoom.
-                    cellWidth:Math.min(availableWidth,win.setsMode&&threshold<400&&win.thumbnailWidth>threshold?
-                        availableWidth/2+availableWidth/2*(win.thumbnailWidth-threshold)/(400-threshold):baseWidth)
+                    // Paired scenes must use the whole gallery when only one column fits.
+                    // Keep continuous zoom in multi-column mode; never leave a half-empty
+                    // single-column gallery while the slider approaches its maximum.
+                    readonly property bool singleSceneColumn:win.setsMode&&(baseWidth>availableWidth/2||win.thumbnailWidth===400)
+                    cellWidth:singleSceneColumn?availableWidth:Math.min(availableWidth,baseWidth)
                     cellHeight:win.setsMode?Math.max(100,Math.ceil(cellWidth*0.29)+36):Math.max(90,Math.ceil(cellWidth*0.57)+24)
                     model:win.showingCollection&&!win.sequenceActive?win.galleryItems:[]
                     QQC.ScrollBar.vertical:QQC.ScrollBar {}
