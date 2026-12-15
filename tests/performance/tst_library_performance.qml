@@ -6,10 +6,12 @@ import "../../contents/ui/libraryLayout.js" as Layout
 Item {
     id:host;width:1150;height:620
     property var urls:perfScenes.reduce(function(out,scene){return out.concat([scene.normal,scene.wide])},[])
+    property bool denseMode:false
+    property int denseEdge:512
     UI.LibraryGalleryViewport {
         id:gallery;anchors.fill:parent
         tileWidth:240;tileHeight:169
-        rows:Layout.packRows([{key:"",items:host.urls}],0,Math.max(1,Math.floor((width-12)/tileWidth)),[],false)
+        rows:Layout.packRows([{key:"",items:host.denseMode?perfDenseUrls:host.urls}],0,Math.max(1,Math.floor((width-12)/tileWidth)),[],false)
         cacheBuffer:Layout.galleryCacheBuffer(tileHeight+3,480)
         tileDelegate:UI.ArcanePreview {
             required property string artworkUrl
@@ -17,7 +19,8 @@ Item {
             required property real itemY
             required property real itemWidth
             required property real itemHeight
-            originalSource:artworkUrl;previewEdge:512
+            originalSource:artworkUrl;previewEdge:host.denseMode?host.denseEdge:512
+            retainWhileLoading:false
             x:itemX;y:itemY;width:itemWidth;height:itemHeight
         }
         headerDelegate:Item {}
@@ -30,6 +33,34 @@ Item {
                 var item=gallery.tileForUrl(entry.artworkUrl)
                 return item&&item.status===Image.Ready&&item.width===entry.itemWidth&&item.height===entry.itemHeight
             })
+        }
+        function test_denseScroll(){
+            if(!perfDenseUrls.length)skip("Dense fixtures unavailable")
+            host.denseMode=true
+            // Both revisions run identical positions. The new tier selection
+            // helper is optional so the same harness can measure the baseline.
+            host.denseEdge=typeof Layout.galleryPreviewEdge==="function"?Layout.galleryPreviewEdge(80,1,512):512
+            gallery.tileWidth=80;gallery.tileHeight=78
+            gallery.positionViewAtBeginning()
+            tryVerify(ready,15000)
+            var samples=[],created=gallery.createdTileCount
+            var recycled=gallery.recycledTileCount||0
+            var limit=gallery.contentHeight-gallery.height
+            for(var pass=0;pass<2;pass++){
+                var times=[]
+                for(var i=1;i<=12;i++){
+                    var start=Date.now()
+                    gallery.contentY=limit*(pass===0?i/12:1-i/12)
+                    tryVerify(ready,15000)
+                    times.push(Date.now()-start)
+                }
+                samples.push(times)
+            }
+            console.log("ARCANE_LIBRARY_SCROLL "+JSON.stringify({artworkCount:perfDenseUrls.length,previewEdge:host.denseEdge,samplesMs:samples,created:gallery.createdTileCount-created,recycled:(gallery.recycledTileCount||0)-recycled,peakRssKiB:perfMetrics.peakRssKiB()}))
+            host.denseMode=false
+            gallery.tileWidth=240;gallery.tileHeight=169
+            gallery.positionViewAtBeginning()
+            tryVerify(ready,15000)
         }
         function test_zoomSweep(){
             tryVerify(ready,15000)

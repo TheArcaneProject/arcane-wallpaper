@@ -119,3 +119,19 @@ arrangement. Shortcuts are scoped to the visible page and respect transport
 availability, focused value editors and open popups. Auto-repeat is disabled
 to avoid accidental rapid-fire changes when holding a key. Transport tooltips
 advertise these shortcuts only in the workspace where they are enabled.
+
+Dense Library scrolling follow-up: retain URL-keyed delegates when geometry
+changes, reuse departing model slots for incoming URLs, and trim surplus slots
+to the buffered viewport. Reconciliation skips unchanged viewport spans;
+visible artwork takes precedence over the direction-biased buffer. Library
+preview requests settle to a 256/512/1024 tier using physical pixel width and
+hysteresis after a 350 ms zoom debounce. Recycled images must not display
+previous artwork under a new filename, so Library tiles disable retain-while-
+loading; full artwork and playback remain unchanged. Tooltip objects and their
+metadata calculations are deferred until the 650 ms hover threshold. Hidden
+captions skip unnecessary computation; selected, displaying and eligible URL
+lookups are shared. Tests exercise slot reuse, correct geometry and identity,
+preview tier hysteresis and directional ordering. The benchmark adds 360
+unique synthetic image paths and two full scroll passes in both cold and warm
+processes; readiness timings include polling delay and are not GPU frame times.
+Real desktop scroll pacing and interaction checks remain necessary.

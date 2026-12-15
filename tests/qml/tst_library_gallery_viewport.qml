@@ -23,6 +23,33 @@ Item {
     }
     TestCase {
         name:"LibraryGalleryViewport";when:windowShown
+        function test_recyclesDuringDenseScroll(){
+            gallery.tileWidth=80;gallery.tileHeight=78
+            gallery.positionViewAtBeginning()
+            tryVerify(function(){return !!gallery.tileForUrl(host.urls[0])})
+            var initial=gallery.createdTileCount,recycled=gallery.recycledTileCount
+            var limit=gallery.contentHeight-gallery.height
+            gallery.contentY=Math.floor(limit/2)
+            tryVerify(function(){return gallery.visibleArtwork().every(function(e){return !!gallery.tileForUrl(e.artworkUrl)})})
+            verify(gallery.recycledTileCount>recycled)
+            verify(!gallery.tileForUrl(host.urls[0]))
+            // The recycled first slot may be in the buffer rather than the viewport.
+            verify(gallery.createdTileCount-initial<=gallery.liveTileCount)
+            gallery.contentY=limit
+            tryVerify(function(){return !!gallery.tileForUrl(host.urls[189])})
+            gallery.positionViewAtBeginning()
+            tryVerify(function(){return !!gallery.tileForUrl(host.urls[0])})
+            verify(gallery.liveTileCount<host.urls.length)
+            gallery.visibleArtwork().forEach(function(e){
+                var item=gallery.tileForUrl(e.artworkUrl)
+                verify(!!item)
+                compare(item.artworkUrl,e.artworkUrl)
+                compare(item.x,e.itemX);compare(item.y,e.itemY)
+            })
+            gallery.tileWidth=120;gallery.tileHeight=100
+            gallery.positionViewAtBeginning()
+            tryCompare(gallery.tileForUrl(host.urls[0]),"width",120)
+        }
         function test_zoomKeepsArtworkIdentity(){
             tryVerify(function(){return !!gallery.tileForUrl(host.urls[0])})
             var first=gallery.tileForUrl(host.urls[0])

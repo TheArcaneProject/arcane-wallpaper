@@ -293,6 +293,40 @@ Window {
         property real tileHeight: showTileDetails?thumbnailMetrics.height:Math.ceil(tileWidth*0.57+(showTileUsage?48:32))
         readonly property bool compactTiles: tileWidth<150
         readonly property bool mediumTiles: tileWidth>=150 && tileWidth<220
+        // A single tier for the whole Library. Update after zoom settles,
+        // never on every slider tick. Physical pixels account for HiDPI.
+        property int galleryPreviewEdge:512
+        readonly property real galleryPixelRatio:Screen.devicePixelRatio
+        function settleGalleryPreviewTier(){
+            galleryPreviewEdge=LibraryLayout.galleryPreviewEdge(tileWidth,galleryPixelRatio,galleryPreviewEdge)
+        }
+        onTileWidthChanged:previewTierTimer.restart()
+        onGalleryPixelRatioChanged:previewTierTimer.restart()
+        Timer {id:previewTierTimer;interval:350;onTriggered:library.settleGalleryPreviewTier()}
+        readonly property bool detailedTileCaptions:showTileDetails&&!compactTiles&&!mediumTiles
+        readonly property var markedLookup:{
+            var out=Object.create(null)
+            marked.forEach(function(url){out[url]=true})
+            return out
+        }
+        readonly property var displayNameLookup:{
+            var out=Object.create(null)
+            displayRows.forEach(function(row){
+                if(row.current)out[row.current]=(out[row.current]?out[row.current]+", ":"")+row.label
+            })
+            return out
+        }
+        readonly property var relatedLookup:{
+            var out=Object.create(null)
+            related.urls.forEach(function(url){out[Companions.key(url)]=true})
+            return out
+        }
+        readonly property var eligibleTileLookup:{
+            var out=Object.create(null)
+            // Do not ask the engine for an entire eligible list per tile.
+            if(detailedTileCaptions&&engine)engine.eligible().forEach(function(url){out[url]=true})
+            return out
+        }
         property var layoutRows: []
         property var sortedSections: []
         property int packedSectionMode:0
@@ -430,7 +464,7 @@ Window {
         }
         onSelectedChanged:updateRelated()
         function relationFor(url) {
-            return related.urls.some(function(u){return Companions.key(u)===Companions.key(url)})?related.kind:""
+            return related.urls.length&&relatedLookup[Companions.key(url)]?related.kind:""
         }
         function relationText(kind) {
             return kind==="saved"?qsTr("Saved scene member"):kind==="detected"?qsTr("Detected companion"):kind==="suggested"?qsTr("Same-folder suggestion"):""
@@ -486,7 +520,7 @@ Window {
         property string actionNotice: ""
         property bool actionError: false
         function displayNames(url) {
-            return Array.prototype.slice.call(displayRows).filter(function(r){return r.current===url}).map(function(r){return r.label}).join(", ")
+            return displayNameLookup[url]||""
         }
         function canDisplay(row,url) {
             return !row.group && row.available && row.local && row.ready && (!row.linked || Array.prototype.indexOf.call(row.eligible || [],url)>=0)
@@ -974,14 +1008,19 @@ Window {
                     readonly property string modelData:artworkUrl
                     x:itemX;y:itemY;width:itemWidth;height:itemHeight
                                 readonly property string relation:library.relationFor(modelData)
-                                readonly property bool selectedTile:library.selected===modelData||library.marked.indexOf(modelData)>=0
+                                readonly property bool selectedTile:library.selected===modelData||!!library.markedLookup[modelData]
                                 readonly property string displayingOn:library.displayNames(modelData)
                                 readonly property bool currentTile:displayingOn!==""||engine.currentImage===modelData
                     ArcaneSelectionSurface { anchors.fill: parent; anchors.margins: 3; selected:tile.selectedTile;hovered:tileMouse.containsMouse&&!grid.moving;selectedFill:engine.nightshade?Native.Appearance.colors.selection:Native.Appearance.colors.selection;hoverFill:engine.nightshade?Native.Appearance.colors.hover:Native.Appearance.colors.hover;border.color:tile.selectedTile?library.accent:tile.relation?library.relationColour(tile.relation):"transparent";border.width:tile.selectedTile||tile.relation?2:0 }
                     ColumnLayout { anchors.fill: parent; anchors.margins: library.compactTiles?4:5; spacing: library.compactTiles?1:3
                         Item {
                             Layout.fillWidth:true;Layout.fillHeight:true
-                            ArcanePreview { anchors.fill:parent;originalSource:tile.modelData;previewEdge:512 }
+                            ArcanePreview {
+                                anchors.fill:parent;originalSource:tile.modelData;previewEdge:library.galleryPreviewEdge
+                                // A recycled tile represents a different URL;
+                                // never show the departed artwork under its new name.
+                                retainWhileLoading:false
+                            }
                             QQC.Label {
                                 anchors.left:parent.left;anchors.bottom:parent.bottom;anchors.margins:3
                                 readonly property var info:library.libraryPickContext[tile.modelData]||({})
@@ -999,26 +1038,49 @@ Window {
                             }
                         }
                         QQC.Label { text: engine.filenameFor(tile.modelData); font.pixelSize:library.compactTiles?10:12; Layout.fillWidth: true; elide: Text.ElideMiddle; color: library.selected===tile.modelData ? "#ffffff" : (engine && engine.nightshade ? Native.Appearance.colors.text : Native.Appearance.colors.text) }
-                        QQC.Label { visible:library.showTileDetails &&  engine.sourceMode === 0 && !library.compactTiles && !library.mediumTiles && library.navigationKey===null; text: library.folderLabel(LibraryLayout.folder(tile.modelData)); Layout.fillWidth: true; elide: Text.ElideMiddle; color: Native.Appearance.colors.muted; font.pixelSize: 11 }
-                        QQC.Label { visible:library.showTileDetails &&  !library.compactTiles && !library.mediumTiles && engine.companionFor(tile.modelData)!==""; text: qsTr("Companion: %1").arg(engine.filenameFor(engine.companionFor(tile.modelData))); Layout.fillWidth: true; elide: Text.ElideMiddle; color: engine.nightshade ? Native.Appearance.colors.accentText : Native.Appearance.colors.accentText; font.pixelSize: 11 }
+                        QQC.Label { visible:library.showTileDetails &&  engine.sourceMode === 0 && !library.compactTiles && !library.mediumTiles && library.navigationKey===null; text: visible?library.folderLabel(LibraryLayout.folder(tile.modelData)):""; Layout.fillWidth: true; elide: Text.ElideMiddle; color: Native.Appearance.colors.muted; font.pixelSize: 11 }
+                        QQC.Label { visible:library.detailedTileCaptions && engine.companionFor(tile.modelData)!==""; text: visible?qsTr("Companion: %1").arg(engine.filenameFor(engine.companionFor(tile.modelData))):""; Layout.fillWidth: true; elide: Text.ElideMiddle; color: engine.nightshade ? Native.Appearance.colors.accentText : Native.Appearance.colors.accentText; font.pixelSize: 11 }
                         QQC.Label {
                             visible:library.showTileDetails && engine.sourceMode===0 && !library.compactTiles && !library.mediumTiles
-                            text:engine.assignmentLabel(tile.modelData) ? qsTr("Assigned: %1").arg(engine.assignmentLabel(tile.modelData)) : qsTr("Automatic filename rules")
+                            text:visible?(engine.assignmentLabel(tile.modelData)?qsTr("Assigned: %1").arg(engine.assignmentLabel(tile.modelData)):qsTr("Automatic filename rules")):""
                             color:Native.Appearance.colors.accentText;font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideRight
                         }
-                        QQC.Label { visible:library.showTileUsage&&!library.compactTiles; text: qsTr("%1 views · %2 min").arg(Math.floor((library.usage[tile.modelData]||{}).views||0)).arg(Math.floor(((library.usage[tile.modelData]||{}).seconds||0)/60));color:Native.Appearance.colors.muted;font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideRight }
-                        QQC.Label { visible:library.showTileDetails && !library.compactTiles && !library.mediumTiles; Layout.fillWidth:true;elide:Text.ElideRight; text: (engine.favourites.indexOf(tile.modelData)>=0 ? "★ · " : "")+(engine.excluded.indexOf(tile.modelData)>=0 ? "Excluded" : engine.eligible().indexOf(tile.modelData)<0 ? qsTr("Not in this display’s rotation") : qsTr("In this display’s rotation")); color: library.selected===tile.modelData ? "#ffffff" : (engine && engine.nightshade ? Native.Appearance.colors.text : Native.Appearance.colors.text) }
+                        QQC.Label { visible:library.showTileUsage&&!library.compactTiles; text: visible?qsTr("%1 views · %2 min").arg(Math.floor((library.usage[tile.modelData]||{}).views||0)).arg(Math.floor(((library.usage[tile.modelData]||{}).seconds||0)/60)):"";color:Native.Appearance.colors.muted;font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideRight }
+                        QQC.Label { visible:library.showTileDetails && !library.compactTiles && !library.mediumTiles; Layout.fillWidth:true;elide:Text.ElideRight; text: visible?((engine.favourites.indexOf(tile.modelData)>=0?"★ · ":"")+(engine.excluded.indexOf(tile.modelData)>=0?"Excluded":!library.eligibleTileLookup[tile.modelData]?qsTr("Not in this display’s rotation"):qsTr("In this display’s rotation"))):""; color: library.selected===tile.modelData ? "#ffffff" : (engine && engine.nightshade ? Native.Appearance.colors.text : Native.Appearance.colors.text) }
                     }
                     MouseArea {
                         id:tileMouse
                         anchors.fill:parent
                         hoverEnabled:true
-                        WallpaperDetailsToolTip {
-                            parent:tileMouse
-                            visible:tileMouse.containsMouse&&!grid.moving
-                            delay:650
-                            details:library.imageTooltip(tile.modelData)
-                            accent:library.accent
+                        // Do not allocate a popup or query saved scenes and
+                        // metadata for every thumbnail. Restart when a slot
+                        // changes identity, even under a stationary pointer.
+                        readonly property bool wantsDetails:containsMouse&&!grid.moving&&tile.visible
+                        onWantsDetailsChanged:{
+                            detailDelay.stop();detailPopup.active=false
+                            if(wantsDetails)detailDelay.restart()
+                        }
+                        Connections {
+                            target:tile
+                            function onArtworkUrlChanged(){
+                                detailDelay.stop();detailPopup.active=false
+                                if(tileMouse.wantsDetails)detailDelay.restart()
+                            }
+                        }
+                        Timer {id:detailDelay;interval:650;onTriggered:if(tileMouse.wantsDetails)detailPopup.active=true}
+                        Loader {
+                            id:detailPopup;active:false
+                            sourceComponent:Component {
+                                Item {
+                                    WallpaperDetailsToolTip {
+                                        parent:tileMouse
+                                        visible:tileMouse.wantsDetails
+                                        delay:0
+                                        details:library.imageTooltip(tile.modelData)
+                                        accent:library.accent
+                                    }
+                                }
+                            }
                         }
                         acceptedButtons:Qt.LeftButton | Qt.RightButton
                         onClicked:function(mouse){
@@ -1037,7 +1099,7 @@ Window {
                     ArcaneCheckBox {
                         visible:library.assignmentMode
                         anchors.top:parent.top;anchors.right:parent.right;anchors.margins:5
-                        checked:library.marked.indexOf(tile.modelData)>=0
+                        checked:!!library.markedLookup[tile.modelData]
                         onToggled:library.toggleMarked(tile.modelData,checked)
                     }
 

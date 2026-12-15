@@ -56,7 +56,8 @@ for ((r=0;r<repetitions;r++)); do
             for phase in cold warm; do
                 case "$suite" in playback) marker=ARCANE_PERF_RUN;; gallery) marker=ARCANE_GALLERY_RUN;; library) marker=ARCANE_LIBRARY_RUN;; esac
                 printf '%s revision=%s repetition=%s phase=%s\n' "$marker" "$i" "$((r+1))" "$phase"
-                ARCANE_PERF_ROOT="$cache_root" QML_IMPORT_PATH="$src/build/test-imports" QML2_IMPORT_PATH="$src/build/test-imports" \
+                dense=0; [[ "$suite" != library ]] || dense=1
+                ARCANE_PERF_DENSE="$dense" ARCANE_PERF_ROOT="$cache_root" QML_IMPORT_PATH="$src/build/test-imports" QML2_IMPORT_PATH="$src/build/test-imports" \
                   "$src/build/arcane_qml_test" -input "$src/tests/qml/tst_${suite}_performance.qml" -import "$src/build/test-imports"
             done
         done

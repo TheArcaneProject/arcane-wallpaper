@@ -86,6 +86,29 @@ function viewportEntries(entries,top,bottom) {
     return result;
 }
 
+// Visible artwork gets first chance at the image provider's worker queue.
+// Nearby artwork in the direction of travel is requested before trailing rows.
+function prioritiseViewport(entries,top,bottom,direction){
+    var visible=[],before=[],after=[];
+    entries.forEach(function(e){
+        if(e.itemY+e.itemHeight<=top)before.push(e);
+        else if(e.itemY>=bottom)after.push(e);
+        else visible.push(e);
+    });
+    // Preserve left-to-right order within each row, including when scrolling up.
+    before.sort(function(a,b){return b.itemY-a.itemY||a.itemX-b.itemX;});
+    return direction<0?visible.concat(before,after):visible.concat(after,before);
+}
+// Choose a prepared tier for the physical display pixels, not the source size.
+// Hysteresis keeps near-boundary zoom adjustments from swapping tiers repeatedly.
+function galleryPreviewEdge(width,dpr,previous){
+    var physical=Math.max(1,width)*Math.max(1,dpr||1);
+    if(previous===1024&&physical>460)return 1024;
+    if(physical>512)return 1024;
+    if(previous===512&&physical>220)return 512;
+    return physical>256?512:256;
+}
+
  // Legacy preset indices migrate to their original approximate widths.
 function thumbnailWidth(value) {
     if(value===0)return 180;

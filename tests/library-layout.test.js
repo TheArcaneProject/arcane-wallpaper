@@ -106,3 +106,15 @@ assert.deepEqual(g1.headers.map(x=>[x.groupKey,x.packedHeader]),[["/a",true],["/
 assert.equal(g1.height,152);
 assert.equal(ctx.viewportEntries(g1.tiles,152,300).length,0);
 assert.equal(ctx.viewportEntries(g2.tiles,0,100).length,1);
+
+// Tier hysteresis, HiDPI and directional prefetch ordering.
+assert.equal(ctx.galleryPreviewEdge(80,1,512),256);
+assert.equal(ctx.galleryPreviewEdge(240,1,512),512);
+assert.equal(ctx.galleryPreviewEdge(240,1,256),256);
+assert.equal(ctx.galleryPreviewEdge(400,2,512),1024);
+assert.equal(ctx.galleryPreviewEdge(80,2,1024),256);
+{
+    const entries=[0,1,2,3,4].map(i=>({entryKey:String(i),itemX:0,itemY:i*100,itemHeight:90}));
+    assert.deepEqual(Array.from(ctx.prioritiseViewport(entries,200,300,1),e=>e.entryKey),["2","3","4","1","0"]);
+    assert.deepEqual(Array.from(ctx.prioritiseViewport(entries,200,300,-1),e=>e.entryKey),["2","1","0","3","4"]);
+}

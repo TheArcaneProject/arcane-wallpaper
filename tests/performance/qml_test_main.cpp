@@ -78,6 +78,26 @@ public slots:
             }
         }
         if (scenes.size()<8) qFatal("At least eight distinct scene pairs are required");
+        // A larger library of distinct file identities for dense scrolling.
+        // Use reduced copies of the same deterministic fixtures to bound CI
+        // storage and setup time; this isolates thumbnail presentation cost.
+        QVariantList dense;
+        if(qEnvironmentVariableIntValue("ARCANE_PERF_DENSE")){
+            const QString denseDir=QDir(fixtureRoot).filePath("dense");
+            if(!QDir().mkpath(denseDir))qFatal("Cannot create dense fixtures");
+            for(int i=0;i<360;++i){
+                const QString path=QDir(denseDir).filePath(QString("%1.jpg").arg(i,4,10,QChar('0')));
+                if(!QFileInfo(path).isFile()){
+                    const auto scene=scenes.at((i/2)%scenes.size()).toMap();
+                    QImage source(QUrl(scene.value(i%2?"wide":"normal").toString()).toLocalFile());
+                    if(source.isNull())qFatal("Cannot read dense fixture source");
+                    if(!source.scaled(640,640,Qt::KeepAspectRatio,Qt::SmoothTransformation).save(path,"JPEG",92))
+                        qFatal("Cannot save dense fixture");
+                }
+                dense.append(QUrl::fromLocalFile(path).toString(QUrl::FullyEncoded));
+            }
+        }
+        engine->rootContext()->setContextProperty("perfDenseUrls",dense);
         engine->rootContext()->setContextProperty("perfScenes",scenes);
         engine->rootContext()->setContextProperty("perfMetrics",this);
     }
