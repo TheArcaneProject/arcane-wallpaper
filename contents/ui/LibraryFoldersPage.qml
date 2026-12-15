@@ -12,6 +12,7 @@ Item {
     signal returnToLibrary()
     signal browseSource(string path,var urls)
     property bool embedded:false
+    readonly property Item settingsHost:draftMode?null:sourceFooter
     // Wizard owns its draft and scanner; this page never persists it.
     property bool draftMode:false
     property var draftScanner:null
@@ -280,6 +281,8 @@ Item {
         }
         QQC.Label {objectName:"folderNotice";visible:win.notice!=="";text:win.notice;color:win.problem?Native.Appearance.colors.danger:Native.Appearance.colors.success;Layout.fillWidth:true;wrapMode:Text.WordWrap}
         RowLayout {
+            id:sourceFooter
+            Layout.fillWidth:true
             visible:!win.draftMode
             Item {Layout.fillWidth:true}
             ArcaneButton {objectName:"discardFolderChanges";text:qsTr("Discard changes");visible:win.dirty;onClicked:win.reload()}
