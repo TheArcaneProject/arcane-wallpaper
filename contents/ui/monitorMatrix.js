@@ -39,6 +39,23 @@ function folderRows(files, sets, canonical, propose) {
     return {rows:rows, unmatched:unmatched}
 }
 
+// Keep the existing draft, including manual edits and exclusion choices.
+function appendRows(existing, additions, canonical) {
+    function signature(row) {
+        var keys = Object.keys(row.members).sort()
+        return JSON.stringify(keys.map(function(k){return [k,canonical(row.members[k])] }))
+    }
+    var seen = Object.create(null), ids = Object.create(null), result = existing.slice()
+    existing.forEach(function(row){seen[signature(row)] = true;if(row.id)ids[row.id]=true})
+    additions.forEach(function(row){
+        var key=signature(row)
+        if(seen[key] || (row.id && ids[row.id]))return
+        seen[key]=true;if(row.id)ids[row.id]=true
+        result.push(row)
+    })
+    return result
+}
+
 function arrangement(groups, columns) {
     var key = JSON.stringify(columns.slice().sort())
     return Object.keys(groups).find(function(id) {
