@@ -113,12 +113,21 @@ Item {
         if(intervalDirty){notice=qsTr("Apply your interval edit before changing playback mode.");return}
         synchronise.openFor(row?row.collectionId||"":"",row?row.members:[],row&&row.interval?row.interval/1000:300,row?row.id:"")
     }
+    Native.WallpaperCatalogue {id:renameCatalogue}
+    function renameArrangement(row){
+        if(!row||!row.id)return
+        if(!renameCatalogue.reload()){notice=renameCatalogue.error;return}
+        var record=(renameCatalogue.data.rotationGroups||{})[row.id]
+        if(!record){notice=qsTr("This arrangement no longer exists.");return}
+        renameDialog.targetId=row.id;renameDialog.originalName=record.name;renameField.text=record.name;renameDialog.problem="";renameDialog.open()
+    }
     function chooseArrangement(action){
         if(intervalDirty){notice=qsTr("Apply your interval edit before changing playback mode.");return}
         refresh()
         if(!activeGroups.length)return
         if(activeGroups.length===1){
             if(action==="stop")stopSync(activeGroups[0].id)
+            else if(action==="rename")renameArrangement(activeGroups[0])
             else startSync(activeGroups[0])
             return
         }
@@ -205,7 +214,7 @@ Item {
     QQC.Dialog {
         id:arrangementPicker
         property string action:"stop"
-        title:action==="stop"?qsTr("Return displays to independent playback"):qsTr("Change synchronised playback")
+        title:action==="stop"?qsTr("Return displays to independent playback"):action==="rename"?qsTr("Rename arrangement"):qsTr("Change synchronised playback")
         modal:true;anchors.centerIn:parent
         width:Math.min(page.width-24,600);height:Math.min(page.height-24,420)
         contentItem:ColumnLayout {
@@ -232,11 +241,12 @@ Item {
                             QQC.Label {text:arrangementRow.modelData.collectionName||qsTr("All compatible scenes");Layout.fillWidth:true;elide:Text.ElideRight;color:Native.Appearance.colors.muted}
                         }
                         ArcaneButton {
-                            text:arrangementPicker.action==="stop"?qsTr("Return to independent"):qsTr("Change…")
+                            text:arrangementPicker.action==="stop"?qsTr("Return to independent"):arrangementPicker.action==="rename"?qsTr("Rename…"):qsTr("Change…")
                             onClicked:{
                                 var row=arrangementRow.modelData
                                 arrangementPicker.close()
                                 if(arrangementPicker.action==="stop")page.stopSync(row.id)
+                                else if(arrangementPicker.action==="rename")page.renameArrangement(row)
                                 else page.startSync(row)
                             }
                         }
@@ -245,6 +255,29 @@ Item {
             }
             QQC.Label {visible:!arrangements.count;text:qsTr("No active synchronised arrangements.");Layout.fillWidth:true}
             ArcaneButton {text:qsTr("Cancel");Layout.alignment:Qt.AlignRight;onClicked:arrangementPicker.close()}
+        }
+    }
+    QQC.Dialog {
+        id:renameDialog;objectName:"renameArrangementDialog";title:qsTr("Rename arrangement");modal:true;anchors.centerIn:parent
+        width:Math.min(page.width-24,460)
+        property string targetId:""
+        property string originalName:""
+        property string problem:""
+        onOpened:{renameField.forceActiveFocus();renameField.selectAll()}
+        function save(){
+            if(!renameField.text.trim()||renameField.text.trim()===originalName)return
+            if(!renameCatalogue.renameArrangement(targetId,originalName,renameField.text)){problem=renameCatalogue.error;return}
+            close();engine.reloadAssignments();page.refresh()
+        }
+        contentItem:ColumnLayout {
+            QQC.Label {text:qsTr("Only the name changes. Wallpaper playback continues unchanged.");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:Native.Appearance.colors.muted}
+            ArcaneTextField {id:renameField;objectName:"arrangementName";Layout.fillWidth:true;placeholderText:qsTr("Arrangement name");onAccepted:renameDialog.save()}
+            QQC.Label {visible:!!renameDialog.problem;text:renameDialog.problem;color:Native.Appearance.colors.danger;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+            RowLayout {
+                Item {Layout.fillWidth:true}
+                ArcaneButton {text:qsTr("Cancel");onClicked:renameDialog.close()}
+                ArcaneButton {objectName:"saveArrangementName";text:qsTr("Rename");enabled:!!renameField.text.trim()&&renameField.text.trim()!==renameDialog.originalName;onClicked:renameDialog.save()}
+            }
         }
     }
     QQC.Dialog {
@@ -312,6 +345,7 @@ Item {
                     id:arrangementMenu
                     QQC.MenuItem {text:qsTr("New arrangement…");onTriggered:page.startSync(null)}
                     QQC.MenuItem {text:qsTr("Change arrangement…");onTriggered:page.grouped?page.startSync(page.selected):page.chooseArrangement("change")}
+                    QQC.MenuItem {text:qsTr("Rename arrangement…");onTriggered:page.grouped?page.renameArrangement(page.selected):page.chooseArrangement("rename")}
                     QQC.MenuItem {text:qsTr("Return to independent…");onTriggered:page.grouped?page.stopSync(page.selected.id):page.chooseArrangement("stop")}
                 }
             }
