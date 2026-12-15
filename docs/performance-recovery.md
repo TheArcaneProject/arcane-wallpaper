@@ -132,3 +132,39 @@ changes. Assert queue thumbnails actually load in functional tests. Compare
 with B on the same worker. Also emit process high-water RSS from inside the
 QtTest function so the previous missing post-test memory record can be recovered.
 This includes synthetic fixture generation, not just preview cache memory.
+
+## Candidate C results — CI run 49484823975
+
+All functional tests and benchmark passed. Median bothMs and end process
+peak RSS (KiB), three repetitions:
+
+| Revision | First | Forward | Reverse | Tab-return | RSS KiB |
+|---|---:|---:|---:|---:|---:|
+| v1.7.0 | 296 | 91 | 98 | 1 | 108944 |
+| pre-cache | 358 | 91 | 94 | 1 | 108860 |
+| current | 509 | 2 | 2 | 115 | 125196 |
+| A | 508 | 2 | 2 | 1 | 124728 |
+| B | 482 | 3 | 2 | 1 | 124604 |
+| C | 56 | 2 | 2 | 1 | 126516 |
+
+C maxima 58/4/3/2 ms; peak RSS 126800 KiB. Initial queue source assignment
+was a substantial contributor to initial preview latency in this harness.
+Keep C as the current candidate. The process peak is about 17 MiB above
+v1.7.0, includes fixture generation and software rendering, and does not
+measure Plasma's overall memory or GPU utilisation.
+
+## Expanded gallery comparison
+
+No production changes in this step. Run an additional test in a fresh process
+using the real CollectionsPage GridView and a temporary catalogue containing
+one pair per source scene. Measure first tile, scroll to last tile, return,
+zoom and immediate Sets-to-Now-Displaying switch after a gallery size/scroll
+change. Check actual loaded images and report cell sizes and cacheBuffer.
+The old release receives only an objectName in its temporary exported QML
+for test lookup. Default comparison now uses v1.7.0, pre-cache, original
+current and HEAD; A/B timing controls remain recorded above.
+
+These timings are not scrolling frame rates, equal-pixel comparisons or a
+full LibraryWindow benchmark; cell sizing differs by revision. The gallery
+and playback share a QML engine in the test, but use a fake playback backend.
+Desktop validation and any necessary further isolation remain required.

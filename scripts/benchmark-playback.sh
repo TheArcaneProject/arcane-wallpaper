@@ -19,7 +19,7 @@ if [[ -n "${ARCANE_PERF_SCENES:-}" ]]; then
 fi
 refs=("$@")
 if (( ${#refs[@]} == 0 )); then
-    refs=(v1.7.0 fe22e4d94d69ac3e9d7bb64fa4a0acac56cce2ac ec326b2e6bb4ee321d46d1185869fd1945cb6451 ed6b1298330b9541728327af1db3c370bf624105 41afbbacec27f86a87c84df00ba19c9c375837ff HEAD)
+    refs=(v1.7.0 fe22e4d94d69ac3e9d7bb64fa4a0acac56cce2ac ec326b2e6bb4ee321d46d1185869fd1945cb6451 HEAD)
 fi
 for i in "${!refs[@]}"; do
     ref="${refs[i]}"
@@ -28,7 +28,13 @@ for i in "${!refs[@]}"; do
     mkdir "$src"
     git -c safe.directory="$root" archive "$sha" | tar -x -C "$src"
     cp tests/performance/qml_test_main.cpp "$src/native/qml_test_main.cpp"
-    cp tests/performance/tst_playback_performance.qml "$src/tests/qml/"
+    cp tests/performance/tst_playback_performance.qml tests/performance/tst_gallery_performance.qml "$src/tests/qml/"
+    # The released gallery predates this test objectName. Only name the existing
+    # GridView in the temporary exported copy; no production logic is altered.
+    if ! grep -q 'objectName:"setsPreviewGallery"' "$src/contents/ui/CollectionsPage.qml"; then
+        sed -i 's/id:gallery;Layout.fillWidth:true/id:gallery;objectName:"setsPreviewGallery";Layout.fillWidth:true/' "$src/contents/ui/CollectionsPage.qml"
+        grep -q 'objectName:"setsPreviewGallery"' "$src/contents/ui/CollectionsPage.qml"
+    fi
     cmake -S "$src/native" -B "$src/build" -DBUILD_TESTING=ON -DARCANE_QML_TESTS=ON -DARCANE_QML_INSTALL_DIR="$qml_dir"
     cmake --build "$src/build" --target arcane_qml_test --parallel "$jobs"
     printf 'ARCANE_PERF_REVISION %s %s\n' "$i" "$sha"
@@ -41,5 +47,8 @@ for ((r=0;r<repetitions;r++)); do
         printf 'ARCANE_PERF_RUN revision=%s repetition=%s\n' "$i" "$((r+1))"
         QML_IMPORT_PATH="$src/build/test-imports" QML2_IMPORT_PATH="$src/build/test-imports" \
           "$src/build/arcane_qml_test" -input "$src/tests/qml/tst_playback_performance.qml" -import "$src/build/test-imports"
+        printf 'ARCANE_GALLERY_RUN revision=%s repetition=%s\n' "$i" "$((r+1))"
+        QML_IMPORT_PATH="$src/build/test-imports" QML2_IMPORT_PATH="$src/build/test-imports" \
+          "$src/build/arcane_qml_test" -input "$src/tests/qml/tst_gallery_performance.qml" -import "$src/build/test-imports"
     done
 done
