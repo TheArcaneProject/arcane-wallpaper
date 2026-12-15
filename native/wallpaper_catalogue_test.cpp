@@ -435,6 +435,16 @@ int main(int argc,char **argv) {
        matrix.renameArrangement(group,"Dual Monitor","  ")||
        matrix.renameArrangement("missing","Dual Monitor","Unknown")||
        !matrix.reload()||matrix.data()!=expectedRename)return 303;
+    // Expert controls are only a presentation preference, never a playback mutation.
+    const auto beforeExpert=matrix.data();
+    if(beforeExpert.value("expertControls",false).toBool())return 304;
+    auto expectedExpert=beforeExpert;
+    expectedExpert.insert("expertControls",true);
+    if(!matrix.saveExpertControls(true)||!matrixPeer.reload()||
+       matrixPeer.data()!=expectedExpert||matrix.data()!=expectedExpert)return 305;
+    expectedExpert.insert("expertControls",false);
+    if(!matrix.saveExpertControls(false)||!matrixPeer.reload()||
+       matrixPeer.data()!=expectedExpert||matrix.data()!=expectedExpert)return 306;
     const auto syncBefore=matrix.data();
     auto expectedSync=syncBefore.value("rotationGroups").toMap().value(group).toMap();
     auto staleSync=expectedSync;
