@@ -82,22 +82,32 @@ Item {
             var refreshX=refresh.mapToItem(page,0,0).x
             var listY=list.mapToItem(page,0,0).y
             var height=folderItem("libraryFolder").height
+            var refreshColour=String(refresh.contentItem.color)
+            verify(refresh.enabled)
             fakeScanner.scanning=true
             fakeScanner.changed()
             wait(50)
             compare(status.text,"Ready")
             compare(progress.running,false)
+            verify(refresh.enabled)
+            compare(String(refresh.contentItem.color),refreshColour)
             compare(add.mapToItem(page,0,0).x,x)
             compare(refresh.mapToItem(page,0,0).x,refreshX)
             compare(list.mapToItem(page,0,0).y,listY)
             compare(findChild(page,"sourceSummary_1"),summary)
             tryCompare(progress,"running",true,1000)
+            verify(refresh.enabled)
+            compare(String(refresh.contentItem.color),refreshColour)
+            mouseClick(refresh)
+            compare(host.rescans,0) // Existing scan satisfies the refresh request.
             compare(add.mapToItem(page,0,0).x,x)
             compare(status.text,"Ready")
             fakeScanner.details=({"/wallpapers/Duo":{count:2,subfolders:1,bytes:1024,scannedAt:130000,files:[]}})
             fakeScanner.scanning=false
             fakeScanner.changed()
             tryCompare(progress,"running",false)
+            verify(refresh.enabled)
+            compare(String(refresh.contentItem.color),refreshColour)
             compare(findChild(page,"sourceSummary_1"),summary)
             compare(folderItem("libraryFolder").height,height)
             compare(list.mapToItem(page,0,0).y,listY)
