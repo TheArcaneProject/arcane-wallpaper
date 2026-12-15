@@ -81,6 +81,23 @@ int main(int argc,char **argv){
     if(lightingRestored.surfaceBrightness()!=75||lightingRestored.accentIntensity()!=85||!samePalette(lightingRestored.colors(),rich))return failed(16,"lighting persistence and restored palette");
     if(!lightingRestored.configure("custom","#649fe8")||lightingRestored.surfaceBrightness()!=75||
        lightingRestored.accentIntensity()!=85)return failed(17,"legacy configure retains lighting");
+    // A live preview must never alter persisted configuration. Owner destruction
+    // and explicit cancellation both restore the committed palette.
+    const auto committed=lightingRestored.colors();
+    const auto draft=lightingRestored.previewStyle("custom","#d45b73",25,90);
+    {
+        QObject owner;
+        if(!lightingRestored.setLivePreview(&owner,"custom","#d45b73",25,90)||
+           !samePalette(lightingRestored.colors(),draft))return failed(19,"live palette update");
+        if(lightingRestored.customAccent()!="#649fe8"||lightingRestored.surfaceBrightness()!=75||
+           lightingRestored.accentIntensity()!=85)return failed(20,"live preview preserves saved settings");
+        Appearance duringPreview;
+        if(!samePalette(duringPreview.colors(),committed))return failed(21,"live preview not persisted");
+        lightingRestored.clearLivePreview(&owner);
+        if(!samePalette(lightingRestored.colors(),committed))return failed(22,"explicit cancellation restores committed palette");
+        lightingRestored.setLivePreview(&owner,"custom","#d45b73",25,90);
+    }
+    if(!samePalette(lightingRestored.colors(),committed))return failed(23,"destroyed preview owner restores committed palette");
     auto linear=[](double v){return v<=0.04045?v/12.92:std::pow((v+0.055)/1.055,2.4);};
     auto lum=[&](const QColor &c){return 0.2126*linear(c.redF())+0.7152*linear(c.greenF())+0.0722*linear(c.blueF());};
     auto contrast=[&](const QColor &a,const QColor &b){const double x=lum(a),y=lum(b);return (qMax(x,y)+0.05)/(qMin(x,y)+0.05);};
