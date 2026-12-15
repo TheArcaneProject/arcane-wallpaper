@@ -549,17 +549,19 @@ Item {
         width:Math.min(win.width-24,940);height:Math.min(win.height-24,640)
         property var chosen:[]
         property bool creating:false
+        property bool addingToMatrix:false
         property string folderFilter:""
         readonly property var libraryFolders:[{path:"",label:qsTr("All library folders")}].concat(Array.from(new Set(win.pool.map(function(u){return Companions.directory(u)}).filter(function(p){return !!p}))).sort().map(function(p){return {path:p,label:p.replace(/^file:\/\//,"")}}))
-        readonly property var candidates:win.pool.filter(function(u){return (creating||!win.images.some(function(v){return catalogue.canonicalImage(v)===catalogue.canonicalImage(u)}))&&(!folderFilter||Companions.directory(u)===folderFilter||Companions.directory(u).indexOf(folderFilter+"/")===0)&&(engine.filenameFor(u)+" "+u).toLowerCase().indexOf(pickerSearch.text.toLowerCase())>=0})
-        function openForCreation(){creating=true;open()}
+        readonly property var candidates:win.pool.filter(function(u){return (creating||addingToMatrix||!win.images.some(function(v){return catalogue.canonicalImage(v)===catalogue.canonicalImage(u)}))&&(!folderFilter||Companions.directory(u)===folderFilter||Companions.directory(u).indexOf(folderFilter+"/")===0)&&(engine.filenameFor(u)+" "+u).toLowerCase().indexOf(pickerSearch.text.toLowerCase())>=0})
+        function openForCreation(){addingToMatrix=false;creating=true;open()}
+        function openForMatrix(){creating=false;addingToMatrix=true;open()}
         property string rangeAnchor:""
         function select(url,modifiers){
             chosen=Selection.pickerChoice(chosen,candidates,rangeAnchor,url,!!(modifiers&Qt.ShiftModifier))
             if(!(modifiers&Qt.ShiftModifier)||candidates.indexOf(rangeAnchor)<0)rangeAnchor=url
         }
         onOpened:{chosen=[];rangeAnchor="";folderFilter="";libraryFolderChoice.currentIndex=0;pickerSearch.text="";win.reload()}
-        onClosed:creating=false
+        onClosed:{creating=false;addingToMatrix=false}
         contentItem:ColumnLayout {
             ArcaneTextField {id:pickerSearch;Layout.fillWidth:true;placeholderText:qsTr("Search library…");onTextChanged:picker.rangeAnchor=""}
             ArcaneComboBox {id:libraryFolderChoice;objectName:"setLibraryFolderFilter";Layout.fillWidth:true;model:picker.libraryFolders;textRole:"label";currentIndex:0;onActivated:{picker.folderFilter=picker.libraryFolders[currentIndex].path;picker.rangeAnchor=""}}
@@ -591,7 +593,7 @@ Item {
             RowLayout {
                 Item {Layout.fillWidth:true}
                 ArcaneButton {text:qsTr("Cancel");onClicked:picker.close()}
-                ArcaneButton {objectName:"confirmLibrarySelection";text:picker.creating?(win.monitorMode==="multi"?qsTr("Review scenes"):qsTr("Create set")):qsTr("Add selected");enabled:picker.chosen.length>0;onClicked:{var urls=picker.chosen.slice(),create=picker.creating;picker.close();if(create)win.createFromImages(urls);else win.addManual(urls)}}
+                ArcaneButton {objectName:"confirmLibrarySelection";text:picker.addingToMatrix?qsTr("Find companions"):picker.creating?(win.monitorMode==="multi"?qsTr("Review scenes"):qsTr("Create set")):qsTr("Add selected");enabled:picker.chosen.length>0;onClicked:{var urls=picker.chosen.slice(),create=picker.creating,append=picker.addingToMatrix;picker.close();if(append&&matrix.active&&matrix.item)matrix.item.addLibraryArtwork(urls);else if(create)win.createFromImages(urls);else if(!append)win.addManual(urls)}}
             }
         }
     }
@@ -879,6 +881,7 @@ Item {
         sourceComponent: MonitorMatrix {
             engine: win.engine
             playback: control
+            onLibraryRequested: picker.openForMatrix()
             onCancelled: matrix.active = false
             onSaved: function(key, play, error) {
                 matrix.active = false
