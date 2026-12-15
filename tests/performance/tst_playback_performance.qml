@@ -81,6 +81,17 @@ Item {
                 wait(250)
                 measure("tab-return",1,function(){page.visible=true;page.refresh()})
             }
+            // Visit every scene, then repeat from the beginning in this process.
+            // This tests retained Image instances, not disk-cache restart speed.
+            for(var cycle=1;cycle<=2;cycle++){
+                for(var n=0;n<perfScenes.length;n++){
+                    let index=n
+                    measure("cycle-"+cycle,index,function(){fake.select(index);page.refresh()})
+                }
+            }
+            var normal=findChild(page,"previewMonitor_normal"),wide=findChild(page,"previewMonitor_wide")
+            if(normal&&wide&&normal.retainedBytes!==undefined)
+                console.log("ARCANE_PLAYBACK_CACHE "+JSON.stringify({normal:normal.cachedCount,wide:wide.cachedCount,estimatedBytes:normal.retainedBytes+wide.retainedBytes}))
             console.log("ARCANE_PERF_RSS_END_KIB "+perfMetrics.peakRssKiB())
             page.visible=false
         }

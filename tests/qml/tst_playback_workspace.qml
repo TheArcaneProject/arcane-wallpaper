@@ -45,7 +45,7 @@ Item {
             page.pendingInterval=null;page.sessionView="";page.targetKey=""
             page.lastIndependent="";page.lastSynchronised="";page.refresh()
         }
-        function cleanup(){page.visible=false;host.width=1200;host.height=850}
+        function cleanup(){page.visible=false;page.previewMemoryBudgetMiB=512;host.width=1200;host.height=850}
         function click(name){
             var item=findChild(page,name)
             verify(item,name)
@@ -168,6 +168,62 @@ Item {
             tryCompare(page,"previewsReady",true)
             compare(third.currentItem.visible,true)
             compare(normal.currentItem.visible,false)
+        }
+        function test_retainVisitedScenesWithinBudget(){
+            var pairs=[
+                {normal:testFixture.urls.starRegular,third:testFixture.urls.starWide},
+                {normal:testFixture.urls.parkRegular,third:testFixture.urls.parkWide},
+                {normal:testFixture.urls.ambiguousRegular,third:testFixture.urls.ambiguousWide},
+                {normal:testFixture.urls.extra0,third:testFixture.urls.extra1},
+                {normal:testFixture.urls.extra2,third:testFixture.urls.extra3},
+                {normal:testFixture.urls.extra4,third:testFixture.urls.extra5}
+            ]
+            var group=fake.rows[2]
+            function selectScene(index){
+                var upcoming=[],history=[]
+                for(var i=index+1;i<pairs.length;i++)upcoming.push({id:"s"+i,name:"Scene "+i,images:pairs[i]})
+                for(var j=index-1;j>=0;j--)history.push({id:"s"+j,name:"Scene "+j,images:pairs[j]})
+                group=Object.assign({},group,{images:pairs[index],current:"s"+index,upcomingRows:upcoming,historyRows:history})
+                fake.rows=[fake.rows[0],fake.rows[1],group]
+                page.refresh()
+            }
+            selectScene(0)
+            click("synchronisedSession")
+            tryCompare(page,"previewsReady",true,4000)
+            var normal=findChild(page,"previewMonitor_normal"),third=findChild(page,"previewMonitor_third")
+            verify(normal&&third)
+            tryVerify(function(){return page.presentedImages.normal===pairs[0].normal})
+            var firstNormal=normal.currentItem,firstThird=third.currentItem
+            selectScene(3)
+            if(!page.previewsReady){
+                compare(firstNormal.visible,true)
+                compare(firstThird.visible,true)
+            }
+            tryCompare(page,"previewsReady",true,4000)
+            tryVerify(function(){return page.presentedImages.normal===pairs[3].normal})
+            for(var k=1;k<pairs.length;k++){
+                selectScene(k)
+                tryCompare(page,"previewsReady",true,4000)
+            }
+            tryVerify(function(){return page.presentedImages.normal===pairs[5].normal})
+            verify(normal.cachedCount>3&&third.cachedCount>3)
+            verify(normal.cachedItemFor(pairs[0].normal)===firstNormal)
+            verify(third.cachedItemFor(pairs[0].third)===firstThird)
+            selectScene(0)
+            tryCompare(page,"previewsReady",true,4000)
+            compare(normal.currentItem,firstNormal)
+            compare(third.currentItem,firstThird)
+            compare(firstNormal.visible,true)
+            compare(firstThird.visible,true)
+            tryVerify(function(){return page.presentedImages.normal===pairs[0].normal})
+            // An artificially tiny budget must evict unprotected visited entries.
+            page.previewMemoryBudgetMiB=0
+            tryVerify(function(){return normal.cachedCount<=3&&third.cachedCount<=3})
+            compare(normal.currentItem,firstNormal)
+            compare(third.currentItem,firstThird)
+            verify(!normal.cachedItemFor(pairs[3].normal))
+            verify(!third.cachedItemFor(pairs[3].third))
+            page.previewMemoryBudgetMiB=512
         }
         function test_intervalWheelAutosave(){
             var editor=findChild(page,"playbackInterval")

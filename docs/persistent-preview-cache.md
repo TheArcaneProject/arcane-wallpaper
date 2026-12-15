@@ -66,3 +66,17 @@ input and visible model reconciliation are coalesced per frame. Regression
 coverage exercises identity, bounds, scroll and grouped geometry; the new
 Library viewport benchmark uses real preview components and a zoom sweep.
 Full-window desktop frame pacing and interaction acceptance remain required.
+
+Library zoom accepted by the maintainer on the desktop at be3cca2.
+Now Displaying retains visited preview delegates with a 512 MiB aggregate
+estimated decoded-pixel/texture allowance split among monitor columns and a
+48-entry per-column ceiling. Current, adjacent and last presented artwork
+are protected, even if they temporarily exceed the estimate. Eviction is
+least-recently-visited first. This is an estimate, not a hard process RSS or
+VRAM cap; Qt/driver caches can retain additional allocations. On a miss, the
+previous complete scene remains displayed until all requested monitor previews
+are ready (or have failed). Target switches do not display another target's
+artwork. The existing source, resolution and desktop playback logic are
+unchanged. New regression tests cover a revisit after more than three scenes,
+object identity, budget eviction and holding the prior pair during a miss.
+Performance comparison adds two complete sequential cycles in one process.

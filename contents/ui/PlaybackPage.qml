@@ -189,6 +189,22 @@ Item {
         if(JSON.stringify(previewMonitorIds)!==JSON.stringify(candidateMonitorIds))previewMonitorIds=candidateMonitorIds.slice()
     }
     onCandidateMonitorIdsChanged:syncPreviewMonitors()
+    // Approximate retained decoded pixels + GPU texture bytes, shared
+    // between the visible monitor columns. Protected previews may exceed
+    // their allowance temporarily; never evict the displayed/current pair.
+    property int previewMemoryBudgetMiB:512
+    readonly property int previewEntryLimit:48
+    readonly property real monitorPreviewBudget:Math.max(0,previewMemoryBudgetMiB)*1048576/Math.max(1,previewMonitorIds.length)
+    property var presentedImages:({})
+    property string presentedTarget:""
+    function rememberPresented(){
+        if(!previewsReady||!targetKey||!visible)return
+        var images=Object.assign({},currentImages)
+        if(presentedTarget===targetKey&&JSON.stringify(images)===JSON.stringify(presentedImages))return
+        presentedTarget=targetKey
+        presentedImages=images
+    }
+    onCurrentImagesChanged:Qt.callLater(rememberPresented)
     function previewSources(id){
         if(!visible)return []
         var next=upcoming.length?(upcoming[0].images||{})[id]:""
@@ -212,7 +228,10 @@ Item {
         if(visible&&selected.id&&(previewsReady||!candidateMonitorIds.length))
             queuePreviewsStarted=true
     }
-    onPreviewsReadyChanged:Qt.callLater(startQueuePreviews)
+    onPreviewsReadyChanged:{
+        Qt.callLater(startQueuePreviews)
+        if(previewsReady)Qt.callLater(rememberPresented)
+    }
     onSelectedChanged:Qt.callLater(startQueuePreviews)
     function refresh(){
         var rows=engine.playbackTargets()
@@ -508,31 +527,83 @@ Item {
                                 Layout.fillWidth:true;Layout.fillHeight:true;Layout.preferredWidth:1;Layout.minimumWidth:0;spacing:3
                                 readonly property string currentSource:String(page.currentImages[modelData]||"")
                                 readonly property var wantedSources:page.previewSources(modelData)
-                                // Maintain at most three full-quality previews per monitor.
-                                // Promotion of an already loaded neighbour never changes its source.
+                                readonly property string heldSource:page.presentedTarget===page.targetKey?String(page.presentedImages[modelData]||""):""
+                                readonly property string displayedSource:page.previewsReady?currentSource:heldSource
+                                // Recently displayed URLs survive changes to current/next/back.
+                                // Keep the existing Image instances: a warm promotion is just visibility.
                                 ListModel {id:previewCache}
+                                property var recentSources:[]
+                                property string cacheTarget:""
+                                function estimateBytes(url){
+                                    var item=cachedItemFor(url)
+                                    if(item&&item.status===Image.Error)return 0
+                                    var size=item?item.sourceSize:null
+                                    var pixels=size&&size.width>0&&size.height>0?Math.min(2048*2048,size.width*size.height):2048*2048
+                                    // Four bytes per decoded pixel, plus a conservative texture copy.
+                                    return pixels*8
+                                }
+                                readonly property real retainedBytes:{
+                                    var version=previewImages.revision
+                                    var total=0
+                                    for(var i=0;i<previewImages.count;i++){
+                                        var item=previewImages.itemAt(i)
+                                        if(item)total+=estimateBytes(item.previewUrl)
+                                    }
+                                    return total
+                                }
+                                function evict(protectedUrls){
+                                    var total=0
+                                    for(var i=0;i<previewCache.count;i++)total+=estimateBytes(previewCache.get(i).previewUrl)
+                                    while(total>page.monitorPreviewBudget||previewCache.count>page.previewEntryLimit){
+                                        var victim=-1,rank=Infinity
+                                        for(var j=0;j<previewCache.count;j++){
+                                            var url=previewCache.get(j).previewUrl
+                                            if(protectedUrls.indexOf(url)>=0)continue
+                                            var priority=recentSources.indexOf(url)
+                                            // Unvisited speculative entries are first to leave.
+                                            if(priority<rank){rank=priority;victim=j}
+                                        }
+                                        if(victim<0)break
+                                        var removed=previewCache.get(victim).previewUrl
+                                        total-=estimateBytes(removed)
+                                        previewCache.remove(victim)
+                                        recentSources=recentSources.filter(function(url){return url!==removed})
+                                    }
+                                }
                                 function syncCache(){
-                                    // Hidden workspaces retain their bounded warm cache, but do not decode new images.
                                     if(!previewCache||!page.visible)return
-                                    var urls=wantedSources
-                                    for(var i=previewCache.count-1;i>=0;i--)
-                                        if(urls.indexOf(previewCache.get(i).previewUrl)<0)previewCache.remove(i)
+                                    if(cacheTarget!==page.targetKey){
+                                        previewCache.clear();recentSources=[];cacheTarget=page.targetKey
+                                    }
+                                    var urls=wantedSources.slice()
+                                    if(heldSource&&urls.indexOf(heldSource)<0)urls.push(heldSource)
+                                    if(currentSource){
+                                        recentSources=recentSources.filter(function(url){return url!==currentSource}).concat([currentSource])
+                                    }
+                                    // Remove unused speculative entries, but keep visited artwork.
+                                    for(var i=previewCache.count-1;i>=0;i--){
+                                        var url=previewCache.get(i).previewUrl
+                                        if(urls.indexOf(url)<0&&recentSources.indexOf(url)<0)previewCache.remove(i)
+                                    }
                                     for(var j=0;j<urls.length;j++){
                                         var found=false
                                         for(var k=0;k<previewCache.count;k++)
                                             if(previewCache.get(k).previewUrl===urls[j]){found=true;break}
-                                        // Do not put speculative decodes ahead of either current monitor.
                                         if(!found&&(urls[j]===currentSource||page.previewsReady))
                                             previewCache.append({previewUrl:urls[j]})
                                     }
+                                    evict(urls)
                                 }
-                                // Coalesce changes to current/next/history from a single snapshot.
+                                // Coalesce changes from the same playback snapshot.
                                 onWantedSourcesChanged:Qt.callLater(syncCache)
+                                onHeldSourceChanged:Qt.callLater(syncCache)
                                 Connections {
                                     target:page
                                     function onPreviewsReadyChanged(){
                                         if(page.previewsReady)Qt.callLater(monitorPreview.syncCache)
                                     }
+                                    function onMonitorPreviewBudgetChanged(){Qt.callLater(monitorPreview.syncCache)}
+                                    function onTargetKeyChanged(){Qt.callLater(monitorPreview.syncCache)}
                                 }
                                 Component.onCompleted:syncCache()
                                 function cachedItemFor(url){
@@ -563,7 +634,8 @@ Item {
                                             fillMode:Image.PreserveAspectFit
                                             previewEdge:2048;retainWhileLoading:false
                                             asynchronous:true;cache:true
-                                            visible:current&&page.previewsReady&&status===Image.Ready
+                                            onStatusChanged:Qt.callLater(monitorPreview.syncCache)
+                                            visible:previewUrl===monitorPreview.displayedSource&&status===Image.Ready
                                         }
                                     }
                                     QQC.Label {
@@ -577,7 +649,17 @@ Item {
                         }
                     }
                     QQC.Label {anchors.centerIn:parent;visible:!page.previewMonitorIds.length;text:qsTr("No current wallpaper available");color:Native.Appearance.colors.muted}
-                    QQC.Label {objectName:"previewLoading";anchors.centerIn:parent;visible:page.previewMonitorIds.length>0&&!page.previewsReady;text:qsTr("Loading previews…");color:Native.Appearance.colors.muted}
+                    QQC.Label {
+                        objectName:"previewLoading"
+                        readonly property bool holding:page.presentedTarget===page.targetKey&&Object.keys(page.presentedImages).length>0
+                        anchors.horizontalCenter:parent.horizontalCenter
+                        anchors.verticalCenter:holding?undefined:parent.verticalCenter
+                        anchors.top:holding?parent.top:undefined
+                        visible:page.previewMonitorIds.length>0&&!page.previewsReady
+                        text:holding?qsTr("Updating previews…"):qsTr("Loading previews…")
+                        color:Native.Appearance.colors.muted
+                        background:Rectangle {visible:parent.holding;color:Native.Appearance.colors.panel;radius:3}
+                    }
                 }
                 RowLayout {
                     Layout.fillWidth:true
