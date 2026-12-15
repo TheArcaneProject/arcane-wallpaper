@@ -502,7 +502,8 @@ Item {
                                 // Promotion of an already loaded neighbour never changes its source.
                                 ListModel {id:previewCache}
                                 function syncCache(){
-                                    if(!previewCache)return
+                                    // Hidden workspaces retain their bounded warm cache, but do not decode new images.
+                                    if(!previewCache||!page.visible)return
                                     var urls=wantedSources
                                     for(var i=previewCache.count-1;i>=0;i--)
                                         if(urls.indexOf(previewCache.get(i).previewUrl)<0)previewCache.remove(i)

@@ -139,6 +139,15 @@ Item {
             compare(oldThird.visible,false)
             tryVerify(function(){return queue.itemAtIndex(0)===survivingQueueRow},2000,"Retain survivingQueueRow across playback changes")
             verify(normal.cachedCount<=3&&third.cachedCount<=3)
+            // A tab round trip must not discard the current or adjacent previews.
+            page.visible=false
+            wait(250)
+            verify(normal.currentItem===warmedNormal&&third.currentItem===warmedThird)
+            verify(normal.cachedItemFor(first.normal)===oldNormal&&third.cachedItemFor(first.third)===oldThird)
+            verify(normal.cachedCount<=3&&third.cachedCount<=3)
+            page.visible=true
+            tryCompare(page,"previewsReady",true)
+            verify(normal.currentItem===warmedNormal&&third.currentItem===warmedThird)
             // Reverse playback should promote the still-cached previous scene.
             group=Object.assign({},group,{images:first,current:"scene1",setName:"First",
                 upcomingRows:[{id:"scene2",name:"Second",images:second},{id:"scene3",name:"Third",images:first}],historyRows:[]})

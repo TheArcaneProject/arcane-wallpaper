@@ -55,4 +55,30 @@ pass threshold in CI; a timeout or wrong image fails the test.
    tab returns, scrolling, memory and unchanged desktop playback. Take
    repeated measurements, not a single anecdotal run.
 
-No production code changes in this initial instrumentation commit.
+## Baseline results — CI run 49480537331
+
+Median bothMs (milliseconds), three repetitions. First n=3, forward n=18,
+reverse n=15, tab-return n=15 per revision.
+
+| Revision | First | Forward | Reverse | Tab-return |
+|---|---:|---:|---:|---:|
+| v1.7.0 | 296 | 91.5 | 95 | 1 |
+| pre-cache | 358 | 91 | 94 | 1 |
+| current | 508 | 2 | 2 | 117 |
+
+Max bothMs respectively: baseline 296/113/120/2; pre-cache 359/107/120/2;
+current 511/3/3/124. Preloading is effective in isolation, but cold entry
+and returning to the tab regress. No peak RSS record was captured in these
+CI logs; do not infer memory use from timing. The original desktop regression
+is not yet reproduced in this playback-only test.
+
+## Candidate A — retain bounded cache while hidden
+
+Change only hidden-page cache reconciliation: skip syncCache while hidden,
+keep existing images, resume reconciliation on visibility. No new hidden
+image requests through syncCache. Existing monitor lifetime and maximum three
+images per monitor are unchanged. Add functional tab-return identity assertions.
+The runner now includes HEAD as a fourth revision to measure the candidate
+against all three controls on the same CI worker. Keep candidate isolated
+until results and desktop acceptance. First-load prioritisation and full
+workspace contention remain separate experiments.
