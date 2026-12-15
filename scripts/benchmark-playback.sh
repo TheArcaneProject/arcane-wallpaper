@@ -44,11 +44,16 @@ for ((r=0;r<repetitions;r++)); do
     for ((n=0;n<${#refs[@]};n++)); do
         i=$(((n+r)%${#refs[@]}))
         src="$tmp/source-$i"
-        printf 'ARCANE_PERF_RUN revision=%s repetition=%s\n' "$i" "$((r+1))"
-        QML_IMPORT_PATH="$src/build/test-imports" QML2_IMPORT_PATH="$src/build/test-imports" \
-          "$src/build/arcane_qml_test" -input "$src/tests/qml/tst_playback_performance.qml" -import "$src/build/test-imports"
-        printf 'ARCANE_GALLERY_RUN revision=%s repetition=%s\n' "$i" "$((r+1))"
-        QML_IMPORT_PATH="$src/build/test-imports" QML2_IMPORT_PATH="$src/build/test-imports" \
-          "$src/build/arcane_qml_test" -input "$src/tests/qml/tst_gallery_performance.qml" -import "$src/build/test-imports"
+        for suite in playback gallery; do
+            # Unique cache for every revision/repetition/suite; warm run gets
+            # the exact same source paths and disk cache in a fresh process.
+            cache_root="$tmp/fixtures-$i-$r-$suite"
+            for phase in cold warm; do
+                if [[ "$suite" == playback ]]; then marker=ARCANE_PERF_RUN; else marker=ARCANE_GALLERY_RUN; fi
+                printf '%s revision=%s repetition=%s phase=%s\n' "$marker" "$i" "$((r+1))" "$phase"
+                ARCANE_PERF_ROOT="$cache_root" QML_IMPORT_PATH="$src/build/test-imports" QML2_IMPORT_PATH="$src/build/test-imports" \
+                  "$src/build/arcane_qml_test" -input "$src/tests/qml/tst_${suite}_performance.qml" -import "$src/build/test-imports"
+            done
+        done
     done
 done

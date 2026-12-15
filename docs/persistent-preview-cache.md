@@ -44,3 +44,15 @@ first gallery tile median 122 ms versus 879 ms before caching; last-tile scroll
 1404 ms versus 0 ms; first forward playback step 1122 ms versus 2 ms.
 The foreground-only miss path and separate prewarm pool address these stalls;
 repeat the comparison and test real artwork before accepting the change.
+
+At 4d5f8c5 both CI workflows passed. Median cold gallery first tile 77 ms,
+last-tile readiness 548 ms and first forward playback step 104 ms (down from
+122, 1404 and 1122 ms respectively at 06ac097). Sets-to-playback was 77 ms
+versus 20 ms; cold scroll and first forward step remain slower than the
+pre-cache baseline. Peak gallery RSS after tab switch was about 184 MiB.
+The benchmark now runs cold and warm phases in separate processes with the
+same fixture paths and persistent cache, but fresh configuration and catalogue
+for each phase. Each revision, repetition and suite gets its own cache root.
+This measures actual reuse across process restart without touching live data.
+Synthetic readiness measurements do not establish desktop frame pacing or
+real artwork performance; no acceptance is implied.

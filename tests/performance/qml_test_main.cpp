@@ -17,6 +17,7 @@ class Setup : public QObject {
     Q_OBJECT
 public:
     QString root;
+    QString fixtureRoot;
     Q_INVOKABLE qint64 peakRssKiB() const {
         struct rusage usage{};
         return getrusage(RUSAGE_SELF,&usage)==0 ? qint64(usage.ru_maxrss) : -1;
@@ -52,7 +53,12 @@ public slots:
                 QVariantMap images;
                 for (const auto &key : {QStringLiteral("normal"), QStringLiteral("wide")}) {
                     const int width = key=="wide" ? 3440 : 2560;
-                    const QString path = QDir(root).filePath(QString("%1-%2.jpg").arg(n).arg(key));
+                    const QString path = QDir(fixtureRoot).filePath(QString("%1-%2.jpg").arg(n).arg(key));
+                    // A warm process reuses the same fixture bytes, paths and mtimes.
+                    if (QFileInfo(path).isFile()) {
+                        images.insert(key,QUrl::fromLocalFile(path).toString(QUrl::FullyEncoded));
+                        continue;
+                    }
                     QImage image(width,1440,QImage::Format_RGB32);
                     if (image.isNull()) qFatal("Cannot allocate benchmark fixture");
                     quint32 random=quint32(n+1)*2654435761u+(key=="wide"?1u:0u);
@@ -80,14 +86,19 @@ public slots:
 int main(int argc,char **argv) {
     QTemporaryDir temp;
     if (!temp.isValid()) return 1;
+    // The script supplies an isolated root for a cold/warm process pair.
+    // Only the artwork and cache survive; catalogue data is per process.
+    const QString sharedRoot=qEnvironmentVariable("ARCANE_PERF_ROOT",temp.path());
+    if (!QDir().mkpath(sharedRoot)) return 2;
     for (const auto &entry : {qMakePair("XDG_CONFIG_HOME","config"),
                              qMakePair("XDG_DATA_HOME","data"),
                              qMakePair("XDG_CACHE_HOME","cache")}) {
-        const QString path=QDir(temp.path()).filePath(QString::fromLatin1(entry.second));
+        const QString path=QDir(entry.first==QByteArray("XDG_CACHE_HOME")?sharedRoot:temp.path()).filePath(QString::fromLatin1(entry.second));
         if (!QDir().mkpath(path)||!qputenv(entry.first,path.toUtf8())) return 2;
     }
     Setup setup;
     setup.root=temp.path();
+    setup.fixtureRoot=sharedRoot;
     const int status=quick_test_main_with_setup(argc,argv,"ArcanePerformance",nullptr,&setup);
     struct rusage usage{};
     if (getrusage(RUSAGE_SELF,&usage)==0)
