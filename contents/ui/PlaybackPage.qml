@@ -511,11 +511,19 @@ Item {
                                         var found=false
                                         for(var k=0;k<previewCache.count;k++)
                                             if(previewCache.get(k).previewUrl===urls[j]){found=true;break}
-                                        if(!found)previewCache.append({previewUrl:urls[j]})
+                                        // Do not put speculative decodes ahead of either current monitor.
+                                        if(!found&&(urls[j]===currentSource||page.previewsReady))
+                                            previewCache.append({previewUrl:urls[j]})
                                     }
                                 }
                                 // Coalesce changes to current/next/history from a single snapshot.
                                 onWantedSourcesChanged:Qt.callLater(syncCache)
+                                Connections {
+                                    target:page
+                                    function onPreviewsReadyChanged(){
+                                        if(page.previewsReady)Qt.callLater(monitorPreview.syncCache)
+                                    }
+                                }
                                 Component.onCompleted:syncCache()
                                 function cachedItemFor(url){
                                     var revision=previewImages.revision

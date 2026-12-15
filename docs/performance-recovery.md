@@ -82,3 +82,26 @@ The runner now includes HEAD as a fourth revision to measure the candidate
 against all three controls on the same CI worker. Keep candidate isolated
 until results and desktop acceptance. First-load prioritisation and full
 workspace contention remain separate experiments.
+
+## Candidate A results — CI run 49481707381
+
+All functional tests passed. Median bothMs, same worker:
+
+| Revision | First | Forward | Reverse | Tab-return |
+|---|---:|---:|---:|---:|
+| v1.7.0 | 308 | 94 | 99 | 1 |
+| pre-cache | 384 | 94 | 102 | 1 |
+| current | 534 | 2 | 2 | 120 |
+| A | 532 | 3 | 2 | 1 |
+
+A's maximum values: 542/4/3/2 ms. Retain A for further isolated testing.
+
+## Candidate B — prioritise current previews
+
+On top of A, defer adding missing neighbour preview items until all current
+monitor items are ready or have reported an error. Keep existing cached
+neighbours and the three-item bound. Reconcile on the readiness transition.
+Do not change queue loading, preview sizes, layouts or the paired display
+policy in this experiment. Compare B with A and the original three controls.
+If cold entry improves but navigation worsens, inspect that tradeoff before
+promoting. Full-gallery and real-desktop tests remain necessary.
