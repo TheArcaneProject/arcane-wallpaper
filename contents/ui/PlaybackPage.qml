@@ -7,6 +7,7 @@ import QtQuick.Window
 Item {
     id:page
     required property var engine
+    property bool expertControls:true
     signal returnToLibrary()
     property var targets:[]
     property string targetKey:""
@@ -349,7 +350,7 @@ Item {
                     QQC.MenuItem {text:qsTr("Return to independent…");onTriggered:page.grouped?page.stopSync(page.selected.id):page.chooseArrangement("stop")}
                 }
             }
-            ArcaneToolButton {text:qsTr("Advanced…");icon.name:"configure";onClicked:advanced.open();QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Advanced playback")}
+            ArcaneToolButton {visible:page.expertControls;text:qsTr("Advanced…");icon.name:"configure";onClicked:advanced.open();QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Advanced playback")}
         }
         QQC.Label {
             visible:page.hasLegacy;text:qsTr("Legacy duo is active. Open Displays to return legacy peers to independent playback, then start a synchronised arrangement here.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap
