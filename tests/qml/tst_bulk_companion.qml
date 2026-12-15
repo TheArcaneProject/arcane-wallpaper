@@ -233,7 +233,10 @@ Item {
             tryCompare(sourceMenu, "opened", true)
             sourceMenu.close()
             tryCompare(sourceMenu, "visible", false)
+            // Automatic initial selection may select a multi-monitor set.
+            // The real Single Monitor creation menu explicitly chooses this mode.
             var pair = [testFixture.urls.starWide, testFixture.urls.starRegular]
+            page.chooseMonitorMode("single")
             page.createFromImages(pair)
             compare(page.images.length, 2)
             compare(page.monitorMode, "single")
