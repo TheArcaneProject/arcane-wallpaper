@@ -138,7 +138,7 @@ Item {
     function toggleSetsSidebar(){setsSidebarOpen=!setsSidebarOpen;saveSidebarPreferences()}
     readonly property bool hasMultiCategory:sidebarSets.some(function(r){return r.category==="multi"})
     readonly property string setContentSummary:mixedSet?qsTr("%1 wallpapers · %2 scenes").arg(effectiveImages.length).arg(setIds.length):setsMode?qsTr("%1 scenes").arg(setIds.length):qsTr("%1 wallpapers").arg(effectiveImages.length)
-    readonly property string setManagementSummary:original.monitorFolder?qsTr("Linked folder"):hasFolders?qsTr("Folder-backed set"):qsTr("Manually managed")
+    readonly property string setManagementSummary:original.monitorFolder?qsTr("Linked Folder"):hasFolders?qsTr("Folder-backed set"):qsTr("Manually Managed")
     readonly property var sidebarSets:Workspace.sidebarSets(collections)
     property var collapsedCategories:[]
     readonly property var visibleSidebarSets:sidebarSets.filter(function(r,i){return collapsedCategories.indexOf(r.category)<0||i===0||sidebarSets[i-1].category!==r.category})
@@ -172,7 +172,11 @@ Item {
         for(var i=0;i<refs.length;i++){var m=(sets[refs[i]]||{}).members||{},keys=Object.keys(m);if(keys.length)return m[keys[0]]}
         return id===editId&&effectiveImages.length?effectiveImages[0]:""
     }
-    function browseFallback(){load(collectionList.length?collectionList[0].id:"")}
+    function browseFallback(){
+        var available=sidebarSets.filter(function(r){return !!collections[r.id]})
+        var choice=available.find(function(r){return r.id===editId})||available.find(function(r){return activeLabels(r.id).length>0})||available.find(function(r){return Workspace.matches(collections[r.id],monitorMode)})||available[0]
+        load(choice?choice.id:"")
+    }
     function beginEdit(){if(editId){editing=true;clearSelection()}}
     function finishEdit(){if(!dirty){sequenceActive=false;editing=false;clearSelection()}}
     property var original:({})
@@ -402,8 +406,8 @@ Item {
         if(checked && setIds.indexOf(id)<0)setIds=setIds.concat([id])
         else if(!checked){setIds=setIds.filter(function(s){return s!==id});setOrder=setOrder.filter(function(s){return s!==id})}
     }
-    onVisibleChanged:if(visible){reload();if(!sidebarPreferencesLoaded)restoreSidebarPreferences();if(!started){started=true;load(collectionList.length?collectionList[0].id:"")}}
-    Component.onCompleted:if(visible&&!started){reload();restoreSidebarPreferences();started=true;load(collectionList.length?collectionList[0].id:"")}
+    onVisibleChanged:if(visible){reload();if(!sidebarPreferencesLoaded)restoreSidebarPreferences();if(!started||(!editId&&!editing&&!matrix.active)){started=true;browseFallback()}}
+    Component.onCompleted:if(visible&&!started){reload();restoreSidebarPreferences();started=true;browseFallback()}
     Timer {interval:2000;repeat:true;running:win.visible;onTriggered:win.reload()}
     QQC.Dialog {
         id:discard;title:qsTr("Discard unsaved changes?");modal:true;anchors.centerIn:parent
@@ -769,7 +773,7 @@ Item {
     // The toolbar and both sidebar menus share the same creation paths.
     QQC.Action {
         id:newSetAction
-        text:qsTr("New set")
+        text:qsTr("New Set")
         icon.name:"list-add"
         onTriggered:{
             if(win.dirty){discardForNew.open();return}
@@ -810,7 +814,7 @@ Item {
     }
     QQC.Action {
         id:manageGroupsAction
-        text:qsTr("Manage scenes…")
+        text:qsTr("Manage Scenes…")
         icon.name:"view-grid"
         enabled:win.expertControls&&win.embeddedWorkspace&&!win.editing&&!win.dirty
         onTriggered:win.manageSavedGroups()
@@ -835,7 +839,7 @@ Item {
         property string targetId:""
         QQC.MenuItem {text:qsTr("Play");icon.name:"media-playback-start";enabled:!win.editing&&!win.dirty;onTriggered:win.playSaved(setContext.targetId)}
         QQC.MenuItem {text:qsTr("Play on…");enabled:!win.editing&&!win.dirty;onTriggered:{win.load(setContext.targetId);if(win.editId&&(win.canPlayIndependent||win.setIds.length))playMenu.popup()}}
-        QQC.MenuItem {text:qsTr("Edit set");enabled:!win.editing&&!win.dirty;onTriggered:{win.load(setContext.targetId);win.editSelected()}}
+        QQC.MenuItem {text:qsTr("Edit Set");enabled:!win.editing&&!win.dirty;onTriggered:{win.load(setContext.targetId);win.editSelected()}}
         QQC.MenuItem {text:qsTr("Rename set…");enabled:!win.editing&&!win.dirty;onTriggered:{win.load(setContext.targetId);win.beginEdit();nameField.forceActiveFocus();nameField.selectAll()}}
         QQC.MenuSeparator {}
         QQC.MenuItem {text:qsTr("Delete set…");enabled:!win.editing&&!win.dirty;onTriggered:win.requestDelete(setContext.targetId)}
@@ -877,7 +881,7 @@ Item {
         if(monitorMode==="multi"){openMatrix(path,"");return}
         draft([])
         addFolder(url,recursive)
-        nameField.text=path.split("/").pop()||qsTr("New set")
+        nameField.text=path.split("/").pop()||qsTr("New Set")
     }
     function createFromImages(urls){
         if(editing||dirty||matrix.active)return
@@ -889,7 +893,7 @@ Item {
         if(monitorMode==="multi")openMatrix("","",chosen)
         else {
             draft(chosen)
-            if(!nameField.text)nameField.text=qsTr("New set")
+            if(!nameField.text)nameField.text=qsTr("New Set")
         }
     }
     function openMatrix(path, id, selection) {
@@ -905,6 +909,7 @@ Item {
         sourceComponent: MonitorMatrix {
             engine: win.engine
             playback: control
+            expertControls:win.expertControls
             onLibraryRequested: picker.openForMatrix()
             onCancelled: matrix.active = false
             onSaved: function(key, play, error) {
@@ -1049,7 +1054,7 @@ Item {
                     ColumnLayout {
                         visible:!win.editing;Layout.fillWidth:true;spacing:3
                         QQC.Label {text:win.showingCollection?nameField.text:qsTr("Your sets");font.pixelSize:24;font.bold:true;color:Native.Appearance.colors.text;Layout.fillWidth:true;elide:Text.ElideRight}
-                        QQC.Label {objectName:"setSummary";visible:win.showingCollection&&!win.mixedSet;text:win.setContentSummary+" · "+win.setManagementSummary;color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight}
+                        QQC.Label {objectName:"setSummary";visible:win.showingCollection&&!win.mixedSet;text:win.setManagementSummary;color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight}
                         QQC.Label {visible:win.showingCollection&&win.mixedSet;text:win.setManagementSummary;color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight}
                     }
                     ArcaneTextField {id:nameField;objectName:"collectionName";visible:win.editing;Layout.fillWidth:true;placeholderText:qsTr("Name your set");font.pixelSize:19}
@@ -1062,13 +1067,13 @@ Item {
                     ArcaneButton {
                         objectName:"playSavedSet"
                         visible:win.showingCollection&&!win.editing
-                        text:qsTr("Play set")
+                        text:qsTr("Play Set")
                         icon.name:"media-playback-start"
                         highlighted:true
                         enabled:win.canQuickPlay
                         onClicked:win.playSaved(win.editId)
                     }
-                    ArcaneButton {objectName:"editCollection";text:qsTr("Edit set");icon.name:"document-edit";visible:!win.editing&&!!win.editId;onClicked:win.editSelected()}
+                    ArcaneButton {objectName:"editCollection";text:qsTr("Edit Set");icon.name:"document-edit";visible:!win.editing&&!!win.editId;onClicked:win.editSelected()}
                     ArcaneToolButton {
                         objectName:"setActionsMenuButton"
                         visible:(!!win.editId&&!win.editing)||(win.expertControls&&win.embeddedWorkspace);text:"⋮";Accessible.name:qsTr("Set actions");onClicked:collectionMenu.open()
@@ -1114,7 +1119,7 @@ Item {
                     ArcaneButton {
                          objectName:"linkMonitorFolder"
                          visible:win.monitorMode==="multi"&&!win.editing&&!!win.editId
-                         text:win.original.monitorFolder?qsTr("Change folder…"):qsTr("Link folder…")
+                         text:win.original.monitorFolder?qsTr("Change Folder…"):qsTr("Link folder…")
                          enabled:Matrix.commonColumns(win.setIds,win.sets).length>0&&!win.dirty
                          icon.name:"folder"
                          onClicked:linkMonitorFolderDialog.open()
@@ -1136,11 +1141,9 @@ Item {
                     ArcaneToolButton {visible:win.editing;text:qsTr("Select all");enabled:win.galleryItems.length>0;onClicked:win.selectAll()}
                     ArcaneToolButton {visible:win.editing;text:qsTr("Clear selection");enabled:win.selected.length>0;onClicked:win.clearSelection()}
                     ArcaneToolButton {visible:win.editing;text:qsTr("Remove selected (%1)").arg(win.selected.length);icon.name:"list-remove";enabled:win.selected.length>0;onClicked:win.removeSelected()}
-                    Row {
-                        spacing:8
-                        ArcaneGlyph {glyph:"gallery-small";color:Native.Appearance.colors.muted;width:16;height:16;anchors.verticalCenter:parent.verticalCenter}
-                        ArcaneSlider {id:thumb;objectName:"setsThumbnailSize";from:120;to:400;stepSize:10;value:win.thumbnailWidth;width:120;onMoved:win.setGalleryZoom(value);Accessible.name:qsTr("Thumbnail size");QQC.ToolTip.visible:hovered||pressed;QQC.ToolTip.text:qsTr("Thumbnail size: %1 px").arg(Math.round(value))}
-                        ArcaneGlyph {glyph:"gallery-large";color:Native.Appearance.colors.muted;width:21;height:21;anchors.verticalCenter:parent.verticalCenter}
+                    GalleryZoomBar {
+                        id:thumb;sliderName:"setsThumbnailSize";from:120;to:400;stepSize:10;value:win.thumbnailWidth
+                        onMoved:win.setGalleryZoom(value)
                     }
                 }
                 Item {
@@ -1148,7 +1151,13 @@ Item {
                 GridView {
                     id:gallery;objectName:"setsPreviewGallery";anchors.fill:parent;clip:true;focus:visible
                     // Use the requested size directly rather than stretching to fill a whole number of columns.
-                    cellWidth:Math.min(Math.max(1,width-12),win.thumbnailWidth*(win.setsMode?1.5:1))
+                    readonly property real availableWidth:Math.max(1,width-12)
+                    readonly property real baseWidth:win.thumbnailWidth*(win.setsMode?1.5:1)
+                    readonly property real threshold:availableWidth/3
+                    // Keep continuous sizing; once a paired preview needs a single column,
+                    // scale towards the full available width at maximum zoom.
+                    cellWidth:Math.min(availableWidth,win.setsMode&&threshold<400&&win.thumbnailWidth>threshold?
+                        availableWidth/2+availableWidth/2*(win.thumbnailWidth-threshold)/(400-threshold):baseWidth)
                     cellHeight:win.setsMode?Math.max(100,Math.ceil(cellWidth*0.29)+36):Math.max(90,Math.ceil(cellWidth*0.57)+24)
                     model:win.showingCollection&&!win.sequenceActive?win.galleryItems:[]
                     QQC.ScrollBar.vertical:QQC.ScrollBar {}
@@ -1181,15 +1190,15 @@ Item {
                                             source:tile.members[modelData.id]||""
                                             width:Matrix.columnWidth(modelData,tile.monitorRows,Math.max(1,artwork.width-3*(tile.monitorRows.length-1)))
                                             height:artwork.height
-                                            fillMode:Image.PreserveAspectFit;sourceSize.width:Math.ceil(gallery.cellWidth*1.5);sourceSize.height:Math.ceil(gallery.cellHeight)
+                                            fillMode:Image.PreserveAspectFit;sourceSize.width:900;sourceSize.height:420
                                             asynchronous:true
                                         }
                                     }
                                 }
-                                Image {anchors.fill:parent;visible:!win.setsMode;source:win.setsMode?"":tile.modelData;fillMode:Image.PreserveAspectFit;sourceSize.width:Math.ceil(gallery.cellWidth*1.5);sourceSize.height:Math.ceil(gallery.cellHeight);asynchronous:true}
+                                Image {anchors.fill:parent;visible:!win.setsMode;source:win.setsMode?"":tile.modelData;fillMode:Image.PreserveAspectFit;sourceSize.width:900;sourceSize.height:420;asynchronous:true}
                             }
                             QQC.Label {text:tile.label;Layout.fillWidth:true;elide:Text.ElideMiddle;color:Native.Appearance.colors.text}
-                            QQC.Label {visible:win.setsMode||win.hasFolders;text:win.setsMode?qsTr("%1 displays").arg(Object.keys(tile.members).length):win.origin(tile.modelData);font.pixelSize:11;color:Native.Appearance.colors.muted}
+                            QQC.Label {visible:!win.setsMode&&win.hasFolders;text:win.origin(tile.modelData);font.pixelSize:11;color:Native.Appearance.colors.muted}
                         }
                         Rectangle {
                             visible:win.orderMode!=="shuffle"
@@ -1210,17 +1219,9 @@ Item {
                 }
                 // Intercept modified wheel events before the Flickable can scroll.
                 // No mouse buttons are accepted; clicks and ordinary scrolling pass through.
-                MouseArea {
-                    objectName:"setsPreviewZoomWheel"
-                    anchors.fill:parent;z:1;acceptedButtons:Qt.NoButton
-                    scrollGestureEnabled:true
-                    onWheel:function(event){
-                        if(!(event.modifiers&Qt.ControlModifier)){event.accepted=false;return}
-                        event.accepted=true
-                        var delta=event.angleDelta.y
-                        if(delta===0)delta=event.pixelDelta.y*3
-                        if(delta!==0)win.setGalleryZoom(win.thumbnailWidth+20*delta/120)
-                    }
+                GalleryZoomWheel {
+                    objectName:"setsPreviewZoomWheel";anchors.fill:parent
+                    onZoomRequested:function(steps){win.setGalleryZoom(win.thumbnailWidth+20*steps)}
                 }
                 }
                 CollectionSequenceView {
@@ -1245,17 +1246,17 @@ Item {
                 QQC.Label {visible:!!win.notice||!!catalogue.error;text:win.notice||catalogue.error;color:win.problem||catalogue.error?Native.Appearance.colors.danger:Native.Appearance.colors.success;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                 RowLayout {
                     Layout.fillWidth:true
-                    QQC.Label {text:win.dirty?qsTr("Unsaved changes"):win.mixedSet?qsTr("%1 wallpapers · %2 scenes").arg(win.effectiveImages.length).arg(win.setIds.length):win.setsMode?qsTr("%1 scenes").arg(win.setIds.length):qsTr("%1 wallpapers").arg(win.effectiveImages.length);color:win.dirty?Native.Appearance.colors.warning:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight}
+                    QQC.Label {text:win.dirty?qsTr("Unsaved Changes"):"";color:Native.Appearance.colors.warning;Layout.fillWidth:true;elide:Text.ElideRight}
                     ArcaneButton {
                         objectName:"saveAndPlaySingle"
-                        visible:win.editing&&!win.editId&&win.monitorMode==="single"
-                        text:qsTr("Save and play…")
+                        visible:win.editing&&win.dirty&&win.activeLabels(win.editId).length===0&&win.monitorMode==="single"
+                        text:qsTr("Save and Play…")
                         highlighted:true
                         enabled:win.dirty&&!!nameField.text.trim()&&win.canPlayIndependent
                         onClicked:win.save(true)
                     }
-                    ArcaneButton {objectName:"saveCollection";visible:win.editing;text:qsTr("Save set");enabled:win.dirty&&!!nameField.text.trim();onClicked:win.save()}
-                    ArcaneButton {objectName:"discardCollection";visible:win.editing;text:win.dirty?qsTr("Discard changes"):qsTr("Done");onClicked:if(win.editId)win.load(win.editId);else win.browseFallback()}
+                    ArcaneButton {objectName:"saveCollection";visible:win.editing;text:win.activeLabels(win.editId).length?qsTr("Save Changes"):qsTr("Save Set");enabled:win.dirty&&!!nameField.text.trim();onClicked:win.save()}
+                    ArcaneButton {objectName:"discardCollection";visible:win.editing;text:win.dirty?qsTr("Cancel"):qsTr("Close");onClicked:if(win.editId)win.load(win.editId);else win.browseFallback()}
                 }
             }
         }
