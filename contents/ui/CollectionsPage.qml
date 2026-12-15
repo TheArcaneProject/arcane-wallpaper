@@ -29,6 +29,12 @@ Item {
     readonly property var groups:catalogue.data.rotationGroups||({})
     property var selected:[]
     property string anchor:""
+    GallerySelectionShortcuts {
+        active:win.visible&&win.editing&&!matrix.active&&!win.sequenceActive
+        hasSelection:win.selected.length>0
+        onSelectAllRequested:win.selectAll()
+        onClearRequested:win.clearSelection()
+    }
     property int thumbnailWidth:240
     function setGalleryZoom(value){thumbnailWidth=Math.max(120,Math.min(400,Math.round(value)))}
     property bool sequenceActive:false
@@ -1162,9 +1168,7 @@ Item {
                     model:win.showingCollection&&!win.sequenceActive?win.galleryItems:[]
                     QQC.ScrollBar.vertical:QQC.ScrollBar {}
                     Keys.onPressed:function(event){
-                        if(win.editing&&event.key===Qt.Key_A&&(event.modifiers&Qt.ControlModifier)){win.selectAll();event.accepted=true}
-                        else if(event.key===Qt.Key_Escape){win.clearSelection();event.accepted=true}
-                         else if(event.key===Qt.Key_Delete&&event.modifiers===Qt.NoModifier){
+                         if(event.key===Qt.Key_Delete&&event.modifiers===Qt.NoModifier){
                              if(win.editing&&win.selected.length){win.removeSelected();event.accepted=true}
                              else if(!win.editing&&!win.dirty&&win.editId){win.requestDelete(win.editId);event.accepted=true}
                          }
