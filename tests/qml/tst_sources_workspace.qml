@@ -45,7 +45,7 @@ Item {
     TestCase {
         name:"SourcesWorkspace";when:windowShown
         function init(){host.reset();browseSpy.clear()}
-        function cleanup(){host.width=1150;host.reset()}
+        function cleanup(){fakeScanner.scanning=false;fakeScanner.changed();host.width=1150;host.reset()}
         function folderItem(name){return findChild(page,name+"_"+host.folder)}
         function test_layoutAndBrowse(){
             var workspace=findChild(page,"sourcesWorkspace")
@@ -68,6 +68,40 @@ Item {
             compare(host.rescans,1)
             host.width=600
             tryCompare(workspace,"width",568)
+        }
+        function test_backgroundScanKeepsLayoutStable(){
+            var add=findChild(page,"addLibraryFolder")
+            var refresh=findChild(page,"rescanLibraryFolders")
+            var progress=findChild(page,"sourceScanProgress")
+            var summary=findChild(page,"sourceSummary_1")
+            var list=findChild(page,"libraryFolderList")
+            var status=folderItem("folderStatus")
+            verify(add&&refresh&&progress&&summary&&list&&status)
+            wait(50)
+            var x=add.mapToItem(page,0,0).x
+            var refreshX=refresh.mapToItem(page,0,0).x
+            var listY=list.mapToItem(page,0,0).y
+            var height=folderItem("libraryFolder").height
+            fakeScanner.scanning=true
+            fakeScanner.changed()
+            wait(50)
+            compare(status.text,"Ready")
+            compare(progress.running,false)
+            compare(add.mapToItem(page,0,0).x,x)
+            compare(refresh.mapToItem(page,0,0).x,refreshX)
+            compare(list.mapToItem(page,0,0).y,listY)
+            compare(findChild(page,"sourceSummary_1"),summary)
+            tryCompare(progress,"running",true,1000)
+            compare(add.mapToItem(page,0,0).x,x)
+            compare(status.text,"Ready")
+            fakeScanner.details=({"/wallpapers/Duo":{count:2,subfolders:1,bytes:1024,scannedAt:130000,files:[]}})
+            fakeScanner.scanning=false
+            fakeScanner.changed()
+            tryCompare(progress,"running",false)
+            compare(findChild(page,"sourceSummary_1"),summary)
+            compare(folderItem("libraryFolder").height,height)
+            compare(list.mapToItem(page,0,0).y,listY)
+            compare(status.text,"Ready")
         }
         function test_draftAndNotice(){
             var apply=findChild(page,"applySourceChanges")
