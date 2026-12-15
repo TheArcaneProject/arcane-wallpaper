@@ -40,18 +40,23 @@ function folderRows(files, sets, canonical, propose) {
 }
 
 // Keep the existing draft, including manual edits and exclusion choices.
-function appendRows(existing, additions, canonical) {
+function appendRows(existing, additions, canonical, restoreExplicit) {
     function signature(row) {
         var keys = Object.keys(row.members).sort()
         return JSON.stringify(keys.map(function(k){return [k,canonical(row.members[k])] }))
     }
     var seen = Object.create(null), ids = Object.create(null), result = existing.slice()
-    existing.forEach(function(row){seen[signature(row)] = true;if(row.id)ids[row.id]=true})
+    existing.forEach(function(row,i){seen[signature(row)] = i+1;if(row.id)ids[row.id]=true})
     additions.forEach(function(row){
         var key=signature(row)
-        if(seen[key] || (row.id && ids[row.id]))return
-        seen[key]=true;if(row.id)ids[row.id]=true
+        if(seen[key]){
+            var index=seen[key]-1
+            if(restoreExplicit&&!result[index].included)result[index]=Object.assign({},result[index],{included:true})
+            return
+        }
+        if(row.id && ids[row.id])return
         result.push(row)
+        seen[key]=result.length;if(row.id)ids[row.id]=true
     })
     return result
 }
@@ -83,7 +88,7 @@ function libraryContext(files, rows, columns, saved, canonical, folder) {
             !urls.some(function(u){return folders[folder(u)]}))return
         keys.forEach(function(k){
             var entry=result[k]
-            if(entry.scene&&entry.scene!==row.name)entry.scene=""
+            if(entry.ambiguous|| (entry.scene&&entry.scene!==row.name)){entry.scene="";entry.ambiguous=true}
             else entry.scene=row.name
             entry.kind="suggested"
         })
