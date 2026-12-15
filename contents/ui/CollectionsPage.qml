@@ -17,6 +17,11 @@ Item {
     signal returnToLibrary()
     signal manageSavedGroups()
     property bool embeddedWorkspace:false
+    property bool expertControls:!embeddedWorkspace
+    function requestMultiSet(urls){
+        if(editing||dirty||matrix.active){announce(qsTr("Finish or cancel the current set edit first."),true);return}
+        chooseMonitorMode("multi");createFromImages(urls)
+    }
     Native.WallpaperCatalogue {id:catalogue}
     Native.DisplayControl {id:control}
     property var displays:[]
@@ -781,14 +786,14 @@ Item {
             title:qsTr("Multi-monitor")
             QQC.MenuItem {text:qsTr("Link external folder…");onTriggered:win.startCreation("multi","folder")}
             QQC.MenuItem {text:qsTr("Choose from Library…");onTriggered:win.startCreation("multi","images")}
-            QQC.MenuItem {objectName:"blankSetAction";text:qsTr("Blank set (advanced)");onTriggered:win.startCreation("multi","blank")}
+            QQC.MenuItem {objectName:"blankSetAction";visible:win.expertControls;text:qsTr("Blank set (advanced)");onTriggered:win.startCreation("multi","blank")}
         }
     }
     QQC.Action {
         id:manageGroupsAction
         text:qsTr("Manage scenes…")
         icon.name:"view-grid"
-        enabled:win.embeddedWorkspace&&!win.editing&&!win.dirty
+        enabled:win.expertControls&&win.embeddedWorkspace&&!win.editing&&!win.dirty
         onTriggered:win.manageSavedGroups()
     }
     QQC.Menu {
@@ -802,8 +807,8 @@ Item {
         QQC.MenuItem {action:newSetAction}
         QQC.MenuItem {action:fromFolder}
         QQC.MenuItem {action:fromImages}
-        QQC.MenuSeparator {visible:win.embeddedWorkspace}
-        QQC.MenuItem {action:manageGroupsAction;visible:win.embeddedWorkspace}
+        QQC.MenuSeparator {visible:win.expertControls&&win.embeddedWorkspace}
+        QQC.MenuItem {action:manageGroupsAction;visible:win.expertControls&&win.embeddedWorkspace}
     }
     QQC.Menu {
         id:setContext
@@ -945,7 +950,7 @@ Item {
                                     QQC.Label {text:categoryLabel.text;font.bold:true;color:Native.Appearance.colors.text;Layout.fillWidth:true;elide:Text.ElideRight}
                                     QQC.Label {text:String(win.sidebarSets.filter(function(r){return r.category===sidebarEntry.modelData.category}).length);color:Native.Appearance.colors.muted}
                                     ArcaneToolButton {
-                                        visible:win.embeddedWorkspace&&sidebarEntry.modelData.category==="multi"
+                                        visible:win.expertControls&&win.embeddedWorkspace&&sidebarEntry.modelData.category==="multi"
                                         icon.name:"view-grid";Layout.preferredWidth:26;Layout.preferredHeight:26;padding:3
                                         enabled:manageGroupsAction.enabled
                                         Accessible.name:manageGroupsAction.text
@@ -1047,13 +1052,13 @@ Item {
                     ArcaneButton {objectName:"editCollection";text:qsTr("Edit set");icon.name:"document-edit";visible:!win.editing&&!!win.editId;onClicked:win.editSelected()}
                     ArcaneToolButton {
                         objectName:"setActionsMenuButton"
-                        visible:(!!win.editId&&!win.editing)||win.embeddedWorkspace;text:"⋮";Accessible.name:qsTr("Set actions");onClicked:collectionMenu.open()
+                        visible:(!!win.editId&&!win.editing)||(win.expertControls&&win.embeddedWorkspace);text:"⋮";Accessible.name:qsTr("Set actions");onClicked:collectionMenu.open()
                         QQC.Menu {id:collectionMenu;objectName:"setActionsMenu"
-                             QQC.MenuItem {objectName:"manageScenesAction";action:manageGroupsAction;visible:win.embeddedWorkspace}
-                             QQC.MenuSeparator {visible:win.embeddedWorkspace&&!!win.editId&&!win.editing}
+                             QQC.MenuItem {objectName:"manageScenesAction";action:manageGroupsAction;visible:win.expertControls&&win.embeddedWorkspace}
+                             QQC.MenuSeparator {visible:win.expertControls&&win.embeddedWorkspace&&!!win.editId&&!win.editing}
                              QQC.MenuItem {text:qsTr("Play on…");visible:!!win.editId&&!win.editing;enabled:!win.dirty&&(win.canPlayIndependent||win.setIds.length>0);onTriggered:Qt.callLater(function(){playMenu.popup()})}
-                             QQC.MenuItem {text:qsTr("Edit scenes…");visible:!!win.editId&&!win.editing&&win.setIds.length>0;onTriggered:win.openMatrix("",win.editId)}
-                             QQC.MenuItem {text:qsTr("Edit set details and membership…");visible:!!win.editId&&!win.editing;onTriggered:win.beginEdit()}
+                             QQC.MenuItem {text:qsTr("Edit scenes…");visible:win.expertControls&&!!win.editId&&!win.editing&&win.setIds.length>0;onTriggered:win.openMatrix("",win.editId)}
+                             QQC.MenuItem {text:qsTr("Edit set details and membership…");visible:(win.expertControls||win.mixedSet)&&!!win.editId&&!win.editing;onTriggered:win.beginEdit()}
                              QQC.MenuSeparator {visible:!!win.editId&&!win.editing}
                             QQC.MenuItem {text:qsTr("Reload set");visible:!!win.editId&&!win.editing;onTriggered:{win.reload();win.requestLoad(win.editId)}}
                             QQC.MenuItem {text:qsTr("Unlink live folder");visible:!!win.editId&&!win.editing&&!!win.original.monitorFolder;onTriggered:{
