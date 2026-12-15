@@ -233,7 +233,7 @@ Item {
             var menu=findChild(collectionPage,"setActionsMenu")
             tryCompare(menu,"opened",true)
             var manage=findChild(collectionPage,"manageScenesAction")
-            compare(manage.text,"Manage scenes…")
+            compare(manage.text,"Manage Scenes…")
             mouseClick(manage)
             tryCompare(menu,"opened",false)
             compare(host.manageCount,before+1)
