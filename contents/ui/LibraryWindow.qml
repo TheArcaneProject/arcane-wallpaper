@@ -340,10 +340,16 @@ Window {
         readonly property Item activeSettingsHost:pageIndex===1&&collectionsLoader.item?collectionsLoader.item.settingsHost:pageIndex===2&&setsLoader.item?setsLoader.item.settingsHost:pageIndex===5&&foldersLoader.item?foldersLoader.item.settingsHost:null
         property string libraryPickMode:""
         property var beforeLibraryPick:({})
-        function beginSetLibrarySelection(mode,urls){
+        property var libraryPickContext:({})
+        property bool libraryPickSuggestedOnly:false
+        readonly property bool libraryPickAdding:libraryPickMode==="matrix-add"||libraryPickMode==="single-add"
+        readonly property int libraryPickSuggestionCount:Object.keys(libraryPickContext).filter(function(u){return libraryPickContext[u].kind==="suggested"}).length
+        function beginSetLibrarySelection(mode,urls,context){
             if(libraryPickMode)return
             beforeLibraryPick={marked:marked.slice(),selected:selected,anchor:selectionAnchor,displayOnly:thisDisplay.checked}
             libraryPickMode=mode
+            libraryPickContext=context||({})
+            libraryPickSuggestedOnly=libraryPickAdding&&libraryPickSuggestionCount>0
             thisDisplay.checked=false
             setSelection(urls||[],"")
             navigate(0)
@@ -353,7 +359,7 @@ Window {
             if(!libraryPickMode)return
             var mode=libraryPickMode,urls=markedImages(),saved=beforeLibraryPick
             if(accept&&!folder&&!urls.length)return
-            libraryPickMode="";beforeLibraryPick=({})
+            libraryPickMode="";beforeLibraryPick=({});libraryPickContext=({});libraryPickSuggestedOnly=false
             thisDisplay.checked=!!saved.displayOnly
             setSelection(saved.marked||[],saved.selected||"")
             selectionAnchor=saved.anchor||""
@@ -365,7 +371,7 @@ Window {
             return "file://"+String(navigationKey).split("/").map(encodeURIComponent).join("/")
         }
         function navigate(index){
-            if(index<0||index>5||(index>0&&engine.sourceMode!==0))return false
+            if(index<0||index>5||(index>0&&(engine.sourceMode!==0||libraryPickMode)))return false
             var loader=[null,collectionsLoader,setsLoader,playbackLoader,displaysLoader,foldersLoader][index]
             if(loader&&!loader.active){
                 var files=["","CollectionsPage.qml","WallpaperSetsPage.qml","PlaybackPage.qml","DisplayDiscoveryPage.qml","LibraryFoldersPage.qml"]
@@ -655,6 +661,7 @@ Window {
                 else sourceFiles=[]
             }
             var nextEntries=pool.filter(function(u){
+                if(libraryPickSuggestedOnly&&(!libraryPickContext[u]||libraryPickContext[u].kind!=="suggested"))return false;
                 if(sourceFilter&&sourceFiles.indexOf(u)<0)return false;
                 var name=(engine.filenameFor(u) + ' ' + LibraryLayout.folder(u)).toLowerCase();
                 var ex=engine.excluded.indexOf(u)>=0;
@@ -727,7 +734,8 @@ Window {
                     spacing:8
             RowLayout {
                 visible:!!library.libraryPickMode;Layout.fillWidth:true
-                QQC.Label {text:library.libraryPickMode==="multi"?qsTr("Choose wallpapers for a Multi-Monitor Set"):qsTr("Choose wallpapers for a Single Monitor Set");font.bold:true;color:Native.Appearance.colors.accentText;Layout.fillWidth:true}
+                QQC.Label {text:library.libraryPickAdding?qsTr("Add wallpapers to the current set"):library.libraryPickMode==="multi"?qsTr("Choose wallpapers for a Multi-Monitor Set"):qsTr("Choose wallpapers for a Single Monitor Set");font.bold:true;color:Native.Appearance.colors.accentText;Layout.fillWidth:true}
+                ArcaneCheckBox {visible:library.libraryPickAdding;text:qsTr("Suggested additions (%1)").arg(library.libraryPickSuggestionCount);checked:library.libraryPickSuggestedOnly;onToggled:{library.libraryPickSuggestedOnly=checked;library.refresh()}}
                 ArcaneButton {text:qsTr("Cancel");onClicked:library.finishSetLibrarySelection(false,"")}
             }
             RowLayout {
@@ -968,6 +976,14 @@ Window {
                         Item {
                             Layout.fillWidth:true;Layout.fillHeight:true
                             Image { anchors.fill:parent;source:tile.modelData;fillMode:Image.PreserveAspectFit;sourceSize.width:600;sourceSize.height:360;asynchronous:true }
+                            QQC.Label {
+                                anchors.left:parent.left;anchors.bottom:parent.bottom;anchors.margins:3
+                                readonly property var info:library.libraryPickContext[tile.modelData]||({})
+                                visible:library.libraryPickAdding&&(info.kind==="included"||info.kind==="suggested")
+                                text:info.kind==="included"?qsTr("Included"):info.scene?qsTr("Missing: %1").arg(info.scene):qsTr("Suggested")
+                                color:Native.Appearance.colors.text;font.pixelSize:11;elide:Text.ElideRight;width:Math.min(implicitWidth+8,parent.width-6)
+                                background:Rectangle {color:Native.Appearance.colors.panel;radius:3}
+                            }
                             LibraryTileIndicators {
                                 anchors.fill:parent
                                 selected:tile.selectedTile&&!library.assignmentMode
@@ -1053,7 +1069,7 @@ Window {
                         Loader {id:collectionsLoader;active:false;asynchronous:false
                             Connections {target:collectionsLoader.item;function onReturnToLibrary(){library.navigate(0)}
                                 function onManageSavedGroups(){library.navigate(2)}
-                                function onSharedLibraryRequested(mode,urls){library.beginSetLibrarySelection(mode,urls)}}
+                                function onSharedLibraryRequested(mode,urls,context){library.beginSetLibrarySelection(mode,urls,context)}}
                             onLoaded:if(item){item.embeddedWorkspace=true;item.useSharedLibrary=true;item.expertControls=Qt.binding(function(){return library.expertControls})}
                         }
                         Loader {id:setsLoader;active:false;asynchronous:false
@@ -1118,8 +1134,8 @@ Window {
                     QQC.Label {text:qsTr("%1 selected · %2 outside this view").arg(library.markedImages().length).arg(library.markedImages().filter(function(u){return library.entries.indexOf(u)<0}).length);Layout.fillWidth:true;color:Native.Appearance.colors.text}
                     ArcaneButton {text:qsTr("Select all shown");enabled:library.visibleImages().length>0;onClicked:library.selectVisible()}
                     ArcaneButton {text:qsTr("Clear");enabled:library.markedImages().length>0;onClicked:library.setSelection([],"")}
-                    ArcaneButton {text:qsTr("Use entire folder");visible:!!library.selectedFolderUrl();onClicked:library.finishSetLibrarySelection(true,library.selectedFolderUrl());QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Link this library folder recursively and keep its membership updated.")}
-                    ArcaneButton {objectName:"sharedLibraryConfirm";text:library.libraryPickMode==="multi"?qsTr("Review scenes"):qsTr("Create set");highlighted:true;enabled:library.markedImages().length>0;onClicked:library.finishSetLibrarySelection(true,"")}
+                    ArcaneButton {text:qsTr("Use entire folder");visible:!library.libraryPickAdding&&!!library.selectedFolderUrl();onClicked:library.finishSetLibrarySelection(true,library.selectedFolderUrl());QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Link this library folder recursively and keep its membership updated.")}
+                    ArcaneButton {objectName:"sharedLibraryConfirm";text:library.libraryPickMode==="matrix-add"?qsTr("Find companions"):library.libraryPickMode==="single-add"?qsTr("Add selected"):library.libraryPickMode==="multi"?qsTr("Review scenes"):qsTr("Create set");highlighted:true;enabled:library.markedImages().length>0;onClicked:library.finishSetLibrarySelection(true,"")}
                 }
                 Item {visible:library.pageIndex!==0;Layout.fillWidth:true}
                 Item {

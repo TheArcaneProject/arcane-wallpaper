@@ -17,8 +17,20 @@ Item {
     signal returnToLibrary()
     signal manageSavedGroups()
     property bool useSharedLibrary:false
-    signal sharedLibraryRequested(string mode,var urls)
+    signal sharedLibraryRequested(string mode,var urls,var context)
+    function requestSharedAdditions(forMatrix){
+        if(forMatrix&&(!matrix.active||!matrix.item||matrix.item.phase!=="review"))return
+        reload()
+        var rows=forMatrix?matrix.item.rows:effectiveImages.map(function(u){return {members:{image:u},included:true}})
+        var context=Matrix.libraryContext(pool,rows,forMatrix?matrix.item.columns:[],forMatrix?sets:{},function(u){return catalogue.canonicalImage(u)},picker.folderUrl)
+        // Index the context by actual Library URLs, not just canonical keys.
+        var info={}
+        pool.forEach(function(u){info[u]=context[catalogue.canonicalImage(u)]||{kind:"other",scene:""}})
+        sharedLibraryRequested(forMatrix?"matrix-add":"single-add",[],info)
+    }
     function completeSharedLibrarySelection(mode,urls,folder){
+        if(mode==="matrix-add"){if(matrix.active&&matrix.item)matrix.item.addLibraryArtwork(urls);return}
+        if(mode==="single-add"){if(editing&&!matrix.active)addManual(urls);return}
         if(editing||dirty||matrix.active)return
         chooseMonitorMode(mode)
         if(folder)createFromFolder(folder,true)
@@ -585,14 +597,14 @@ Item {
         readonly property var libraryFolders:[{path:"",label:qsTr("All library folders")}].concat(Array.from(new Set(win.pool.map(function(u){return picker.folderUrl(u)}).filter(function(p){return !!p}))).sort().map(function(p){return {path:p,label:LibraryLayout.folder(p+"/image")}}))
         readonly property var candidates:win.pool.filter(function(u){return (!suggestionsOnly||info(u).kind==="suggested")&&(!folderFilter||picker.folderUrl(u)===folderFilter||picker.folderUrl(u).indexOf(folderFilter+"/")===0)&&(engine.filenameFor(u)+" "+u).toLowerCase().indexOf(pickerSearch.text.toLowerCase())>=0})
         function openForCreation(){
-            if(win.useSharedLibrary){win.sharedLibraryRequested(win.monitorMode,[]);return}
+            if(win.useSharedLibrary){win.sharedLibraryRequested(win.monitorMode,[],{});return}
             addingToMatrix=false;creating=true;open()
         }
         function useFolder(){
             if(!creating||!folderFilter)return
             var path=folderFilter;close();win.createFromFolder(path,true)
         }
-        function openForMatrix(){creating=false;addingToMatrix=true;open()}
+        function openForMatrix(){if(win.useSharedLibrary){win.requestSharedAdditions(true);return}creating=false;addingToMatrix=true;open()}
         property string rangeAnchor:""
         function select(url,modifiers){
             chosen=Selection.pickerChoice(chosen,candidates,rangeAnchor,url,!!(modifiers&Qt.ShiftModifier))
@@ -1123,7 +1135,7 @@ Item {
                         QQC.TabButton {text:qsTr("Wallpapers (%1)").arg(win.effectiveImages.length)}
                         QQC.TabButton {text:qsTr("Scenes (%1)").arg(win.setIds.length)}
                     }
-                     ArcaneButton {visible:win.editing&&!win.sequenceActive;text:win.setsMode?qsTr("Add saved scenes…"):qsTr("Add wallpapers…");icon.name:"list-add";onClicked:win.setsMode?setPicker.open():picker.open()}
+                     ArcaneButton {visible:win.editing&&!win.sequenceActive;text:win.setsMode?qsTr("Add saved scenes…"):qsTr("Add wallpapers…");icon.name:"list-add";onClicked:if(win.setsMode)setPicker.open();else if(win.useSharedLibrary)win.requestSharedAdditions(false);else picker.open()}
                     ArcaneButton {objectName:"toggleCollectionSequence";visible:win.editing;text:win.sequenceActive?qsTr("Back to set"):qsTr("Arrange wallpapers…");icon.name:win.sequenceActive?"go-previous":"view-list";onClicked:{win.sequenceActive=!win.sequenceActive;if(win.sequenceActive)sequenceView.selectFirst()}}
                     ArcaneButton {visible:win.editing&&!win.sequenceActive;text:(win.monitorMode==="multi"?qsTr("Single-monitor folders (%1)"):qsTr("Folders (%1)")).arg(Object.keys(win.folders).length);icon.name:"folder";onClicked:foldersDialog.open()}
                 }

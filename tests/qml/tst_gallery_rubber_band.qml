@@ -3,6 +3,7 @@ import QtTest
 import "../../contents/ui" as UI
 
 Item {
+    id:host
     width:400;height:300
     property int clicks:0
     property int drags:0
@@ -19,12 +20,12 @@ Item {
         }
         UI.GalleryRubberBand {
             id:band
-            onSelectionStarted:function(add){drags++;additive=add}
+            onSelectionStarted:function(add){host.drags++;host.additive=add}
             onSelectionChanged:function(rect,add){lastRect=rect}
         }
         UI.GalleryRubberBand {
             acceptedModifiers:Qt.ControlModifier
-            onSelectionStarted:function(add){drags++;additive=add}
+            onSelectionStarted:function(add){host.drags++;host.additive=add}
             onSelectionChanged:function(rect,add){lastRect=rect}
         }
     }

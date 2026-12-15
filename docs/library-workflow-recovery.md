@@ -36,3 +36,12 @@ click and geometry checks passed before that assertion). Use separate explicit
 modifier handlers rather than infer modifier state after the grab. Retain the
 existing matrix decode bounds for zoom <=280, larger bounds only above that.
 Add a functional shared-Library creation dispatch and completion check.
+
+Follow-up: fix the Ctrl-drag test callback's property shadowing (explicit host
+qualification). Route embedded single-set additions and matrix companion additions
+through the same Library. Preserve suggested-only filtering and included/missing
+badges, retain the live matrix loader and edit state during selection, and return
+without mutation on cancel. Existing standalone fallback stays intact. The
+review-to-Library path adds artwork to the existing draft rather than rebuilding
+it, so manual pairings and ordering are retained. Test dispatch and single draft
+addition; actual matrix round-trip and visual acceptance still require validation.

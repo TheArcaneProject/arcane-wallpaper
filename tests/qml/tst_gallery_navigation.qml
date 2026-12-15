@@ -119,6 +119,13 @@ Item {
             collectionPage.completeSharedLibrarySelection("single",[testFixture.urls.parkWide],"")
             compare(collectionPage.editing,true)
             compare(collectionPage.images.length,1)
+            sharedRequest.clear()
+            collectionPage.requestSharedAdditions(false)
+            compare(sharedRequest.count,1)
+            compare(sharedRequest.signalArguments[0][0],"single-add")
+            verify(collectionPage.editing)
+            collectionPage.completeSharedLibrarySelection("single-add",[testFixture.urls.starWide],"")
+            compare(collectionPage.images.length,2)
             clickControl(collectionPage,"discardCollection")
             compare(collectionPage.editing,false)
         }
