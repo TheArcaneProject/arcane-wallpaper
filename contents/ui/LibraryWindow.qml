@@ -623,10 +623,18 @@ Window {
                     QQC.Label {text:qsTr("WALLPAPER ENGINE");font.pixelSize:11;font.letterSpacing:2;color:library.muted}
                 }
                 Item {Layout.fillWidth:true}
-                ArcaneAppearanceButton {}
-                ArcaneToolButton {objectName:"workspaceSettings";text:qsTr("Settings");icon.name:"configure";onClicked:settingsMenu.open();QQC.Menu {id:settingsMenu;QQC.MenuItem {text:qsTr("Advanced…");onTriggered:advancedPreferences.open()}}}
+                ArcaneAppearanceButton {
+                    objectName:"workspaceAppearance";display:QQC.AbstractButton.IconOnly
+                    Layout.preferredWidth:40;Layout.preferredHeight:40
+                    Accessible.name:text;QQC.ToolTip.visible:hovered;QQC.ToolTip.text:text
+                }
+                ArcaneToolButton {
+                    objectName:"workspaceRefresh";text:qsTr("Refresh");icon.name:"view-refresh";display:QQC.AbstractButton.IconOnly
+                    Layout.preferredWidth:40;Layout.preferredHeight:40
+                    Accessible.name:text;QQC.ToolTip.visible:hovered;QQC.ToolTip.text:text
+                    onClicked:{engine.reloadAssignments();engine.rescanLibraryFolders();engine.refreshLibraryImageIndex();library.refresh();if(displaysLoader.item)displaysLoader.item.refresh()}
+                }
                 ArcaneWizardButton {accent:library.accent;enabled:engine.sourceMode===0;onClicked:library.openSetupWizard()}
-                ArcaneToolButton {text:qsTr("Refresh");icon.name:"view-refresh";onClicked:{engine.reloadAssignments();engine.rescanLibraryFolders();engine.refreshLibraryImageIndex();library.refresh();if(displaysLoader.item)displaysLoader.item.refresh()}}
             }
             RowLayout {
                 visible:library.setupOffered
@@ -1008,6 +1016,17 @@ Window {
                 Loader {id:foldersLoader;active:false;asynchronous:false
                     Connections {target:foldersLoader.item;function onReturnToLibrary(){library.navigate(0)}
                         function onBrowseSource(path,urls){library.browseSource(path,urls)}}
+                }
+            }
+            RowLayout {
+                objectName:"workspaceFooter"
+                Layout.fillWidth:true;spacing:0
+                Item {Layout.fillWidth:true}
+                ArcaneToolButton {
+                    objectName:"workspaceSettings";text:qsTr("Settings");icon.name:"configure";display:QQC.AbstractButton.IconOnly
+                    Layout.preferredWidth:34;Layout.preferredHeight:34
+                    Accessible.name:text;QQC.ToolTip.visible:hovered;QQC.ToolTip.text:text
+                    onClicked:advancedPreferences.open()
                 }
             }
         }
