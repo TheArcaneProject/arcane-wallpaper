@@ -841,6 +841,8 @@ Window {
                 Keys.onPressed:function(event){
                     if(event.key===Qt.Key_Space && library.selected && !library.assignmentMode){library.openImagePreview(library.selected);event.accepted=true}
                 }
+                // Preserve neighbouring rows while the user scrolls, without loading the entire library.
+                cacheBuffer:LibraryLayout.galleryCacheBuffer(library.tileHeight+3,480)
                 model:library.layoutRows
                 QQC.ScrollBar.vertical: QQC.ScrollBar {}
                 delegate: Item {
@@ -873,7 +875,7 @@ Window {
                                 QQC.Label {text:library.groupLabel(packedHeader.modelData.key);font.bold:true;color:Native.Appearance.colors.text;elide:Text.ElideMiddle;Layout.fillWidth:true}
                                 QQC.Label {text:String(packedHeader.modelData.count);color:library.muted}
                             }
-                            MouseArea {anchors.fill:parent;hoverEnabled:true;onClicked:library.toggleGroup(packedHeader.modelData.key);QQC.ToolTip.visible:containsMouse;QQC.ToolTip.text:library.groupLabel(packedHeader.modelData.key)}
+                            MouseArea {anchors.fill:parent;hoverEnabled:true;onClicked:library.toggleGroup(packedHeader.modelData.key);QQC.ToolTip.visible:containsMouse&&!grid.moving;QQC.ToolTip.delay:500;QQC.ToolTip.text:library.groupLabel(packedHeader.modelData.key)}
                         }
                     }
                     Row {
@@ -891,7 +893,7 @@ Window {
                                 readonly property bool selectedTile:library.selected===modelData||library.marked.indexOf(modelData)>=0
                                 readonly property string displayingOn:library.displayNames(modelData)
                                 readonly property bool currentTile:displayingOn!==""||engine.currentImage===modelData
-                    ArcaneSelectionSurface { anchors.fill: parent; anchors.margins: 3; selected:tile.selectedTile;hovered:tileMouse.containsMouse;selectedFill:engine.nightshade?Native.Appearance.colors.selection:Native.Appearance.colors.selection;hoverFill:engine.nightshade?Native.Appearance.colors.hover:Native.Appearance.colors.hover;border.color:tile.selectedTile?library.accent:tile.relation?library.relationColour(tile.relation):"transparent";border.width:tile.selectedTile||tile.relation?2:0 }
+                    ArcaneSelectionSurface { anchors.fill: parent; anchors.margins: 3; selected:tile.selectedTile;hovered:tileMouse.containsMouse&&!grid.moving;selectedFill:engine.nightshade?Native.Appearance.colors.selection:Native.Appearance.colors.selection;hoverFill:engine.nightshade?Native.Appearance.colors.hover:Native.Appearance.colors.hover;border.color:tile.selectedTile?library.accent:tile.relation?library.relationColour(tile.relation):"transparent";border.width:tile.selectedTile||tile.relation?2:0 }
                     ColumnLayout { anchors.fill: parent; anchors.margins: library.compactTiles?4:5; spacing: library.compactTiles?1:3
                         Item {
                             Layout.fillWidth:true;Layout.fillHeight:true
@@ -921,7 +923,7 @@ Window {
                         hoverEnabled:true
                         WallpaperDetailsToolTip {
                             parent:tileMouse
-                            visible:tileMouse.containsMouse
+                            visible:tileMouse.containsMouse&&!grid.moving
                             delay:650
                             details:library.imageTooltip(tile.modelData)
                             accent:library.accent

@@ -15,6 +15,11 @@ assert.deepEqual(rows(2,2,[],0).filter(x=>x.header).map(x=>x.key),["fav","other"
 assert.deepEqual(rows(3,2,[],0).filter(x=>x.header).map(x=>x.key),["","Ultrawide"]);
 assert.equal(rows(0,1,[],0).length,3);
 assert.equal(rows(0,2,[],0).length,2);
+assert.equal(ctx.galleryCacheBuffer(60,480),256);
+assert.equal(ctx.galleryCacheBuffer(180,480),360);
+assert.equal(ctx.galleryCacheBuffer(400,480),480);
+assert.equal(ctx.galleryCacheBuffer(300,720),600);
+assert.equal(ctx.galleryCacheBuffer(500,720),720);
 assert.equal(ctx.thumbnailWidth(0),180);
 assert.equal(ctx.thumbnailWidth(1),240);
 assert.equal(ctx.thumbnailWidth(2),320);

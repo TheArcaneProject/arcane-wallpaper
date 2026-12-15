@@ -58,6 +58,10 @@ function thumbnailWidth(value) {
     if(typeof value!=="number" || !isFinite(value))return 240;
     return Math.max(80,Math.min(400,Math.round(value)));
 }
+// Prefetch around two rows, with explicit bounds for large or dense galleries.
+function galleryCacheBuffer(rowHeight,maximum) {
+    return Math.min(maximum,Math.max(256,Math.ceil(rowHeight*2)));
+}
 function thumbnailMetrics(available,requested) {
     var width=Math.min(Math.max(1,available),thumbnailWidth(requested));
     return {width:width,columns:Math.max(1,Math.floor(available/width)),

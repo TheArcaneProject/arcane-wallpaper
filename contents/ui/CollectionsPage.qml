@@ -1167,7 +1167,7 @@ Item {
                     cellHeight:win.setsMode?Math.max(100,Math.ceil(cellWidth*0.29)+36):Math.max(90,Math.ceil(cellWidth*0.57)+24)
                     // Keep a bounded offscreen buffer so images can decode before
                     // entering the viewport, and survive short reverse scrolls.
-                    cacheBuffer:Math.min(720,Math.max(256,Math.ceil(cellHeight*2)))
+                    cacheBuffer:LibraryLayout.galleryCacheBuffer(cellHeight,720)
                     readonly property var candidateItems:win.showingCollection&&!win.sequenceActive?win.galleryItems:[]
                     property var stableItems:[]
                     function updateItems(){
