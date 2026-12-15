@@ -420,6 +420,21 @@ int main(int argc,char **argv) {
         {matrixRow(ids[0],"Opening",pairA)},"custom")!=matrixId||!matrixPeer.reload()||
         matrixRows().size()!=2||matrix.data().value("rotationGroups")!=beforeDetach.value("rotationGroups")||
         matrixPeer.data()!=matrix.data())return 128;
+    // Renaming an active arrangement must preserve every other catalogue field.
+    const auto beforeRename=matrix.data();
+    auto renameGroups=beforeRename.value("rotationGroups").toMap();
+    auto renameRecord=renameGroups.value(group).toMap();
+    const auto oldName=renameRecord.value("name").toString();
+    if(!matrix.renameArrangement(group,oldName,"Dual Monitor")||!matrixPeer.reload())return 301;
+    renameRecord.insert("name","Dual Monitor");
+    renameGroups.insert(group,renameRecord);
+    auto expectedRename=beforeRename;
+    expectedRename.insert("rotationGroups",renameGroups);
+    if(matrix.data()!=expectedRename||matrixPeer.data()!=expectedRename)return 302;
+    if(matrix.renameArrangement(group,oldName,"Stale name")||
+       matrix.renameArrangement(group,"Dual Monitor","  ")||
+       matrix.renameArrangement("missing","Dual Monitor","Unknown")||
+       !matrix.reload()||matrix.data()!=expectedRename)return 303;
     const auto syncBefore=matrix.data();
     auto expectedSync=syncBefore.value("rotationGroups").toMap().value(group).toMap();
     auto staleSync=expectedSync;
