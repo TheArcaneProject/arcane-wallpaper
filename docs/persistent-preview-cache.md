@@ -1,0 +1,28 @@
+# Persistent preview cache (experimental)
+
+Independent branch perf/persistent-preview-cache from verified workflow revision
+5643513. Do not merge or install until CI and real desktop acceptance. Unresolved
+selection/pairing issue is separate from the preview architecture.
+
+Native image provider uses a shared disk directory under XDG_CACHE_HOME:
+arcane-wallpaper/previews-v1. Each local source is fingerprinted by canonical
+path, byte length and modification time; versioned directory isolates formats.
+Four longest-edge tiers: 256, 512, 1024, 2048. Never upscale small originals.
+Auto orientation; convert known colour profiles to sRGB; JPEG quality 92 or PNG
+for alpha. Generate all tiers in a single decode when practical. Atomic writes
+and per-source lock prevent partial files/concurrent writers. Budget defaults
+to 2048 MiB, range 128–16384 MiB; oldest modified/accessed preview entries are
+evicted. Read/write failure falls back to a bounded original decode. No source
+file modifications. Remote sources bypass the provider.
+
+Shared process worker pool with two threads; interactive requests jump ahead
+of queued prewarm work. Qt retains loaded textures while new tiers load.
+Cache is persistent across tabs, engines and restarts; Qt's existing texture
+cache remains the in-memory layer. Original wallpaper rendering unchanged.
+
+Limitations: fingerprint is metadata-based (same size and mtime changes need
+explicit invalidation); budgets and accesses are best-effort under concurrent
+processes. Disk preparation progress and memory usage require further
+instrumentation; provider does not guarantee seamless zoom if delegates are
+destroyed. Validate native tests, QML integration, cold/warm timings and real
+large-collection zoom before release.

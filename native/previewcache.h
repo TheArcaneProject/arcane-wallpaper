@@ -1,0 +1,220 @@
+#pragma once
+#include <QObject>
+#include <QUrl>
+#include <QFileInfo>
+#include <QFile>
+#include <QDir>
+#include <QDateTime>
+#include <QCryptographicHash>
+#include <QImageReader>
+#include <QImageWriter>
+#include <QColorSpace>
+#include <QSaveFile>
+#include <QStandardPaths>
+#include <QSettings>
+#include <QLockFile>
+#include <QMutex>
+#include <QMutexLocker>
+#include <QSet>
+#include <QThreadPool>
+#include <QRunnable>
+#include <QQuickImageProvider>
+#include <QQuickTextureFactory>
+#include <atomic>
+#include <algorithm>
+
+namespace ArcanePreviews {
+inline const QList<int> tiers{256,512,1024,2048};
+inline int tier(int edge) {
+    for (int n:tiers) if(edge<=n)return n;
+    return tiers.last();
+}
+inline QString directory() {
+    return QDir(QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation)).filePath("arcane-wallpaper/previews-v1");
+}
+inline QString settingsPath() {
+    return QDir(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)).filePath("arcane-wallpaper/preview-cache.ini");
+}
+inline int budgetMiB() {
+    QSettings s(settingsPath(),QSettings::IniFormat);
+    return qBound(128,s.value("budgetMiB",2048).toInt(),16384);
+}
+inline QString fingerprint(const QUrl &url) {
+    if(!url.isLocalFile()||!url.host().isEmpty()||url.hasQuery()||url.hasFragment())return {};
+    QFileInfo f(url.toLocalFile());
+    if(!f.isFile()||!f.isReadable())return {};
+    const auto path=f.canonicalFilePath();
+    if(path.isEmpty())return {};
+    auto key=path.toUtf8()+'\0'+QByteArray::number(f.size())+'\0'+QByteArray::number(f.lastModified().toMSecsSinceEpoch());
+    return QString::fromLatin1(QCryptographicHash::hash(key,QCryptographicHash::Sha256).toHex());
+}
+inline QString path(const QString &dir,const QString &key,int edge) {
+    return QDir(dir).filePath(key+"-"+QString::number(tier(edge))+".preview");
+}
+inline bool present(const QString &file) {return QFileInfo(file).size()>0;}
+inline QImage resized(const QImage &source,int edge) {
+    if(qMax(source.width(),source.height())<=edge)return source;
+    return source.scaled(edge,edge,Qt::KeepAspectRatio,Qt::SmoothTransformation);
+}
+inline bool write(const QString &file,const QImage &image) {
+    QSaveFile output(file);
+    if(!output.open(QIODevice::WriteOnly))return false;
+    QImageWriter writer(&output,image.hasAlphaChannel()?"png":"jpeg");
+    if(!image.hasAlphaChannel())writer.setQuality(92);
+    return writer.write(image)&&output.commit();
+}
+// Cache files are expendable. Only touch files in the versioned cache directory.
+inline void trim(const QString &dir,qint64 budget,const QString &protect={}) {
+    QLockFile lock(QDir(dir).filePath("budget.lock"));
+    if(!lock.tryLock(0))return;
+    const auto entries=QDir(dir).entryInfoList({"*.preview"},QDir::Files|QDir::NoSymLinks,QDir::Time|QDir::Reversed);
+    qint64 bytes=0;
+    for(const auto &f:entries)bytes+=f.size();
+    for(const auto &f:entries) {
+        if(bytes<=budget)break;
+        if(!protect.isEmpty()&&f.fileName().startsWith(protect+"-"))continue;
+        if(QFile::remove(f.absoluteFilePath()))bytes-=f.size();
+    }
+}
+inline void touch(const QString &file) {
+    QFile f(file);
+    if(f.open(QIODevice::ReadOnly))f.setFileTime(QDateTime::currentDateTimeUtc(),QFileDevice::FileModificationTime);
+}
+// The fingerprint lock also coordinates separate Plasma engines/processes.
+// Decode the original once, generate all tiers atomically, never enlarge originals.
+inline bool ensure(const QUrl &url,const QString &dir,qint64 budget) {
+    const auto key=fingerprint(url);
+    if(key.isEmpty()||!QDir().mkpath(dir))return false;
+    auto complete=[&]{for(int n:tiers)if(!present(path(dir,key,n)))return false;return true;};
+    if(complete())return true;
+    QLockFile lock(QDir(dir).filePath(key+".lock"));
+    if(!lock.tryLock(10000))return false;
+    if(complete())return true;
+    QImageReader reader(url.toLocalFile());
+    reader.setAutoTransform(true);
+    const auto size=reader.size();
+    if(size.isValid()&&qMax(size.width(),size.height())>tiers.last()&&reader.supportsOption(QImageIOHandler::ScaledSize))
+        reader.setScaledSize(size.scaled(tiers.last(),tiers.last(),Qt::KeepAspectRatio));
+    auto image=reader.read();
+    if(image.isNull()||fingerprint(url)!=key)return false;
+    if(image.colorSpace().isValid()&&image.colorSpace()!=QColorSpace(QColorSpace::SRgb))
+        image.convertToColorSpace(QColorSpace(QColorSpace::SRgb));
+    image=resized(image,tiers.last());
+    // Opaque photos are compressed; preserve true transparency in PNG.
+    bool ok=true;
+    for(int n:tiers) {
+        const auto file=path(dir,key,n);
+        if(!present(file)&&!write(file,resized(image,n)))ok=false;
+    }
+    trim(dir,budget,key);
+    return ok;
+}
+inline QImage load(const QUrl &url,int edge,const QString &dir,qint64 budget) {
+    const auto key=fingerprint(url);
+    if(key.isEmpty())return {};
+    const auto file=path(dir,key,edge);
+    if(present(file)) {
+        QImage result(file);
+        if(!result.isNull()){touch(file);return result;}
+        QFile::remove(file);
+    }
+    ensure(url,dir,budget);
+    QImage result(file);
+    if(!result.isNull()){touch(file);return result;}
+    // Cache failure must not prevent previewing readable artwork.
+    QImageReader reader(url.toLocalFile());reader.setAutoTransform(true);
+    const auto size=reader.size();
+    if(size.isValid()&&qMax(size.width(),size.height())>edge&&reader.supportsOption(QImageIOHandler::ScaledSize))
+        reader.setScaledSize(size.scaled(edge,edge,Qt::KeepAspectRatio));
+    return resized(reader.read(),edge);
+}
+struct Workers {
+    QMutex mutex;
+    QSet<QString> queued;
+    QThreadPool pool;
+    Workers(){pool.setMaxThreadCount(2);}
+    ~Workers(){pool.waitForDone();}
+};
+inline Workers &workers(){static Workers w;return w;}
+inline qint64 budgetBytes(){return qint64(budgetMiB())*1024*1024;}
+inline void prepare(const QStringList &urls) {
+    auto &w=workers();
+    for(const auto &s:urls) {
+        const QUrl url(s);
+        if(!url.isLocalFile())continue;
+        const auto id=url.toString(QUrl::FullyEncoded);
+        {
+            QMutexLocker guard(&w.mutex);
+            if(w.queued.contains(id))continue;
+            w.queued.insert(id);
+        }
+        w.pool.start(QRunnable::create([url,id]{
+            ensure(url,directory(),budgetBytes());
+            auto &state=workers();
+            QMutexLocker guard(&state.mutex);state.queued.remove(id);
+        }),-1);
+    }
+}
+}
+class PreviewCache : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(int budgetMiB READ budgetMiB WRITE setBudgetMiB NOTIFY budgetChanged)
+    Q_PROPERTY(int revision READ revision NOTIFY revisionChanged)
+public:
+    using QObject::QObject;
+    int budgetMiB()const{return ArcanePreviews::budgetMiB();}
+    void setBudgetMiB(int value){
+        value=qBound(128,value,16384);
+        if(value==budgetMiB())return;
+        QDir().mkpath(QFileInfo(ArcanePreviews::settingsPath()).absolutePath());
+        QSettings s(ArcanePreviews::settingsPath(),QSettings::IniFormat);
+        s.setValue("budgetMiB",value);s.sync();emit budgetChanged();
+        ArcanePreviews::workers().pool.start(QRunnable::create([]{ArcanePreviews::trim(ArcanePreviews::directory(),ArcanePreviews::budgetBytes());}),-1);
+    }
+    int revision()const{return revision_;}
+    Q_INVOKABLE QUrl sourceFor(const QUrl &url,int edge)const {
+        if(url.isEmpty()||!url.isLocalFile())return url;
+        const auto key=ArcanePreviews::fingerprint(url);
+        if(key.isEmpty())return url;
+        const auto encoded=url.toEncoded().toBase64(QByteArray::Base64UrlEncoding|QByteArray::OmitTrailingEquals);
+        return QUrl("image://arcane-preview/"+QString::number(ArcanePreviews::tier(edge))+"/"+key+"/"+QString::fromLatin1(encoded));
+    }
+    Q_INVOKABLE void prepare(QStringList urls) {
+        urls.removeDuplicates();urls.sort();
+        if(urls==last_)return;
+        last_=urls;ArcanePreviews::prepare(urls);++revision_;emit revisionChanged();
+    }
+    Q_INVOKABLE void refresh(){
+        ArcanePreviews::prepare(last_);++revision_;emit revisionChanged();
+    }
+signals:
+    void budgetChanged();
+    void revisionChanged();
+private:
+    QStringList last_;
+    int revision_=0;
+};
+class ArcanePreviewResponse : public QQuickImageResponse {
+public:
+    ArcanePreviewResponse(const QUrl &url,int edge) {
+        ArcanePreviews::workers().pool.start(QRunnable::create([this,url,edge]{
+            if(!cancelled_.load())image_=ArcanePreviews::load(url,edge,ArcanePreviews::directory(),ArcanePreviews::budgetBytes());
+            emit finished();
+        }),1);
+    }
+    QQuickTextureFactory *textureFactory()const override {return QQuickTextureFactory::textureFactoryForImage(image_);}
+    QString errorString()const override {return image_.isNull()?QStringLiteral("Preview unavailable"):QString();}
+    void cancel() override {cancelled_.store(true);}
+private:
+    QImage image_;
+    std::atomic_bool cancelled_{false};
+};
+class ArcanePreviewProvider : public QQuickAsyncImageProvider {
+public:
+    QQuickImageResponse *requestImageResponse(const QString &id,const QSize &)override {
+        const auto parts=id.split('/');
+        const int edge=parts.value(0).toInt();
+        const auto bytes=QByteArray::fromBase64(parts.value(2).toLatin1(),QByteArray::Base64UrlEncoding);
+        return new ArcanePreviewResponse(QUrl::fromEncoded(bytes),ArcanePreviews::tier(edge));
+    }
+};

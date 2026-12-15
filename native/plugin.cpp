@@ -8,6 +8,7 @@
 #include "displaycontrol.h"
 #include "librarysources.h"
 #include "libraryimageinfo.h"
+#include "previewcache.h"
 #include "setupapplycontroller.h"
 #include "windowidentity.h"
 #include "appearance.h"
@@ -19,6 +20,11 @@ class ArcaneContextMenuPlugin : public QQmlExtensionPlugin
     Q_OBJECT
     Q_PLUGIN_METADATA(IID QQmlExtensionInterface_iid)
 public:
+    void initializeEngine(QQmlEngine *engine,const char *uri) override
+    {
+        Q_UNUSED(uri);
+        engine->addImageProvider("arcane-preview",new ArcanePreviewProvider);
+    }
     void registerTypes(const char *uri) override
     {
         qmlRegisterType<MenuBridge>(uri, 1, 0, "MenuBridge");
@@ -29,6 +35,7 @@ public:
         qmlRegisterType<DisplayControl>(uri, 1, 0, "DisplayControl");
         qmlRegisterType<LibrarySourceScanner>(uri, 1, 0, "LibrarySourceScanner");
         qmlRegisterType<LibraryImageIndex>(uri, 1, 0, "LibraryImageIndex");
+        qmlRegisterSingletonType<PreviewCache>(uri,1,0,"PreviewCache",[](QQmlEngine*,QJSEngine*)->QObject*{return new PreviewCache;});
         qmlRegisterType<SetupApplyController>(uri, 1, 0, "SetupApplyController");
         qmlRegisterType<WindowIdentity>(uri, 1, 0, "WindowIdentity");
         qmlRegisterSingletonType<Appearance>(uri,1,0,"Appearance",[](QQmlEngine*,QJSEngine*)->QObject*{return new Appearance;});
