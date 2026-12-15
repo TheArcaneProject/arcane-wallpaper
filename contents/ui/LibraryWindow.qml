@@ -701,8 +701,12 @@ Window {
                 ArcaneButton {visible:!!library.sourceFilter;text:qsTr("Clear source filter");onClicked:library.clearSourceFilter();QQC.ToolTip.visible:hovered;QQC.ToolTip.text:library.sourceFilter}
             }
             QQC.Label {
-                visible:engine.assignmentError!=="" || (engine.sourceMode===0 && engine.assignmentDisplayId==="") || (engine.sourceMode===0 && engine.recursiveError!=="")
-                text:engine.assignmentError || engine.recursiveError || qsTr("Register this display in Display Manager to use explicit assignments.")
+                objectName:"libraryStatusWarning"
+                // The legacy display-folder scanner does not describe the managed central library.
+                readonly property bool managedCentralLibrary:!!engine.displayEndpoint && engine.displayEndpoint.managedLibrary
+                readonly property bool relevantLegacyError:engine.sourceMode===0 && !!engine.recursiveError && (!managedCentralLibrary || (thisDisplay.checked && !engine.groupActive && !engine.collectionActive))
+                visible:!!engine.assignmentError || (engine.sourceMode===0 && engine.assignmentDisplayId==="") || relevantLegacyError
+                text:engine.assignmentError || (relevantLegacyError?engine.recursiveError:qsTr("Register this display in Display Manager to use explicit assignments."))
                 color:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap
             }
             RowLayout {
