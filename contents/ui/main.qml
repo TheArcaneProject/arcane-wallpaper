@@ -9,6 +9,7 @@ import org.kde.plasma.plasmoid
 import "rotation.js" as Rotation
 import "collectionSequence.js" as Sequence
 import "independentPlayback.js" as Independent
+import "playbackBatch.js" as PlaybackBatch
 import "queueEditing.js" as QueueEditing
 import "monitorTags.js" as MonitorTags
 import "wallpaperPairs.js" as Pairs
@@ -38,9 +39,34 @@ WallpaperItem {
     property var libraryEligibleSnapshot: []
     property var libraryUsageSnapshot: ({})
     property var playbackSnapshot:({})
-    function updatePlaybackSnapshot(){
+    property var playbackBatch:PlaybackBatch.create()
+    function requestConfigurationWrite(){
+        if(PlaybackBatch.defer(playbackBatch,"configuration"))return
+        wallpaper.configuration.writeConfig()
+    }
+    function runPlaybackBatch(operation){
+        return PlaybackBatch.run(playbackBatch,operation,function(pending){
+            // Configuration properties have already been staged. Flush once,
+            // before returning from the command, even on an early return.
+            var started=playbackDiagnosticsEnabled()?Date.now():0
+            if(pending.configuration){
+                wallpaper.configuration.writeConfig()
+                traceDesktop("configuration-flush",started)
+            }
+            // A full snapshot includes the playback snapshot; don't do both.
+            if(pending.library)refreshLibrary()
+            else if(pending.snapshot)updatePlaybackSnapshot()
+            if(started)console.log("ARCANE_TRANSITION "+JSON.stringify({
+                stage:"playback-batch",at:Date.now(),elapsedMs:Date.now()-started,
+                display:assignmentDisplayId,writeRequests:pending.configuration||0,
+                snapshotRequests:pending.snapshot||0,libraryRequests:pending.library||0,
+                actualWrites:pending.configuration?1:0}))
+        })
+    }
+    function updatePlaybackSnapshot(available){
         if(!initialized)return
-        var available=eligible()
+        if(PlaybackBatch.defer(playbackBatch,"snapshot"))return
+        if(available===undefined)available=eligible()
         var queue=linkedRequested?[]:QueueEditing.order(state,forward,currentImage,available)
         var history=linkedRequested?[]:back.slice().reverse().filter(function(u){return available.indexOf(u)>=0})
         var next={current:currentImage,source:collectionActive?collectionState.name:linkedRequested?qsTr("Legacy duo"):sourceMode===1?qsTr("Wallhaven"):qsTr("Folder rotation"),
@@ -52,6 +78,12 @@ WallpaperItem {
         if(JSON.stringify(next)!==JSON.stringify(playbackSnapshot))playbackSnapshot=next
     }
     function independentPlaybackCommand(action){
+        if(groupActive||linkedRequested||sourceMode!==0)return
+        if(action==="next"||action==="previous")
+            return runPlaybackBatch(function(){return independentPlaybackCommandImpl(action)})
+        return independentPlaybackCommandImpl(action)
+    }
+    function independentPlaybackCommandImpl(action){
         if(groupActive||linkedRequested||sourceMode!==0)return
         if(independentKey!==playbackKey)sync(false)
         if(independentKey!==playbackKey||!independentKey)return
@@ -265,8 +297,8 @@ WallpaperItem {
     }
     function updateLibrarySnapshot() {
         updateLibraryUsage()
-        updatePlaybackSnapshot()
         var next=eligible()
+        updatePlaybackSnapshot(next)
         if (JSON.stringify(next)!==JSON.stringify(libraryEligibleSnapshot)) libraryEligibleSnapshot=next.slice()
     }
     function displayFromLibrary(url) {
@@ -344,7 +376,7 @@ WallpaperItem {
             wallpaper.configuration.IncludeSubfolders=patch.recursive
             setRotationSeconds(patch.seconds!==undefined?patch.seconds:patch.minutes*60)
         }
-        wallpaper.configuration.writeConfig()
+        requestConfigurationWrite()
         refresh.restart()
     }
     PlasmaCore.Action {
@@ -446,7 +478,7 @@ WallpaperItem {
             account();
             wallpaper.configuration.Paused = linkedState.paused;
             wasPaused = linkedState.paused;
-            wallpaper.configuration.writeConfig();
+            requestConfigurationWrite();
         }
         applyingLinked = false;
         display(linkedState.url || "", linkedState.reason === "return");
@@ -498,7 +530,7 @@ WallpaperItem {
         account();
         wallpaper.configuration.Paused = !wallpaper.configuration.Paused;
         wasPaused = wallpaper.configuration.Paused;
-        wallpaper.configuration.writeConfig();
+        requestConfigurationWrite();
         updatePlaybackSnapshot();
     }
     function reshufflePlayback() {
@@ -520,7 +552,7 @@ WallpaperItem {
         if(seconds<5||seconds>86400)return
         wallpaper.configuration.RotationSeconds=seconds
         wallpaper.configuration.Minutes=Math.ceil(seconds/60)
-        wallpaper.configuration.writeConfig()
+        requestConfigurationWrite()
         updatePlaybackSnapshot()
     }
     onRotationSecondsChanged:if(initialized){
@@ -639,7 +671,7 @@ WallpaperItem {
                 if(!urls.length)return;
                 var merged=remoteImages.slice(); urls.forEach(function(u){if(merged.indexOf(u)<0)merged.push(u);});
                 remoteImages=merged;
-                wallpaper.configuration.RemoteCatalog=JSON.stringify({key:key,urls:merged}); wallpaper.configuration.writeConfig();
+                wallpaper.configuration.RemoteCatalog=JSON.stringify({key:key,urls:merged}); requestConfigurationWrite();
                 refresh.restart();
             } catch(e){console.warn("Arcane Wallhaven: "+e);}
         };
@@ -662,11 +694,11 @@ WallpaperItem {
             if(Object.keys(old).filter(function(u){return old[u]===k;}).length!==1 || Object.keys(fresh).filter(function(u){return fresh[u]===k;}).length!==1)return;
             function replace(u){return u===a?b:u;}
             state.seen=state.seen.map(replace); state.queue=state.queue.map(replace); state.current=replace(state.current);
-            back=back.map(replace); forward=forward.map(replace); favourites=favourites.map(replace); excluded=excluded.map(replace); wallpaper.configuration.Excluded=JSON.stringify(excluded); wallpaper.configuration.writeConfig();
+            back=back.map(replace); forward=forward.map(replace); favourites=favourites.map(replace); excluded=excluded.map(replace); wallpaper.configuration.Excluded=JSON.stringify(excluded); requestConfigurationWrite();
             Object.keys(statistics).forEach(function(m){var bucket=statistics[m];if(bucket && bucket[a] && !bucket[b]){bucket[b]=bucket[a];delete bucket[a];}});
             if(currentImage===a)currentImage=b;
         });
-        identities=fresh; wallpaper.configuration.Identities=JSON.stringify(fresh); wallpaper.configuration.writeConfig();
+        identities=fresh; wallpaper.configuration.Identities=JSON.stringify(fresh); requestConfigurationWrite();
     }
     property string currentImage: ""
     property var statistics: ({})
@@ -735,7 +767,7 @@ WallpaperItem {
         independentSessions=next
         if(independentWritable){
             wallpaper.configuration.IndependentPlayback=JSON.stringify({schemaVersion:1,sessions:next})
-            wallpaper.configuration.writeConfig()
+            requestConfigurationWrite()
         }
     }
     function persistIndependent(){
@@ -767,7 +799,7 @@ WallpaperItem {
         clearIndependentQueueUndo()
         var a=excluded.slice(), i=a.indexOf(url);
         if(i>=0)a.splice(i,1); else a.push(url);
-        excluded=a; wallpaper.configuration.Excluded=JSON.stringify(a); wallpaper.configuration.writeConfig();
+        excluded=a; wallpaper.configuration.Excluded=JSON.stringify(a); requestConfigurationWrite();
         back=back.filter(function(u){return excluded.indexOf(u)<0;});
         forward=forward.filter(function(u){return excluded.indexOf(u)<0;});
         sync(false); refreshLibrary();
@@ -801,12 +833,12 @@ WallpaperItem {
     }
     property double lastTick: 0
     property bool wasPaused: false
-    function persistPlayback() { wallpaper.configuration.Playback=JSON.stringify({back:back,forward:forward,favourites:favourites,display:currentImage}); wallpaper.configuration.writeConfig(); persistIndependent(); updatePlaybackSnapshot(); }
+    function persistPlayback() { wallpaper.configuration.Playback=JSON.stringify({back:back,forward:forward,favourites:favourites,display:currentImage}); requestConfigurationWrite(); persistIndependent(); updatePlaybackSnapshot(); }
     function account() {
         var now=Date.now();
         if(lastTick && now-lastTick <= 65000) Stats.elapsed(statistics,lastTick,now,currentImage,wasPaused);
         lastTick=now; wasPaused=effectivePaused;
-        wallpaper.configuration.Statistics=JSON.stringify(statistics); wallpaper.configuration.writeConfig();
+        wallpaper.configuration.Statistics=JSON.stringify(statistics); requestConfigurationWrite();
     }
     function display(url,returned) {
         if(url===currentImage)return;
@@ -814,10 +846,15 @@ WallpaperItem {
         account(); currentImage=url;
         traceDesktop("desktop-source-dispatched",started)
         if(url) { var r=Stats.record(statistics,Date.now(),url); r.views++; if(returned)r.returns++; }
-        wallpaper.configuration.Statistics=JSON.stringify(statistics); wallpaper.configuration.writeConfig(); persistPlayback();
-        traceDesktop("desktop-state-persisted",started)
+        wallpaper.configuration.Statistics=JSON.stringify(statistics); requestConfigurationWrite(); persistPlayback();
+        traceDesktop(playbackBatch.depth?"desktop-state-staged":"desktop-state-persisted",started)
     }
     function advance(manual) {
+        if(sourceMode===0&&!groupActive&&!linkedRequested)
+            return runPlaybackBatch(function(){return advanceImpl(manual)})
+        return advanceImpl(manual)
+    }
+    function advanceImpl(manual) {
         if(!initialized)return;
         if(groupActive){if(manual)groupCommand("next");return}
         if(!playbackReady)return;
@@ -838,6 +875,11 @@ WallpaperItem {
         account(); persistPlayback(); if(rotationRunning)restartRotationTimer();
     }
     function previous() {
+        if(sourceMode===0&&!groupActive&&!linkedRequested)
+            return runPlaybackBatch(function(){return previousImpl()})
+        return previousImpl()
+    }
+    function previousImpl() {
         if(groupActive){groupCommand("previous");return}
         manualOverride="";
         if (linkedRequested) { if (linkBridge) linkBridge.previous(); return; }
@@ -876,7 +918,7 @@ WallpaperItem {
             function(url){return root.assignmentIds(url);},
             function(url){return MonitorTags.matches(url,root.monitorTag);});
     }
-    function save() { wallpaper.configuration.Rotation=JSON.stringify(state); wallpaper.configuration.writeConfig(); }
+    function save() { wallpaper.configuration.Rotation=JSON.stringify(state); requestConfigurationWrite(); }
     function sync(advance) {
         if(!initialized) return;
         if(groupActive){refreshLibrary();return}
@@ -1017,6 +1059,7 @@ WallpaperItem {
         if(started>0)console.log("ARCANE_TRANSITION "+JSON.stringify({stage:stage,at:Date.now(),elapsedMs:Date.now()-started,display:assignmentDisplayId}))
     }
     function refreshLibrary() {
+        if(PlaybackBatch.defer(playbackBatch,"library"))return
         var started=playbackDiagnosticsEnabled()?Date.now():0
         updateLibrarySnapshot()
         traceDesktop("library-snapshot",started)

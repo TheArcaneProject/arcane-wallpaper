@@ -95,3 +95,20 @@ assignment and image readiness. Frame swap is a proxy, not physical scanout;
 separate desktop endpoint records can be correlated by timestamps. No paths
 are included in the new timing records. Diagnostics are off by default and
 not persisted. Native rebuild required. Real desktop measurement pending.
+
+Desktop acceptance at 3bb4198: Library zoom fluid and no visible loading
+indicator on repeated independent transitions in a three-image set. The
+journal showed most end-to-end latency was inside independent command
+processing, rather than catalogue validation. The follow-up batches nested
+independent local Next/Previous operations (including automatic advance) into
+one synchronous configuration write and one final playback publication. All
+configuration values and session snapshots are still staged at their existing
+logical points; there is no delayed write timer or change to queue semantics.
+A library refresh supersedes a separate playback publication and shares one
+eligible list. Group and legacy playback are not batched. Diagnostics report
+write requests versus actual writes, configuration flush time, and staged
+rather than persisted state inside the transaction. Tests cover nesting,
+return values, per-instance isolation, empty operations and exception cleanup.
+The isolated tests do not run Plasma's WallpaperItem or KConfig backend;
+repeat desktop journal measurements and session restart validation before
+accepting the new persistence path.

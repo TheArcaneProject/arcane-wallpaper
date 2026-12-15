@@ -43,3 +43,45 @@ assert.deepEqual(plain(unique.rotation.seen),["a"]);
 assert.equal(ctx.snapshot(rotation,Array(220).fill("a"),Array(221).fill("b"),"b",true).back.length,200);
 assert.equal(ctx.snapshot(rotation,Array(220).fill("a"),Array(221).fill("b"),"b",true).forward.length,200);
 console.log("Independent playback session checks passed");
+
+ // Synchronous batching: configuration is staged normally; nested actions
+ // flush once and publish only the final state, including on exceptions.
+const batchContext=vm.createContext({});
+vm.runInContext(fs.readFileSync(path.join(__dirname,"../contents/ui/playbackBatch.js"),"utf8").replace(/^\.pragma library\s*/,""),batchContext);
+const batch=batchContext.create(), staged={current:"a"}, commits=[], publications=[];
+function flush(pending){
+    if(pending.configuration)commits.push({...staged});
+    if(pending.library)publications.push({kind:"library",current:staged.current});
+    else if(pending.snapshot)publications.push({kind:"snapshot",current:staged.current});
+}
+assert.equal(batchContext.defer(batch,"configuration"),false);
+const result=batchContext.run(batch,()=>{
+    staged.current="b";assert.equal(batchContext.defer(batch,"configuration"),true);
+    batchContext.defer(batch,"snapshot");
+    batchContext.run(batch,()=>{
+        staged.current="c";batchContext.defer(batch,"configuration");
+        batchContext.defer(batch,"library");
+        assert.equal(commits.length,0);
+    },flush);
+    batchContext.defer(batch,"snapshot");
+    assert.equal(publications.length,0);
+    return "done";
+},flush);
+assert.equal(result,"done");
+assert.deepEqual(commits,[{current:"c"}]);
+assert.deepEqual(publications,[{kind:"library",current:"c"}]);
+assert.equal(batch.depth,0);
+assert.deepEqual(plain(batch.pending),{});
+assert.throws(()=>batchContext.run(batch,()=>{
+    staged.current="d";batchContext.defer(batch,"configuration");batchContext.defer(batch,"snapshot");
+    throw Error("interrupted");
+},flush),/interrupted/);
+assert.deepEqual(commits,[{current:"c"},{current:"d"}]);
+assert.deepEqual(publications,[{kind:"library",current:"c"},{kind:"snapshot",current:"d"}]);
+assert.equal(batch.depth,0);
+batchContext.run(batch,()=>{},()=>{throw Error("unexpected empty flush")});
+const another=batchContext.create();
+batchContext.run(batch,()=>{
+    assert.equal(batchContext.defer(another,"configuration"),false);
+},flush);
+console.log("Synchronous playback batch checks passed");
