@@ -12,6 +12,7 @@ Item {
     required property var engine
     required property var playback
     signal cancelled()
+    signal libraryRequested()
     signal saved(string setId, bool play, string error)
     property string setId: ""
     property var original: ({})
@@ -78,6 +79,16 @@ Item {
         onChanged: Qt.callLater(root.finishIndex)
     }
     property var files: []
+    property bool addingArtwork: false
+    property var pendingFiles: []
+    function addLibraryArtwork(urls) {
+        if (phase !== "review" || !urls.length) return
+        addingArtwork = true
+        pendingFiles = Array.prototype.slice.call(urls)
+        phase = "index"
+        metadata.request(pendingFiles)
+        Qt.callLater(finishIndex)
+    }
     function begin(path, id, selection) {
         folder = path
         setId = id
@@ -134,12 +145,19 @@ Item {
     }
     function finishIndex() {
         if (phase !== "index" || metadata.indexing) return
-        var result = Matrix.folderRows(files, snapshots, function(u) { return catalogue.canonicalImage(u) },
+        var result = Matrix.folderRows(addingArtwork ? pendingFiles : files, snapshots, function(u) { return catalogue.canonicalImage(u) },
             function(urls) {
                 return Companions.bulkProposals(urls, displays, snapshots,
                     function(u) { return catalogue.assignmentIds(u) }, metadata.details,
                     LibraryLayout.bestFit, function(u) { return catalogue.canonicalImage(u) })
             })
+        if (addingArtwork) {
+            rows = Matrix.appendRows(rows, result.rows, function(u){return catalogue.canonicalImage(u)})
+            unmatched = Array.from(new Set(unmatched.concat(result.unmatched)))
+            files = Array.from(new Set(files.concat(pendingFiles)))
+            pendingFiles = []; addingArtwork = false; phase = "review"
+            return
+        }
         unmatched = result.unmatched
         review(result.rows)
     }
@@ -217,7 +235,7 @@ Item {
             Layout.fillWidth: true
             elide: Text.ElideMiddle
             text: root.phase === "scan" ? qsTr("Scanning folder and subfolders…")
-                : root.phase === "index" ? qsTr("Checking %1 images…").arg(root.files.length)
+                : root.phase === "index" ? qsTr("Checking %1 images…").arg(root.addingArtwork?root.pendingFiles.length:root.files.length)
                 : root.folder ? qsTr("%1 images including subfolders • %2").arg(root.files.length).arg(root.folder)
                 : !root.setId ? qsTr("%1 selected wallpapers").arg(root.files.length)
                 : qsTr("Drag the handles to reorder. Untick to remove from this set. Edit images to make a separate copy.")
@@ -481,7 +499,14 @@ Item {
         }
         RowLayout {
             ArcaneButton {
-                text: qsTr("Add scene")
+                objectName: "matrixAddLibraryArtwork"
+                text: qsTr("Add wallpapers from Library…")
+                icon.name: "list-add"
+                enabled: root.phase === "review"
+                onClicked: root.libraryRequested()
+            }
+            ArcaneButton {
+                text: qsTr("Add scene manually")
                 enabled: root.phase === "review"
                 onClicked: {
                     root.rows = root.rows.concat([{id:"",name:qsTr("Scene %1").arg(root.rows.length+1),members:{},included:true}])
