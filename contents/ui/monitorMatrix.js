@@ -56,6 +56,41 @@ function appendRows(existing, additions, canonical) {
     return result
 }
 
+// Context for the Library picker. A suggestion is not a change to membership.
+function libraryContext(files, rows, columns, saved, canonical, folder) {
+    var available = Object.create(null), included = Object.create(null), folders = Object.create(null)
+    var result = Object.create(null)
+    files.forEach(function(u){available[canonical(u)]=u})
+    rows.forEach(function(row){
+        Object.keys(row.members).forEach(function(k){
+            var u=row.members[k]
+            if(!u)return
+            folders[folder(u)]=true
+            if(row.included)included[canonical(u)]=true
+        })
+    })
+    files.forEach(function(u){
+        var key=canonical(u)
+        result[key]={kind:included[key]?"included":folders[folder(u)]?"suggested":"other",scene:""}
+    })
+    var candidates=Object.keys(saved).map(function(id){return savedRow(id,saved[id])})
+        .concat(rows.filter(function(row){return !row.included}))
+    candidates.forEach(function(row){
+        if(!complete(row,columns))return
+        var urls=columns.map(function(k){return row.members[k]})
+        var keys=urls.map(canonical)
+        if(!keys.every(function(k){return !!available[k]&&!included[k]})||
+            !urls.some(function(u){return folders[folder(u)]}))return
+        keys.forEach(function(k){
+            var entry=result[k]
+            if(entry.scene&&entry.scene!==row.name)entry.scene=""
+            else entry.scene=row.name
+            entry.kind="suggested"
+        })
+    })
+    return result
+}
+
 function arrangement(groups, columns) {
     var key = JSON.stringify(columns.slice().sort())
     return Object.keys(groups).find(function(id) {
