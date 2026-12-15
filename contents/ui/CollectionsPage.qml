@@ -1143,20 +1143,12 @@ Item {
                         ArcaneGlyph {glyph:"gallery-large";color:Native.Appearance.colors.muted;width:21;height:21;anchors.verticalCenter:parent.verticalCenter}
                     }
                 }
+                Item {
+                    Layout.fillWidth:true;Layout.fillHeight:true;visible:!win.sequenceActive
                 GridView {
-                    id:gallery;objectName:"setsPreviewGallery";Layout.fillWidth:true;Layout.fillHeight:true;clip:true;focus:visible;visible:!win.sequenceActive
+                    id:gallery;objectName:"setsPreviewGallery";anchors.fill:parent;clip:true;focus:visible
                     // Use the requested size directly rather than stretching to fill a whole number of columns.
                     cellWidth:Math.min(Math.max(1,width-12),win.thumbnailWidth*(win.setsMode?1.5:1))
-                    WheelHandler {
-                        target:null
-                        acceptedModifiers:Qt.ControlModifier
-                        onWheel:function(event){
-                            var delta=event.angleDelta.y
-                            if(delta===0)delta=event.pixelDelta.y*3
-                            if(delta!==0)win.setGalleryZoom(win.thumbnailWidth+20*delta/120)
-                            event.accepted=true
-                        }
-                    }
                     cellHeight:win.setsMode?Math.max(100,Math.ceil(cellWidth*0.29)+36):Math.max(90,Math.ceil(cellWidth*0.57)+24)
                     model:win.showingCollection&&!win.sequenceActive?win.galleryItems:[]
                     QQC.ScrollBar.vertical:QQC.ScrollBar {}
@@ -1215,6 +1207,21 @@ Item {
                         QQC.ToolTip.text:tile.label+(win.setsMode?"\n"+Object.keys(tile.members).map(function(id){return win.displayLabel(id)}).join(", "):"\n"+Companions.directory(tile.modelData))
                     }
                     QQC.Label {anchors.centerIn:parent;visible:win.showingCollection&&!gallery.count;text:win.setsMode?qsTr("No scenes in this set"):qsTr("No wallpapers in this collection");color:Native.Appearance.colors.muted}
+                }
+                // Intercept modified wheel events before the Flickable can scroll.
+                // No mouse buttons are accepted; clicks and ordinary scrolling pass through.
+                MouseArea {
+                    objectName:"setsPreviewZoomWheel"
+                    anchors.fill:parent;z:1;acceptedButtons:Qt.NoButton
+                    scrollGestureEnabled:true
+                    onWheel:function(event){
+                        if(!(event.modifiers&Qt.ControlModifier)){event.accepted=false;return}
+                        event.accepted=true
+                        var delta=event.angleDelta.y
+                        if(delta===0)delta=event.pixelDelta.y*3
+                        if(delta!==0)win.setGalleryZoom(win.thumbnailWidth+20*delta/120)
+                    }
+                }
                 }
                 CollectionSequenceView {
                     id:sequenceView
