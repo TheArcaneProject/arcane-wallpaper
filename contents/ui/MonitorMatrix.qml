@@ -314,14 +314,13 @@ Item {
             Layout.fillWidth:true
             visible:root.phase==="review"
             QQC.Label {text:qsTr("Display Order");color:Native.Appearance.colors.muted}
-            ArcaneComboBox {
+            DisplayOrderButtons {
                 objectName:"matrixOrderMode"
-                model:[qsTr("Shuffle"),qsTr("Custom order"),qsTr("Name order (A–Z)")]
-                currentIndex:["shuffle","custom","filename"].indexOf(root.mode)
-                onActivated:root.mode=["shuffle","custom","filename"][currentIndex]
+                Layout.fillWidth:true;Layout.minimumWidth:0
+                mode:root.mode
+                onModeRequested:function(mode){root.mode=mode}
             }
             DurationEditor {id:interval;visible:false}
-            Item {Layout.fillWidth:true}
             GalleryZoomBar {sliderName:"matrixThumbnailSize";from:72;to:640;stepSize:4;value:root.thumbnail;onMoved:root.thumbnail=Math.round(value)}
         }
         RowLayout {

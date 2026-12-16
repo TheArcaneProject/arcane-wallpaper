@@ -1241,6 +1241,16 @@ Item {
                     text:(win.membership.unavailable||[]).length?qsTr("A collection folder is unavailable. Playback waits until all enabled folders are accessible."):qsTr("Waiting for collection folders to scan…")
                     color:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap
                 }
+                RowLayout {
+                    Layout.fillWidth:true;visible:win.showingCollection&&win.editing&&!win.sequenceActive
+                    QQC.Label {text:qsTr("Display Order");color:Native.Appearance.colors.muted}
+                    DisplayOrderButtons {
+                        objectName:"setEditorOrderMode"
+                        Layout.fillWidth:true;Layout.minimumWidth:0
+                        mode:win.orderMode
+                        onModeRequested:function(mode){win.setSequenceMode(mode)}
+                    }
+                }
                 Flow {
                     Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:5;visible:win.showingCollection&&win.editing&&!win.sequenceActive;layoutDirection:Qt.RightToLeft
                     ArcaneToolButton {visible:win.editing;text:qsTr("Select all");enabled:win.galleryItems.length>0;onClicked:win.selectAll()}

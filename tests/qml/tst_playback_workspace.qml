@@ -177,6 +177,23 @@ Item {
             compare(page.targetKey,"")
             compare(fake.commands,0)
         }
+        function test_playbackOrderStatus(){
+            fake.rows=fake.rows.map(function(row){return row.kind==="group"?Object.assign({},row,{collectionId:"test-playing-set",orderMode:"filename"}):row})
+            page.refresh()
+            click("synchronisedSession")
+            var status=findChild(page,"playbackOrderStatus"),choice=findChild(page,"playbackOrderMode")
+            verify(status&&choice)
+            tryVerify(function(){return status.visible&&choice.visible})
+            compare(status.text,"Sequential Playback")
+            compare(choice.displayText,"Filename Order")
+            for(var mode of ["custom","shuffle"]){
+                fake.rows=fake.rows.map(function(row){return row.kind==="group"?Object.assign({},row,{orderMode:mode}):row})
+                page.refresh()
+                compare(status.text,mode==="custom"?"Sequential Playback":"Shuffled Playback")
+                compare(choice.displayText,mode==="custom"?"Custom Order":"Shuffle")
+            }
+            compare(fake.commands,0)
+        }
         function test_normalPlaybackLabels(){
             var row=Object.assign({},fake.rows[2],{collectionName:"Assassins Creed"})
             fake.rows=[fake.rows[0],fake.rows[1],row]

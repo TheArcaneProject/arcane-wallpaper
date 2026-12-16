@@ -52,22 +52,20 @@ ColumnLayout {
     }
     onForSetsChanged:selectFirst()
     QQC.Label {
-        text:qsTr("Playback order");font.pixelSize:19;font.bold:true;color:Native.Appearance.colors.text;Layout.fillWidth:true
+        text:qsTr("Display Order");font.pixelSize:19;font.bold:true;color:Native.Appearance.colors.text;Layout.fillWidth:true
     }
-    Flow {
-        Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:6
-        QQC.Label {text:qsTr("Playback order");height:modeBox.height;verticalAlignment:Text.AlignVCenter;color:Native.Appearance.colors.muted}
-        ArcaneComboBox {
-            id:modeBox;objectName:"collectionOrderMode"
-            model:[qsTr("Shuffle"),qsTr("Custom order"),qsTr("Name order (A–Z)")]
-            currentIndex:view.orderMode==="custom"?1:view.orderMode==="filename"?2:0
-            enabled:view.editing
-            onActivated:view.modeRequested(["shuffle","custom","filename"][currentIndex])
+    RowLayout {
+        Layout.fillWidth:true
+        DisplayOrderButtons {
+            objectName:"collectionOrderMode"
+            Layout.fillWidth:true;Layout.minimumWidth:0
+            mode:view.orderMode;enabled:view.editing
+            onModeRequested:function(mode){view.modeRequested(mode)}
         }
         GalleryZoomBar {id:sizeSlider;sliderName:"sequenceThumbnailSize";from:180;to:500;stepSize:20;value:view.thumbnailWidth;onMoved:view.thumbnailWidthRequested(Math.round(value))}
     }
     QQC.Label {
-        text:(view.forSets?qsTr("Synchronised playback uses the saved scene order."):qsTr("Independent playback uses the saved order."))+" "+(view.orderMode==="shuffle"?qsTr("Shuffle remains active; custom order is retained."):view.orderMode==="filename"?qsTr("Entries play in natural name order."):qsTr("Each cycle starts at the first saved entry. New entries follow in natural name order."))
+        text:(view.forSets?qsTr("Synchronised playback uses the saved scene order."):qsTr("Independent playback uses the saved order."))+" "+(view.orderMode==="shuffle"?qsTr("Shuffle remains active; custom order is retained."):view.orderMode==="filename"?(view.forSets?qsTr("Scenes play sequentially by scene name."):qsTr("Wallpapers play sequentially by filename.")):qsTr("Each cycle starts at the first saved entry. New entries follow in natural name order."))
         wrapMode:Text.WordWrap;Layout.fillWidth:true;color:Native.Appearance.colors.muted
     }
     Item {

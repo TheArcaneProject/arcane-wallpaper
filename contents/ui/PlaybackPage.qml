@@ -863,21 +863,34 @@ Item {
                         onCommand:function(action){page.command(action)}
                     }
                     Item {
-                        Layout.fillWidth:true;Layout.preferredWidth:Math.max(220,duration.presetMinimumWidth);Layout.minimumWidth:orderChoice.visible?orderChoice.width:0;Layout.columnSpan:rotationControls.columns===2?2:1;implicitHeight:orderChoice.visible?orderChoice.implicitHeight:0
+                        Layout.fillWidth:true;Layout.preferredWidth:Math.max(220,duration.presetMinimumWidth);Layout.minimumWidth:orderChoice.visible?orderChoice.width:0;Layout.columnSpan:rotationControls.columns===2?2:1;implicitHeight:orderChoice.visible?orderColumn.implicitHeight:0
+                        Column {
+                            id:orderColumn
+                            spacing:3
+                            visible:!!page.playingSetId
+                            anchors.right:rotationControls.columns===3?parent.right:undefined
+                            anchors.horizontalCenter:rotationControls.columns===3?undefined:parent.horizontalCenter
+                            anchors.verticalCenter:parent.verticalCenter
+                            QQC.Label {
+                                id:orderStatus;objectName:"playbackOrderStatus"
+                                anchors.horizontalCenter:parent.horizontalCenter
+                                text:page.selected.orderMode==="custom"||page.selected.orderMode==="filename"?qsTr("Sequential Playback"):qsTr("Shuffled Playback")
+                                color:Native.Appearance.colors.accentText;font.bold:true
+                            }
                         ArcaneComboBox {
                             id:orderChoice;objectName:"playbackOrderMode"
-                            anchors.right:rotationControls.columns===3?parent.right:undefined;anchors.horizontalCenter:rotationControls.columns===3?undefined:parent.horizontalCenter;anchors.verticalCenter:parent.verticalCenter
-                            width:Math.max(116,orderMeasure.implicitWidth+58)
+                            width:Math.max(116,orderMeasure.implicitWidth+58,orderStatus.implicitWidth+12)
                             leftPadding:30
-                            ArcaneGlyph {anchors.left:parent.left;anchors.leftMargin:7;anchors.verticalCenter:parent.verticalCenter;width:16;height:16;glyph:["shuffle","name-order","custom-order"][orderChoice.currentIndex];color:Native.Appearance.colors.accentText}
+                            ArcaneGlyph {anchors.left:parent.left;anchors.leftMargin:7;anchors.verticalCenter:parent.verticalCenter;width:16;height:16;glyph:["shuffle","custom-order","name-order"][orderChoice.currentIndex];color:Native.Appearance.colors.accentText}
                             visible:!!page.playingSetId
-                            model:[qsTr("Shuffle"),qsTr("Name Order"),qsTr("Custom Order")]
-                            currentIndex:Math.max(0,["shuffle","filename","custom"].indexOf(page.selected.orderMode||"shuffle"))
-                            onActivated:page.changePlaybackOrder(["shuffle","filename","custom"][currentIndex])
+                            model:[qsTr("Shuffle"),qsTr("Custom Order"),qsTr("Filename Order")]
+                            currentIndex:Math.max(0,["shuffle","custom","filename"].indexOf(page.selected.orderMode||"shuffle"))
+                            onActivated:page.changePlaybackOrder(["shuffle","custom","filename"][currentIndex])
                             Accessible.name:qsTr("Set Playback Order")
                             QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Changes the saved playback order for this set.")
                         }
-                        QQC.Label {id:orderMeasure;visible:false;text:[qsTr("Shuffle"),qsTr("Name Order"),qsTr("Custom Order")].sort(function(a,b){return b.length-a.length})[0]}
+                        }
+                        QQC.Label {id:orderMeasure;visible:false;text:[qsTr("Shuffle"),qsTr("Custom Order"),qsTr("Filename Order")].sort(function(a,b){return b.length-a.length})[0]}
                     }
                 }
             }

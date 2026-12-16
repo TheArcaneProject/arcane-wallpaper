@@ -1,0 +1,62 @@
+import QtQuick
+import QtQuick.Controls as QQC
+import QtQuick.Layouts
+import Arcane.Wallpaper.Native 1.0 as Native
+
+// A single choice owned by the editor draft; never write playback state here.
+Flow {
+    id:root
+    property string mode:"shuffle"
+    signal modeRequested(string mode)
+    spacing:6
+    implicitWidth:shuffleButton.width+customButton.width+filenameButton.width+2*spacing
+    implicitHeight:childrenRect.height
+    function buttonFor(value){
+        return value==="custom"?customButton:value==="filename"?filenameButton:shuffleButton
+    }
+    component OrderButton: ArcaneButton {
+        required property string value
+        required property string symbol
+        required property string explanation
+        readonly property bool selected:root.mode===value
+        highlighted:selected
+        width:implicitWidth
+        height:Math.max(36,implicitHeight)
+        Accessible.role:Accessible.RadioButton
+        Accessible.name:text
+        Accessible.checkable:true
+        Accessible.checked:selected
+        Accessible.description:explanation
+        contentItem:RowLayout {
+            spacing:6
+            ArcaneGlyph {
+                glyph:parent.parent.symbol
+                color:!parent.parent.enabled?Native.Appearance.colors.disabled:parent.parent.selected?Native.Appearance.colors.onPrimary:Native.Appearance.colors.accentText
+                Layout.preferredWidth:18;Layout.preferredHeight:18
+            }
+            QQC.Label {
+                text:parent.parent.text
+                color:!parent.parent.enabled?Native.Appearance.colors.disabled:parent.parent.selected?Native.Appearance.colors.onPrimary:Native.Appearance.colors.text
+                font:parent.parent.font
+            }
+        }
+        onClicked:if(!selected)root.modeRequested(value)
+        QQC.ToolTip.visible:hovered
+        QQC.ToolTip.text:explanation
+    }
+    OrderButton {
+        id:shuffleButton;objectName:"orderShuffle"
+        value:"shuffle";symbol:"shuffle";text:qsTr("Shuffle")
+        explanation:qsTr("Play wallpapers in a random order.")
+    }
+    OrderButton {
+        id:customButton;objectName:"orderCustom"
+        value:"custom";symbol:"custom-order";text:qsTr("Custom Order")
+        explanation:qsTr("Play sequentially in the order you arrange.")
+    }
+    OrderButton {
+        id:filenameButton;objectName:"orderFilename"
+        value:"filename";symbol:"name-order";text:qsTr("Filename Order")
+        explanation:qsTr("Play sequentially by filename, or by scene name in a multi-monitor set, in natural alphabetical and numerical order.")
+    }
+}

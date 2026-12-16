@@ -11,6 +11,8 @@ Item {
         setRecords:({a:{name:"A",members:{}},b:{name:"B",members:{}},c:{name:"C",members:{}}})
         labelFor:function(id){return (setRecords[id]||{}).name||id}
     }
+    SignalSpy {id:modeSpy;target:editor;signalName:"modeRequested"}
+    Connections {target:editor;function onModeRequested(mode){editor.orderMode=mode}}
     SignalSpy {id:moveSpy;target:editor;signalName:"moveRequested"}
     SignalSpy {id:dropSpy;target:editor;signalName:"dropRequested"}
     TestCase {
@@ -50,6 +52,26 @@ Item {
             editor.orderMode="filename"
             editor.requestDrop("a","b",false,["a","b","c"],true)
             compare(dropSpy.count,1)
+        }
+        function test_orderButtons(){
+            var order=findChild(editor,"collectionOrderMode")
+            verify(order)
+            modeSpy.clear()
+            for(var mode of ["filename","shuffle","custom"]){
+                var button=order.buttonFor(mode)
+                tryVerify(function(){return button.visible&&button.enabled&&button.width>0})
+                mouseClick(button)
+                tryCompare(editor,"orderMode",mode)
+                for(var other of ["filename","shuffle","custom"])
+                    compare(order.buttonFor(other).selected,other===mode)
+            }
+            compare(modeSpy.count,3)
+            mouseClick(order.buttonFor("custom"))
+            compare(modeSpy.count,3)
+            editor.editing=false
+            mouseClick(order.buttonFor("shuffle"))
+            compare(modeSpy.count,3)
+            compare(editor.orderMode,"custom")
         }
         function test_modesAndSizing(){
             var grid=findChild(editor,"collectionSequenceGrid")
