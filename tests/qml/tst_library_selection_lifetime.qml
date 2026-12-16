@@ -1,0 +1,77 @@
+import QtQuick
+import QtTest
+import "../../contents/ui" as UI
+Item {
+    id:host
+    width:1200;height:850
+    QtObject {
+        id:fake
+        property int sourceMode:0
+        property bool nightshade:false
+        property string assignmentDisplayId:""
+        property var assignmentDisplays:({})
+        property string assignmentError:""
+        property var libraryImageMetadata:({})
+        property bool libraryImageIndexing:false
+        property string recursiveError:""
+        property string currentImage:""
+        property bool groupActive:false
+        property bool collectionActive:false
+        property var favourites:[]
+        property var excluded:[]
+        property var displayEndpoint:null
+        property var urls:[testFixture.urls.starWide,testFixture.urls.starRegular]
+        function centralFiles(){return urls}
+        function files(){return urls}
+        function eligible(){return urls}
+        function libraryFilesForDisplay(){return urls}
+        function centralDisplays(){return []}
+        function centralUsage(){return ({})}
+        function savedWallpaperSets(){return ({})}
+        function reloadAssignments(){}
+        function updatePairIndex(){}
+        function indexLibraryImages(urls){}
+        function libraryFolderSettings(){return {managed:true,folders:{}}}
+        function libraryPreferences(){return ({grouping:0,sorting:0,thumbnail:240})}
+        function saveLibraryPreferences(){return ""}
+        function saveLibrarySectionOptions(){return ""}
+        function saveLibrarySidebarWidth(){return ""}
+        function saveLibrarySidebarOpen(){return ""}
+        function filenameFor(url){return String(url).split("/").pop()}
+        function assignmentLabel(){return ""}
+        function assignmentIds(){return []}
+        function companionFor(){return ""}
+        function isUnseen(){return false}
+    }
+    Component {id:workspace;UI.LibraryWindow {engine:fake}}
+    TestCase {
+        name:"LibrarySelectionLifetime";when:windowShown
+        function test_closeAndNavigation(){
+            var window=createTemporaryObject(workspace,host)
+            verify(window)
+            window.show()
+            tryCompare(window,"visible",true)
+            tryVerify(function(){return window.entries.length===2})
+            window.setSelection(fake.urls.slice(),fake.urls[0])
+            compare(window.marked.length,2)
+            verify(window.navigate(1))
+            compare(window.marked.length,2)
+            verify(window.navigate(0))
+            compare(window.marked.length,2)
+            window.beginSetLibrarySelection("single",[],{})
+            compare(window.marked.length,0)
+            window.finishSetLibrarySelection(false,"")
+            compare(window.marked.length,2)
+            verify(window.navigate(0))
+            window.close()
+            tryCompare(window,"visible",false)
+            compare(window.marked.length,0)
+            compare(window.selected,"")
+            compare(window.selectionAnchor,"")
+            window.show()
+            tryCompare(window,"visible",true)
+            compare(window.marked.length,0)
+            window.close()
+        }
+    }
+}
