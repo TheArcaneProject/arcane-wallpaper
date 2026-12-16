@@ -42,28 +42,36 @@ KDE Plasma 6, Qt 6, CMake and a C++ compiler. The native QML module provides cen
 
 ## Install on Arch / EndeavourOS
 
-Install build dependencies:
+> **Development branch — VM testing.** These instructions install the experimental persistent-preview-cache branch, not the stable release. Use a test VM or back up your configuration first.
+
+For a fresh installation on an Arch / EndeavourOS KDE Plasma 6 VM, open a terminal in your home directory and run:
 
 ```sh
-sudo pacman -S --needed git cmake gcc make qt6-base qt6-declarative qt6-svg libkscreen
-```
-
-Clone the repository and build the native module:
-
-```sh
-git clone https://github.com/TheArcaneProject/arcane-wallpaper.git
-cd arcane-wallpaper
-cmake -S native -B build/native -DARCANE_QML_INSTALL_DIR=/usr/lib/qt6/qml
-cmake --build build/native --parallel 4
-sudo cmake --install build/native
-kpackagetool6 --type Plasma/Wallpaper --install "$PWD"
-```
-
-For an existing installation, use `--upgrade` instead of `--install` after rebuilding the native module. Back up existing Arcane and Plasma configuration before upgrading. If necessary, restart Plasma Shell (this interrupts the desktop briefly):
-
-```sh
+sudo pacman -S --needed git cmake gcc make pkgconf qt6-base qt6-declarative qt6-svg libkscreen wayland wayland-protocols &&
+git clone --branch perf/persistent-preview-cache --single-branch https://github.com/TheArcaneProject/arcane-wallpaper.git &&
+cd arcane-wallpaper &&
+cmake -S native -B build/native -DARCANE_QML_INSTALL_DIR=/usr/lib/qt6/qml -DARCANE_REQUIRE_WAYLAND_WINDOW_ID=ON &&
+cmake --build build/native --parallel 4 &&
+sudo cmake --install build/native &&
+kbuildsycoca6 &&
+kpackagetool6 --type Plasma/Wallpaper --install "$PWD" &&
 systemctl --user restart plasma-plasmashell.service
 ```
+
+For an existing checkout and installation of this test branch, run the following from the repository directory:
+
+```sh
+git pull --ff-only &&
+sudo pacman -S --needed pkgconf wayland wayland-protocols &&
+cmake -S native -B build/native -DARCANE_QML_INSTALL_DIR=/usr/lib/qt6/qml -DARCANE_REQUIRE_WAYLAND_WINDOW_ID=ON &&
+cmake --build build/native --parallel 4 &&
+sudo cmake --install build/native &&
+kbuildsycoca6 &&
+kpackagetool6 --type Plasma/Wallpaper --upgrade "$PWD" &&
+systemctl --user restart plasma-plasmashell.service
+```
+
+Restarting Plasma Shell briefly interrupts the desktop. The Wayland identity build is required here so the taskbar icon fix can be tested without silently falling back to the previous window-icon implementation.
 
 Right-click the desktop, open Plasma's wallpaper configuration and select **Arcane Wallpaper Engine** as the wallpaper type. Choose an image source. Open **Wallpaper Library** from the Arcane desktop context menu; the optional setup wizard is available in the Library. Your existing settings are not silently replaced by the wizard.
 
