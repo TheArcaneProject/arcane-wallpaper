@@ -13,7 +13,12 @@ Item {
     UI.ArcaneTextField {id:search;x:10;y:120;placeholderText:"Search wallpapers"}
     UI.ArcaneSlider {id:slider;x:10;y:170;from:1;to:4;value:1}
     UI.ArcaneSelectionSurface {id:surface;x:10;y:240;width:100;height:50}
+    UI.DisplayOrderButtons {
+        id:order;x:160;y:170;width:implicitWidth
+        onModeRequested:function(value){mode=value}
+    }
     SignalSpy {id:clickSpy;target:button;signalName:"clicked"}
+    SignalSpy {id:orderSpy;target:order;signalName:"modeRequested"}
     TestCase {
         name:"ArcaneControls";when:windowShown
         function brightPixels(item){
@@ -45,6 +50,39 @@ Item {
             tryVerify(function(){return combo.popup.visible})
             keyClick(Qt.Key_Escape)
             tryVerify(function(){return !combo.popup.visible})
+        }
+        function test_orderGlyphs(){
+            order.mode="shuffle";order.width=order.implicitWidth
+            orderSpy.clear()
+            var modes=["shuffle","custom","filename"]
+            var names=["Shuffle","Custom Order","Filename Order"]
+            var symbols=["shuffle","custom-order","name-order"]
+            for(var i=0;i<modes.length;i++){
+                var b=order.buttonFor(modes[i])
+                compare(b.display,QQC.AbstractButton.IconOnly)
+                compare(b.text,names[i])
+                compare(b.width,44)
+                compare(b.height,40)
+                var glyph=findChild(b,"orderModeGlyph")
+                verify(glyph&&glyph.visible&&glyph.width===24&&glyph.height===24)
+                compare(glyph.glyph,symbols[i])
+            }
+            mouseClick(order.buttonFor("filename"))
+            compare(order.mode,"filename")
+            verify(order.buttonFor("filename").selected)
+            verify(!order.buttonFor("shuffle").selected)
+            compare(orderSpy.count,1)
+            mouseClick(order.buttonFor("filename"))
+            compare(orderSpy.count,1)
+            order.buttonFor("custom").forceActiveFocus()
+            keyClick(Qt.Key_Space)
+            compare(order.mode,"custom")
+            compare(orderSpy.count,2)
+            order.width=94
+            tryVerify(function(){return order.buttonFor("filename").y>order.buttonFor("shuffle").y})
+            verify(order.implicitHeight>=80)
+            order.width=order.implicitWidth
+            order.mode="shuffle"
         }
         function test_controlInteraction(){
             verify(button.width>0&&button.height>=30)

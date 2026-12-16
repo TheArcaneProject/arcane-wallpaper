@@ -48,12 +48,17 @@ Canvas {
         case "folder-add":
             path([2,19,2,5,9,5,12,8,22,8,22,19],true);path([8,13,16,13]);path([12,9.5,12,16.5]);break
         case "shuffle":
-            path([3,6,7,6,17,18,21,18]);path([17,14,21,18,17,22]);
-            path([3,18,7,18,11,13]);path([13,10,17,6,21,6]);path([17,2,21,6,17,10]);break
+            c.lineWidth=2
+            path([2.5,6,6,6,17,18,21,18]);path([17,14,21,18,17,22]);
+            path([2.5,18,6,18,10,13.5]);path([13,10,17,6,21,6]);path([17,2,21,6,17,10]);break
         case "name-order":
-            path([3,5,3,20]);path([0,17,3,20,6,17]);path([9,10,13,3,17,10]);path([10,8,16,8]);path([10,14,17,14,10,21,17,21]);break
+            c.lineWidth=1.8
+            path([4,4,4,20]);path([1,17,4,20,7,17]);path([10,10,14,3,18,10]);path([11.5,8,16.5,8]);path([11,14,18,14,11,21,18,21]);break
         case "custom-order":
-            path([4,6,20,6]);path([4,12,16,12]);path([4,18,20,18]);break
+            c.lineWidth=1.8
+            // Distinguish manually arranged order from a generic menu glyph.
+            path([4,3,4,21]);path([1,6,4,3,7,6]);path([1,18,4,21,7,18]);
+            path([10,6,21,6]);path([10,12,18,12]);path([10,18,21,18]);break
         case "refresh":
             c.beginPath();c.arc(12,12,8,-Math.PI/4,Math.PI*1.5);c.stroke();path([8,1,12,4,8,8]);break
         case "linked":

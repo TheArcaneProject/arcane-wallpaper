@@ -30,9 +30,10 @@ public:
             return false;
         if(window_&&window_!=window)window_->removeEventFilter(this);
         window_=window;
-        // Use the installed theme identity where available, with the bundled
-        // original artwork as a fallback. Never rename the host application.
-        window->setIcon(QIcon::fromTheme(QStringLiteral("org.arcane.wallpaper"),fallback));
+        // A stale theme or user-local icon may shadow the installed artwork.
+        // The window must use the approved bundled icon, not a theme lookup.
+        // The Wayland app ID still supplies the taskbar/desktop identity.
+        window->setIcon(fallback);
         window->installEventFilter(this);
         identityApplied_=false;
         applyNativeIdentity();

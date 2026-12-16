@@ -14,7 +14,9 @@ an agreed design change. Automated tests do not replace desktop acceptance.
   wordmark. Keep the Arcane Project celestial A distinct from the Wallpaper
   Engine icon. Preserve original illustrated SVG masters; use faithful
   pre-rendered PNGs for frequently displayed interface and desktop icons.
-  Keep the existing application identity `org.arcane.wallpaper`.
+  Keep the existing application identity `org.arcane.wallpaper`. The workspace
+  window uses the bundled approved icon directly rather than a potentially
+  stale theme override; preserve the Wayland app ID for desktop/taskbar identity.
 - Keep Library, Sets, Now Displaying, Displays and Sources terminology.
 - Essential controls are available in normal mode; Expert Mode exposes advanced
   options only. Preserve selection, keyboard access, hover help and resize
@@ -47,8 +49,11 @@ an agreed design change. Automated tests do not replace desktop acceptance.
   must never migrate or discard membership.
 - The set context menu supports play, edit, rename and delete; deletion never
   deletes the original wallpaper files. Preserve existing assignments.
-- Use **Display Order** with visible themed Shuffle, Custom Order and Filename
-  Order choices. Custom and Filename are sequential; filename order is natural
+- Use **Display Order** with compact icon-only themed Shuffle, Custom Order
+  and Filename Order choices. Use distinct glyphs, a clear accent-highlighted
+  selected state, named explanatory tooltips and accessible radio semantics.
+  Preserve keyboard interaction and allow wrapping on narrow layouts.
+  Custom and Filename are sequential; filename order is natural
   numeric/alphabetical (scene name for multi-monitor). Custom order is editable
   using drag-and-drop and accessible move controls. Saved order remains intact
   across playback cycles and restart.

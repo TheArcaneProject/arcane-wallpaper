@@ -20,29 +20,30 @@ Item {
         required property string explanation
         readonly property bool selected:root.mode===value
         highlighted:selected
+        display:QQC.AbstractButton.IconOnly
+        implicitWidth:44
+        implicitHeight:40
         width:implicitWidth
-        height:Math.max(36,implicitHeight)
+        height:implicitHeight
         Accessible.role:Accessible.RadioButton
         Accessible.name:text
         Accessible.checkable:true
         Accessible.checked:selected
         Accessible.description:explanation
-        contentItem:RowLayout {
-            spacing:6
+        contentItem:Item {
+            implicitWidth:24;implicitHeight:24
             ArcaneGlyph {
+                objectName:"orderModeGlyph"
+                anchors.centerIn:parent
+                width:24;height:24
                 glyph:orderButton.symbol
                 color:!orderButton.enabled?Native.Appearance.colors.disabled:orderButton.selected?Native.Appearance.colors.onPrimary:Native.Appearance.colors.accentText
-                Layout.preferredWidth:18;Layout.preferredHeight:18
-            }
-            QQC.Label {
-                text:orderButton.text
-                color:!orderButton.enabled?Native.Appearance.colors.disabled:orderButton.selected?Native.Appearance.colors.onPrimary:Native.Appearance.colors.text
-                font:orderButton.font
+                Accessible.ignored:true
             }
         }
         onClicked:if(!selected)root.modeRequested(value)
         QQC.ToolTip.visible:hovered
-        QQC.ToolTip.text:explanation
+        QQC.ToolTip.text:text+" — "+explanation
     }
     Flow {
         id:orderFlow
