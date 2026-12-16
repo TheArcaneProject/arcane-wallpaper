@@ -114,6 +114,12 @@ private:
                 const auto key=catalogue_.canonicalImage(image.toUrl());
                 if(key.isEmpty()||!files.contains(key))return tr("A selected set wallpaper is outside the reviewed sources.");
             }
+            const auto singleFolders=draft.value("folders").toMap();
+            for(auto it=singleFolders.cbegin();it!=singleFolders.cend();++it){
+                if(it.value()!=request.folders.value(it.key())||!it.value().toMap().value("enabled").toBool()||
+                   status.value(it.key()).toString()!="ready")
+                    return tr("A linked wallpaper folder is not a ready reviewed source.");
+            }
             const auto folder=draft.value("folder").toString();
             if(!folder.isEmpty()){
                 const auto source=request.folders.value(folder).toMap();

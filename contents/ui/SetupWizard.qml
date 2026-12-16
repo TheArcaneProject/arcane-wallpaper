@@ -48,11 +48,50 @@ QQC.Dialog {
     closePolicy:catalogueApplying||committed?QQC.Popup.NoAutoClose:QQC.Popup.CloseOnEscape
     property int step:0
     property int furthestVisited:0
-    function sectionButton(index){return sectionRepeater.itemAt(index)}
+    // Keep internal page IDs stable for the guarded review and recovery
+    // protocol. Only expose the pages relevant to the current hardware.
+    readonly property bool singleDisplayRoute:Math.max(displays.length,companionDisplays.length)<=1
+    readonly property var stageIds:singleDisplayRoute?[0,1,2,5,6]:[0,1,2,3,4,5,6]
+    readonly property int stagePosition:stageIds.indexOf(step)
+    readonly property var stageTitles:[qsTr("Welcome"),qsTr("Displays"),qsTr("Sources"),qsTr("Wallpaper style"),qsTr("Scenes & Sets"),singleDisplayRoute?qsTr("Wallpaper & Rotation"):qsTr("Rotation"),qsTr("Review"),qsTr("Finish")]
+    property string singleChoice:"keep"
+    property string singleOrder:"shuffle"
+    property string singleSetName:""
+    property bool singleChoiceInitialised:false
+    property bool showReviewDemo:false
+    property string multiIntent:""
+    readonly property var singleTarget:playbackTargets.length===1?playbackTargets[0]:null
+    readonly property bool singleSetNeeded:singleChoice==="choose"||(singleChoice==="all"&&(singleOrder==="filename"||!!(singleTarget&&(catalogueSnapshot.displayCollections||{})[singleTarget.id])))
+    readonly property var singleSourceFolders:{
+        var selected={}
+        Object.keys(folders).forEach(function(path){if(folders[path].enabled)selected[path]=folders[path]})
+        return selected
+    }
+    readonly property var singleDraft:singleSetNeeded?{
+        draftKey:"draft-set:single",name:singleChoice==="choose"?singleSetName.trim():qsTr("All wallpapers"),
+        sceneRefs:[],images:singleChoice==="choose"?setImages.slice():[],folder:"",tags:{},seen:[],
+        folders:singleChoice==="all"?singleSourceFolders:{},orderMode:singleOrder
+    }:null
+    readonly property var effectiveCollectionDrafts:singleDisplayRoute?(singleDraft?[singleDraft]:[]):collectionDrafts
+    readonly property var effectiveScenes:singleDisplayRoute?[]:reviewedScenes()
+    function sectionButton(index){return sectionRepeater.itemAt(stageIds.indexOf(index))}
+    function initializeSingleChoice(){
+        if(singleChoiceInitialised)return
+        singleChoiceInitialised=true
+        singleChoice=firstRun&&singleTarget&&enabledSourceCount>0?"all":"keep"
+        var endpoint=singleTarget&&liveEndpoints.find(function(r){return r.id===singleTarget.id})
+        if(endpoint&&endpoint.intervalSeconds>=5){playbackSeconds=endpoint.intervalSeconds;singleDuration.load(playbackSeconds)}
+    }
+    function singlePlaybackValid(){
+        if(singleChoice==="keep")return true
+        return !!singleTarget&&sourceReady&&reviewedUrls.length>0&&
+            (singleChoice!=="choose"||(!!singleSetName.trim()&&setImages.length>0&&setImages.every(function(u){return reviewedUrls.indexOf(u)>=0})))&&
+            playbackSeconds>=5&&playbackSeconds<=86400
+    }
     function playbackCard(index){return playbackRepeater.itemAt(index)}
     function canVisit(index){
         return visible&&!catalogueApplying&&!committed&&Number.isInteger(index)&&
-            index>=0&&index<=furthestVisited&&index<=6&&index!==step&&
+            stageIds.indexOf(index)>=0&&index<=furthestVisited&&index!==step&&
             (index!==6||playbackValid)
     }
     function visitSection(index){
@@ -61,8 +100,9 @@ QQC.Dialog {
         return true
     }
     function navigateTo(index){
-        if(catalogueApplying||committed||index<0||index>6||(index===6&&!playbackValid))return
-        if(index<6){resetDemo();reviewSnapshot=null;reviewIssues=[];catalogueApplyResult=null;catalogueApplyError=""}
+        if(catalogueApplying||committed||stageIds.indexOf(index)<0||(index===6&&!playbackValid))return
+        if(index===5&&singleDisplayRoute)initializeSingleChoice()
+        if(index<6){showReviewDemo=false;resetDemo();reviewSnapshot=null;reviewIssues=[];catalogueApplyResult=null;catalogueApplyError=""}
         step=index
         furthestVisited=Math.max(furthestVisited,index)
         if(step>=2)scanStarted=true
@@ -140,7 +180,7 @@ QQC.Dialog {
             function(url){return MonitorTags.matches(url,target.monitorTag)})
     }
     function demoCollectionPool(key){
-        var row=(catalogueSnapshot.collections||{})[key]||collectionDrafts.find(function(c){return c.draftKey===key})
+        var row=(catalogueSnapshot.collections||{})[key]||effectiveCollectionDrafts.find(function(c){return c.draftKey===key})
         if(!row)return []
         var excluded=(row.excludedImages||[]).map(function(url){return root.demoUrlKey(url)})
         var urls=(row.images||[]).slice()
@@ -183,7 +223,7 @@ QQC.Dialog {
             pool=pool.filter(Boolean)
             // A retained paused/legacy/unready session is shown as a still.
             if(!planned&&(r.legacy||r.waiting||e.ready===false||r.timerRunning===false))paused=true
-            if(planned&&!collection&&e.ready===false&&e.available)paused=true
+            if(planned&&!collection&&e.ready===false&&e.available&&id.indexOf("draft:")!==0)paused=true
             if(paused&&current)pool=[current].concat(pool)
             var label=root.companionLabel(id)
             tracks.push(Draft.previewTrack([id],seconds||e.intervalSeconds||300,paused,pool.map(function(url){return root.demoFrameFor(id,url)}),label))
@@ -239,14 +279,17 @@ QQC.Dialog {
         if(playbackMode==="sync")return Draft.compatibleSets(playbackIds,{},Draft.rotationCollectionScenes(row.id,savedSets,reviewedScenes(),catalogueSnapshot.collections,collectionDrafts)).length>0
         return false
     })
-    readonly property bool playbackValid:rotationDraftValid(rotationDraft())
+    readonly property bool playbackValid:singleDisplayRoute?singlePlaybackValid()&&rotationDraftValid(rotationDraft()):rotationDraftValid(rotationDraft())
     function rotationDraft(){
+        if(singleDisplayRoute)return {mode:singleChoice==="keep"?"keep":"independent",
+            ids:singleChoice!=="keep"&&singleTarget?[singleTarget.id]:[],seconds:playbackSeconds,
+            collectionId:singleChoice!=="keep"&&singleDraft?singleDraft.draftKey:""}
         var active={mode:playbackMode,ids:playbackIds.slice(),seconds:playbackSeconds,collectionId:playbackCollectionId}
         if(!plannedRotations.length)return active
         return {mode:"mixed",ids:[],seconds:300,operations:plannedRotations.concat(Draft.rotationOperations(active))}
     }
     function rotationDraftValid(draft){
-        if(!Draft.rotationValid(draft,playbackTargets,savedSets,reviewedScenes(),catalogueSnapshot.collections,collectionDrafts))return false
+        if(!Draft.rotationValid(draft,playbackTargets,savedSets,effectiveScenes,catalogueSnapshot.collections,effectiveCollectionDrafts))return false
         return !Draft.rotationOperations(draft).some(function(row){
             return row.kind==="sync"&&Draft.reservedGroup(row.ids,catalogueSnapshot.rotationGroups)
         })
@@ -272,6 +315,7 @@ QQC.Dialog {
     }
     function rotationTitle(row){return row.kind==="sync"?qsTr("Synchronised"):qsTr("Independent")}
     function rotationReviewText(){
+        if(singleDisplayRoute)return singleChoice==="keep"?qsTr("Keep current settings"):qsTr("Every %1 · %2").arg(intervalText(playbackSeconds)).arg(singleOrder==="filename"?qsTr("Sequential"):qsTr("Shuffle"))
         var rows=Draft.rotationOperations(rotationDraft())
         return rows.length?rows.map(function(row){return rotationTitle(row)+": "+rotationSummary(row)}).join("\n"):qsTr("Your rotation preferences stay as they are.")
     }
@@ -414,8 +458,8 @@ QQC.Dialog {
     property bool existingManaged:false
     property string inventoryError:""
     readonly property color accent:engine&&engine.nightshade?Native.Appearance.colors.accent:Native.Appearance.colors.accent
-    readonly property var stages:[qsTr("Welcome"),qsTr("Displays"),qsTr("Sources"),qsTr("Scene discovery"),qsTr("Scenes & Sets"),qsTr("Rotation"),qsTr("Review")]
-    readonly property bool dirty:displayDirty||registrations.length>0||chosenSets.length>0||collectionDrafts.length>0||plannedRotations.length>0||playbackMode!=="keep"||JSON.stringify(folders)!==JSON.stringify(originalFolders)
+    readonly property var stages:stageIds.map(function(id){return stageTitles[id]})
+    readonly property bool dirty:displayDirty||registrations.length>0||chosenSets.length>0||collectionDrafts.length>0||plannedRotations.length>0||playbackMode!=="keep"||singleChoice!=="keep"||JSON.stringify(folders)!==JSON.stringify(originalFolders)
     readonly property var ratios: {
         var counts=Object.create(null),details=index.details
         Array.prototype.forEach.call(scanner.files,function(url){
@@ -483,6 +527,7 @@ QQC.Dialog {
     }
     function clearCompanions(){analysedSignature="";proposals=[];approved=[]}
     function analyseCompanions(){
+        multiIntent="together"
         clearCompanions()
         if(!sourceReady||companionDisplays.length<2||scanner.files.length<2||inventoryError)return false
         proposals=Companions.bulkProposals(Array.prototype.slice.call(scanner.files),companionDisplays,savedSets,
@@ -508,7 +553,7 @@ QQC.Dialog {
         if(checked&&playbackIds.indexOf(id)<0)playbackIds=playbackIds.concat([id])
         else if(!checked)playbackIds=playbackIds.filter(function(k){return k!==id})
     }
-    function resetPlayback(){plannedRotations=[];playbackMode="keep";playbackIds=[];playbackCollectionId="";playbackSeconds=300;duration.load(300)}
+    function resetPlayback(){plannedRotations=[];playbackMode="keep";playbackIds=[];playbackCollectionId="";playbackSeconds=300;duration.load(300);singleDuration.load(300);singleChoice="keep";singleOrder="shuffle";singleSetName="";singleChoiceInitialised=false;showReviewDemo=false;multiIntent=""}
     function openDraft(){
         if(catalogueApplying||visible)return
         completionError=""
@@ -545,7 +590,7 @@ QQC.Dialog {
     function currentReviewPlan(){
         return Draft.reviewPlan({expected:catalogueSnapshot,registered:registered,names:displayNames,
             sourceBaseline:{managed:existingManaged,folders:originalFolders},folders:folders,
-            registrations:registrations,companions:reviewedScenes(),collections:collectionDrafts,files:scanner.files,liveEndpoints:liveEndpoints,
+            registrations:registrations,companions:effectiveScenes,collections:effectiveCollectionDrafts,files:scanner.files,liveEndpoints:liveEndpoints,
             playback:rotationDraft()})
     }
     function refreshReview(){
@@ -557,7 +602,7 @@ QQC.Dialog {
         var liveSources=engine.libraryFolderSettings()
         reviewIssues=Draft.reviewProblems(reviewSnapshot,{inventoryError:inventoryError,sourceReady:sourceReady,
             liveSources:copy(liveSources),screens:displays,companionDisplays:companionDisplays,
-            liveEndpoints:liveEndpoints,savedSets:savedSets}).concat(manualSceneIssues(),collectionIssues())
+            liveEndpoints:liveEndpoints,savedSets:savedSets}).concat(singleDisplayRoute?[]:manualSceneIssues(),singleDisplayRoute?[]:collectionIssues())
         resetReviewDemo()
     }
     function finalPreflight(plan){
@@ -572,7 +617,7 @@ QQC.Dialog {
             sourceReady:sourceReady,liveSources:copy(liveSources),screens:displays,
             companionDisplays:companionDisplays,liveEndpoints:liveEndpoints,
             savedSets:copy(preflightCatalogue.data.sets)
-        },copy(preflightCatalogue.data)).concat(manualSceneIssues(),collectionIssues())
+        },copy(preflightCatalogue.data)).concat(singleDisplayRoute?[]:manualSceneIssues(),singleDisplayRoute?[]:collectionIssues())
     }
     function beginReviewedCatalogue(){
         if(!visible||step!==6||catalogueApplying||pendingCataloguePlan||committed||!reviewSnapshot)return false
@@ -678,8 +723,16 @@ QQC.Dialog {
         default:return qsTr("Review required.")
         }
     }
-    function next(){if(step<6)navigateTo(step+1)}
-    function back(){if(step>0)navigateTo(step-1)}
+    function next(){
+        if(step===3&&multiIntent==="independent"){navigateTo(5);return}
+        var position=stageIds.indexOf(step)
+        if(position>=0&&position<stageIds.length-1)navigateTo(stageIds[position+1])
+    }
+    function back(){
+        if(step===5&&!singleDisplayRoute&&multiIntent==="independent"){navigateTo(3);return}
+        var position=stageIds.indexOf(step)
+        if(position>0)navigateTo(stageIds[position-1])
+    }
     onClosed:{resetDemo();completionError="";applyController.cancel();pendingCataloguePlan=null;catalogueApplyResult=null;playbackHandoffPlan=null;playbackExpected=null;renewalReview=[];recoveryNotice="";catalogueApplyError="";reviewSnapshot=null;reviewIssues=[];catalogueSnapshot=({});resetPlayback();clearCompanions();resetManualScenes();scanStarted=false;savedSets=({});liveEndpoints=[];folders=({});originalFolders=({});displays=[];registered=({});displayNames=({});registrations=[];displayNotice="";step=0;furthestVisited=0;inventoryError=""}
     QQC.Dialog {
         id:registrationDialog
@@ -793,19 +846,20 @@ QQC.Dialog {
                         required property string modelData
                         Layout.fillWidth:true;implicitHeight:38
                         text:modelData
-                        enabled:root.canVisit(index)
+                        readonly property int pageId:root.stageIds[index]
+                        enabled:root.canVisit(pageId)
                         hoverEnabled:true
                         Accessible.name:qsTr("Go to %1").arg(modelData)
-                        onClicked:root.visitSection(index)
+                        onClicked:root.visitSection(pageId)
                         background:Rectangle {
                             radius:5
-                            color:root.step===sectionCard.index?Native.Appearance.colors.selection:sectionCard.hovered&&sectionCard.enabled?Native.Appearance.colors.hover:"transparent"
-                            border.width:sectionCard.activeFocus||root.step===sectionCard.index?1:0;border.color:sectionCard.activeFocus?root.accent:Native.Appearance.colors.border
+                            color:root.step===sectionCard.pageId?Native.Appearance.colors.selection:sectionCard.hovered&&sectionCard.enabled?Native.Appearance.colors.hover:"transparent"
+                            border.width:sectionCard.activeFocus||root.step===sectionCard.pageId?1:0;border.color:sectionCard.activeFocus?root.accent:Native.Appearance.colors.border
                         }
                         contentItem:RowLayout {
                             spacing:5
-                            QQC.Label {text:sectionCard.index<root.step?"✓":String(sectionCard.index+1);color:sectionCard.index<root.step?Native.Appearance.colors.success:root.accent;font.bold:true}
-                            QQC.Label {text:sectionCard.modelData;color:root.step===sectionCard.index?Native.Appearance.colors.text:sectionCard.index<=root.furthestVisited?Native.Appearance.colors.muted:Native.Appearance.colors.disabled;Layout.fillWidth:true;elide:Text.ElideRight}
+                            QQC.Label {text:sectionCard.pageId<root.step?"✓":String(sectionCard.index+1);color:sectionCard.pageId<root.step?Native.Appearance.colors.success:root.accent;font.bold:true}
+                            QQC.Label {text:sectionCard.modelData;color:root.step===sectionCard.pageId?Native.Appearance.colors.text:sectionCard.pageId<=root.furthestVisited?Native.Appearance.colors.muted:Native.Appearance.colors.disabled;Layout.fillWidth:true;elide:Text.ElideRight}
                         }
                     }
                 }
@@ -814,11 +868,11 @@ QQC.Dialog {
         }
         ColumnLayout {
             Layout.fillWidth:true;Layout.fillHeight:true;spacing:10
-            QQC.Label {text:root.stages[root.step];font.pixelSize:25;font.bold:true;color:Native.Appearance.colors.text;Layout.fillWidth:true}
+            QQC.Label {text:root.stageTitles[root.step];font.pixelSize:25;font.bold:true;color:Native.Appearance.colors.text;Layout.fillWidth:true}
             QQC.ProgressBar {
                 id:progress
-                from:0;to:root.stages.length;value:Math.min(root.step+1,root.stages.length);Layout.fillWidth:true;Layout.preferredHeight:6;padding:0
-                Accessible.name:qsTr("Setup progress: step %1 of %2").arg(Math.min(root.step+1,root.stages.length)).arg(root.stages.length)
+                from:0;to:root.stages.length;value:(root.step===7?root.stages.length:Math.max(1,root.stagePosition+1));Layout.fillWidth:true;Layout.preferredHeight:6;padding:0
+                Accessible.name:qsTr("Setup progress: step %1 of %2").arg((root.step===7?root.stages.length:Math.max(1,root.stagePosition+1))).arg(root.stages.length)
                 background:Rectangle {implicitHeight:5;radius:2.5;color:Native.Appearance.colors.border}
                 contentItem:Item {
                     Rectangle {width:progress.visualPosition*parent.width;height:parent.height;radius:2.5;color:root.accent}
@@ -830,7 +884,7 @@ QQC.Dialog {
                 ColumnLayout {
                     spacing:10
                     QQC.Label {text:root.firstRun?qsTr("Make your desktop yours."):qsTr("Review your existing setup.");font.pixelSize:20;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                    QQC.Label {text:qsTr("This wizard will guide you through configuring your displays, wallpaper folders, scenes and rotation preferences.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {text:root.singleDisplayRoute?qsTr("Choose your wallpaper folders and how often your wallpaper changes."):qsTr("Choose your wallpaper folders and how your displays change wallpapers.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {text:qsTr("Your existing settings will be preserved unless you explicitly choose to change them.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     Rectangle {
                         Layout.fillWidth:true;implicitHeight:welcomeFeatures.implicitHeight+24;radius:8;color:Native.Appearance.colors.panel
@@ -839,8 +893,8 @@ QQC.Dialog {
                             Repeater {
                                 model:[{glyph:"displays",title:qsTr("Make it fit"),detail:qsTr("Recognise and name your displays.")},
                                     {glyph:"sources",title:qsTr("Bring your artwork"),detail:qsTr("Choose folders for your wallpaper library.")},
-                                    {glyph:"sets",title:qsTr("Bring your displays together"),detail:qsTr("Find matching wallpapers and save scenes for multi-monitor sets.")},
-                                    {glyph:"playing",title:qsTr("Make it move"),detail:qsTr("Choose how your wallpapers change, alone or together.")}]
+                                    {glyph:"sets",title:qsTr("Bring your displays together"),detail:qsTr("Find matching wallpapers for your displays.")},
+                                    {glyph:"playing",title:qsTr("Make it move"),detail:qsTr("Choose how often your wallpapers change.")}].filter(function(row){return !root.singleDisplayRoute||row.glyph!=="sets"})
                                 delegate:RowLayout {
                                     required property var modelData
                                     Layout.fillWidth:true
@@ -957,21 +1011,28 @@ QQC.Dialog {
                     QQC.Label {visible:index.indexing;text:qsTr("Reading wallpaper sizes…");color:Native.Appearance.colors.muted;Layout.fillWidth:true}
                 }
                 ColumnLayout {
-                    QQC.Label {text:qsTr("Coordinate wallpapers across multiple displays");font.pixelSize:18;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                    QQC.Label {text:qsTr("A scene is a group of wallpapers shown together, one for each participating display. A set collects scenes for coordinated rotation. Matching filenames and organised folders help automatic discovery, but are not required for manual creation.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {text:qsTr("Would you like your monitors to change wallpapers together?");font.pixelSize:18;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    RowLayout {
+                        Layout.fillWidth:true
+                        ArcaneButton {text:qsTr("Change independently");checkable:true;checked:root.multiIntent==="independent";Layout.fillWidth:true;onClicked:root.multiIntent="independent"}
+                        ArcaneButton {text:qsTr("Use matching wallpapers");checkable:true;checked:root.multiIntent==="together";Layout.fillWidth:true;onClicked:root.multiIntent="together"}
+                    }
+                    QQC.Label {visible:root.multiIntent!=="together";text:qsTr("Each monitor can have its own wallpapers. Choose matching wallpapers only if you want them to change together.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {visible:root.multiIntent==="together";text:qsTr("A scene is one matching wallpaper per monitor. A set is a collection of scenes. Arcane can find matching files, or you can choose them yourself.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     ArcaneButton {
                         id:namingHelp
+                        visible:root.multiIntent==="together"
                         checkable:true;checked:false;text:checked?qsTr("Hide naming examples"):qsTr("Show naming examples")
                     }
                     ColumnLayout {
-                        visible:namingHelp.checked;Layout.fillWidth:true;spacing:4
+                        visible:root.multiIntent==="together"&&namingHelp.checked;Layout.fillWidth:true;spacing:4
                         QQC.Label {text:qsTr("Matching filenames in the same folder");font.bold:true;color:Native.Appearance.colors.text;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                         QQC.Label {text:"21x9-Mountain-Sunset.jpg\n16x9-Mountain-Sunset.jpg";color:Native.Appearance.colors.muted;font.family:"monospace";Layout.fillWidth:true;wrapMode:Text.WordWrap}
                         QQC.Label {text:qsTr("Alternatively, put uniquely tagged wallpapers together in a subfolder of Duo, Set or Sets.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                         QQC.Label {text:"Duo/Forest Lake/\n  21x9-Lake.jpg\n  16x9-Forest.jpg";font.family:"monospace";color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     }
                     Canvas {
-                        visible:!root.analysed&&!namingHelp.checked
+                        visible:root.multiIntent==="together"&&!root.analysed&&!namingHelp.checked
                         Layout.fillWidth:true;Layout.preferredHeight:Math.min(142,root.height*0.20)
                         Accessible.name:qsTr("Example: two monitors showing matching mountain scenery")
                         onWidthChanged:requestPaint()
@@ -1165,7 +1226,44 @@ QQC.Dialog {
                         }
                     }
                 }
-                ColumnLayout {
+                StackLayout {
+                    currentIndex:root.singleDisplayRoute?0:1
+                    ColumnLayout {
+                        objectName:"wizardSingleRotation"
+                        spacing:10
+                        QQC.Label {text:qsTr("Choose your wallpapers");font.pixelSize:18;color:root.accent;Layout.fillWidth:true}
+                        QQC.ButtonGroup {id:singleChoiceGroup}
+                        QQC.RadioButton {objectName:"wizardSingleAll";text:qsTr("Use all my wallpapers");checked:root.singleChoice==="all";QQC.ButtonGroup.group:singleChoiceGroup;enabled:!!root.singleTarget&&root.enabledSourceCount>0;onClicked:root.singleChoice="all"}
+                        QQC.RadioButton {objectName:"wizardSingleChoose";text:qsTr("Choose specific wallpapers");checked:root.singleChoice==="choose";QQC.ButtonGroup.group:singleChoiceGroup;enabled:!!root.singleTarget&&root.enabledSourceCount>0;onClicked:root.singleChoice="choose"}
+                        RowLayout {
+                            visible:root.singleChoice==="choose";Layout.fillWidth:true
+                            ArcaneTextField {objectName:"wizardSingleSetName";placeholderText:qsTr("Set name");text:root.singleSetName;onTextEdited:root.singleSetName=text;Layout.fillWidth:true}
+                            ArcaneButton {objectName:"wizardSingleChooseImages";text:qsTr("Choose wallpapers… (%1)").arg(root.setImages.length);enabled:root.sourceReady;onClicked:setImagePicker.open()}
+                        }
+                        QQC.RadioButton {objectName:"wizardSingleKeep";text:root.firstRun?qsTr("Configure rotation later"):qsTr("Keep my current settings");checked:root.singleChoice==="keep";QQC.ButtonGroup.group:singleChoiceGroup;onClicked:root.singleChoice="keep"}
+                        QQC.Label {visible:!root.singleTarget;text:qsTr("Remember an available display on the Displays page to start rotation, or finish setup and configure it later.");color:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                        QQC.Label {visible:root.singleChoice!=="keep"&&!root.sourceReady;text:qsTr("Waiting for wallpaper folders to finish scanning…");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                        QQC.Label {visible:root.singleChoice!=="keep";text:qsTr("How often should your wallpaper change?");font.pixelSize:18;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                        Item {
+                            visible:root.singleChoice!=="keep";Layout.fillWidth:true;Layout.preferredHeight:width>=470?90:132
+                            ClockDurationEditor {id:singleDuration;objectName:"wizardSingleInterval";anchors.fill:parent;onEdited:function(value){root.playbackSeconds=value}}
+                        }
+                        RowLayout {
+                            visible:root.singleChoice!=="keep";Layout.fillWidth:true
+                            QQC.Label {text:qsTr("Display Order");font.bold:true;color:Native.Appearance.colors.text}
+                            ArcaneComboBox {
+                                objectName:"wizardSingleOrder";Layout.fillWidth:true
+                                model:[qsTr("Shuffle"),qsTr("Sequential (filename)")]
+                                currentIndex:root.singleOrder==="filename"?1:0
+                                onActivated:function(i){root.singleOrder=i===1?"filename":"shuffle"}
+                            }
+                        }
+                        QQC.Label {visible:root.singleChoice==="all"&&root.singleSetNeeded;text:qsTr("Arcane will create an All wallpapers set linked to your selected folders, so new wallpapers can be included automatically.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                        QQC.Label {visible:root.singleChoice==="choose"&&!root.singlePlaybackValid();text:qsTr("Enter a set name and select at least one wallpaper to continue.");color:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                        QQC.Label {text:qsTr("You can change these settings later in Now Displaying.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                        Item {Layout.fillHeight:true}
+                    }
+                    ColumnLayout {
                     QQC.Label {text:qsTr("How would you like your wallpapers to change?");font.pixelSize:18;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.ButtonGroup {id:playbackChoice}
                     Repeater {
@@ -1297,6 +1395,7 @@ QQC.Dialog {
                         }
                     }
                     Item {visible:root.playbackMode==="keep"&&!root.plannedRotations.length;Layout.fillHeight:true}
+                    }
                 }
                 QQC.ScrollView {
                     id:reviewScroll
@@ -1305,15 +1404,47 @@ QQC.Dialog {
                     Layout.minimumWidth:0
                     contentWidth:availableWidth
                     QQC.ScrollBar.horizontal.policy:QQC.ScrollBar.AlwaysOff
-                    QQC.ScrollBar.vertical.policy:QQC.ScrollBar.AlwaysOn
-                    rightPadding:QQC.ScrollBar.vertical.implicitWidth+4
+                    QQC.ScrollBar.vertical.policy:QQC.ScrollBar.AsNeeded
+                    rightPadding:QQC.ScrollBar.vertical.visible?QQC.ScrollBar.vertical.implicitWidth+4:0
                     ColumnLayout {
                     width:Math.max(0,reviewScroll.availableWidth)
                     QQC.Label {text:qsTr("You're almost ready!");font.pixelSize:20;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {text:qsTr("Here’s how your desktop will be configured. Check your choices before applying.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    Repeater {
+                        model:[
+                            {glyph:"displays",name:qsTr("Displays"),value:root.plannedDisplayCount?root.readyDisplayText(root.plannedDisplayCount):qsTr("No displays ready"),detail:root.displaySummary()+(root.registrations.length?" · "+qsTr("%1 to add").arg(root.registrations.length):"")+(root.displayDirty?" · "+qsTr("Names updated"):""),good:root.plannedDisplayCount===root.displays.length&&root.plannedDisplayCount>0},
+                            {glyph:"sources",name:qsTr("Wallpaper folders"),value:qsTr("%1 wallpapers from %2 %3").arg(scanner.files.length).arg(root.enabledSourceCount).arg(root.enabledSourceCount===1?qsTr("folder"):qsTr("folders")),detail:root.sourcesChanged?qsTr("Your selected folders will be saved."):qsTr("Existing folders retained."),good:root.sourceReady},
+                            {glyph:"sets",name:root.singleDisplayRoute?qsTr("Wallpapers"):qsTr("Scenes and sets"),value:root.singleDisplayRoute?(root.singleChoice==="choose"?qsTr("%1 selected · %2").arg(root.setImages.length).arg(root.singleSetName):root.singleChoice==="all"?qsTr("All wallpapers"):qsTr("Keep current selection")):qsTr("%1 scenes · %2 new sets").arg(root.savedSetCount+root.chosenSets.length).arg(root.collectionDrafts.length),detail:"",good:true},
+                            {glyph:"playing",name:qsTr("Wallpaper rotation"),value:root.singleDisplayRoute?root.rotationReviewText():Draft.rotationOperations(root.rotationDraft()).length?qsTr("%1 rotation choices").arg(Draft.rotationOperations(root.rotationDraft()).length):qsTr("Keep current settings"),detail:root.singleDisplayRoute?"":root.rotationReviewText(),good:root.playbackValid}
+                        ]
+                        delegate:Rectangle {
+                            required property var modelData
+                            Layout.fillWidth:true;implicitHeight:reviewFields.implicitHeight+12;radius:6;color:Native.Appearance.colors.panel
+                            RowLayout {
+                                id:reviewFields;anchors.fill:parent;anchors.margins:6;spacing:10
+                                ArcaneGlyph {glyph:modelData.glyph;color:root.accent;Layout.preferredWidth:28;Layout.preferredHeight:28;Accessible.ignored:true}
+                                ColumnLayout {
+                                    Layout.fillWidth:true;spacing:2
+                                    QQC.Label {text:modelData.name;color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                                    QQC.Label {text:modelData.value;font.bold:true;color:Native.Appearance.colors.text;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                                    QQC.Label {visible:!!modelData.detail&&!root.singleDisplayRoute;text:modelData.detail;color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                                }
+                                QQC.Label {text:modelData.good?"✓":"!";color:modelData.good?Native.Appearance.colors.success:Native.Appearance.colors.warning;font.pixelSize:20;Accessible.name:modelData.good?qsTr("Ready"):qsTr("Check settings")}
+                            }
+                        }
+                    }
+                    ArcaneButton {
+                        objectName:"wizardToggleDemo"
+                        visible:root.demoTracks.some(function(t){return t.frames.length>0})
+                        text:root.showReviewDemo?qsTr("Hide desktop preview"):qsTr("Preview wallpaper changes")
+                        onClicked:{root.showReviewDemo=!root.showReviewDemo;if(!root.showReviewDemo)root.demoPlaying=false}
+                    }
+                    ColumnLayout {
+                        visible:root.showReviewDemo&&root.demoTracks.some(function(t){return t.frames.length>0})
+                        Layout.fillWidth:true
                     DesktopLayoutPreview {
                         objectName:"wizardReviewPreview";visible:root.demoPreviewDisplays.length>0
-                        Layout.fillWidth:true;Layout.minimumWidth:0;Layout.preferredHeight:210
+                        Layout.fillWidth:true;Layout.minimumWidth:0;Layout.preferredHeight:150
                         heading:qsTr("Desktop demonstration");headingDetail:qsTr("Preview only")
                         flat:true;showResolution:true;showCropHint:false
                         displays:root.demoPreviewDisplays;members:root.demoImages
@@ -1386,28 +1517,6 @@ QQC.Dialog {
                     }
                     QQC.Label {text:qsTr("This demonstration uses a separate clock and sample rotation order. Nothing on your real desktop changes until Apply. Artwork not available to the preview is left blank.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap;font.pixelSize:11}
                     QQC.Label {visible:!root.demoTracks.length;text:qsTr("No active display rotation is available to demonstrate.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                    Repeater {
-                        model:[
-                            {glyph:"displays",name:qsTr("Displays"),value:root.plannedDisplayCount?root.readyDisplayText(root.plannedDisplayCount):qsTr("No displays ready"),detail:root.displaySummary()+(root.registrations.length?" · "+qsTr("%1 to add").arg(root.registrations.length):"")+(root.displayDirty?" · "+qsTr("Names updated"):""),good:root.plannedDisplayCount===root.displays.length&&root.plannedDisplayCount>0},
-                            {glyph:"sources",name:qsTr("Wallpaper folders"),value:qsTr("%1 wallpapers from %2 %3").arg(scanner.files.length).arg(root.enabledSourceCount).arg(root.enabledSourceCount===1?qsTr("folder"):qsTr("folders")),detail:root.sourcesChanged?qsTr("Your selected folders will be saved."):qsTr("Existing folders retained."),good:root.sourceReady},
-                            {glyph:"sets",name:qsTr("Scenes"),value:qsTr("%1 scenes").arg(root.savedSetCount+root.chosenSets.length),detail:qsTr("%1 new scenes · %2 new sets").arg(root.chosenSets.length).arg(root.collectionDrafts.length),good:true},
-                            {glyph:"playing",name:qsTr("Wallpaper rotation"),value:Draft.rotationOperations(root.rotationDraft()).length?qsTr("%1 rotation choices").arg(Draft.rotationOperations(root.rotationDraft()).length):qsTr("Keep current settings"),detail:root.rotationReviewText(),good:root.playbackValid}
-                        ]
-                        delegate:Rectangle {
-                            required property var modelData
-                            Layout.fillWidth:true;implicitHeight:reviewFields.implicitHeight+18;radius:6;color:Native.Appearance.colors.panel
-                            RowLayout {
-                                id:reviewFields;anchors.fill:parent;anchors.margins:9;spacing:12
-                                ArcaneGlyph {glyph:modelData.glyph;color:root.accent;Layout.preferredWidth:28;Layout.preferredHeight:28;Accessible.ignored:true}
-                                ColumnLayout {
-                                    Layout.fillWidth:true;spacing:2
-                                    QQC.Label {text:modelData.name;color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                                    QQC.Label {text:modelData.value;font.bold:true;color:Native.Appearance.colors.text;Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                                    QQC.Label {visible:!!modelData.detail;text:modelData.detail;color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                                }
-                                QQC.Label {text:modelData.good?"✓":"!";color:modelData.good?Native.Appearance.colors.success:Native.Appearance.colors.warning;font.pixelSize:20;Accessible.name:modelData.good?qsTr("Ready"):qsTr("Check settings")}
-                            }
-                        }
                     }
                     QQC.Label {visible:root.canApply;text:root.dirty?qsTr("Your choices are ready to save."):qsTr("Everything is ready. No wallpaper settings need to change.");color:Native.Appearance.colors.success;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {visible:!root.reviewCurrent;text:qsTr("Something has changed. Check the updated choices before applying.");color:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap}

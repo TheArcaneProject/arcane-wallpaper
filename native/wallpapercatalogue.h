@@ -297,10 +297,24 @@ public:
                         images.append(url);
                     }
                     const auto folder=draft.value("folder").toString();
-                    if(refs.isEmpty()&&images.isEmpty()&&folder.isEmpty()){
+                    const auto singleFolders=QJsonObject::fromVariantMap(draft.value("folders").toMap());
+                    const auto order=draft.value("orderMode","shuffle").toString();
+                    if(!validFolders(singleFolders)||(order!="shuffle"&&order!="filename")||
+                       (!singleFolders.isEmpty()&&(!folder.isEmpty()||!refs.isEmpty()))){
+                        message=tr("Invalid single-monitor set draft.");return false;
+                    }
+                    for(auto it=singleFolders.begin();it!=singleFolders.end();++it){
+                        const auto source=folders.value(it.key()).toMap();
+                        if(!source.value("enabled").toBool()||QJsonObject::fromVariantMap(source)!=it.value().toObject()){
+                            message=tr("A linked wallpaper source changed.");return false;
+                        }
+                    }
+                    if(refs.isEmpty()&&images.isEmpty()&&folder.isEmpty()&&singleFolders.isEmpty()){
                         message=tr("Choose wallpapers, scenes or a linked folder for the set.");return false;
                     }
                     QJsonObject record{{"name",name},{"images",images},{"sets",refs}};
+                    if(!singleFolders.isEmpty())record.insert("folders",singleFolders);
+                    if(order!="shuffle")record.insert("orderMode",order);
                     if(!folder.isEmpty()){
                         const auto source=folders.value(folder).toMap();
                         const QFileInfo info(folder);

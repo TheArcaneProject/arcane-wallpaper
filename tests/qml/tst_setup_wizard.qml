@@ -185,6 +185,8 @@ Item {
             var elapsed=findChild(wizard,"wizardDemoElapsed")
             var countdown=findChild(wizard,"wizardDemoCountdown")
             verify(demoPreview&&reviewScroll&&playButton&&elapsed&&countdown)
+            verify(!wizard.showReviewDemo)
+            wizard.showReviewDemo=true
             // StackLayout and ScrollView polish asynchronously when Review opens.
             // Wait for the preview to fill the actual viewport before recording geometry.
             tryVerify(function(){return reviewScroll.visible&&reviewScroll.availableWidth>300&&
@@ -357,6 +359,46 @@ Item {
             verify(statusCatalogue.reload())
             before.setupCompleted=true
             compare(JSON.stringify(statusCatalogue.data),JSON.stringify(before))
+        }
+        function test_singleMonitorRoute(){
+            engine.endpoints=[engine.initialEndpoints()[0]]
+            wizard.openDraft()
+            tryCompare(wizard,"visible",true)
+            verify(wizard.singleDisplayRoute)
+            compare(wizard.stages.length,5)
+            compare(wizard.stageIds,[0,1,2,5,6])
+            verify(!wizard.sectionButton(3))
+            wizard.next();compare(wizard.step,1)
+            wizard.next();compare(wizard.step,2)
+            verify(wizard.addFolder("file://"+testFixture.folder))
+            tryVerify(function(){return wizard.sourceReady&&wizard.reviewedUrls.length>0},10000)
+            wizard.next();compare(wizard.step,5)
+            verify(findChild(wizard,"wizardSingleRotation").visible)
+            verify(!wizard.playbackCard(1).visible)
+            wizard.singleChoice="choose"
+            verify(!wizard.playbackValid)
+            wizard.singleSetName="Nightshade"
+            wizard.setImages=[wizard.reviewedUrls[0]]
+            wizard.singleOrder="filename"
+            verify(wizard.playbackValid)
+            compare(wizard.currentReviewPlan().collections[0].name,"Nightshade")
+            compare(wizard.currentReviewPlan().collections[0].orderMode,"filename")
+            compare(wizard.rotationDraft().collectionId,"draft-set:single")
+            wizard.singleChoice="all"
+            compare(wizard.effectiveCollectionDrafts[0].folders,wizard.singleSourceFolders)
+            verify(wizard.playbackValid)
+            wizard.next();compare(wizard.step,6)
+            verify(!wizard.showReviewDemo)
+            verify(wizard.demoTracks.length>0)
+            wizard.back();compare(wizard.step,5)
+            wizard.back();compare(wizard.step,2)
+            wizard.next();compare(wizard.step,5)
+            compare(wizard.singleOrder,"filename")
+            wizard.singleChoice="keep"
+            compare(wizard.rotationDraft().mode,"keep")
+            compare(wizard.effectiveCollectionDrafts.length,0)
+            wizard.close()
+            engine.endpoints=engine.initialEndpoints()
         }
         function test_playbackRecovery(){
             verify(statusCatalogue.setSetupCompleted(false))
