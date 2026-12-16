@@ -213,6 +213,8 @@ public:
         auto ids=operation.value("ids").toStringList();
         const auto seconds=operation.value("seconds").toInt();
         const auto baseline=operation.value("baseline").toMap();
+        const auto collection=operation.value("collectionId").toString();
+        const bool suppliesSource=kind=="independent"&&!collection.isEmpty();
         if(seconds<5||seconds>86400||
             (kind!="independent"&&kind!="sync")||(kind=="independent"&&ids.size()!=1)||
             (kind=="sync"&&ids.size()<2))return failure(tr("Invalid reviewed playback operation."));
@@ -226,7 +228,7 @@ public:
         for(const auto &id:ids){
             auto *client=libraryClient(id,registered);
             if(!client||!client->target_||!groupCompatible(client)||!runtime()->groupFor(id).isEmpty()||
-                !client->libraryState_.value("ready").toBool())
+                (!suppliesSource&&!client->libraryState_.value("ready").toBool()))
                 return failure(tr("A reviewed local playback endpoint is unavailable."));
             const auto playback=client->libraryState_.value("playback").toMap();
             const QVariantMap actual{{"intervalSeconds",playback.value("interval").toInt()/1000},
@@ -240,10 +242,9 @@ public:
         const auto applyInterval=[&](int value){
             QVariant result;
             return client&&client->target_&&QMetaObject::invokeMethod(client->target_.data(),"applySetupInterval",Qt::DirectConnection,
-                Q_RETURN_ARG(QVariant,result),Q_ARG(QVariant,QVariant(value)))&&result.toBool();
+                Q_RETURN_ARG(QVariant,result),Q_ARG(QVariant,QVariant(value)),Q_ARG(QVariant,QVariant(suppliesSource)))&&result.toBool();
         };
         if(!applyInterval(seconds))return failure(tr("Independent rotation did not accept the reviewed interval."));
-        const auto collection=operation.value("collectionId").toString();
         if(collection.isEmpty())return {{"ok",true}};
         const auto bound=runtime()->bindSetupIndependent(ids.first(),collection,expected);
         if(bound.value("ok").toBool())return bound;

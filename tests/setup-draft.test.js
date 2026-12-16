@@ -113,6 +113,24 @@ assert.equal(ctx.handoffProblem(sync.operations[0],{...context,groups:{saved:{en
 assert.equal(ctx.handoffProblem(sync.operations[0],{...context,sets:{}}),"no-compatible-sets");
 assert.equal(ctx.handoffProblem(sync.operations[0],{...context,endpoints:[e1,{...e2,paused:false}]}),"endpoint-changed");
 assert.equal(ctx.handoffProblem(sync.operations[0],{...context,endpoints:[e1,{...e2,ready:false}]}),"endpoint-unavailable");
+// A freshly remembered local display has no legacy wallpaper source. The
+// newly reviewed collection provides it; a missing baseline still requires consent.
+const freshPlan={playback:{mode:"independent",ids:["draft:Virtual-1"],seconds:300,collectionId:"draft-set:single",baseline:{}}};
+const freshHandoff=ctx.playbackHandoff(freshPlan,{ok:true,displayIds:{"draft:Virtual-1":"fresh"},collectionIds:{"draft-set:single":"all"}});
+const freshEndpoint={...e1,id:"fresh",ready:false,playbackLabel:"Folder rotation",monitorTag:"",intervalSeconds:300};
+const freshContext={endpoints:[freshEndpoint],groups:{},sets:{},snapshot:{collections:{all:{images:[],folders:{"/Nightshade":{enabled:true,recursive:true}}}}}};
+assert.equal(ctx.handoffProblem(freshHandoff.operations[0],freshContext),"endpoint-review-required");
+const freshRenewal=ctx.renewedOperations(freshHandoff,freshContext);
+assert.equal(freshRenewal.length,1);
+const confirmedFresh=ctx.acceptRenewal(freshHandoff,freshRenewal,freshContext);
+assert.equal(ctx.handoffProblem(confirmedFresh.operations[0],freshContext),"");
+assert.equal(ctx.handoffProblem({...confirmedFresh.operations[0],collectionId:""},freshContext),"endpoint-unavailable");
+assert.equal(ctx.handoffProblem(confirmedFresh.operations[0],{...freshContext,snapshot:{collections:{}}}),"no-compatible-collection");
+for(const patch of [{available:false},{local:false},{linked:true},{group:"existing"}])
+    assert.equal(ctx.handoffProblem(confirmedFresh.operations[0],{...freshContext,endpoints:[{...freshEndpoint,...patch}]}),"endpoint-unavailable");
+let firstStartCalls=0;
+assert.equal(ctx.handoffComplete(ctx.attemptHandoff(confirmedFresh,()=>freshContext,op=>{firstStartCalls++;assert.equal(op.collectionId,"all");return {ok:true}})),true);
+assert.equal(firstStartCalls,1);
 let calls=[];
 let attempted=ctx.attemptHandoff(handoff,()=>context,op=>{calls.push(op.ids[0]);return op.ids[0]==="a"?{ok:true}:{ok:false,error:"fixture"}});
 assert.deepEqual(calls,["a","b"]);

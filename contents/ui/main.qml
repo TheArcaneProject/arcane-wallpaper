@@ -115,8 +115,10 @@ WallpaperItem {
     function applySetupPlayback(operation,expected){
         return displayEndpoint?displayEndpoint.applySetupPlayback(operation,expected):{ok:false,error:qsTr("Display control unavailable.")}
     }
-    function applySetupInterval(seconds){
-        if(!initialized||sourceMode!==0||linkedRequested||groupActive||!playbackReady||
+    function applySetupInterval(seconds,suppliesSource){
+        // The native setup adapter validates the reviewed catalogue, endpoint
+        // and binding. An explicit new collection can bootstrap an empty source.
+        if(!initialized||sourceMode!==0||linkedRequested||groupActive||(!playbackReady&&!suppliesSource)||
             !Number.isInteger(seconds)||seconds<5||seconds>86400)return false
         setRotationSeconds(seconds)
         return rotationSeconds===seconds

@@ -238,7 +238,10 @@ function handoffProblem(op,context) {
         var id=op.ids[i],rows=context.endpoints.filter(function(r){return r.id===id})
         if(rows.length!==1)return "endpoint-unavailable"
         var row=rows[0]
-        if(!row.available||!row.local||row.linked||row.group||!row.ready)return "endpoint-unavailable"
+        // A reviewed independent set supplies its own wallpaper pool. The
+        // previous source may be empty, especially on a fresh installation.
+        if(!row.available||!row.local||row.linked||row.group||
+            (!row.ready&&!(op.kind==="independent"&&op.collectionId)))return "endpoint-unavailable"
         if(!op.baseline[id])return "endpoint-review-required"
         if(!same(op.baseline[id],playbackBaseline([id],rows)[id]))return "endpoint-changed"
     }

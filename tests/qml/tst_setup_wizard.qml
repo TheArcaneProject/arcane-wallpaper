@@ -387,6 +387,12 @@ Item {
             wizard.singleChoice="all"
             compare(wizard.effectiveCollectionDrafts[0].folders,wizard.singleSourceFolders)
             verify(wizard.playbackValid)
+            wizard.singleOrder="shuffle"
+            compare(wizard.rotationDraft().collectionId,"draft-set:single")
+            compare(wizard.effectiveCollectionDrafts[0].folders,wizard.singleSourceFolders)
+            compare(wizard.effectiveCollectionDrafts[0].orderMode,"shuffle")
+            verify(wizard.playbackValid)
+            wizard.singleOrder="filename"
             wizard.next();compare(wizard.step,6)
             verify(!wizard.showReviewDemo)
             verify(wizard.demoTracks.length>0)
