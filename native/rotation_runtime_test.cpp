@@ -4,77 +4,81 @@
 #include <QDebug>
 #include <QElapsedTimer>
 #include <QThread>
+static int failed(int code){
+    qCritical()<<"Rotation runtime assertion failed:"<<code;
+    return code;
+}
 int main(int argc,char **argv){
     QCoreApplication app(argc,argv);QTemporaryDir dir;
-    if(!dir.isValid())return 1;
+    if(!dir.isValid())return failed(1);
     const auto path=dir.filePath("library.json");
     WallpaperCatalogue catalogue(path);
     const auto a=catalogue.createDisplay("A","DP-1","a"),b=catalogue.createDisplay("B","DP-2","b");
     const auto file=dir.filePath("a.png");QFile f(file);
-    if(!f.open(QIODevice::WriteOnly)||f.write("fixture")<0)return 2;f.close();
+    if(!f.open(QIODevice::WriteOnly)||f.write("fixture")<0)return failed(2);f.close();
     const auto url=QUrl::fromLocalFile(file);
     const auto first=catalogue.saveSet("","One",{{a,url},{b,url}});
     const auto second=catalogue.saveSet("","Two",{{a,url},{b,url}});
     const auto group=catalogue.saveRotationGroup("",{},"Group",{a,b},5);
-    if(first.isEmpty()||second.isEmpty()||group.isEmpty())return 3;
+    if(first.isEmpty()||second.isEmpty()||group.isEmpty())return failed(3);
     RotationRuntime runtime(path);
     auto record=[&]{return runtime.records().value(group).toMap();};
-    if(!runtime.groupFor(a).isEmpty()||!runtime.setEnabled(group,record(),true).isEmpty())return 4;
-    if(runtime.groupFor(a)!=group||runtime.state(group,a).value("count").toInt()!=2||runtime.state(group,a).value("url").toString()!=url.toString())return 5;
+    if(!runtime.groupFor(a).isEmpty()||!runtime.setEnabled(group,record(),true).isEmpty())return failed(4);
+    if(runtime.groupFor(a)!=group||runtime.state(group,a).value("count").toInt()!=2||runtime.state(group,a).value("url").toString()!=url.toString())return failed(5);
     const auto current=runtime.state(group).value("current").toString();
-    if(!runtime.command(group,"next").isEmpty()||runtime.state(group).value("current").toString()==current)return 6;
-    if(!runtime.command(group,"previous").isEmpty()||runtime.state(group).value("current").toString()!=current)return 7;
+    if(!runtime.command(group,"next").isEmpty()||runtime.state(group).value("current").toString()==current)return failed(6);
+    if(!runtime.command(group,"previous").isEmpty()||runtime.state(group).value("current").toString()!=current)return failed(7);
     if(!runtime.seekRemaining(group,1250,current).isEmpty()||runtime.remaining(group)>1250||
-       runtime.state(group).value("interval").toInt()!=5000)return 141;
-    if(runtime.seekRemaining(group,1000,"stale").isEmpty())return 142;
-    if(!runtime.command(group,"pause").isEmpty()||!runtime.state(group).value("paused").toBool())return 8;
+       runtime.state(group).value("interval").toInt()!=5000)return failed(141);
+    if(runtime.seekRemaining(group,1000,"stale").isEmpty())return failed(142);
+    if(!runtime.command(group,"pause").isEmpty()||!runtime.state(group).value("paused").toBool())return failed(8);
     if(!runtime.seekRemaining(group,1500,current).isEmpty()||runtime.remaining(group)!=1500||
-       runtime.state(group).value("timerRunning").toBool())return 144;
-    if(!runtime.command(group,"select",second).isEmpty()||runtime.state(group).value("current").toString()!=second)return 9;
-    if(!catalogue.reload()||catalogue.saveRotationGroup(group,record(),"Changed membership",{a,b,"unknown"},5)!="")return 10;
+       runtime.state(group).value("timerRunning").toBool())return failed(144);
+    if(!runtime.command(group,"select",second).isEmpty()||runtime.state(group).value("current").toString()!=second)return failed(9);
+    if(!catalogue.reload()||catalogue.saveRotationGroup(group,record(),"Changed membership",{a,b,"unknown"},5)!="")return failed(10);
     const auto c=catalogue.createDisplay("C","DP-3","c");
     const auto wrong=catalogue.saveSet("","Other members",{{a,url},{c,url}});
     const auto collection=catalogue.saveCollection("",{},"Selected sets",{url},{first,wrong});
-    if(c.isEmpty()||wrong.isEmpty()||collection.isEmpty())return 15;
-    if(catalogue.saveRotationGroupCollection(group,record(),"Group",{a,b},5,collection)!=group)return 16;
+    if(c.isEmpty()||wrong.isEmpty()||collection.isEmpty())return failed(15);
+    if(catalogue.saveRotationGroupCollection(group,record(),"Group",{a,b},5,collection)!=group)return failed(16);
     runtime.refresh();
     if(runtime.state(group).value("count").toInt()!=1||runtime.state(group).value("current").toString()!=first||
         runtime.state(group).value("collectionName").toString()!="Selected sets"||
-        runtime.command(group,"select",second).isEmpty())return 17;
+        runtime.command(group,"select",second).isEmpty())return failed(17);
     WallpaperCatalogue restored(path);
-    if(restored.data().value("rotationGroups").toMap().value(group).toMap().value("collectionId").toString()!=collection)return 18;
+    if(restored.data().value("rotationGroups").toMap().value(group).toMap().value("collectionId").toString()!=collection)return failed(18);
     const auto collectionRecord=restored.data().value("collections").toMap().value(collection).toMap();
-    if(restored.removeCollection(collection,collectionRecord))return 19;
-    if(restored.saveCollection(collection,collectionRecord,"Selected sets",{url},{second})!=collection)return 20;
+    if(restored.removeCollection(collection,collectionRecord))return failed(19);
+    if(restored.saveCollection(collection,collectionRecord,"Selected sets",{url},{second})!=collection)return failed(20);
     runtime.refresh();
-    if(runtime.state(group).value("count").toInt()!=1||runtime.state(group).value("current").toString()!=second)return 21;
+    if(runtime.state(group).value("count").toInt()!=1||runtime.state(group).value("current").toString()!=second)return failed(21);
     const auto updated=restored.data().value("collections").toMap().value(collection).toMap();
-    if(restored.saveCollection(collection,updated,"Selected sets",{url},{})!=collection)return 22;
+    if(restored.saveCollection(collection,updated,"Selected sets",{url},{})!=collection)return failed(22);
     runtime.refresh();
-    if(runtime.state(group).value("count").toInt()!=0||runtime.state(group).value("timerRunning").toBool())return 23;
-    if(catalogue.saveRotationGroupCollection(group,record(),"Group",{a,b},5,"missing")!="")return 24;
-    if(catalogue.saveRotationGroupCollection(group,record(),"Group",{a,b},5,"")!=group)return 25;
+    if(runtime.state(group).value("count").toInt()!=0||runtime.state(group).value("timerRunning").toBool())return failed(23);
+    if(catalogue.saveRotationGroupCollection(group,record(),"Group",{a,b},5,"missing")!="")return failed(24);
+    if(catalogue.saveRotationGroupCollection(group,record(),"Group",{a,b},5,"")!=group)return failed(25);
     runtime.refresh();
-    if(runtime.state(group).value("count").toInt()!=2||!runtime.state(group).value("collectionId").toString().isEmpty())return 26;
-    if(!restored.reload()||!restored.removeCollection(collection,restored.data().value("collections").toMap().value(collection).toMap()))return 27;
+    if(runtime.state(group).value("count").toInt()!=2||!runtime.state(group).value("collectionId").toString().isEmpty())return failed(26);
+    if(!restored.reload()||!restored.removeCollection(collection,restored.data().value("collections").toMap().value(collection).toMap()))return failed(27);
     const auto beforeInterval=runtime.state(group);
     if(!runtime.setInterval(group,5).isEmpty()||runtime.state(group).value("interval").toInt()!=5000||
         runtime.state(group).value("current")!=beforeInterval.value("current")||
         runtime.state(group).value("queue")!=beforeInterval.value("queue")||
-        runtime.state(group).value("paused")!=beforeInterval.value("paused"))return 28;
-    if(runtime.setInterval(group,4).isEmpty()||runtime.setInterval(group,86401).isEmpty())return 29;
-    if(!restored.reload()||restored.data().value("rotationGroups").toMap().value(group).toMap().value("seconds").toInt()!=5)return 30;
-    if(!runtime.setEnabled(group,record(),false).isEmpty())return 31;
+        runtime.state(group).value("paused")!=beforeInterval.value("paused"))return failed(28);
+    if(runtime.setInterval(group,4).isEmpty()||runtime.setInterval(group,86401).isEmpty())return failed(29);
+    if(!restored.reload()||restored.data().value("rotationGroups").toMap().value(group).toMap().value("seconds").toInt()!=5)return failed(30);
+    if(!runtime.setEnabled(group,record(),false).isEmpty())return failed(31);
     if(!runtime.startSynchronised({b,a},"",7).isEmpty()||runtime.groupFor(a)!=group||
-        runtime.state(group).value("interval").toInt()!=7000||runtime.records().size()!=1)return 32;
-    if(runtime.startSynchronised({a,c},"",5).isEmpty()||runtime.groupFor(a)!=group)return 33;
-    if(runtime.startSynchronised({a,b},"missing",5).isEmpty()||runtime.state(group).value("interval").toInt()!=7000)return 34;
-    if(!QFile::remove(file))return 11;runtime.refresh();
-    if(runtime.state(group).value("count").toInt()!=0||runtime.state(group).value("timerRunning").toBool())return 12;
-    if(!runtime.setEnabled(group,record(),false).isEmpty()||!runtime.groupFor(a).isEmpty())return 13;
-    if(runtime.setEnabled(group,record(),true).isEmpty())return 14;
+        runtime.state(group).value("interval").toInt()!=7000||runtime.records().size()!=1)return failed(32);
+    if(runtime.startSynchronised({a,c},"",5).isEmpty()||runtime.groupFor(a)!=group)return failed(33);
+    if(runtime.startSynchronised({a,b},"missing",5).isEmpty()||runtime.state(group).value("interval").toInt()!=7000)return failed(34);
+    if(!QFile::remove(file))return failed(11);runtime.refresh();
+    if(runtime.state(group).value("count").toInt()!=0||runtime.state(group).value("timerRunning").toBool())return failed(12);
+    if(!runtime.setEnabled(group,record(),false).isEmpty()||!runtime.groupFor(a).isEmpty())return failed(13);
+    if(runtime.setEnabled(group,record(),true).isEmpty())return failed(14);
     // Exercise actual disk restoration across runtime lifetimes.
-    if(!f.open(QIODevice::WriteOnly)||f.write("fixture")<0)return 35;
+    if(!f.open(QIODevice::WriteOnly)||f.write("fixture")<0)return failed(35);
     f.close();
     QVariantMap saved;
     {
@@ -82,37 +86,38 @@ int main(int argc,char **argv){
         if(!writer.startSynchronised({a,b},"",7).isEmpty()||
            !writer.command(group,"next").isEmpty()||
            !writer.command(group,"previous").isEmpty()||
-           !writer.command(group,"pause").isEmpty())return 36;
+           !writer.command(group,"pause").isEmpty())return failed(36);
         saved=writer.state(group);
-        if(!saved.value("paused").toBool()||saved.value("upcoming").toStringList().isEmpty())return 37;
+        if(!saved.value("paused").toBool()||saved.value("upcoming").toStringList().isEmpty())return failed(37);
     }
     {
         RotationRuntime reader(path);
         const auto restoredState=reader.state(group);
         for(const auto &key:{"current","queue","history","upcoming","paused","interval"})
-            if(saved.value(key)!=restoredState.value(key))return 38;
-        if(restoredState.value("timerRunning").toBool())return 39;
+            if(saved.value(key)!=restoredState.value(key))return failed(38);
+        if(restoredState.value("timerRunning").toBool())return failed(39);
         if(!reader.command(group,"next").isEmpty()||
-           reader.state(group).value("current").toString()!=saved.value("upcoming").toStringList().first())return 40;
-        if(!reader.setEnabled(group,reader.records().value(group).toMap(),false).isEmpty())return 41;
+           reader.state(group).value("current").toString()!=saved.value("upcoming").toStringList().first())return failed(40);
+        if(!reader.setEnabled(group,reader.records().value(group).toMap(),false).isEmpty())return failed(41);
     }
     {
         RotationRuntime reader(path);
         if(!reader.groupFor(a).isEmpty()||!reader.startSynchronised({a,b},"",7).isEmpty()||
-            reader.state(group).value("paused").toBool())return 42;
+            reader.state(group).value("paused").toBool())return failed(42);
     }
-    if(runtime.remaining("missing")!=-1)return 43;
-    // Unknown targets must not accept a countdown seek.
-    if(runtime.seekRemaining("missing",1000,"").isEmpty())return 143;
+    if(runtime.remaining("missing")!=-1)return failed(43);
     {
         RotationRuntime editor(path);
+        // Use the active fixture runtime: a refresh on the original runtime
+        // can overwrite the session written by the intervening restart tests.
+        if(editor.seekRemaining("missing",1000,"").isEmpty())return failed(143);
         const auto state=editor.state(group);
         const auto upcoming=state.value("upcoming").toStringList();
-        if(upcoming.isEmpty())return 44;
+        if(upcoming.isEmpty())return failed(44);
         if(!editor.editQueue(group,"skip",upcoming.first(),"",upcoming,state.value("current").toString()).isEmpty()||
-           !editor.state(group).value("upcoming").toStringList().isEmpty())return 45;
+           !editor.state(group).value("upcoming").toStringList().isEmpty())return failed(45);
         if(!editor.editQueue(group,"undo","","",{},state.value("current").toString()).isEmpty()||
-           editor.state(group).value("upcoming").toStringList()!=upcoming)return 46;
+           editor.state(group).value("upcoming").toStringList()!=upcoming)return failed(46);
     }
     // The wizard cannot reuse a saved arrangement, even when disabled.
     {
@@ -120,39 +125,39 @@ int main(int argc,char **argv){
         const auto expected=wizard.setupSnapshot();
         const auto before=wizard.records();
         if(wizard.startSetupSynchronised({a,b},12,expected).value("ok").toBool()||
-            wizard.records()!=before)return 47;
-        if(!wizard.setEnabled(group,wizard.records().value(group).toMap(),false).isEmpty())return 48;
+            wizard.records()!=before)return failed(47);
+        if(!wizard.setEnabled(group,wizard.records().value(group).toMap(),false).isEmpty())return failed(48);
         const auto disabled=wizard.setupSnapshot();
         if(wizard.startSetupSynchronised({a,b},12,disabled).value("ok").toBool()||
-            wizard.records().value(group).toMap().value("enabled").toBool())return 49;
-        if(!catalogue.reload()||!catalogue.removeRotationGroup(group,catalogue.data().value("rotationGroups").toMap().value(group).toMap()))return 50;
+            wizard.records().value(group).toMap().value("enabled").toBool())return failed(49);
+        if(!catalogue.reload()||!catalogue.removeRotationGroup(group,catalogue.data().value("rotationGroups").toMap().value(group).toMap()))return failed(50);
         wizard.refresh();
         const auto fresh=wizard.setupSnapshot();
-        if(wizard.startSetupSynchronised({a,b},12,disabled).value("ok").toBool()||!wizard.records().isEmpty())return 51;
+        if(wizard.startSetupSynchronised({a,b},12,disabled).value("ok").toBool()||!wizard.records().isEmpty())return failed(51);
         const auto created=wizard.startSetupSynchronised({a,b},12,fresh);
         const auto id=created.value("groupId").toString();
         if(!created.value("ok").toBool()||id.isEmpty()||id==group||
-            wizard.groupFor(a)!=id||wizard.state(id).value("interval").toInt()!=12000)return 52;
+            wizard.groupFor(a)!=id||wizard.state(id).value("interval").toInt()!=12000)return failed(52);
         if(wizard.startSetupSynchronised({a,b},15,fresh).value("ok").toBool()||
-            wizard.state(id).value("interval").toInt()!=12000)return 53;
+            wizard.state(id).value("interval").toInt()!=12000)return failed(53);
     }
     const QVariantMap namedSets{{"a",QVariantMap{{"name","Scene 10"}}},{"b",QVariantMap{{"name","Scene 2"}}},{"c",QVariantMap{{"name","Scene 1"}}}};
     const QVariantMap pool{{"a",true},{"b",true},{"c",true}};
-    if(RotationRuntime::orderedSets({{"orderMode","filename"}},pool,namedSets)!=QStringList{"c","b","a"})return 54;
-    if(RotationRuntime::orderedSets({{"orderMode","custom"},{"setOrder",QStringList{"a","missing"}}},pool,namedSets)!=QStringList{"a","c","b"})return 55;
+    if(RotationRuntime::orderedSets({{"orderMode","filename"}},pool,namedSets)!=QStringList{"c","b","a"})return failed(54);
+    if(RotationRuntime::orderedSets({{"orderMode","custom"},{"setOrder",QStringList{"a","missing"}}},pool,namedSets)!=QStringList{"a","c","b"})return failed(55);
     {
         RotationRuntime ordered(path);
-        if(!catalogue.reload())return 56;
+        if(!catalogue.reload())return failed(56);
         const auto groupId=ordered.groupFor(a);
         const auto collectionId=catalogue.saveCollectionOrdered("",{},"Ordered",{},{first,second},{},{},
             "custom",{},{second,first});
         if(collectionId.isEmpty()||!ordered.startSynchronised({a,b},collectionId,12).isEmpty()||
-           ordered.groupFor(a)!=groupId||ordered.state(groupId).value("orderMode").toString()!="custom")return 57;
+           ordered.groupFor(a)!=groupId||ordered.state(groupId).value("orderMode").toString()!="custom")return failed(57);
         if(!ordered.command(groupId,"select",second).isEmpty()||
            !ordered.command(groupId,"next").isEmpty()||ordered.state(groupId).value("current").toString()!=first||
            !ordered.command(groupId,"next").isEmpty()||ordered.state(groupId).value("current").toString()!=second||
-           ordered.command(groupId,"reshuffle").isEmpty())return 58;
-        if(!ordered.command(groupId,"pause").isEmpty())return 59;
+           ordered.command(groupId,"reshuffle").isEmpty())return failed(58);
+        if(!ordered.command(groupId,"pause").isEmpty())return failed(59);
     }
     {
         RotationRuntime restoredOrdered(path);
@@ -160,88 +165,88 @@ int main(int argc,char **argv){
         if(restoredOrdered.state(id).value("orderMode").toString()!="custom"||
            restoredOrdered.state(id).value("current").toString()!=second||
            !restoredOrdered.state(id).value("paused").toBool()||
-           restoredOrdered.state(id).value("upcoming").toStringList()!=QStringList{first})return 60;
+           restoredOrdered.state(id).value("upcoming").toStringList()!=QStringList{first})return failed(60);
     }
     {
         RotationRuntime switching(path);
-        if(!catalogue.reload())return 61;
+        if(!catalogue.reload())return failed(61);
         const auto id=switching.groupFor(a);
         const auto old=switching.records().value(id).toMap();
         const auto target=catalogue.saveCollectionOrdered("",{},"New order",{},{first},{},{},
             "custom",{},{first});
         const auto bad=catalogue.saveCollection("",{},"Wrong displays",{url},{wrong});
-        if(target.isEmpty()||bad.isEmpty()||!catalogue.reload())return 62;
+        if(target.isEmpty()||bad.isEmpty()||!catalogue.reload())return failed(62);
         const auto bindings=catalogue.data().value("displayCollections");
-        if(switching.switchSynchronised(id,old,bad,12).isEmpty()||switching.records().value(id).toMap()!=old)return 63;
+        if(switching.switchSynchronised(id,old,bad,12).isEmpty()||switching.records().value(id).toMap()!=old)return failed(63);
         if(!switching.switchSynchronised(id,old,target,12).isEmpty()||switching.groupFor(a)!=id||
            switching.groupFor(b)!=id||switching.state(id).value("collectionId").toString()!=target||
            switching.state(id).value("current").toString()!=first||
            !switching.state(id).value("paused").toBool()||
-           switching.state(id).value("interval").toInt()!=12000)return 64;
+           switching.state(id).value("interval").toInt()!=12000)return failed(64);
         if(switching.switchSynchronised(id,old,"",12).isEmpty()||
-           switching.state(id).value("collectionId").toString()!=target)return 65;
-        if(!catalogue.reload()||catalogue.data().value("displayCollections")!=bindings)return 66;
+           switching.state(id).value("collectionId").toString()!=target)return failed(65);
+        if(!catalogue.reload()||catalogue.data().value("displayCollections")!=bindings)return failed(66);
         const auto updated=switching.records().value(id).toMap();
         if(!switching.switchSynchronised(id,updated,"",12).isEmpty()||
            switching.state(id).value("orderMode").toString()!="shuffle"||
-           !switching.state(id).value("paused").toBool())return 67;
+           !switching.state(id).value("paused").toBool())return failed(67);
     }
     {
         const auto livePath=dir.filePath("live.json"),duo=dir.filePath("Duo"),nested=duo+"/New";
-        if(!QDir().mkpath(nested))return 68;
+        if(!QDir().mkpath(nested))return failed(68);
         auto write=[](const QString &p){QFile f(p);return f.open(QIODevice::WriteOnly)&&f.write("fixture")==7;};
         const auto x=duo+"/21x9-initial.png",y=duo+"/16x9-initial.png";
-        if(!write(x)||!write(y))return 69;
+        if(!write(x)||!write(y))return failed(69);
         WallpaperCatalogue cat(livePath);
         const auto left=cat.createDisplay("Left","DP-1","left"),right=cat.createDisplay("Right","DP-2","right");
         const auto initial=cat.saveSet("","Initial",{{left,QUrl::fromLocalFile(x)},{right,QUrl::fromLocalFile(y)}});
         const auto id=cat.saveCollection("",{},"Duo",{},{initial});
         const auto original=cat.data().value("collections").toMap().value(id).toMap();
-        if(!cat.linkMonitorFolder(id,original,duo,{{left,"21x9"},{right,"16x9"}}))return 70;
+        if(!cat.linkMonitorFolder(id,original,duo,{{left,"21x9"},{right,"16x9"}}))return failed(70);
         RotationRuntime live(livePath);
-        if(!live.startSynchronised({left,right},id,60).isEmpty())return 71;
+        if(!live.startSynchronised({left,right},id,60).isEmpty())return failed(71);
         const auto groupId=live.groupFor(left);
-        if(!live.command(groupId,"pause").isEmpty())return 72;
+        if(!live.command(groupId,"pause").isEmpty())return failed(72);
         const auto current=live.state(groupId).value("current");
-        if(!write(nested+"/21x9-new.png")||!write(nested+"/16x9-new.png")||!write(nested+"/21x9-orphan.png"))return 73;
+        if(!write(nested+"/21x9-new.png")||!write(nested+"/16x9-new.png")||!write(nested+"/21x9-orphan.png"))return failed(73);
         // The explicit folder fallback can identify a unique tagged pair
         // despite unrelated untagged extras, but never duplicate tags.
         const auto extraDir=duo+"/Extra";
-        if(!QDir().mkpath(extraDir))return 102;
+        if(!QDir().mkpath(extraDir))return failed(102);
         const auto wa=extraDir+"/21x9-Blossom.png",wb=extraDir+"/16x9-Bella.png",extra=extraDir+"/reference.png";
-        if(!write(wa)||!write(wb)||!write(extra))return 103;
+        if(!write(wa)||!write(wb)||!write(extra))return failed(103);
         const QVariantMap extraFolderRule{{"path",duo},{"tags",QVariantMap{{left,"21x9"},{right,"16x9"}}}};
         QStringList candidates{QUrl::fromLocalFile(wa).toString(),QUrl::fromLocalFile(wb).toString(),QUrl::fromLocalFile(extra).toString()};
         const auto matches=WallpaperCatalogue::monitorFolderRows(extraFolderRule,candidates);
-        if(matches.size()!=1||matches.first().toMap().value("members").toMap().value(left).toString()!=candidates.first())return 104;
+        if(matches.size()!=1||matches.first().toMap().value("members").toMap().value(left).toString()!=candidates.first())return failed(104);
         const auto duplicate=extraDir+"/16x9-Other.png";
-        if(!write(duplicate))return 105;
+        if(!write(duplicate))return failed(105);
         candidates.append(QUrl::fromLocalFile(duplicate).toString());
-        if(!WallpaperCatalogue::monitorFolderRows(extraFolderRule,candidates).isEmpty())return 106;
+        if(!WallpaperCatalogue::monitorFolderRows(extraFolderRule,candidates).isEmpty())return failed(106);
         // Remove these separate fixtures before the live scan completes.
-        for(const auto &file:{wa,wb,extra,duplicate})if(!QFile::remove(file))return 107;
+        for(const auto &file:{wa,wb,extra,duplicate})if(!QFile::remove(file))return failed(107);
         QElapsedTimer elapsed;elapsed.start();
         while(elapsed.elapsed()<8000&&live.state(groupId).value("count").toInt()!=2){
             QCoreApplication::processEvents();QThread::msleep(10);
         }
         if(live.state(groupId).value("count").toInt()!=2||live.state(groupId).value("current")!=current||
-           !live.state(groupId).value("paused").toBool()||live.state(groupId).value("interval").toInt()!=60000)return 74;
-        if(!cat.reload())return 75;
+           !live.state(groupId).value("paused").toBool()||live.state(groupId).value("interval").toInt()!=60000)return failed(74);
+        if(!cat.reload())return failed(75);
         const auto linked=cat.data().value("collections").toMap().value(id).toMap();
-        if(linked.value("sets").toStringList().size()!=2||!linked.value("sets").toStringList().contains(initial))return 76;
-        if(!QFile::remove(nested+"/16x9-new.png"))return 77;
+        if(linked.value("sets").toStringList().size()!=2||!linked.value("sets").toStringList().contains(initial))return failed(76);
+        if(!QFile::remove(nested+"/16x9-new.png"))return failed(77);
         live.refresh();
-        if(live.state(groupId).value("count").toInt()!=1)return 78;
+        if(live.state(groupId).value("count").toInt()!=1)return failed(78);
         // A reviewed but deliberately omitted pair must not be imported.
         const auto p=duo+"/21x9-excluded.png",r=duo+"/16x9-excluded.png";
-        if(!write(p)||!write(r)||!cat.reload())return 79;
+        if(!write(p)||!write(r)||!cat.reload())return failed(79);
         const auto existing=cat.data().value("sets").toMap().value(initial).toMap();
         const QVariantList rows{QVariantMap{{"id",initial},{"name","Initial"},{"members",existing.value("members")}}};
         const auto fresh=cat.saveMonitorMatrixFromFolder("",{},{{initial,existing}},"Reviewed",{left,right},rows,
             "shuffle",duo,{{left,"21x9"},{right,"16x9"}},{QUrl::fromLocalFile(p),QUrl::fromLocalFile(r)});
-        if(fresh.isEmpty())return 80;
+        if(fresh.isEmpty())return failed(80);
         const auto rule=cat.data().value("collections").toMap().value(fresh).toMap().value("monitorFolder").toMap();
-        if(!WallpaperCatalogue::monitorFolderRows(rule,{QUrl::fromLocalFile(p).toString(),QUrl::fromLocalFile(r).toString()}).isEmpty())return 81;
+        if(!WallpaperCatalogue::monitorFolderRows(rule,{QUrl::fromLocalFile(p).toString(),QUrl::fromLocalFile(r).toString()}).isEmpty())return failed(81);
     }
     {
         // Sequential setup operations must advance only the verified snapshot,
@@ -253,19 +258,19 @@ int main(int argc,char **argv){
         const auto scene=cat.saveSet("","Scene",{{left,QUrl(url)},{right,QUrl(url)}});
         const auto pairPool=cat.saveCollection("",{},"Pair",{},{scene});
         const auto soloPool=cat.saveCollection("",{},"Solo",{url},{});
-        if(left.isEmpty()||right.isEmpty()||soloDisplay.isEmpty()||scene.isEmpty()||pairPool.isEmpty()||soloPool.isEmpty())return 82;
+        if(left.isEmpty()||right.isEmpty()||soloDisplay.isEmpty()||scene.isEmpty()||pairPool.isEmpty()||soloPool.isEmpty())return failed(82);
         RotationRuntime mixed(mixedPath);
         const auto before=mixed.setupSnapshot();
-        if(mixed.startSetupSynchronised({left,right},60,before,soloPool).value("ok").toBool())return 83;
+        if(mixed.startSetupSynchronised({left,right},60,before,soloPool).value("ok").toBool())return failed(83);
         const auto started=mixed.startSetupSynchronised({left,right},60,before,pairPool);
-        if(!started.value("ok").toBool()||started.value("snapshot").toMap().isEmpty())return 84;
+        if(!started.value("ok").toBool()||started.value("snapshot").toMap().isEmpty())return failed(84);
         const auto groupId=started.value("groupId").toString();
-        if(mixed.state(groupId).value("collectionId").toString()!=pairPool)return 85;
+        if(mixed.state(groupId).value("collectionId").toString()!=pairPool)return failed(85);
         if(mixed.bindSetupIndependent(soloDisplay,soloPool,before).value("ok").toBool()||
-           mixed.bindSetupIndependent(left,soloPool,started.value("snapshot").toMap()).value("ok").toBool())return 86;
+           mixed.bindSetupIndependent(left,soloPool,started.value("snapshot").toMap()).value("ok").toBool())return failed(86);
         const auto bound=mixed.bindSetupIndependent(soloDisplay,soloPool,started.value("snapshot").toMap());
         if(!bound.value("ok").toBool()||bound.value("snapshot").toMap().value("displayCollections").toMap().value(soloDisplay).toString()!=soloPool||
-            mixed.groupFor(left)!=groupId||!mixed.groupFor(soloDisplay).isEmpty())return 87;
+            mixed.groupFor(left)!=groupId||!mixed.groupFor(soloDisplay).isEmpty())return failed(87);
     }
     {
         // Distinct artwork per display and scene catches crossed assignments
@@ -275,7 +280,7 @@ int main(int argc,char **argv){
         const QStringList members{cat.createDisplay("Ultrawide","DP-1","wide"),
             cat.createDisplay("Regular","HDMI-A-1","normal"),
             cat.createDisplay("Third","DP-2","third")};
-        if(members.contains(QString()))return 88;
+        if(members.contains(QString()))return failed(88);
         QStringList sceneIds;
         QMap<QString,QVariantMap> expectedImages;
         for(int n=0;n<4;++n){
@@ -283,19 +288,19 @@ int main(int argc,char **argv){
             for(int m=0;m<members.size();++m){
                 const auto path=dir.filePath(QString("scene-%1-display-%2.png").arg(n).arg(m));
                 QFile image(path);
-                if(!image.open(QIODevice::WriteOnly)||image.write("fixture")!=7)return 89;
+                if(!image.open(QIODevice::WriteOnly)||image.write("fixture")!=7)return failed(89);
                 image.close();
                 images.insert(members.at(m),QUrl::fromLocalFile(path).toString());
             }
             const auto id=cat.saveSet("",QString("Scene %1").arg(n),images);
-            if(id.isEmpty())return 90;
+            if(id.isEmpty())return failed(90);
             sceneIds.append(id);expectedImages.insert(id,images);
         }
         QVariantList customOrder;
         for(const auto &sceneId:sceneIds)customOrder.append(sceneId);
         const auto pool=cat.saveCollectionOrdered("",{},"Distinct custom scenes",{},sceneIds,{},{},
             "custom",{},customOrder);
-        if(pool.isEmpty())return 91;
+        if(pool.isEmpty())return failed(91);
         auto matches=[&](RotationRuntime &runtime,const QString &groupId,const QString &scene){
             const auto state=runtime.state(groupId);
             if(state.value("current").toString()!=scene||state.value("images").toMap()!=expectedImages.value(scene))return false;
@@ -310,30 +315,30 @@ int main(int argc,char **argv){
         QVariantMap savedState;
         {
             RotationRuntime writer(distinctPath);
-            if(!writer.startSynchronised(members,pool,600).isEmpty())return 92;
+            if(!writer.startSynchronised(members,pool,600).isEmpty())return failed(92);
             groupId=writer.groupFor(members.first());
-            if(groupId.isEmpty()||!writer.command(groupId,"select",sceneIds.at(0)).isEmpty())return 93;
+            if(groupId.isEmpty()||!writer.command(groupId,"select",sceneIds.at(0)).isEmpty())return failed(93);
             for(int i=0;i<sceneIds.size();++i){
-                if(!matches(writer,groupId,sceneIds.at(i)))return 94;
-                if(!writer.command(groupId,"next").isEmpty())return 95;
+                if(!matches(writer,groupId,sceneIds.at(i)))return failed(94);
+                if(!writer.command(groupId,"next").isEmpty())return failed(95);
             }
             if(!matches(writer,groupId,sceneIds.first())||
                !writer.command(groupId,"next").isEmpty()||
                !writer.command(groupId,"next").isEmpty()||
                !writer.command(groupId,"previous").isEmpty()||
-               !matches(writer,groupId,sceneIds.at(1)))return 96;
-            if(!writer.command(groupId,"pause").isEmpty())return 97;
+               !matches(writer,groupId,sceneIds.at(1)))return failed(96);
+            if(!writer.command(groupId,"pause").isEmpty())return failed(97);
             savedState=writer.state(groupId);
         }
         {
             RotationRuntime reader(distinctPath);
-            if(!matches(reader,groupId,sceneIds.at(1)))return 98;
+            if(!matches(reader,groupId,sceneIds.at(1)))return failed(98);
             const auto state=reader.state(groupId);
             for(const auto &key:{"current","images","history","queue","upcoming","paused","interval","orderMode"})
-                if(state.value(key)!=savedState.value(key))return 99;
-            if(!state.value("paused").toBool()||state.value("timerRunning").toBool())return 100;
+                if(state.value(key)!=savedState.value(key))return failed(99);
+            if(!state.value("paused").toBool()||state.value("timerRunning").toBool())return failed(100);
             if(!reader.command(groupId,"next").isEmpty()||
-                !matches(reader,groupId,sceneIds.at(2)))return 101;
+                !matches(reader,groupId,sceneIds.at(2)))return failed(101);
         }
     }
     qInfo()<<"Rotation runtime checks passed";return 0;
