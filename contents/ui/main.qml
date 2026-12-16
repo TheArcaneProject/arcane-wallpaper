@@ -1047,6 +1047,7 @@ WallpaperItem {
     }
     property var library: null
     function openLibrary(page) {
+        if(displayEndpoint&&displayEndpoint.workspaceLauncher)displayEndpoint.workspaceLauncher.prefer()
         if (!library) {
             var component = Qt.createComponent("LibraryWindow.qml");
             if (component.status !== Component.Ready) { console.warn("Arcane library: " + component.errorString()); return; }

@@ -11,6 +11,7 @@
 #include "previewcache.h"
 #include "setupapplycontroller.h"
 #include "windowidentity.h"
+#include "workspacelauncher.h"
 #include "appearance.h"
 #include <QQmlEngine>
 #include <QJSEngine>
@@ -38,6 +39,7 @@ public:
         qmlRegisterSingletonType<PreviewCache>(uri,1,0,"PreviewCache",[](QQmlEngine*,QJSEngine*)->QObject*{return new PreviewCache;});
         qmlRegisterType<SetupApplyController>(uri, 1, 0, "SetupApplyController");
         qmlRegisterType<WindowIdentity>(uri, 1, 0, "WindowIdentity");
+        qmlRegisterType<WorkspaceLauncher>(uri, 1, 0, "WorkspaceLauncher");
         qmlRegisterSingletonType<Appearance>(uri,1,0,"Appearance",[](QQmlEngine*,QJSEngine*)->QObject*{return new Appearance;});
     }
 };

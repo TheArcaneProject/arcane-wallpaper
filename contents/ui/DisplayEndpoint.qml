@@ -4,6 +4,9 @@ import Arcane.Wallpaper.Native 1.0 as Native
 Native.DisplayControl {
     id: bridge
     required property Item engine
+    property QtObject workspaceLauncher: Native.WorkspaceLauncher {
+        onOpenRequested:if(bridge.engine)bridge.engine.openLibrary()
+    }
     property string snapshotKey: ""
     independentInterval: engine.rotationSeconds*1000
     independentRunning: engine.sourceMode===0 && engine.rotationWanted

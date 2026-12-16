@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Arcane Wallpaper Engine
+Comment=Open the active Arcane wallpaper workspace
+Icon=org.arcane.wallpaper
+Exec=dbus-send --session --type=method_call --dest=org.arcane.wallpaper /org/arcane/wallpaper org.arcane.wallpaper.Open
+Terminal=false
+NoDisplay=true
+Categories=Settings;DesktopSettings;
