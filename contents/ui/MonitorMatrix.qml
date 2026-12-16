@@ -57,7 +57,7 @@ Item {
     // Preserve saved rows for other layouts on edits. A new folder import only
     // includes the selected layout, even if the folder contains several.
     readonly property var selected: rows.filter(function(r) {
-        return r.included && ((!!setId && !!r.id) || Matrix.complete(r, columns))
+        return r.included && ((!!setId && !!r.id && (!quickAddMode||retainedRow(r))) || Matrix.complete(r, columns))
     })
     // An incomplete replacement must never silently detach an existing row.
     readonly property bool incompleteEdit: !!setId && rows.some(function(r) {
@@ -174,6 +174,16 @@ Item {
                     LibraryLayout.bestFit, function(u) { return catalogue.canonicalImage(u) })
             })
         if (addingArtwork) {
+            if(quickAddMode){
+                // A saved mapping for a different monitor layout is not a
+                // valid addition to this review. Offer its artwork for manual
+                // assignment rather than adding an unrelated layout.
+                var incompatible=result.rows.filter(function(r){return !Matrix.complete(r,columns)})
+                incompatible.forEach(function(r){
+                    Object.keys(r.members).forEach(function(id){result.unmatched.push(r.members[id])})
+                })
+                result.rows=result.rows.filter(function(r){return Matrix.complete(r,columns)})
+            }
             rows = Matrix.appendRows(rows, result.rows, function(u){return catalogue.canonicalImage(u)}, true)
             unmatched = Array.from(new Set(unmatched.concat(result.unmatched)))
             files = Array.from(new Set(files.concat(pendingFiles)))
@@ -200,6 +210,7 @@ Item {
         interval.load(Matrix.intervalFor(groups, ids))
     }
     function update(i, changes) {
+        if(!rows[i]||retainedRow(rows[i]))return
         var next = rows.slice()
         next[i] = Object.assign({}, next[i], changes)
         rows = next

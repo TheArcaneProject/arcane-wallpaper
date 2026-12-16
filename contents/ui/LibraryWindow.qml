@@ -693,13 +693,18 @@ Window {
             var next=SetWorkspace.appendImages(job.record,job.urls,membership,function(u){return quickSetCatalogue.canonicalImage(u)},Sequence.naturalCompare)
             pendingQuickSetAdd=null
             if(!next){quickSetNotice(qsTr("Choose local wallpaper files."),true);return}
+            if(!quickSetCatalogue.reload()){quickSetNotice(quickSetCatalogue.error,true);return}
+            var current=(quickSetCatalogue.data.collections||{})[job.id]
+            if(!current||JSON.stringify(current)!==JSON.stringify(job.record)){
+                quickSetNotice(qsTr("The set changed while checking its folders. Try adding the selection again."),true);return
+            }
             if(!next.added){quickSetNotice(qsTr("The selected wallpapers are already in %1.").arg(job.record.name),false);return}
             var record=job.record
             var saved=quickSetCatalogue.saveCollectionOrdered(job.id,record,record.name,next.images,record.sets||[],folders,next.excludedImages,record.orderMode||"shuffle",next.imageOrder,record.setOrder||[])
             if(!saved){quickSetNotice(quickSetCatalogue.error,true);return}
             engine.reloadAssignments()
             refresh()
-            quickSetNotice(qsTr("Added %n wallpaper(s) to %1.","",next.added).arg(record.name),false)
+            quickSetNotice((next.added===1?qsTr("Added one wallpaper to %1."):qsTr("Added %1 wallpapers to %2.").arg(next.added)).arg(record.name),false)
         }
         QQC.Dialog {
             id:quickMatrixDialog;objectName:"quickAddMatrixDialog"
@@ -712,15 +717,16 @@ Window {
             contentItem:Loader {
                 id:quickMatrixLoader;active:false
                 sourceComponent:MonitorMatrix {
+                    id:quickMatrix
                     engine:library.engine;playback:quickSetPlayback
                     expertControls:library.expertControls;quickAddMode:true
                     onCancelled:quickMatrixDialog.close()
                     onSaved:function(key,play,error){
-                        var count=selected.length-(original.sets||[]).length
-                        var name=original.name
+                        var count=quickMatrix.selected.length-(quickMatrix.original.sets||[]).length
+                        var name=quickMatrix.original.name
                         quickMatrixDialog.close()
                         library.engine.reloadAssignments();library.refresh()
-                        library.quickSetNotice(qsTr("Added %n scene(s) to %1.","",count).arg(name),false)
+                        library.quickSetNotice((count===1?qsTr("Added one scene to %1."):qsTr("Added %1 scenes to %2.").arg(count)).arg(name),false)
                     }
                 }
                 onLoaded:{item.begin("",quickMatrixDialog.targetId,[]);if(item.phase==="review")item.addLibraryArtwork(quickMatrixDialog.urls)}

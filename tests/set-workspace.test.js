@@ -19,3 +19,17 @@ const sidebar=Array.from(c.sidebarSets(records),r=>r.category+":"+r.id);
 assert.deepEqual(sidebar,["single:folder","single:solo","multi:multi","mixed:hybrid","mixed:empty"]);
 assert.equal(new Set(sidebar.map(s=>s.split(":")[1])).size,Object.keys(records).length);
 assert.equal(JSON.stringify(records),before);
+
+const plain=v=>JSON.parse(JSON.stringify(v));
+const canonical=v=>typeof v==="string"&&v?v.toLowerCase():"";
+const natural=(a,b)=>a.localeCompare(b);
+const record={images:["one","three"],excludedImages:["excluded"],imageOrder:["three","missing","one"],orderMode:"custom",folders:{"/linked":{enabled:true,recursive:true}},sets:["scene"]};
+const original=JSON.stringify(record);
+const membership={members:["one","three","linked"],dynamic:["linked","excluded"]};
+const added=plain(c.appendImages(record,["ONE","new","new","linked","excluded"],membership,canonical,natural));
+assert.deepEqual(added,{images:["one","three","new"],excludedImages:[],imageOrder:["three","missing","one","linked","new","excluded"],added:2});
+assert.equal(JSON.stringify(record),original);
+assert.equal(c.appendImages(record,["one","linked"],membership,canonical,natural).added,0);
+assert.equal(c.appendImages(record,["new",null],membership,canonical,natural),null);
+assert.deepEqual(plain(c.appendImages({...record,orderMode:"filename"},["new"],membership,canonical,natural).imageOrder),record.imageOrder);
+console.log("Library append preserves membership, linked folders, exclusions and saved order");
