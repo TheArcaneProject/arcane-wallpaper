@@ -203,14 +203,14 @@ int main(int argc,char **argv){
         if(!QDir().mkpath(extraDir))return 102;
         const auto wa=extraDir+"/21x9-Blossom.png",wb=extraDir+"/16x9-Bella.png",extra=extraDir+"/reference.png";
         if(!write(wa)||!write(wb)||!write(extra))return 103;
-        const QVariantMap rule{{"path",duo},{"tags",QVariantMap{{left,"21x9"},{right,"16x9"}}}};
+        const QVariantMap extraFolderRule{{"path",duo},{"tags",QVariantMap{{left,"21x9"},{right,"16x9"}}}};
         QStringList candidates{QUrl::fromLocalFile(wa).toString(),QUrl::fromLocalFile(wb).toString(),QUrl::fromLocalFile(extra).toString()};
-        const auto matches=WallpaperCatalogue::monitorFolderRows(rule,candidates);
+        const auto matches=WallpaperCatalogue::monitorFolderRows(extraFolderRule,candidates);
         if(matches.size()!=1||matches.first().toMap().value("members").toMap().value(left).toString()!=candidates.first())return 104;
         const auto duplicate=extraDir+"/16x9-Other.png";
         if(!write(duplicate))return 105;
         candidates.append(QUrl::fromLocalFile(duplicate).toString());
-        if(!WallpaperCatalogue::monitorFolderRows(rule,candidates).isEmpty())return 106;
+        if(!WallpaperCatalogue::monitorFolderRows(extraFolderRule,candidates).isEmpty())return 106;
         // Remove these separate fixtures before the live scan completes.
         for(const auto &file:{wa,wb,extra,duplicate})if(!QFile::remove(file))return 107;
         QElapsedTimer elapsed;elapsed.start();
