@@ -9,28 +9,41 @@ class PlaybackTimer : public QObject {
 public:
     explicit PlaybackTimer(QObject *parent=nullptr):QObject(parent) {
         timer_.setTimerType(Qt::PreciseTimer);
-        timer_.setInterval(300000);
-        connect(&timer_,&QTimer::timeout,this,&PlaybackTimer::timeout);
+        timer_.setSingleShot(true);
+        connect(&timer_,&QTimer::timeout,this,[this]{
+            timer_.start(interval_);
+            emit timeout();
+        });
     }
     bool running()const{return timer_.isActive();}
-    int interval()const{return timer_.interval();}
-    int remaining()const{return timer_.remainingTime();}
+    int interval()const{return interval_;}
+    int remaining()const{return running()?timer_.remainingTime():pausedSeek_;}
+    bool seekRemaining(int ms,bool paused){
+        if(ms<0||ms>interval_||(!running()&&!paused))return false;
+        if(running())timer_.start(qMax(1,ms));
+        else pausedSeek_=ms;
+        return true;
+    }
+    void clearPausedSeek(){pausedSeek_=-1;}
     void setRunning(bool value){
         if(value==running())return;
-        if(value)timer_.start();else timer_.stop();
+        if(value){timer_.start(pausedSeek_>=0?qMax(1,pausedSeek_):interval_);pausedSeek_=-1;}
+        else {timer_.stop();pausedSeek_=-1;}
         emit runningChanged();
     }
     void setInterval(int ms){
         if(ms<5000||ms>86400000||ms==interval())return;
-        // QTimer restarts automatically if its interval is changed while active.
-        timer_.setInterval(ms);
+        interval_=ms;pausedSeek_=-1;
+        if(running())timer_.start(interval_);
         emit intervalChanged();
     }
-    void restart(){if(running())timer_.start();}
+    void restart(){pausedSeek_=-1;if(running())timer_.start(interval_);}
 signals:
     void timeout();
     void runningChanged();
     void intervalChanged();
 private:
     QTimer timer_;
+    int interval_=300000;
+    int pausedSeek_=-1;
 };

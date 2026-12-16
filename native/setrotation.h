@@ -106,7 +106,13 @@ public:
         if(!online_.contains(displayId))return {};
         return sets_.value(current_).value(displayId).toString();
     }
-    int remaining()const{return timer_.remainingTime();}
+    int remaining()const{return timer_.isActive()?timer_.remainingTime():pausedSeek_;}
+    bool seekRemaining(int ms){
+        if(ms<0||ms>interval_||sets_.size()<2||current_.isEmpty()||(!paused_&&!timer_.isActive()))return false;
+        if(paused_)pausedSeek_=ms;
+        else timer_.start(qMax(1,ms));
+        return true;
+    }
     QVariantMap state() const {
         QStringList online=online_.values();online.sort();
         QStringList offline;
@@ -233,7 +239,10 @@ public:
     }
     void setPaused(bool paused) {
         if(paused_==paused)return;
-        paused_=paused;restart();emit changed();
+        const int seek=pausedSeek_;
+        paused_=paused;restart();
+        if(!paused_&&seek>=0&&timer_.isActive())timer_.start(qMax(1,seek));
+        emit changed();
     }
     void reshuffle() {
         if(orderedMode())return;
@@ -302,6 +311,7 @@ private:
     QTimer timer_;
     int interval_=300000;
     bool paused_=false;
+    int pausedSeek_=-1;
     QVariantMap queueUndo_;
     void clearQueueUndo(){queueUndo_.clear();}
     QVariantMap queueSnapshot()const{
@@ -309,6 +319,7 @@ private:
         return {{"queue",queue_},{"forward",forward_},{"seen",seen},{"anchor",anchor_}};
     }
     void restart() {
+        pausedSeek_=-1;
         timer_.stop();
         if(!paused_ && sets_.size()>1 && !current_.isEmpty())timer_.start(interval_);
     }

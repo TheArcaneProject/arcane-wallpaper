@@ -12,6 +12,9 @@ Item {
         property int commands:0
         property string lastCommand:""
         property string commandTarget:""
+        property int seekWrites:0
+        property int soughtRemaining:-1
+        property string seekTarget:""
         property int intervalWrites:0
         property int submittedInterval:0
         property string submittedTarget:""
@@ -33,6 +36,7 @@ Item {
         function saveFollowWindowDisplay(value){follow=value;return ""}
         function filenameFor(url){return String(url).split("/").pop()}
         function requestPlaybackCommand(kind,id,action){commands++;lastCommand=action;commandTarget=kind+":"+id;return ""}
+        function requestPlaybackSeek(kind,id,remaining,expected){seekWrites++;soughtRemaining=remaining;seekTarget=kind+":"+id;return ""}
         function requestPlaybackInterval(kind,id,seconds){
             intervalWrites++;submittedInterval=seconds;submittedTarget=kind+":"+id
             rows=rows.map(function(row){return row.kind===kind&&row.id===id?Object.assign({},row,{interval:seconds*1000}):row})

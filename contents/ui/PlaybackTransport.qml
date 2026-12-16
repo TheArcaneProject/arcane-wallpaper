@@ -32,51 +32,9 @@ Item {
         QQC.ToolButton {
             id:toggle
             objectName:"togglePlayback"
-            // A wallpaper rotation control, not a media transport icon.
-            // Both states use custom vector glyphs, independent of icon themes.
-            contentItem:Item {
-                Canvas {
-                    objectName:"rotationGlyph"
-                    anchors.centerIn:parent
-                    width:26;height:26
-                    opacity:root.canPause?1:0.45
-                    property bool halted:root.paused
-                    property color surface:toggle.background.color
-                    onHaltedChanged:requestPaint()
-                    onSurfaceChanged:requestPaint()
-                    onPaint:{
-                        var ctx=getContext("2d")
-                        ctx.clearRect(0,0,width,height)
-                        ctx.strokeStyle=Native.Appearance.colors.onPrimary
-                        ctx.lineWidth=2
-                        ctx.lineCap="round"
-                        ctx.lineJoin="round"
-                        ctx.beginPath()
-                        ctx.arc(13,13,8.5,Math.PI*1.06,Math.PI*1.90,false)
-                        ctx.moveTo(21,4.5)
-                        ctx.lineTo(21,10.4)
-                        ctx.lineTo(15.1,10.4)
-                        ctx.stroke()
-                        ctx.beginPath()
-                        ctx.arc(13,13,8.5,Math.PI*0.06,Math.PI*0.90,false)
-                        ctx.moveTo(5,21.5)
-                        ctx.lineTo(5,15.6)
-                        ctx.lineTo(10.9,15.6)
-                        ctx.stroke()
-                        if(halted){
-                            ctx.beginPath()
-                            ctx.moveTo(4.5,4.5)
-                            ctx.lineTo(21.5,21.5)
-                            ctx.strokeStyle=surface.toString()
-                            ctx.lineWidth=5
-                            ctx.stroke()
-                            ctx.strokeStyle=Native.Appearance.colors.onPrimary
-                            ctx.lineWidth=2
-                            ctx.stroke()
-                        }
-                    }
-                }
-            }
+            icon.name:root.paused?"media-playback-start":"media-playback-pause"
+            icon.width:24;icon.height:24;icon.color:Native.Appearance.colors.onPrimary
+            display:QQC.AbstractButton.IconOnly
             text:root.paused?qsTr("Resume rotation"):qsTr("Pause rotation")
             Accessible.name:text
             enabled:root.canPause

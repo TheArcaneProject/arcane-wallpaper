@@ -379,6 +379,15 @@ public:
         });
     }
 
+    Q_INVOKABLE bool savePlaybackSidebar(bool open,int width) {
+        if(width!=0&&(width<260||width>1000))return fail(tr("Invalid playback sidebar width."));
+        return mutate([&](QJsonObject &doc,QString &){
+            auto p=doc.value("libraryPreferences").toObject();
+            if(p.isEmpty())p=QJsonObject{{"grouping",4},{"sorting",0},{"thumbnail",240}};
+            p.insert("playbackSidebarOpen",open);p.insert("playbackSidebarWidth",width);
+            doc.insert("libraryPreferences",p);return true;
+        });
+    }
     Q_INVOKABLE bool saveSetsSidebar(bool open,int width) {
         if(width!=0&&(width<160||width>640))return fail(tr("Invalid Sets sidebar width."));
         return mutate([&](QJsonObject &doc,QString &){
@@ -1277,6 +1286,8 @@ private:
             if(p.contains("sections")&&!p.value("sections").isBool())return false;
             if(p.contains("compactSections")&&!p.value("compactSections").isBool())return false;
             if(p.contains("sectionSort")){const auto v=p.value("sectionSort");const int n=v.toInt(-1);if(!v.isDouble()||v.toDouble()!=n||n<0||n>3)return false;}
+            if(p.contains("playbackSidebarOpen")&&!p.value("playbackSidebarOpen").isBool())return false;
+            if(p.contains("playbackSidebarWidth")){const auto w=p.value("playbackSidebarWidth");const int n=w.toInt(-1);if(!w.isDouble()||w.toDouble()!=n||(n!=0&&(n<260||n>1000)))return false;}
             if(p.contains("setsSidebarOpen")&&!p.value("setsSidebarOpen").isBool())return false;
             if(p.contains("setsSidebarWidth")){const auto w=p.value("setsSidebarWidth");const int n=w.toInt(-1);if(!w.isDouble()||w.toDouble()!=n||(n!=0&&(n<160||n>640)))return false;}
             if(p.contains("sidebarOpen")&&!p.value("sidebarOpen").isBool())return false;

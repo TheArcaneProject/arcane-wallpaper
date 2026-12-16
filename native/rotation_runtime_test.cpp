@@ -97,6 +97,8 @@ int main(int argc,char **argv){
             reader.state(group).value("paused").toBool())return 42;
     }
     if(runtime.remaining("missing")!=-1)return 43;
+    // Unknown targets must not accept a countdown seek.
+    if(runtime.seekRemaining("missing",1000,"").isEmpty())return 143;
     {
         RotationRuntime editor(path);
         const auto state=editor.state(group);

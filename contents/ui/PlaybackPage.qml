@@ -81,6 +81,25 @@ Item {
     onTransitionDiagnosticsChanged:if(!transitionDiagnostics&&transitionTrace)finishTransitionTrace("disabled")
     property string notice:""
     property bool showHistory:false
+    property bool queueOpen:true
+    property int queueWidth:0
+    property bool queuePreferencesLoaded:false
+    readonly property real effectiveQueueWidth:Math.min(Math.max(260,queueWidth||Math.max(320,playbackBody.width*0.27)),Math.max(260,playbackBody.width-340),1000)
+    function loadQueuePreferences(){
+        if(queuePreferencesLoaded)return
+        var p=renameCatalogue.data.libraryPreferences||{}
+        queueOpen=p.playbackSidebarOpen!==false
+        queueWidth=p.playbackSidebarWidth||0
+        queuePreferencesLoaded=true
+    }
+    function saveQueuePreferences(){
+        if(!renameCatalogue.savePlaybackSidebar(queueOpen,queueWidth))notice=renameCatalogue.error
+    }
+    function toggleQueue(){queueOpen=!queueOpen;saveQueuePreferences()}
+    function monitorAspect(id){
+        var d=(engine.assignmentDisplays||{})[id]||{}
+        return d.width>0&&d.height>0?d.width/d.height:16/9
+    }
     property var pendingInterval:null
     readonly property bool intervalDirty:pendingInterval!==null
     Timer {id:intervalSave;interval:450;onTriggered:page.applyInterval()}
@@ -148,7 +167,7 @@ Item {
     onPreviousChanged:Qt.callLater(syncQueueRows)
     function sampleCountdown(){
         var row=selected
-        remainingMs=row.id&&row.available&&!row.paused&&row.timerRunning&&!row.legacy?engine.playbackRemaining(row.kind,row.id):-1
+        remainingMs=row.id&&row.available&&(row.paused||row.timerRunning)&&!row.legacy?engine.playbackRemaining(row.kind,row.id):-1
     }
     function countdownText(ms){
         var seconds=Math.max(0,Math.ceil(ms/1000))
@@ -156,7 +175,15 @@ Item {
         function pad(n){return n<10?"0"+n:String(n)}
         return h?pad(h)+":"+pad(m)+":"+pad(sec):pad(m)+":"+pad(sec)
     }
-    readonly property bool countdownActive:!!selected.available&&!selected.paused&&!!selected.timerRunning&&!selected.legacy&&remainingMs>=0&&selected.interval>0
+    readonly property bool seekable:!!selected.id&&!!selected.available&&!selected.waiting&&!selected.legacy&&(grouped?selected.count>1:!!selected.local&&!!selected.canNext)&&(selected.paused||selected.timerRunning)&&selected.interval>0
+    readonly property bool countdownActive:seekable&&remainingMs>=0
+    function seekRotation(fraction,expectedTarget,expectedCurrent){
+        if(!seekable||targetKey!==expectedTarget||String(selected.current||"")!==expectedCurrent)return
+        applyInterval()
+        if(typeof engine.requestPlaybackSeek!=="function")return
+        notice=engine.requestPlaybackSeek(selected.kind,selected.id,Math.round(selected.interval*(1-Math.max(0,Math.min(1,fraction)))),expectedCurrent)
+        sampleCountdown()
+    }
     readonly property real rotationProgress:countdownActive?Math.max(0,Math.min(1,1-remainingMs/selected.interval)):0
     readonly property var workspaceWindow:page.Window.window
     readonly property var keyboardFocusItem:workspaceWindow?workspaceWindow.activeFocusItem:null
@@ -375,7 +402,7 @@ Item {
         if(!saved){notice=renameCatalogue.error;return}
         engine.reloadAssignments();refresh()
     }
-    onVisibleChanged:{if(visible){engine.reloadAssignments();followDisplay=engine.followWindowDisplay();refresh();renameCatalogue.reload()}else applyInterval()}
+    onVisibleChanged:{if(visible){engine.reloadAssignments();followDisplay=engine.followWindowDisplay();refresh();renameCatalogue.reload();loadQueuePreferences()}else applyInterval()}
     Component.onCompleted:{syncPreviewMonitors();if(visible){followDisplay=engine.followWindowDisplay();refresh();followWindow()}}
     QQC.Menu {
         id:queueMenu
@@ -591,25 +618,21 @@ Item {
             Layout.minimumHeight:390
             ColumnLayout {
                 id:artworkColumn
-                Layout.fillWidth:true;Layout.fillHeight:true;Layout.preferredWidth:playbackBody.width*0.56;Layout.minimumWidth:280;spacing:4
+                Layout.fillWidth:true;Layout.fillHeight:true;Layout.preferredWidth:Math.max(280,playbackBody.width-(page.queueOpen?page.effectiveQueueWidth+20:44));Layout.minimumWidth:280;spacing:4
                 RowLayout {
-                    Layout.fillWidth:true
+                    Layout.fillWidth:true;Layout.preferredHeight:36
                     QQC.Label {
                         text:(page.grouped?page.selected.setName:engine.filenameFor(page.selected.current||""))||(page.grouped?qsTr("Current scene"):qsTr("Current wallpaper"))
                         font.pixelSize:17;font.bold:true;color:Native.Appearance.colors.text;Layout.fillWidth:true;elide:Text.ElideMiddle
                     }
                     QQC.Label {text:page.grouped?(page.selected.collectionName||qsTr("All compatible scenes")):(page.selected.source||qsTr("Unavailable"));color:Native.Appearance.colors.muted;Layout.maximumWidth:artworkColumn.width*0.43;elide:Text.ElideRight}
                 }
-                QQC.Label {
-                    visible:(page.selected.orderMode==="custom"||page.selected.orderMode==="filename")
-                    text:page.selected.orderMode==="custom"?qsTr("Custom sequence"):qsTr("Filename order")
-                    color:Native.Appearance.colors.accentText;Layout.fillWidth:true;elide:Text.ElideRight
-                }
                 Rectangle {
-                    objectName:"currentArtworkArea"
+                    id:artworkArea;objectName:"currentArtworkArea"
                     Layout.fillWidth:true;Layout.fillHeight:true;Layout.minimumHeight:125;Layout.preferredHeight:230;radius:6;color:"transparent"
                     GridLayout {
-                        anchors.fill:parent;anchors.margins:2;columnSpacing:8;rowSpacing:4;columns:Math.max(1,Math.min(2,Object.keys(page.currentImages).length))
+                        anchors.top:parent.top;anchors.left:parent.left;anchors.right:parent.right;anchors.margins:2
+                        columnSpacing:8;rowSpacing:4;columns:Math.max(1,Math.min(2,Object.keys(page.currentImages).length))
                         Repeater {
                             id:monitorPreviews
                             property int revision:0
@@ -620,7 +643,7 @@ Item {
                                 id:monitorPreview
                                 required property string modelData
                                 objectName:"previewMonitor_"+modelData
-                                Layout.fillWidth:true;Layout.fillHeight:true;Layout.preferredWidth:1;Layout.minimumWidth:0;spacing:3
+                                Layout.fillWidth:true;Layout.alignment:Qt.AlignTop;Layout.preferredWidth:page.monitorAspect(modelData)*100;Layout.minimumWidth:0;spacing:3
                                 readonly property string currentSource:String(page.currentImages[modelData]||"")
                                 readonly property var wantedSources:page.previewSources(modelData)
                                 readonly property string heldSource:page.presentedTarget===page.targetKey?String(page.presentedImages[modelData]||""):""
@@ -714,7 +737,7 @@ Item {
                                 readonly property var currentItem:cachedItemFor(currentSource)
                                 readonly property bool readyForCurrent:!currentSource||!!currentItem&&(currentItem.status===Image.Ready||currentItem.status===Image.Error)
                                 Item {
-                                    Layout.fillWidth:true;Layout.fillHeight:true;Layout.minimumHeight:0;Layout.preferredHeight:180
+                                    Layout.fillWidth:true;Layout.minimumHeight:0;Layout.preferredHeight:Math.max(0,Math.min(monitorPreview.width/page.monitorAspect(monitorPreview.modelData),(artworkArea.height-8)/Math.ceil(Math.max(1,page.previewMonitorIds.length)/2)-25))
                                     Repeater {
                                         id:previewImages
                                         property int revision:0
@@ -760,83 +783,111 @@ Item {
                 RowLayout {
                     Layout.fillWidth:true
                     QQC.Label {
-                        text:!page.selected.available?qsTr("Offline"):page.selected.waiting?(page.selected.unavailableFolders||[]).length?qsTr("Waiting for unavailable folder"):qsTr("Waiting for folder scan"):page.selected.paused?qsTr("Paused"):page.selected.timerRunning?qsTr("Rotating · %1 interval").arg(page.period(page.selected.interval)):qsTr("Not advancing automatically")
-                        color:page.countdownActive?Native.Appearance.colors.success:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight
+                        text:!page.selected.available?qsTr("Offline"):page.selected.waiting?(page.selected.unavailableFolders||[]).length?qsTr("Waiting for unavailable folder"):qsTr("Waiting for folder scan"):page.selected.paused?qsTr("Paused"):page.selected.timerRunning?qsTr("Rotating"):qsTr("Not advancing automatically")
+                        color:page.countdownActive&&!page.selected.paused?Native.Appearance.colors.success:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight
                     }
-                    QQC.Label {
-                        text:page.countdownActive?qsTr("Next in %1").arg(page.countdownText(page.remainingMs)):page.selected.waiting?qsTr("Waiting"):page.selected.paused?qsTr("Timer paused"):qsTr("—")
-                        color:Native.Appearance.colors.text;font.bold:true
+                    QQC.Label {visible:page.countdownActive;text:qsTr("%1 elapsed").arg(page.countdownText(Math.max(0,page.selected.interval-page.remainingMs)));color:Native.Appearance.colors.muted}
+                    QQC.Label {text:page.countdownActive?qsTr("Next in %1").arg(page.countdownText(page.remainingMs)):page.selected.waiting?qsTr("Waiting"):page.selected.paused?qsTr("Timer paused"):qsTr("—");color:Native.Appearance.colors.text;font.bold:true}
+                }
+                QQC.Slider {
+                    id:seekBar;objectName:"rotationSeek"
+                    Layout.fillWidth:true;Layout.preferredHeight:20
+                    from:0;to:1;stepSize:0;live:true
+                    enabled:page.seekable
+                    value:page.rotationProgress
+                    property string seekTarget:""
+                    property string seekCurrent:""
+                    onPressedChanged:{
+                        if(pressed){seekTarget=page.targetKey;seekCurrent=String(page.selected.current||"")}
+                        else if(seekTarget){page.seekRotation(value,seekTarget,seekCurrent);seekTarget=""}
+                    }
+                    onMoved:if(!pressed)page.seekRotation(value,page.targetKey,String(page.selected.current||""))
+                    Binding {target:seekBar;property:"value";value:page.rotationProgress;when:!seekBar.pressed}
+                    Accessible.name:qsTr("Adjust rotation countdown")
+                    QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Seek to %1 remaining").arg(page.countdownText(page.selected.interval*(1-value)))
+                    background:Rectangle {
+                        x:seekBar.leftPadding;y:seekBar.topPadding+(seekBar.availableHeight-height)/2
+                        width:seekBar.availableWidth;height:5;radius:height/2;color:Native.Appearance.colors.border
+                        Rectangle {width:parent.width*seekBar.visualPosition;height:parent.height;radius:parent.radius;color:Native.Appearance.colors.accent}
+                    }
+                    handle:Item {
+                        x:seekBar.leftPadding+seekBar.visualPosition*(seekBar.availableWidth-width)
+                        y:seekBar.topPadding+(seekBar.availableHeight-height)/2
+                        width:18;height:18
+                        Rectangle {anchors.centerIn:parent;width:12;height:12;rotation:45;radius:2;color:Native.Appearance.colors.accent;opacity:seekBar.enabled?1:0.45;border.width:seekBar.hovered||seekBar.pressed?1:0;border.color:Native.Appearance.colors.accentText}
                     }
                 }
-                Rectangle {
-                    Layout.fillWidth:true;Layout.preferredHeight:6;radius:3;color:Native.Appearance.colors.border
-                    Rectangle {height:parent.height;width:parent.width*page.rotationProgress;radius:3;color:Native.Appearance.colors.accent}
-                }
-                RowLayout {
-                    Layout.fillWidth:true
-                    QQC.Label {
-                        visible:page.countdownActive
-                        text:qsTr("%1 elapsed").arg(page.countdownText(Math.max(0,page.selected.interval-page.remainingMs)))
-                        color:Native.Appearance.colors.muted
+                GridLayout {
+                    Layout.fillWidth:true;columns:width>=540?3:2;columnSpacing:6;rowSpacing:4
+                    ClockDurationEditor {
+                        id:duration;objectName:"playbackInterval"
+                        compact:true;Layout.fillWidth:true;Layout.preferredWidth:220;Layout.minimumWidth:0
+                        enabled:!!page.selected.available&&(page.grouped||page.selected.local&&!page.selected.legacy)
+                        onEdited:function(value){page.stageInterval(value)}
+                        onPresetSelected:function(value){page.applyInterval()}
                     }
                     PlaybackTransport {
-                    id:transport
-                    keyboardNavigation:true
-                    Layout.fillWidth:true
-                    paused:!!page.selected.paused
-                    canPrevious:!!page.selected.available&&!!page.selected.canPrevious
-                    canPause:!!page.selected.available&&(page.grouped?page.selected.count>0:!!page.selected.local&&!page.selected.legacy)
-                    canNext:!!page.selected.available&&!!page.selected.canNext
-                    onCommand:function(action){page.command(action)}
+                        id:transport;keyboardNavigation:true
+                        Layout.alignment:Qt.AlignHCenter;Layout.preferredWidth:implicitWidth
+                        paused:!!page.selected.paused
+                        canPrevious:!!page.selected.available&&!!page.selected.canPrevious
+                        canPause:!!page.selected.available&&(page.grouped?page.selected.count>0:!!page.selected.local&&!page.selected.legacy)
+                        canNext:!!page.selected.available&&!!page.selected.canNext
+                        onCommand:function(action){page.command(action)}
                     }
-                    Item {visible:page.countdownActive;Layout.preferredWidth:75}
-                }
-                Rectangle {Layout.fillWidth:true;Layout.preferredHeight:1;color:Native.Appearance.colors.border}
-                RowLayout {
-                    Layout.fillWidth:true
-                    QQC.Label {text:qsTr("Rotation Interval");color:Native.Appearance.colors.text;font.bold:true;Layout.fillWidth:true}
-                    ArcaneComboBox {
-                        id:orderChoice;objectName:"playbackOrderMode"
-                        visible:!!page.playingSetId
-                        model:[qsTr("Shuffle"),qsTr("Name Order"),qsTr("Custom Order")]
-                        currentIndex:Math.max(0,["shuffle","filename","custom"].indexOf(page.selected.orderMode||"shuffle"))
-                        onActivated:page.changePlaybackOrder(["shuffle","filename","custom"][currentIndex])
-                        Accessible.name:qsTr("Set Playback Order")
-                        QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Changes the saved playback order for this set.")
+                    Item {
+                        Layout.fillWidth:true;Layout.preferredWidth:220;Layout.minimumWidth:0;implicitHeight:orderChoice.visible?orderChoice.implicitHeight:0
+                        ArcaneComboBox {
+                            id:orderChoice;objectName:"playbackOrderMode"
+                            anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter
+                            width:Math.max(116,orderMeasure.implicitWidth+42)
+                            visible:!!page.playingSetId
+                            model:[qsTr("Shuffle"),qsTr("Name Order"),qsTr("Custom Order")]
+                            currentIndex:Math.max(0,["shuffle","filename","custom"].indexOf(page.selected.orderMode||"shuffle"))
+                            onActivated:page.changePlaybackOrder(["shuffle","filename","custom"][currentIndex])
+                            Accessible.name:qsTr("Set Playback Order")
+                            QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Changes the saved playback order for this set.")
+                        }
+                        QQC.Label {id:orderMeasure;visible:false;text:[qsTr("Shuffle"),qsTr("Name Order"),qsTr("Custom Order")].sort(function(a,b){return b.length-a.length})[0]}
                     }
-                }
-                ClockDurationEditor {
-                    id:duration;objectName:"playbackInterval"
-                    Layout.fillWidth:true
-                    enabled:!!page.selected.available&&(page.grouped||page.selected.local&&!page.selected.legacy)
-                    onEdited:function(value){page.stageInterval(value)}
-                    onPresetSelected:function(value){page.applyInterval()}
                 }
             }
+            Rectangle {
+                visible:page.queueOpen;Layout.fillHeight:true;Layout.preferredWidth:5;radius:2;color:Native.Appearance.colors.border
+                MouseArea {
+                    anchors.fill:parent;cursorShape:Qt.SizeHorCursor
+                    property real originX:0;property real originWidth:0
+                    onPressed:function(mouse){originX=mapToItem(null,mouse.x,mouse.y).x;originWidth=page.effectiveQueueWidth}
+                    onPositionChanged:function(mouse){if(pressed)page.queueWidth=Math.round(Math.max(260,Math.min(1000,playbackBody.width-340,originWidth+originX-mapToItem(null,mouse.x,mouse.y).x)))}
+                    onReleased:page.saveQueuePreferences()
+                }
+            }
+            ArcaneSidebarToggle {
+                visible:!page.queueOpen;expanded:false;sidebarName:qsTr("playback queue")
+                objectName:"showPlaybackQueue";Layout.alignment:Qt.AlignTop;Layout.preferredWidth:36;Layout.preferredHeight:36
+                onClicked:page.toggleQueue()
+            }
             ColumnLayout {
-                Layout.fillWidth:true;Layout.fillHeight:true;Layout.preferredWidth:playbackBody.width*0.44;Layout.minimumWidth:240;spacing:4
-                Flow {
-                    Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:4
-                    ArcaneButton {text:qsTr("Up next (%1)").arg(page.upcoming.length);checkable:true;checked:!page.showHistory;onClicked:page.showHistory=false}
-                    ArcaneButton {text:qsTr("History (%1)").arg(page.previous.length);checkable:true;checked:page.showHistory;onClicked:page.showHistory=true}
+                visible:page.queueOpen;Layout.fillHeight:true;Layout.preferredWidth:page.effectiveQueueWidth;Layout.minimumWidth:page.effectiveQueueWidth;Layout.maximumWidth:page.effectiveQueueWidth;spacing:4
+                RowLayout {
+                    Layout.fillWidth:true;Layout.preferredHeight:36;spacing:2
+                    ArcaneToolButton {text:qsTr("Up Next (%1)").arg(page.upcoming.length);checkable:true;checked:!page.showHistory;onClicked:page.showHistory=false;Layout.fillWidth:true;padding:3}
+                    ArcaneToolButton {text:qsTr("History (%1)").arg(page.previous.length);checkable:true;checked:page.showHistory;onClicked:page.showHistory=true;Layout.fillWidth:true;padding:3}
                     ArcaneToolButton {
-                        objectName:"reshuffleQueue";text:qsTr("Reshuffle");icon.name:"media-playlist-shuffle"
+                        objectName:"reshuffleQueue";text:qsTr("Reshuffle");icon.name:"media-playlist-shuffle";display:QQC.AbstractButton.IconOnly;padding:4;Accessible.name:text
+                        QQC.ToolTip.visible:hovered;QQC.ToolTip.text:text
                         enabled:!!page.selected.available&&!!page.selected.canShuffle
                         onClicked:page.command("reshuffle")
                     }
                     ArcaneToolButton {
                         visible:!page.showHistory&&page.queueEditable
                         enabled:!!page.selected.canUndoQueue&&!page.queueDragging
-                        icon.name:"edit-undo";text:qsTr("Undo")
+                        icon.name:"edit-undo";text:qsTr("Undo");display:QQC.AbstractButton.IconOnly;padding:4;Accessible.name:text
                         onClicked:page.queueEdit("undo",page.queueContext(""),"")
                         QQC.ToolTip.visible:hovered
                         QQC.ToolTip.text:qsTr("Undo the last queue edit")
                     }
-                }
-                QQC.Label {
-                    visible:!page.showHistory&&page.queueEditable&&page.upcoming.length>0
-                    text:(page.selected.orderMode==="custom"||page.selected.orderMode==="filename")?qsTr("Queue edits are temporary. Edit the collection to change its permanent sequence."):qsTr("Drag to reorder, or right-click for playback actions.")
-                    color:Native.Appearance.colors.muted;font.pixelSize:11;Layout.fillWidth:true;wrapMode:Text.WordWrap
+                    ArcaneSidebarToggle {objectName:"hidePlaybackQueue";expanded:true;sidebarName:qsTr("playback queue");Layout.preferredWidth:30;Layout.preferredHeight:34;onClicked:page.toggleQueue()}
                 }
                 ListView {
                     id:queueList;objectName:"playbackQueue";Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:5
@@ -852,8 +903,8 @@ Item {
                         Rectangle {anchors.bottom:parent.bottom;anchors.left:parent.left;anchors.right:parent.right;height:1;color:Native.Appearance.colors.border;opacity:0.5}
                         readonly property bool editable:page.queueEditable&&!page.showHistory
                         readonly property int imageCount:Object.keys(modelData.images).length
-                        readonly property real nameMinimum:Math.min(120,Math.max(70,width*0.32))
-                        readonly property real previewWidth:Math.min(100,Math.max(12,Math.min(width*0.40,width-nameMinimum-(editable?126:66))/Math.max(1,imageCount)))
+                        readonly property real nameMinimum:Math.min(120,Math.max(70,width*0.42))
+                        readonly property real previewWidth:Math.min(100,Math.max(12,Math.min(width*0.40,width-nameMinimum-(editable?88:66))/Math.max(1,imageCount)))
                         RowLayout {
                             anchors.fill:parent;anchors.margins:6;spacing:6
                             Item {
@@ -909,14 +960,6 @@ Item {
                                 QQC.ToolTip.visible:nameHover.hovered&&truncated;QQC.ToolTip.text:text
                                 HoverHandler {id:nameHover}
                             }
-                            ArcaneToolButton {
-                                visible:queueRow.editable
-                                icon.name:"view-more-symbolic"
-                                onClicked:page.openQueueMenu(queueRow.modelData.id)
-                                QQC.ToolTip.visible:hovered
-                                QQC.ToolTip.text:qsTr("Queue actions")
-                                Accessible.name:qsTr("Queue actions")
-                            }
                         }
                         MouseArea {
                             anchors.fill:parent
@@ -947,6 +990,11 @@ Item {
                             }
                         }
                     }
+                }
+                QQC.Label {
+                    visible:!page.showHistory&&page.queueEditable&&page.upcoming.length>0
+                    text:(page.selected.orderMode==="custom"||page.selected.orderMode==="filename")?qsTr("Queue edits are temporary. Edit the set to change its permanent sequence."):qsTr("Drag to reorder, or right-click for playback actions.")
+                    color:Native.Appearance.colors.muted;font.pixelSize:11;Layout.fillWidth:true;wrapMode:Text.WordWrap
                 }
                 QQC.Label {
                     visible:queueList.count===0;Layout.fillWidth:true;wrapMode:Text.WordWrap;color:Native.Appearance.colors.muted

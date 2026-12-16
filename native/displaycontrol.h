@@ -57,6 +57,7 @@ public:
     QVariantMap libraryState() const {return libraryState_;}
     void setLibraryState(const QVariantMap &state) {
         if (libraryState_==state) return;
+        if(libraryState_.value("current")!=state.value("current"))independentTimer_.clearPausedSeek();
         libraryState_=state;emit libraryStateChanged();notifyRegistry();
     }
     Q_INVOKABLE bool uniqueRegisteredEndpoint(const QString &id,const QVariantMap &registered) const {
@@ -182,6 +183,20 @@ public:
         auto *client=libraryClient(id,registered);
         if(!client||!groupCompatible(client)||!runtime()->groupFor(id).isEmpty())return -1;
         return client->independentTimer_.remaining();
+    }
+    Q_INVOKABLE QString seekPlaybackRemaining(const QString &kind,const QString &id,const QVariantMap &registered,int ms,const QString &expected){
+        if(kind=="group")return runtime()->seekRemaining(id,ms,expected);
+        runtime()->refresh();
+        if(!runtime()->error().isEmpty())return runtime()->error();
+        auto *client=libraryClient(id,registered);
+        if(kind!="display"||!client||!groupCompatible(client)||!runtime()->groupFor(id).isEmpty())
+            return tr("Independent local display is unavailable.");
+        const auto row=client->libraryState_.value("playback").toMap();
+        if(row.value("current").toString()!=expected||expected.isEmpty()||
+            !row.value("canNext").toBool()||row.value("waiting").toBool()||
+            !client->independentTimer_.seekRemaining(ms,row.value("paused").toBool()))
+            return tr("The selected rotation is no longer seekable.");
+        return {};
     }
     // Dedicated setup adapter. Do not route the wizard through the normal
     // start/reuse group action or a fire-and-forget interval signal.

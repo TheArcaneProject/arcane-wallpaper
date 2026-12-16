@@ -121,6 +121,10 @@ WallpaperItem {
         setRotationSeconds(seconds)
         return rotationSeconds===seconds
     }
+    function requestPlaybackSeek(kind,id,remaining,expected){
+        if(!displayEndpoint)return qsTr("Display control unavailable.")
+        return displayEndpoint.seekPlaybackRemaining(kind,id,assignmentDisplays,remaining,expected)
+    }
     function requestPlaybackInterval(kind,id,seconds){
         if(!displayEndpoint)return qsTr("Display control unavailable.")
         return displayEndpoint.setPlaybackInterval(kind,id,assignmentDisplays,seconds)

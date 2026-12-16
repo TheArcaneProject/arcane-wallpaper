@@ -84,6 +84,14 @@ public:
         auto *engine=engines_.value(id,nullptr);
         return engine?engine->remaining():-1;
     }
+    QString seekRemaining(const QString &id,int ms,const QString &expected){
+        refresh();
+        if(!error().isEmpty())return error();
+        auto *engine=engines_.value(id,nullptr);
+        if(!engine||engine->state().value("current").toString()!=expected||
+            !engine->seekRemaining(ms))return tr("The selected rotation is no longer seekable.");
+        return {};
+    }
     QVariantMap playbackOverview(const QString &id)const{
         auto result=state(id);
         const auto sets=catalogue_.data().value("sets").toMap();

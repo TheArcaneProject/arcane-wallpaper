@@ -6,7 +6,8 @@ import Arcane.Wallpaper.Native 1.0 as Native
 
 GridLayout {
     id:editor
-    columns:width>=470?2:1
+    property bool compact:false
+    columns:!compact&&width>=470?2:1
     columnSpacing:12;rowSpacing:3
     property int seconds:300
     readonly property int draftSeconds:hours.value*3600+minutes.value*60+secs.value
@@ -28,8 +29,8 @@ GridLayout {
     component TimeField: Basic.SpinBox {
         id:field
         property string unitLabel:""
-        implicitWidth:62;implicitHeight:60
-        leftPadding:3;rightPadding:3;topPadding:15;bottomPadding:15
+        implicitWidth:editor.compact?34:62;implicitHeight:editor.compact?43:60
+        leftPadding:3;rightPadding:3;topPadding:editor.compact?12:15;bottomPadding:editor.compact?12:15
         editable:true
         wheelEnabled:false // Wheel adjustment is confined to the number box below.
         Accessible.name:unitLabel
@@ -38,7 +39,7 @@ GridLayout {
         validator:IntValidator {bottom:field.from;top:field.to}
         contentItem:TextInput {
             text:field.textFromValue(field.value,field.locale)
-            font.pixelSize:21;font.bold:true
+            font.pixelSize:editor.compact?16:21;font.bold:true
             color:field.enabled?Native.Appearance.colors.text:Native.Appearance.colors.disabled
             selectionColor:Native.Appearance.colors.selection
             selectedTextColor:Native.Appearance.colors.text
@@ -70,42 +71,48 @@ GridLayout {
             }
         }
         background:Rectangle {
-            x:0;y:15;width:field.width;height:field.height-30
-            radius:5;color:Native.Appearance.colors.input
-            border.color:field.activeFocus?Native.Appearance.colors.accent:Native.Appearance.colors.border
+            x:0;y:field.topPadding;width:field.width;height:field.height-field.topPadding-field.bottomPadding
+            radius:5;color:editor.compact?"transparent":Native.Appearance.colors.input
+            border.color:field.activeFocus?Native.Appearance.colors.accent:editor.compact?"transparent":Native.Appearance.colors.border
         }
         up.indicator:Rectangle {
-            x:0;y:0;width:field.width;height:15;radius:4
+            x:0;y:0;width:field.width;height:editor.compact?12:15;radius:4
             color:field.up.pressed?Native.Appearance.colors.selection:field.up.hovered?Native.Appearance.colors.hover:"transparent"
-            QQC.Label {anchors.centerIn:parent;text:"⌃";font.pixelSize:17;color:field.enabled&&field.value<field.to?Native.Appearance.colors.accentText:Native.Appearance.colors.disabled}
+            QQC.Label {anchors.centerIn:parent;text:"⌃";font.pixelSize:editor.compact?14:17;color:field.enabled&&field.value<field.to?Native.Appearance.colors.accentText:Native.Appearance.colors.disabled}
         }
         down.indicator:Rectangle {
-            x:0;y:field.height-height;width:field.width;height:15;radius:4
+            x:0;y:field.height-height;width:field.width;height:editor.compact?12:15;radius:4
             color:field.down.pressed?Native.Appearance.colors.selection:field.down.hovered?Native.Appearance.colors.hover:"transparent"
-            QQC.Label {anchors.centerIn:parent;text:"⌄";font.pixelSize:17;color:field.enabled&&field.value>field.from?Native.Appearance.colors.accentText:Native.Appearance.colors.disabled}
+            QQC.Label {anchors.centerIn:parent;text:"⌄";font.pixelSize:editor.compact?14:17;color:field.enabled&&field.value>field.from?Native.Appearance.colors.accentText:Native.Appearance.colors.disabled}
         }
         onValueModified:editor.commit()
     }
-    RowLayout {
-        Layout.alignment:Qt.AlignHCenter
+    Item {
+        Layout.alignment:editor.compact?Qt.AlignLeft:Qt.AlignHCenter
         Layout.columnSpan:1
-        spacing:5
+        implicitWidth:segments.implicitWidth+(editor.compact?8:0)
+        implicitHeight:segments.implicitHeight+(editor.compact?4:0)
+        Rectangle {anchors.fill:parent;visible:editor.compact;radius:9;color:Native.Appearance.colors.input;border.color:Native.Appearance.colors.border}
+        RowLayout {
+        id:segments;anchors.centerIn:parent
+        spacing:editor.compact?1:5
         ColumnLayout {
             spacing:1
             TimeField {id:hours;objectName:"clockHours";from:0;to:24;unitLabel:qsTr("Hours")}
-            QQC.Label {text:qsTr("Hours");color:Native.Appearance.colors.muted;Layout.alignment:Qt.AlignHCenter}
+            QQC.Label {visible:!editor.compact;text:qsTr("Hours");color:Native.Appearance.colors.muted;Layout.alignment:Qt.AlignHCenter}
         }
-        QQC.Label {text:":";font.pixelSize:23;color:Native.Appearance.colors.muted;Layout.alignment:Qt.AlignTop;Layout.topMargin:17}
+        QQC.Label {text:":";font.pixelSize:editor.compact?16:23;color:Native.Appearance.colors.muted;Layout.alignment:Qt.AlignTop;Layout.topMargin:editor.compact?12:17}
         ColumnLayout {
             spacing:1
             TimeField {id:minutes;objectName:"clockMinutes";from:0;to:59;unitLabel:qsTr("Minutes")}
-            QQC.Label {text:qsTr("Minutes");color:Native.Appearance.colors.muted;Layout.alignment:Qt.AlignHCenter}
+            QQC.Label {visible:!editor.compact;text:qsTr("Minutes");color:Native.Appearance.colors.muted;Layout.alignment:Qt.AlignHCenter}
         }
-        QQC.Label {text:":";font.pixelSize:23;color:Native.Appearance.colors.muted;Layout.alignment:Qt.AlignTop;Layout.topMargin:17}
+        QQC.Label {text:":";font.pixelSize:editor.compact?16:23;color:Native.Appearance.colors.muted;Layout.alignment:Qt.AlignTop;Layout.topMargin:editor.compact?12:17}
         ColumnLayout {
             spacing:1
             TimeField {id:secs;objectName:"clockSeconds";from:0;to:59;unitLabel:qsTr("Seconds")}
-            QQC.Label {text:qsTr("Seconds");color:Native.Appearance.colors.muted;Layout.alignment:Qt.AlignHCenter}
+            QQC.Label {visible:!editor.compact;text:qsTr("Seconds");color:Native.Appearance.colors.muted;Layout.alignment:Qt.AlignHCenter}
+        }
         }
     }
     Flow {
@@ -118,7 +125,7 @@ GridLayout {
                 required property var modelData
                 objectName:"intervalPreset"+modelData.seconds
                 text:modelData.label;highlighted:editor.draftSeconds===modelData.seconds
-                implicitWidth:Math.max(38,contentItem.implicitWidth+12);implicitHeight:30
+                implicitWidth:Math.max(editor.compact?31:38,contentItem.implicitWidth+(editor.compact?8:12));implicitHeight:editor.compact?24:30
                 leftPadding:6;rightPadding:6;topPadding:3;bottomPadding:3
                 onClicked:editor.preset(modelData.seconds)
                 Accessible.name:qsTr("Set draft interval to %1").arg(text)
