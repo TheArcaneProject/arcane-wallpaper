@@ -54,11 +54,10 @@ Item {
             var previous=findChild(transport,"previousWallpaper")
             var toggle=findChild(transport,"togglePlayback")
             var next=findChild(transport,"nextWallpaper")
-            var glyph=findChild(toggle,"rotationGlyph")
-            verify(previous&&toggle&&next&&glyph)
-            compare(glyph.halted,false)
-            compare(glyph.width,26)
-            compare(glyph.height,26)
+            verify(previous&&toggle&&next)
+            compare(toggle.icon.name,"media-playback-pause")
+            compare(toggle.icon.width,24)
+            compare(toggle.icon.height,24)
             compare(toggle.enabled,false)
             spy.clear()
             mouseClick(toggle)
@@ -74,10 +73,10 @@ Item {
             var activeColour=toggle.background.color.toString()
             transport.paused=true
             compare(toggle.text,"Resume rotation")
-            compare(glyph.halted,true)
+            compare(toggle.icon.name,"media-playback-start")
             verify(toggle.background.color.toString()!==activeColour)
             transport.paused=false
-            compare(glyph.halted,false)
+            compare(toggle.icon.name,"media-playback-pause")
             compare(toggle.background.color.toString(),activeColour)
             transport.paused=true
             mouseClick(toggle)

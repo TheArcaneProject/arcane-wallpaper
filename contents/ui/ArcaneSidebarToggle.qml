@@ -5,6 +5,7 @@ import Arcane.Wallpaper.Native 1.0 as Native
 ArcaneToolButton {
     id:control
     property bool expanded:true
+    property bool rightSide:false
     property string sidebarName:qsTr("sidebar")
     checkable:false
     implicitWidth:36;implicitHeight:36
@@ -16,6 +17,7 @@ ArcaneToolButton {
         ArcaneGlyph {
             anchors.centerIn:parent;width:20;height:20
             glyph:control.expanded?"sidebar-close":"sidebar-open"
+            transform:Scale {origin.x:10;xScale:control.rightSide?-1:1}
             color:control.enabled?Native.Appearance.colors.accent:Native.Appearance.colors.disabled
         }
     }

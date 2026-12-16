@@ -802,12 +802,24 @@ Item {
                     enabled:page.seekable
                     property string seekTarget:""
                     property string seekCurrent:""
+                    property real seekDraft:0
                     onPressedChanged:{
-                        if(pressed){seekTarget=page.targetKey;seekCurrent=String(page.selected.current||"")}
-                        else if(seekTarget){page.seekRotation(value,seekTarget,seekCurrent);seekTarget=""}
+                        if(pressed){
+                            seekTarget=page.targetKey;seekCurrent=String(page.selected.current||"");seekDraft=value
+                        }else if(seekTarget){
+                            Qt.callLater(function(){
+                                if(!seekBar.pressed&&seekBar.seekTarget){
+                                    page.seekRotation(seekBar.seekDraft,seekBar.seekTarget,seekBar.seekCurrent)
+                                    seekBar.seekTarget=""
+                                }
+                            })
+                        }
                     }
-                    onMoved:if(!pressed)page.seekRotation(value,page.targetKey,String(page.selected.current||""))
-                    Binding {target:seekBar;property:"value";value:page.rotationProgress;when:!seekBar.pressed;restoreMode:Binding.RestoreNone}
+                    onMoved:{
+                        if(seekTarget)seekDraft=value
+                        else if(!pressed)page.seekRotation(value,page.targetKey,String(page.selected.current||""))
+                    }
+                    Binding {target:seekBar;property:"value";value:page.rotationProgress;when:!seekBar.pressed&&!seekBar.seekTarget;restoreMode:Binding.RestoreNone}
                     Accessible.name:qsTr("Adjust rotation countdown")
                     QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Seek to %1 remaining").arg(page.countdownText(page.selected.interval*(1-value)))
                     background:Rectangle {
@@ -845,7 +857,9 @@ Item {
                         ArcaneComboBox {
                             id:orderChoice;objectName:"playbackOrderMode"
                             anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter
-                            width:Math.max(116,orderMeasure.implicitWidth+42)
+                            width:Math.max(116,orderMeasure.implicitWidth+58)
+                            leftPadding:30
+                            ArcaneGlyph {anchors.left:parent.left;anchors.leftMargin:7;anchors.verticalCenter:parent.verticalCenter;width:16;height:16;glyph:["shuffle","name-order","custom-order"][orderChoice.currentIndex];color:Native.Appearance.colors.accentText}
                             visible:!!page.playingSetId
                             model:[qsTr("Shuffle"),qsTr("Name Order"),qsTr("Custom Order")]
                             currentIndex:Math.max(0,["shuffle","filename","custom"].indexOf(page.selected.orderMode||"shuffle"))
@@ -868,7 +882,7 @@ Item {
                 }
             }
             ArcaneSidebarToggle {
-                visible:!page.queueOpen;expanded:false;sidebarName:qsTr("playback queue")
+                visible:!page.queueOpen;expanded:false;rightSide:true;sidebarName:qsTr("playback queue")
                 objectName:"showPlaybackQueue";Layout.alignment:Qt.AlignTop;Layout.preferredWidth:36;Layout.preferredHeight:36
                 onClicked:page.toggleQueue()
             }
@@ -892,7 +906,7 @@ Item {
                         QQC.ToolTip.visible:hovered
                         QQC.ToolTip.text:qsTr("Undo the last queue edit")
                     }
-                    ArcaneSidebarToggle {objectName:"hidePlaybackQueue";expanded:true;sidebarName:qsTr("playback queue");Layout.preferredWidth:30;Layout.preferredHeight:34;onClicked:page.toggleQueue()}
+                    ArcaneSidebarToggle {objectName:"hidePlaybackQueue";expanded:true;rightSide:true;sidebarName:qsTr("playback queue");Layout.preferredWidth:30;Layout.preferredHeight:34;onClicked:page.toggleQueue()}
                 }
                 ListView {
                     id:queueList;objectName:"playbackQueue";Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:5

@@ -7,7 +7,7 @@ import Arcane.Wallpaper.Native 1.0 as Native
 GridLayout {
     id:editor
     property bool compact:false
-    columns:!compact&&width>=470?2:1
+    columns:width>=(compact?330:470)?2:1
     columnSpacing:12;rowSpacing:3
     property int seconds:300
     readonly property int draftSeconds:hours.value*3600+minutes.value*60+secs.value

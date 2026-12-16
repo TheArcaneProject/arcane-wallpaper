@@ -66,9 +66,10 @@ Item {
             var seek=findChild(page,"rotationSeek")
             verify(seek)
             tryCompare(seek,"enabled",true)
-            page.seekRotation(0.75,page.targetKey,"seek-test")
-            compare(fake.seekWrites,1)
-            compare(fake.soughtRemaining,75000)
+            // Exercise the actual seek handle, not just its adapter.
+            mouseClick(seek,Math.round(seek.width*0.75),Math.round(seek.height/2))
+            tryCompare(fake,"seekWrites",1)
+            verify(Math.abs(fake.soughtRemaining-75000)<10000)
             compare(fake.seekTarget,"display:wide")
             compare(fake.intervalWrites,0)
             page.seekRotation(0.5,page.targetKey,"stale")
