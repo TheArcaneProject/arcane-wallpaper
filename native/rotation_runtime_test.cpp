@@ -268,8 +268,10 @@ int main(int argc,char **argv){
             if(id.isEmpty())return 90;
             sceneIds.append(id);expectedImages.insert(id,images);
         }
+        QVariantList customOrder;
+        for(const auto &sceneId:sceneIds)customOrder.append(sceneId);
         const auto pool=cat.saveCollectionOrdered("",{},"Distinct custom scenes",{},sceneIds,{},{},
-            "custom",{},sceneIds);
+            "custom",{},customOrder);
         if(pool.isEmpty())return 91;
         auto matches=[&](RotationRuntime &runtime,const QString &groupId,const QString &scene){
             const auto state=runtime.state(groupId);
