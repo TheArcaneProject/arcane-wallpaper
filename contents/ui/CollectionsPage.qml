@@ -21,6 +21,8 @@ Item {
     signal configureDisplaysRequested()
     property bool useSharedLibrary:false
     signal sharedLibraryRequested(string mode,var urls,var context)
+    // A suspended Library selection must never attach to a different draft.
+    signal sharedLibraryInvalidated()
     function requestSharedAdditions(forMatrix){
         if(forMatrix&&(!matrix.active||!matrix.item||matrix.item.phase!=="review"))return
         reload()
@@ -236,8 +238,8 @@ Item {
         var choice=available.find(function(r){return r.id===editId})||available.find(function(r){return activeLabels(r.id).length>0})||available.find(function(r){return Workspace.matches(collections[r.id],monitorMode)})||available[0]
         load(choice?choice.id:"")
     }
-    function beginEdit(){if(editId){editing=true;clearSelection()}}
-    function finishEdit(){if(!dirty){sequenceActive=false;editing=false;clearSelection()}}
+    function beginEdit(){if(editId){sharedLibraryInvalidated();editing=true;clearSelection()}}
+    function finishEdit(){if(!dirty){sharedLibraryInvalidated();sequenceActive=false;editing=false;clearSelection()}}
     property var original:({})
     property var images:[]
     property var setIds:[]
@@ -371,6 +373,7 @@ Item {
         if(JSON.stringify(next)!==JSON.stringify(pool))pool=next
     }
     function load(id){
+        sharedLibraryInvalidated()
         sequenceActive=false
         editing=false
         editId=collections[id]?id:""
@@ -702,7 +705,7 @@ Item {
             RowLayout {
                 Item {Layout.fillWidth:true}
                 ArcaneButton {text:qsTr("Cancel");onClicked:picker.close()}
-                ArcaneButton {objectName:"confirmLibrarySelection";text:picker.addingToMatrix?qsTr("Find companions"):picker.creating?(win.monitorMode==="multi"?qsTr("Review scenes"):qsTr("Create set")):qsTr("Add selected");enabled:picker.chosen.length>0;onClicked:{var urls=picker.chosen.slice(),create=picker.creating,append=picker.addingToMatrix;picker.close();if(append&&matrix.active&&matrix.item)matrix.item.addLibraryArtwork(urls);else if(create)win.createFromImages(urls);else if(!append)win.addManual(urls)}}
+                ArcaneButton {objectName:"confirmLibrarySelection";text:picker.addingToMatrix?qsTr("Add to set"):picker.creating?(win.monitorMode==="multi"?qsTr("Review scenes"):qsTr("Create set")):qsTr("Add to set");enabled:picker.chosen.length>0;onClicked:{var urls=picker.chosen.slice(),create=picker.creating,append=picker.addingToMatrix;picker.close();if(append&&matrix.active&&matrix.item)matrix.item.addLibraryArtwork(urls);else if(create)win.createFromImages(urls);else if(!append)win.addManual(urls)}}
             }
         }
     }
@@ -979,6 +982,7 @@ Item {
     }
     function openMatrix(path, id, selection) {
         if (editing || dirty || matrix.active) return
+        sharedLibraryInvalidated()
         matrix.existingSetId=id||""
         matrix.active = true
         matrix.item.begin(path, id, selection || [])
@@ -989,6 +993,7 @@ Item {
         objectName: "monitorReviewLoader"
         anchors.fill: parent
         active: false
+        onActiveChanged:if(!active)win.sharedLibraryInvalidated()
         sourceComponent: MonitorMatrix {
             engine: win.engine
             playback: control

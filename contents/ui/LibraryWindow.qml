@@ -420,7 +420,10 @@ Window {
         readonly property bool libraryPickAdding:libraryPickMode==="matrix-add"||libraryPickMode==="single-add"
         readonly property int libraryPickSuggestionCount:Object.keys(libraryPickContext).filter(function(u){return libraryPickContext[u].kind==="suggested"}).length
         function beginSetLibrarySelection(mode,urls,context){
-            if(libraryPickMode)return
+            if(libraryPickMode){
+                if(libraryPickMode===mode){navigate(0);return}
+                finishSetLibrarySelection(false,"",true)
+            }
             beforeLibraryPick={marked:marked.slice(),selected:selected,anchor:selectionAnchor,displayOnly:thisDisplay.checked}
             libraryPickMode=mode
             libraryPickContext=context||({})
@@ -430,23 +433,52 @@ Window {
             navigate(0)
             refresh()
         }
-        function finishSetLibrarySelection(accept,folder){
+        function finishSetLibrarySelection(accept,folder,stayOnPage){
             if(!libraryPickMode)return
             var mode=libraryPickMode,urls=markedImages(),saved=beforeLibraryPick
             if(accept&&!folder&&!urls.length)return
+            pickerMenu.close()
+            contextClick.cancelDrag();dragBase=[]
             libraryPickMode="";beforeLibraryPick=({});libraryPickContext=({});libraryPickSuggestedOnly=false
             thisDisplay.checked=!!saved.displayOnly
             setSelection(saved.marked||[],saved.selected||"")
             selectionAnchor=saved.anchor||""
             refresh()
-            if(navigate(1)&&accept)collectionsLoader.item.completeSharedLibrarySelection(mode,urls,folder||"")
+            if(!stayOnPage&&navigate(1)&&accept)collectionsLoader.item.completeSharedLibrarySelection(mode,urls,folder||"")
+        }
+        function invalidateSetLibrarySelection(){
+            if(!libraryPickMode)return
+            finishSetLibrarySelection(false,"",true)
+            actionNotice=qsTr("Wallpaper selection cancelled because the set editor changed.")
+            actionError=false
+        }
+        readonly property string libraryPickConfirmText:libraryPickAdding?qsTr("Add to set"):libraryPickMode==="multi"?qsTr("Review scenes"):qsTr("Create set")
+        function openPickerMenu(url){
+            if(!libraryPickMode||!url)return
+            if(marked.indexOf(url)<0)selectTile(url,"context")
+            menuUrl=url
+            pickerMenu.popup()
+        }
+        QQC.Menu {
+            id:pickerMenu
+            objectName:"sharedLibraryContextMenu"
+            QQC.MenuItem {
+                objectName:"contextSharedLibraryConfirm"
+                text:library.libraryPickConfirmText
+                enabled:library.markedImages().length>0
+                onTriggered:library.finishSetLibrarySelection(true,"")
+            }
+            QQC.MenuItem {text:qsTr("Select all shown");enabled:library.visibleImages().length>0;onTriggered:library.selectVisible()}
+            QQC.MenuItem {text:qsTr("Clear selection");enabled:library.markedImages().length>0;onTriggered:library.setSelection([],"")}
+            QQC.MenuItem {text:qsTr("Preview");visible:!library.multiSelected;onTriggered:library.openImagePreview(library.menuUrl)}
         }
         function selectedFolderUrl(){
             if(navigationMode!==1||navigationKey===null)return ""
             return "file://"+String(navigationKey).split("/").map(encodeURIComponent).join("/")
         }
         function navigate(index){
-            if(index<0||index>5||(index>0&&(engine.sourceMode!==0||libraryPickMode)))return false
+            if(index<0||index>5||(index>0&&engine.sourceMode!==0))return false
+            if(index!==pageIndex){pickerMenu.close();contextClick.cancelDrag();dragBase=[]}
             var loader=[null,collectionsLoader,setsLoader,playbackLoader,displaysLoader,foldersLoader][index]
             if(loader&&!loader.active){
                 var files=["","CollectionsPage.qml","WallpaperSetsPage.qml","PlaybackPage.qml","DisplayDiscoveryPage.qml","LibraryFoldersPage.qml"]
@@ -760,7 +792,7 @@ Window {
             if(JSON.stringify(retained)!==JSON.stringify(marked))setSelection(retained,selected)
             else if(selected && !marked.length && pool.indexOf(selected)<0)selected="";
         }
-        readonly property bool galleryShortcutAvailable:pageIndex===0&&visible&&!viewOptions.visible&&!selectionActions.visible&&!imageMenu.visible&&!assignmentDialog.visible&&!imagePreview.visible&&!advancedPreferences.visible&&!(setupWizard&&setupWizard.visible)
+        readonly property bool galleryShortcutAvailable:pageIndex===0&&visible&&!viewOptions.visible&&!selectionActions.visible&&!imageMenu.visible&&!pickerMenu.visible&&!assignmentDialog.visible&&!imagePreview.visible&&!advancedPreferences.visible&&!(setupWizard&&setupWizard.visible)
         GallerySelectionShortcuts {
             active:library.galleryShortcutAvailable
             canSelectAll:!!engine&&engine.sourceMode===0
@@ -812,8 +844,15 @@ Window {
                 localMode:!!library.engine&&library.engine.sourceMode===0
                 accent:library.accent
                 muted:library.muted
-                enabled:!library.libraryPickMode
                 onRequested:function(index){library.navigate(index>1?index+1:index)}
+            }
+            RowLayout {
+                objectName:"suspendedLibraryPicker"
+                visible:!!library.libraryPickMode&&library.pageIndex!==0
+                Layout.fillWidth:true
+                QQC.Label {text:qsTr("Wallpaper selection in progress · %1 selected").arg(library.markedImages().length);color:library.muted;Layout.fillWidth:true;elide:Text.ElideRight}
+                ArcaneButton {text:qsTr("Resume selection");onClicked:library.navigate(0)}
+                ArcaneButton {text:qsTr("Cancel selection");onClicked:library.finishSetLibrarySelection(false,"",true)}
             }
             StackLayout {
                 Layout.fillWidth:true;Layout.fillHeight:true;currentIndex:library.workspaceIndex
@@ -1143,7 +1182,8 @@ Window {
                         onClearRequested:{library.dragBase=[];library.setSelection([],"");grid.forceActiveFocus()}
                         onArtworkRequested:function(url){
                             if(engine.sourceMode===0){
-                                if(!library.libraryPickMode)library.openDisplayMenu(url)
+                                if(library.libraryPickMode)library.openPickerMenu(url)
+                                else library.openDisplayMenu(url)
                             }else{
                                 library.setSelection([url],url)
                                 library.openDisplayMenu(url)
@@ -1181,7 +1221,8 @@ Window {
                                 function onManageSavedGroups(){library.navigate(2)}
                                 function onSetCreated(id){library.clearTemporarySelection()}
                                 function onConfigureDisplaysRequested(){library.navigate(4)}
-                                function onSharedLibraryRequested(mode,urls,context){library.beginSetLibrarySelection(mode,urls,context)}}
+                                function onSharedLibraryRequested(mode,urls,context){library.beginSetLibrarySelection(mode,urls,context)}
+                                function onSharedLibraryInvalidated(){library.invalidateSetLibrarySelection()}}
                             onLoaded:if(item){item.embeddedWorkspace=true;item.useSharedLibrary=true;item.expertControls=Qt.binding(function(){return library.expertControls})}
                         }
                         Loader {id:setsLoader;active:false;asynchronous:false
@@ -1247,7 +1288,7 @@ Window {
                     ArcaneButton {text:qsTr("Select all shown");enabled:library.visibleImages().length>0;onClicked:library.selectVisible()}
                     ArcaneButton {text:qsTr("Clear");enabled:library.markedImages().length>0;onClicked:library.setSelection([],"")}
                     ArcaneButton {text:qsTr("Use entire folder");visible:!library.libraryPickAdding&&!!library.selectedFolderUrl();onClicked:library.finishSetLibrarySelection(true,library.selectedFolderUrl());QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Link this library folder recursively and keep its membership updated.")}
-                    ArcaneButton {objectName:"sharedLibraryConfirm";text:library.libraryPickMode==="matrix-add"?qsTr("Find companions"):library.libraryPickMode==="single-add"?qsTr("Add selected"):library.libraryPickMode==="multi"?qsTr("Review scenes"):qsTr("Create set");highlighted:true;enabled:library.markedImages().length>0;onClicked:library.finishSetLibrarySelection(true,"")}
+                    ArcaneButton {objectName:"sharedLibraryConfirm";text:library.libraryPickConfirmText;highlighted:true;enabled:library.markedImages().length>0;onClicked:library.finishSetLibrarySelection(true,"")}
                 }
                 Item {visible:library.pageIndex!==0;Layout.fillWidth:true}
                 Item {
