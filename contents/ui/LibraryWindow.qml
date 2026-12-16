@@ -8,7 +8,7 @@ import "libraryLayout.js" as LibraryLayout
 import "companionDiscovery.js" as Companions
 import "librarySelection.js" as Selection
 Window {
-        id: library; title: qsTr("Arcane Wallpaper Engine"); width: 1180; height: 780; minimumWidth: 700; minimumHeight: 580; color:Native.Appearance.colors.background
+        id: library; title: library.expertControls ? qsTr("Arcane Wallpaper Engine (Expert Mode)") : qsTr("Arcane Wallpaper Engine"); width: 1180; height: 780; minimumWidth: 700; minimumHeight: 580; color:Native.Appearance.colors.background
         SystemPalette { id: systemPalette }
         property var engine
         property var dashboard
