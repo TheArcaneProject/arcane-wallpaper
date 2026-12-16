@@ -7,7 +7,8 @@ import Arcane.Wallpaper.Native 1.0 as Native
 GridLayout {
     id:editor
     property bool compact:false
-    columns:width>=(compact?330:470)?2:1
+    columns:!compact&&width>=470?2:1
+    readonly property real presetMinimumWidth:presets.fullWidth
     columnSpacing:12;rowSpacing:3
     property int seconds:300
     readonly property int draftSeconds:hours.value*3600+minutes.value*60+secs.value
@@ -88,7 +89,7 @@ GridLayout {
         onValueModified:editor.commit()
     }
     Item {
-        Layout.alignment:editor.compact?Qt.AlignLeft:Qt.AlignHCenter
+        Layout.alignment:Qt.AlignHCenter
         Layout.columnSpan:1
         implicitWidth:segments.implicitWidth+(editor.compact?8:0)
         implicitHeight:segments.implicitHeight+(editor.compact?4:0)
@@ -116,16 +117,28 @@ GridLayout {
         }
     }
     Flow {
-        Layout.fillWidth:true;Layout.minimumWidth:0;Layout.preferredHeight:childrenRect.height;Layout.alignment:Qt.AlignVCenter
+        id:presets
+        readonly property real fullWidth:{
+            var total=0
+            for(var i=0;i<presetRepeater.count;i++){
+                var button=presetRepeater.itemAt(i)
+                if(button)total+=button.implicitWidth
+            }
+            return total+Math.max(0,presetRepeater.count-1)*spacing
+        }
+        Layout.fillWidth:!editor.compact;Layout.minimumWidth:editor.compact?fullWidth:0
+        Layout.preferredWidth:editor.compact?fullWidth:implicitWidth;Layout.preferredHeight:childrenRect.height;Layout.alignment:Qt.AlignHCenter
         layoutDirection:Qt.LeftToRight
         spacing:4
         Repeater {
+            id:presetRepeater
             model:[{seconds:30,label:qsTr("30s")},{seconds:60,label:qsTr("1m")},{seconds:300,label:qsTr("5m")},{seconds:900,label:qsTr("15m")},{seconds:1800,label:qsTr("30m")}]
             delegate:ArcaneButton {
                 required property var modelData
                 objectName:"intervalPreset"+modelData.seconds
                 text:modelData.label;highlighted:editor.draftSeconds===modelData.seconds
-                implicitWidth:Math.max(editor.compact?31:38,contentItem.implicitWidth+(editor.compact?8:12));implicitHeight:editor.compact?24:30
+                implicitWidth:Math.max(editor.compact?34:38,contentItem.implicitWidth+leftPadding+rightPadding+2);implicitHeight:editor.compact?26:30
+                width:implicitWidth;height:implicitHeight
                 leftPadding:6;rightPadding:6;topPadding:3;bottomPadding:3
                 onClicked:editor.preset(modelData.seconds)
                 Accessible.name:qsTr("Set draft interval to %1").arg(text)

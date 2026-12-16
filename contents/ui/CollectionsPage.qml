@@ -92,11 +92,15 @@ Item {
         clearSelection()
     }
     function displayLabel(id){var row=displays.find(function(d){return d.id===id});return row?row.label:qsTr("Registered display")}
+    function arrangementLabel(row){
+        var members=Array.prototype.map.call(row.members||[],function(id){return win.displayLabel(id)}).join(" + ")
+        return win.expertControls?(row.name||members):members
+    }
     function activeLabels(id){
         if(!id)return []
         var labels=[]
         Object.keys(bindings).forEach(function(d){if(bindings[d]===id&&!Object.keys(groups).some(function(g){return groups[g].enabled&&Array.prototype.indexOf.call(groups[g].members||[],d)>=0}))labels.push(displayLabel(d))})
-        Object.keys(groups).forEach(function(g){var row=groups[g];if(row.enabled&&row.collectionId===id)labels.push(row.name+qsTr(" (synchronised)"))})
+        Object.keys(groups).forEach(function(g){var row=groups[g];if(row.enabled&&row.collectionId===id)labels.push(win.expertControls?win.arrangementLabel(row)+qsTr(" (synchronised)"):qsTr("Synchronised across %1 displays").arg((row.members||[]).length))})
         return labels
     }
     readonly property var compatibleArrangements:Object.keys(groups).filter(function(id){
@@ -490,7 +494,7 @@ Item {
                 delegate:ArcaneButton {
                     required property string modelData
                     width:Math.max(1,arrangementList.width-12)
-                    text:(win.groups[modelData]||{}).name||modelData
+                    text:win.arrangementLabel(win.groups[modelData]||{})
                     onClicked:{arrangementChoice.close();win.switchArrangement(modelData)}
                 }
             }
@@ -522,7 +526,7 @@ Item {
             groupId=row.group
             snapshot=JSON.parse(JSON.stringify(group))
             var others=snapshot.members.filter(function(k){return k!==row.id}).map(function(k){return win.displayLabel(k)})
-            prompt=qsTr("Use “%1” on %2 and stop synchronised playback for “%3”?").arg(nameField.text).arg(row.label).arg(group.name)
+            prompt=qsTr("Use “%1” on %2 and stop synchronised playback for “%3”?").arg(nameField.text).arg(row.label).arg(win.arrangementLabel(group))
                 +"\n\n"+qsTr("These monitors will return to their own sets or folders — %1. The arrangement will stay saved.").arg(others.join(", "))
             open()
         }
@@ -562,7 +566,7 @@ Item {
                         ColumnLayout {
                             Layout.fillWidth:true
                             QQC.Label {text:displayRow.modelData.label;color:Native.Appearance.colors.text;font.bold:true;Layout.fillWidth:true;elide:Text.ElideRight}
-                            QQC.Label {text:displayRow.modelData.group?qsTr("Synchronised • %1").arg((win.groups[displayRow.modelData.group]||{}).name||qsTr("Active")):displayRow.currentId && win.collections[displayRow.currentId]?win.collections[displayRow.currentId].name:qsTr("Folder rotation");color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight}
+                            QQC.Label {text:displayRow.modelData.group?qsTr("Synchronised • %1").arg(win.arrangementLabel(win.groups[displayRow.modelData.group]||{})||qsTr("Active")):displayRow.currentId && win.collections[displayRow.currentId]?win.collections[displayRow.currentId].name:qsTr("Folder rotation");color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight}
                             QQC.Label {visible:!displayRow.modelData.available;text:qsTr("Offline — applies when available");color:Native.Appearance.colors.warning;font.pixelSize:11}
                         }
                         ArcaneButton {
@@ -1196,14 +1200,16 @@ Item {
                         var best=0
                         var maxCols=Math.max(1,Math.min(n,Math.floor(availableWidth/minimum)))
                         for(var cols=1;cols<=maxCols;cols++){
-                            var w=availableWidth/cols
-                            var h=win.setsMode?Math.max(100,Math.ceil(w*0.29)+36):Math.max(90,Math.ceil(w*0.57)+24)
-                            if(Math.ceil(n/cols)*h<=height)best=Math.max(best,w)
+                            var rows=Math.ceil(n/cols)
+                            var rowBudget=Math.floor(height/rows)
+                            if(rowBudget<90)continue
+                            var w=Math.min(availableWidth/cols,Math.floor((rowBudget-(win.setsMode?28:24))/(win.setsMode?0.29:0.57)))
+                            if(w>=Math.min(minimum,availableWidth))best=Math.max(best,w)
                         }
                         return best||availableWidth/maxCols
                     }
                     cellWidth:win.editing?Math.min(availableWidth,baseWidth):fitWidth
-                    cellHeight:win.setsMode?Math.max(100,Math.ceil(cellWidth*0.29)+36):Math.max(90,Math.ceil(cellWidth*0.57)+24)
+                    cellHeight:win.setsMode?Math.max(win.editing?100:90,Math.ceil(cellWidth*0.29)+(win.editing?36:28)):Math.max(90,Math.ceil(cellWidth*0.57)+24)
                     // Keep a bounded offscreen buffer so images can decode before
                     // entering the viewport, and survive short reverse scrolls.
                     cacheBuffer:LibraryLayout.galleryCacheBuffer(cellHeight,720)
@@ -1237,7 +1243,7 @@ Item {
                         readonly property bool marked:win.editing&&win.selected.indexOf(modelData)>=0
                         ArcaneSelectionSurface {anchors.fill:parent;anchors.margins:3;selected:tile.marked;hovered:tileMouse.containsMouse&&!gallery.moving;border.color:tile.marked?Native.Appearance.colors.accent:"transparent";border.width:tile.marked?2:0}
                         ColumnLayout {
-                            anchors.fill:parent;anchors.margins:5;spacing:3
+                            anchors.fill:parent;anchors.margins:5;spacing:win.editing?3:1
                             Item {
                                 id:artwork;Layout.fillWidth:true;Layout.fillHeight:true
                                 Row {

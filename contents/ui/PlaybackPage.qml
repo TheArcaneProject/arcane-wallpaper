@@ -239,6 +239,13 @@ Item {
     readonly property var activeGroups:targets.filter(function(t){return t.kind==="group"})
     readonly property var independentTargets:targets.filter(function(t){return t.kind==="display"&&!t.legacy&&(!t.available||t.local)})
     readonly property bool hasLegacy:targets.some(function(t){return t.kind==="display"&&t.legacy})
+    function sessionLabel(row,disambiguate){
+        if(row.kind!=="group")return row.label
+        var name=row.collectionName||qsTr("All compatible scenes")
+        if(expertControls)return row.collectionName&&row.collectionName!==row.label?name+" — "+row.label:row.label
+        var duplicates=sessionTargets.filter(function(t){return (t.collectionName||"")===(row.collectionName||"")}).length>1
+        return disambiguate&&duplicates?name+" — "+groupMembers(row):name
+    }
     function groupMembers(row){
         return Array.prototype.map.call(row.members||[],function(id){
             var display=engine.assignmentDisplays[id]
@@ -458,9 +465,9 @@ Item {
                         anchors.left:parent.left;anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter;anchors.margins:10
                         ColumnLayout {
                             Layout.fillWidth:true
-                            QQC.Label {text:arrangementRow.modelData.label;Layout.fillWidth:true;font.bold:true;color:Native.Appearance.colors.text;elide:Text.ElideRight}
+                            QQC.Label {text:page.sessionLabel(arrangementRow.modelData,false);Layout.fillWidth:true;font.bold:true;color:Native.Appearance.colors.text;elide:Text.ElideRight}
                             QQC.Label {text:page.groupMembers(arrangementRow.modelData);Layout.fillWidth:true;wrapMode:Text.WordWrap;color:Native.Appearance.colors.muted}
-                            QQC.Label {text:arrangementRow.modelData.collectionName||qsTr("All compatible scenes");Layout.fillWidth:true;elide:Text.ElideRight;color:Native.Appearance.colors.muted}
+                            QQC.Label {visible:page.expertControls;text:arrangementRow.modelData.collectionName||qsTr("All compatible scenes");Layout.fillWidth:true;elide:Text.ElideRight;color:Native.Appearance.colors.muted}
                         }
                         ArcaneButton {
                             text:arrangementPicker.action==="stop"?qsTr("Return to independent"):arrangementPicker.action==="rename"?qsTr("Rename…"):qsTr("Change…")
@@ -577,7 +584,7 @@ Item {
                     id:choice;objectName:"sessionTarget"
                     width:Math.min(245,Math.max(150,page.width*0.20))
                     enabled:page.sessionTargets.length>0
-                    model:page.sessionTargets.map(function(t){return {key:page.targetId(t),label:(t.kind==="group"&&t.collectionName?(t.collectionName===t.label?t.collectionName:t.collectionName+" — "+t.label):t.label)+(!t.available?qsTr(" (offline)"):t.legacy?qsTr(" (legacy duo)"):"")}})
+                    model:page.sessionTargets.map(function(t){return {key:page.targetId(t),label:page.sessionLabel(t,true)+(!t.available?qsTr(" (offline)"):t.legacy?qsTr(" (legacy duo)"):"")}})
                     textRole:"label"
                     displayText:currentIndex>=0?currentText:page.sessionView==="group"?qsTr("Not Playing"):qsTr("No Independent Displays")
                     currentIndex:page.sessionTargets.findIndex(function(t){return page.targetId(t)===page.targetKey})
@@ -594,7 +601,7 @@ Item {
                     id:arrangementMenu
                     QQC.MenuItem {text:qsTr("Start Synchronised Playback…");onTriggered:page.startSync(null)}
                     QQC.MenuItem {text:qsTr("Change Set or Displays…");onTriggered:page.grouped?page.startSync(page.selected):page.chooseArrangement("change")}
-                    QQC.MenuItem {text:qsTr("Rename Playback Session…");onTriggered:page.grouped?page.renameArrangement(page.selected):page.chooseArrangement("rename")}
+                    QQC.MenuItem {visible:page.expertControls;text:qsTr("Rename Playback Session…");onTriggered:page.grouped?page.renameArrangement(page.selected):page.chooseArrangement("rename")}
                     QQC.MenuItem {text:qsTr("Return to Independent…");onTriggered:page.grouped?page.stopSync(page.selected.id):page.chooseArrangement("stop")}
                 }
             }
@@ -608,7 +615,7 @@ Item {
             ArcaneCheckBox {text:qsTr("Follow window’s display");checked:page.followDisplay;onToggled:page.setFollow(checked)}
             QQC.Label {
                 visible:page.grouped&&!!page.selected.id
-                text:page.groupMembers(page.selected);color:Native.Appearance.colors.accentText
+                text:page.expertControls?page.groupMembers(page.selected):qsTr("Synchronised across %1 displays").arg((page.selected.members||[]).length)+" · "+page.groupMembers(page.selected);color:Native.Appearance.colors.accentText
                 height:Math.max(24,implicitHeight);verticalAlignment:Text.AlignVCenter
             }
         }
@@ -835,10 +842,11 @@ Item {
                     }
                 }
                 GridLayout {
-                    Layout.fillWidth:true;columns:width>=540?3:2;columnSpacing:6;rowSpacing:4
+                    id:rotationControls
+                    Layout.fillWidth:true;columns:width>=2*Math.max(220,duration.presetMinimumWidth)+transport.implicitWidth+12?3:width>=duration.presetMinimumWidth+transport.implicitWidth+6?2:1;columnSpacing:6;rowSpacing:4
                     ClockDurationEditor {
                         id:duration;objectName:"playbackInterval"
-                        compact:true;Layout.fillWidth:true;Layout.preferredWidth:220;Layout.minimumWidth:0
+                        compact:true;Layout.fillWidth:true;Layout.preferredWidth:Math.max(220,presetMinimumWidth);Layout.minimumWidth:presetMinimumWidth
                         enabled:!!page.selected.available&&(page.grouped||page.selected.local&&!page.selected.legacy)
                         onEdited:function(value){page.stageInterval(value)}
                         onPresetSelected:function(value){page.applyInterval()}
@@ -853,10 +861,10 @@ Item {
                         onCommand:function(action){page.command(action)}
                     }
                     Item {
-                        Layout.fillWidth:true;Layout.preferredWidth:220;Layout.minimumWidth:0;implicitHeight:orderChoice.visible?orderChoice.implicitHeight:0
+                        Layout.fillWidth:true;Layout.preferredWidth:Math.max(220,duration.presetMinimumWidth);Layout.minimumWidth:orderChoice.visible?orderChoice.width:0;Layout.columnSpan:rotationControls.columns===2?2:1;implicitHeight:orderChoice.visible?orderChoice.implicitHeight:0
                         ArcaneComboBox {
                             id:orderChoice;objectName:"playbackOrderMode"
-                            anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter
+                            anchors.right:rotationControls.columns===3?parent.right:undefined;anchors.horizontalCenter:rotationControls.columns===3?undefined:parent.horizontalCenter;anchors.verticalCenter:parent.verticalCenter
                             width:Math.max(116,orderMeasure.implicitWidth+58)
                             leftPadding:30
                             ArcaneGlyph {anchors.left:parent.left;anchors.leftMargin:7;anchors.verticalCenter:parent.verticalCenter;width:16;height:16;glyph:["shuffle","name-order","custom-order"][orderChoice.currentIndex];color:Native.Appearance.colors.accentText}

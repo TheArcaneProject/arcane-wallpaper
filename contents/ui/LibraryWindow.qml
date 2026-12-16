@@ -1191,7 +1191,7 @@ Window {
                     objectName:"libraryFooterActions"
                     visible:library.pageIndex===0&&!library.libraryPickMode
                     Layout.fillWidth:true;Layout.minimumWidth:0;spacing:8
-                    QQC.Label {text:library.multiSelected?qsTr("%1 images selected (%2 outside this view)").arg(library.marked.length).arg(library.marked.filter(function(u){return library.entries.indexOf(u)<0}).length):library.selected?engine.filenameFor(library.selected):qsTr("Ctrl-click individual images · Shift-click a range");color:Native.Appearance.colors.text;elide:Text.ElideMiddle;Layout.fillWidth:true;Layout.minimumWidth:0;QQC.ToolTip.visible:truncated&&footerHover.hovered;QQC.ToolTip.text:text;HoverHandler {id:footerHover}}
+                    QQC.Label {text:library.multiSelected?qsTr("%1 images selected (%2 outside this view)").arg(library.marked.length).arg(library.marked.filter(function(u){return library.entries.indexOf(u)<0}).length):library.selected?engine.filenameFor(library.selected): "";color:Native.Appearance.colors.text;elide:Text.ElideMiddle;Layout.fillWidth:true;Layout.minimumWidth:0;QQC.ToolTip.visible:truncated&&footerHover.hovered;QQC.ToolTip.text:text;HoverHandler {id:footerHover}}
                     ArcaneButton {text:qsTr("Display now");visible:engine.sourceMode!==0&&library.selected!==""&&!library.multiSelected;enabled:visible&&engine.eligible().indexOf(library.selected)>=0;onClicked:engine.selectWallpaper(library.selected)}
                 ArcaneToolButton {
                     objectName:"librarySelectionActions";text:qsTr("More");icon.name:"application-menu";Accessible.name:qsTr("More library actions")
