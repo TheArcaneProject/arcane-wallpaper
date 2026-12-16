@@ -30,6 +30,7 @@ Item {
     UI.CollectionsPage {id:collectionPage;anchors.fill:parent;engine:fakeEngine;embeddedWorkspace:true;visible:false;onManageSavedGroups:host.manageCount++}
     property int manageCount:0
     SignalSpy {id:sharedRequest;target:collectionPage;signalName:"sharedLibraryRequested"}
+    SignalSpy {id:createdSpy;target:collectionPage;signalName:"setCreated"}
     TestCase {
         name:"GalleryNavigation"
         when:windowShown
@@ -59,6 +60,26 @@ Item {
             // Layout and hit-test geometry are updated on the next frame after switching modes.
             wait(80)
             mouseClick(control)
+        }
+        function test_newSetSignalOnlyAfterSuccessfulSave(){
+            setPage.visible=false
+            collectionPage.visible=true
+            collectionPage.reload()
+            collectionPage.requestDraft([testFixture.urls.parkWide])
+            createdSpy.clear()
+            findChild(collectionPage,"collectionName").text=""
+            collectionPage.save(false)
+            compare(createdSpy.count,0)
+            findChild(collectionPage,"collectionName").text="Manual VM test"
+            collectionPage.save(false)
+            compare(createdSpy.count,1)
+            temporaryCollection=collectionPage.editId
+            verify(temporaryCollection!=="")
+            compare(createdSpy.signalArguments[0][0],temporaryCollection)
+            collectionPage.beginEdit()
+            findChild(collectionPage,"collectionName").text="Manual VM test renamed"
+            collectionPage.save(false)
+            compare(createdSpy.count,1)
         }
         function test_collectionsBrowseAndEdit(){
             verify(catalogue.filePath.indexOf(testFixture.config+"/")===0)

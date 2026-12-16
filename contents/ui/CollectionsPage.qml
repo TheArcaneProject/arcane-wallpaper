@@ -607,7 +607,7 @@ Item {
                                 displayDialog.quick?qsTr("Play"):
                                 displayRow.currentId===win.editId?qsTr("Selected"):qsTr("Use collection")
                             enabled:win.canPlayIndependent&&(displayDialog.quick||!!displayRow.modelData.group||displayRow.currentId!==win.editId)
-                                &&(!displayRow.modelData.available||(displayRow.modelData.local&&!displayRow.modelData.linked))
+                                &&(displayRow.modelData.unregistered||!displayRow.modelData.available||(displayRow.modelData.local&&!displayRow.modelData.linked))
                             onClicked:{
                                 if(displayRow.modelData.unregistered){win.rememberAndPlay(displayRow.modelData);return}
                                 if(displayDialog.quick)displayDialog.close()

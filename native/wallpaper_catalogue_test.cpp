@@ -10,6 +10,17 @@ int main(int argc,char **argv) {
     const QString path=dir.filePath("arcane/wallpaper-library.json");
     WallpaperCatalogue a(path), b(path);
     if (QFileInfo::exists(path) || a.data().value("schemaVersion").toInt()!=1 || !a.error().isEmpty()) return 2;
+    {
+        const auto invitationPath=dir.filePath("manual-setup.json");
+        WallpaperCatalogue first(invitationPath);
+        if(first.data().value("setupInvitationDismissed").toBool()||
+           first.data().value("setupCompleted").toBool()||!first.dismissSetupInvitation())return 210;
+        WallpaperCatalogue reopened(invitationPath);
+        if(!reopened.data().value("setupInvitationDismissed").toBool()||
+           reopened.data().value("setupCompleted").toBool()||!reopened.error().isEmpty())return 211;
+        if(!reopened.setSetupCompleted(true)||!first.reload()||
+           !first.data().value("setupInvitationDismissed").toBool())return 212;
+    }
     const QString d1=a.createDisplay("Main","DP-1","hardware1");
     const QString d2=b.createDisplay("Right","DP-2","hardware2");
     const QString d3=a.createDisplay("Upper","HDMI-1","hardware3");

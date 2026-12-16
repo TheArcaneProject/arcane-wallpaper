@@ -17,7 +17,7 @@ function offerSetup(data,error,local) {
 function newDisplays(resolved,endpoints) {
     return (resolved.screens||[]).filter(function(row){
         var endpoint=endpoints[row.connector]||{}
-        return row.status==="unmatched"&&!row.displayId&&row.uniqueConnector&&
+        return (row.status==="new"||row.status==="unverified")&&!row.displayId&&row.uniqueConnector&&
             (row.uniqueHardware||!!row.portKey)&&endpoint.available&&
             endpoint.sourceMode===0&&!endpoint.linked
     })
