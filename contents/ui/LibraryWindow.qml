@@ -485,10 +485,11 @@ Window {
                 return folder===path||folder.indexOf(path==="/"?"/":path+"/")===0
             })
         }
-        function openFolderMenu(path){
+        function openFolderMenu(path,position){
             if(navigationMode!==1||engine.sourceMode!==0||libraryPickMode||!folderHasArtwork(path))return
             folderMenuPath=path
-            folderMenu.popup()
+            if(position)folderMenu.popup(position)
+            else folderMenu.popup()
         }
         function createFolderSet(mode,path){
             if(libraryPickMode||engine.sourceMode!==0||engine.assignmentError||!folderHasArtwork(path)||
@@ -499,6 +500,7 @@ Window {
         }
         QQC.Menu {
             id:folderMenu
+            parent:library.contentItem
             objectName:"libraryFolderContextMenu"
             QQC.MenuItem {
                 objectName:"folderCreateSingleSet"
@@ -1027,12 +1029,14 @@ Window {
                                 }
                                 background:ArcaneSelectionSurface {selected:navItem.highlighted;hovered:navItem.hovered;selectedFill:Native.Appearance.colors.selection;hoverFill:Native.Appearance.colors.hover}
                                 onClicked:library.chooseGroup(modelData.key)
-                                MouseArea {
-                                    anchors.fill:parent
+                                TapHandler {
+                                    objectName:"folderContextTap"
                                     enabled:library.navigationMode===1&&!library.libraryPickMode
                                     acceptedButtons:Qt.RightButton
-                                    scrollGestureEnabled:false
-                                    onClicked:library.openFolderMenu(navItem.modelData.key)
+                                    gesturePolicy:TapHandler.ReleaseWithinBounds
+                                    onTapped:function(point,button){
+                                        library.openFolderMenu(navItem.modelData.key,navItem.mapToItem(library.contentItem,point.position.x,point.position.y))
+                                    }
                                 }
                                 QQC.ToolTip.visible:hovered
                                 QQC.ToolTip.text:library.navigationMode===1?modelData.key:library.groupLabel(modelData.key)
