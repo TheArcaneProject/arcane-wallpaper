@@ -11,6 +11,7 @@ Rectangle {
     property string heading: qsTr("Desktop layout")
     property string headingDetail:""
     property bool showResolution:false
+    property int labelPixelSize:11
     property int previewImageWidth:640
     property int previewImageHeight:400
     property bool interactive:false
@@ -91,7 +92,7 @@ Rectangle {
                             anchors.margins: 2
                             horizontalAlignment: Text.AlignHCenter
                             elide: Text.ElideRight
-                            font.pixelSize: 11
+                            font.pixelSize: root.labelPixelSize
                             color: "#f5f5f5"
                             text: screenCard.modelData.label+(screenCard.modelData.primary?qsTr(" · Primary"):"")+(root.showResolution?qsTr(" · %1 × %2").arg(screenCard.modelData.width).arg(screenCard.modelData.height):"")
                         }

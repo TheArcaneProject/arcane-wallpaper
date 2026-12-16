@@ -109,15 +109,16 @@ Item {
         id:chooser;objectName:"libraryFolderChooser";title:qsTr("Add wallpaper folder")
         onAccepted:win.add(selectedFolder)
     }
+    readonly property real sourceScale:draftMode?1:Math.max(1,Math.min(1.4,1+(workspace.width-920)/2200))
     ColumnLayout {
         id:workspace
         objectName:"sourcesWorkspace"
         anchors.top:parent.top;anchors.bottom:parent.bottom;anchors.topMargin:win.draftMode?0:12;anchors.bottomMargin:win.draftMode?0:12
         anchors.horizontalCenter:parent.horizontalCenter
-        width:Math.min(920,Math.max(1,parent.width-(win.draftMode?0:32)));spacing:12
+        width:Math.min(win.draftMode?920:Math.max(920,parent.width*0.60),Math.max(1,parent.width-(win.draftMode?0:32)));spacing:Math.round(12*win.sourceScale)
         RowLayout {
             Layout.fillWidth:true
-            QQC.Label {text:qsTr("Source Folders");visible:!win.draftMode;font.pixelSize:22;font.bold:true;color:Native.Appearance.colors.text}
+            QQC.Label {text:qsTr("Source Folders");visible:!win.draftMode;font.pixelSize:Math.round(22*win.sourceScale);font.bold:true;color:Native.Appearance.colors.text}
             Item {Layout.fillWidth:true}
             ArcaneButton {
                 id:addFolderButton
@@ -158,11 +159,11 @@ Item {
                     objectName:"sourceSummary_"+index
                     readonly property string summaryLabel:index===0?(win.draftMode?qsTr("Selected Sources"):qsTr("Saved Sources")):index===1?qsTr("Unique Wallpapers"):qsTr("Total Size")
                     readonly property string summaryValue:index===0?String(Object.keys(win.draftMode?win.folders:win.committed).length):index===1?String(win.scanner?win.scanner.files.length:0):win.sizeText(win.scanner?win.scanner.uniqueBytes:0)
-                    Layout.fillWidth:true;Layout.preferredWidth:1;Layout.minimumWidth:0;implicitHeight:58;radius:6;color:"transparent"
+                    Layout.fillWidth:true;Layout.preferredWidth:1;Layout.minimumWidth:0;implicitHeight:58*win.sourceScale;radius:6;color:"transparent"
                     ColumnLayout {
                         anchors.fill:parent;anchors.margins:6;spacing:3
-                        QQC.Label {text:summaryCard.summaryLabel;color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight}
-                        QQC.Label {text:summaryCard.summaryValue;color:Native.Appearance.colors.accentText;font.pixelSize:22;font.bold:true;Layout.fillWidth:true;elide:Text.ElideRight}
+                        QQC.Label {text:summaryCard.summaryLabel;font.pixelSize:Math.round(13*win.sourceScale);color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight}
+                        QQC.Label {text:summaryCard.summaryValue;color:Native.Appearance.colors.accentText;font.pixelSize:Math.round(22*win.sourceScale);font.bold:true;Layout.fillWidth:true;elide:Text.ElideRight}
                     }
                 }
             }
@@ -193,7 +194,7 @@ Item {
                 readonly property string statusLabel:folderStatus==="unsaved"?qsTr("Unsaved"):folderStatus==="disabled"?qsTr("Disabled"):folderStatus==="unavailable"?qsTr("Unavailable"):folderStatus==="scanning"?qsTr("Scanning"):folderStatus==="ready"?qsTr("Ready"):qsTr("Pending")
                 readonly property color statusColour:folderStatus==="ready"?Native.Appearance.colors.success:folderStatus==="unavailable"||folderStatus==="unsaved"?Native.Appearance.colors.warning:Native.Appearance.colors.muted
                 objectName:"libraryFolder_"+modelData
-                width:Math.max(1,list.width-12);height:sourceColumn.implicitHeight+18;radius:5
+                width:Math.max(1,list.width-12);height:sourceColumn.implicitHeight+18*win.sourceScale;radius:5
                 readonly property bool canBrowse:!!info.count&&(win.managed||win.draftMode)
                 color:canBrowse&&(rowHover.hovered||activeFocus)?Native.Appearance.colors.hover:"transparent"
                 activeFocusOnTab:canBrowse
@@ -207,18 +208,18 @@ Item {
                     onClicked:win.browseSource(folderRow.modelData,folderRow.info.files)
                 }
                 ColumnLayout {
-                    id:sourceColumn;anchors.fill:parent;anchors.margins:9;spacing:7
+                    id:sourceColumn;anchors.fill:parent;anchors.margins:9*win.sourceScale;spacing:7*win.sourceScale
                     RowLayout {
-                        ArcaneGlyph {glyph:"sources";color:Native.Appearance.colors.accent;Layout.preferredWidth:24;Layout.preferredHeight:24;Accessible.ignored:true}
+                        ArcaneGlyph {glyph:"sources";color:Native.Appearance.colors.accent;Layout.preferredWidth:24*win.sourceScale;Layout.preferredHeight:24*win.sourceScale;Accessible.ignored:true}
                         ColumnLayout {
                             Layout.fillWidth:true;spacing:2
-                            QQC.Label {text:folderRow.modelData.split("/").filter(function(v){return !!v}).pop()||"/";color:Native.Appearance.colors.text;font.bold:true;Layout.fillWidth:true;elide:Text.ElideRight}
-                            QQC.Label {id:folderPathLabel;text:folderRow.modelData;color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideMiddle;QQC.ToolTip {parent:folderPathLabel;z:10000;visible:sourceHover.hovered;delay:600;text:folderRow.modelData} HoverHandler{id:sourceHover}}
+                            QQC.Label {text:folderRow.modelData.split("/").filter(function(v){return !!v}).pop()||"/";color:Native.Appearance.colors.text;font.pixelSize:Math.round(14*win.sourceScale);font.bold:true;Layout.fillWidth:true;elide:Text.ElideRight}
+                            QQC.Label {id:folderPathLabel;text:folderRow.modelData;font.pixelSize:Math.round(13*win.sourceScale);color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideMiddle;QQC.ToolTip {parent:folderPathLabel;z:10000;visible:sourceHover.hovered;delay:600;text:folderRow.modelData} HoverHandler{id:sourceHover}}
                         }
                         Rectangle {Layout.preferredWidth:7;Layout.preferredHeight:7;radius:4;color:folderRow.statusColour}
                         QQC.Label {
                             id:folderStatusText
-                            objectName:"folderStatus_"+folderRow.modelData;text:folderRow.statusLabel;color:folderRow.statusColour
+                            objectName:"folderStatus_"+folderRow.modelData;text:folderRow.statusLabel;font.pixelSize:Math.round(13*win.sourceScale);color:folderRow.statusColour
                             readonly property string scanTooltip:folderRow.info.scannedAt?qsTr("Last scanned: %1").arg(win.scanTime(folderRow.info.scannedAt)):""
                             HoverHandler {id:statusHover}
                             QQC.ToolTip {parent:folderStatusText;z:10000;visible:statusHover.hovered&&!!folderStatusText.scanTooltip;delay:500;text:folderStatusText.scanTooltip}
@@ -242,12 +243,12 @@ Item {
                         }
                     }
                     QQC.Label {
-                        Layout.fillWidth:true;color:Native.Appearance.colors.muted
+                        Layout.fillWidth:true;color:Native.Appearance.colors.muted;font.pixelSize:Math.round(13*win.sourceScale)
                         text:folderRow.info.count!==undefined?qsTr("%1 wallpapers · %2 subfolders · %3").arg(folderRow.info.count).arg(folderRow.info.subfolders||0).arg(win.sizeText(folderRow.info.bytes||0)):qsTr("Not scanned")
                         elide:Text.ElideRight
                     }
                     Rectangle {
-                        visible:folderRow.ratioTotal>0;Layout.fillWidth:true;Layout.preferredHeight:8;radius:3;color:Native.Appearance.colors.border;clip:true
+                        visible:folderRow.ratioTotal>0;Layout.fillWidth:true;Layout.preferredHeight:8*win.sourceScale;radius:3;color:Native.Appearance.colors.border;clip:true
                         Row {
                             anchors.fill:parent
                             Repeater {
@@ -267,15 +268,15 @@ Item {
                             delegate:Row {
                                 required property var modelData
                                 spacing:4
-                                Rectangle {width:8;height:8;radius:2;color:win.ratioColour(modelData.label);anchors.verticalCenter:parent.verticalCenter}
-                                QQC.Label {text:(modelData.label==="Unknown"?qsTr("Unknown"):modelData.label)+" · "+modelData.count;color:Native.Appearance.colors.muted;font.pixelSize:11}
+                                Rectangle {width:8*win.sourceScale;height:8*win.sourceScale;radius:2;color:win.ratioColour(modelData.label);anchors.verticalCenter:parent.verticalCenter}
+                                QQC.Label {text:(modelData.label==="Unknown"?qsTr("Unknown"):modelData.label)+" · "+modelData.count;color:Native.Appearance.colors.muted;font.pixelSize:Math.round(11*win.sourceScale)}
                             }
                         }
                     }
                     GridLayout {
                         Layout.fillWidth:true;columns:folderRow.width>=690?3:2;columnSpacing:12;rowSpacing:3
-                        ArcaneCheckBox {objectName:"folderEnabled_"+folderRow.modelData;text:qsTr("Enabled");checked:!!folderRow.draft.enabled;onToggled:win.edit(folderRow.modelData,"enabled",checked)}
-                        ArcaneCheckBox {objectName:"folderRecursive_"+folderRow.modelData;text:qsTr("Include Subfolders");checked:!!folderRow.draft.recursive;onToggled:win.edit(folderRow.modelData,"recursive",checked)}
+                        ArcaneCheckBox {objectName:"folderEnabled_"+folderRow.modelData;text:qsTr("Enabled");font.pixelSize:Math.round(13*win.sourceScale);checked:!!folderRow.draft.enabled;onToggled:win.edit(folderRow.modelData,"enabled",checked)}
+                        ArcaneCheckBox {objectName:"folderRecursive_"+folderRow.modelData;text:qsTr("Include Subfolders");font.pixelSize:Math.round(13*win.sourceScale);checked:!!folderRow.draft.recursive;onToggled:win.edit(folderRow.modelData,"recursive",checked)}
                         Item {Layout.fillWidth:true;visible:folderRow.width>=690}
                     }
                     Rectangle {visible:folderRow.index<list.count-1;Layout.fillWidth:true;Layout.preferredHeight:1;color:Native.Appearance.colors.border}

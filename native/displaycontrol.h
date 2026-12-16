@@ -319,6 +319,8 @@ public:
                     const auto group=runtime()->state(groupId);
                     const auto name=group.value("name").toString(),collection=group.value("collectionName").toString();
                     row.insert("playbackLabel",collection.isEmpty()?name:name+" — "+collection);
+                    row.insert("playbackCollectionName",collection);
+                    row.insert("playbackSceneName",group.value("setName"));
                     row.insert("intervalSeconds",group.value("interval").toInt()/1000);
                     row.insert("paused",group.value("paused"));row.insert("timerRunning",group.value("timerRunning"));
                 }else{
