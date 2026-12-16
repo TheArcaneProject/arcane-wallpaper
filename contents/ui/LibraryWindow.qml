@@ -8,6 +8,8 @@ import "libraryLayout.js" as LibraryLayout
 import "companionDiscovery.js" as Companions
 import "librarySelection.js" as Selection
 import "firstRun.js" as FirstRun
+import "setWorkspace.js" as SetWorkspace
+import "collectionSequence.js" as Sequence
 Window {
         id: library; title: library.expertControls ? qsTr("Arcane Wallpaper Engine (Expert Mode)") : qsTr("Arcane Wallpaper Engine"); width: 1180; height: 780; minimumWidth: 700; minimumHeight: 580; color:Native.Appearance.colors.background
         SystemPalette { id: systemPalette }
@@ -627,16 +629,137 @@ Window {
             actionError=!!error
             actionNotice=error || qsTr("Wallpaper requested on %1.").arg(row.label)
         }
+        Native.WallpaperCatalogue {id:quickSetCatalogue}
+        Native.DisplayControl {id:quickSetPlayback}
+        property var quickSetChoices:[]
+        property var quickSetSelection:[]
+        property var pendingQuickSetAdd:null
+        Native.LibrarySourceScanner {
+            id:quickSetScanner
+            folders:library.pendingQuickSetAdd?library.pendingQuickSetAdd.record.folders||{}:({})
+            onChanged:Qt.callLater(library.finishQuickSetAdd)
+        }
+        function prepareQuickSetChoices(){
+            quickSetSelection=markedImages()
+            quickSetChoices=[]
+            if(engine.sourceMode!==0||!quickSetSelection.length||!quickSetCatalogue.reload())return
+            var records=quickSetCatalogue.data.collections||{},items=[]
+            for(var mode of ["single","multi"]){
+                var rows=SetWorkspace.visibleSets(records,mode).filter(function(row){
+                    return mode==="single"||((records[row.id].sets||[]).length>0)
+                })
+                if(rows.length){
+                    items.push({header:true,label:mode==="single"?qsTr("Single Monitor"):qsTr("Multi-Monitor")})
+                    rows.forEach(function(row){items.push({id:row.id,label:row.label,mode:mode})})
+                }
+            }
+            quickSetChoices=items
+        }
+        function quickSetNotice(message,error){actionNotice=message;actionError=!!error}
+        function addSelectionToSet(id,mode,urls){
+            if(pendingQuickSetAdd||quickMatrixDialog.visible||libraryPickMode||!urls.length)return
+            engine.reloadAssignments()
+            if(engine.assignmentError||!quickSetCatalogue.reload()){
+                quickSetNotice(engine.assignmentError||quickSetCatalogue.error,true);return
+            }
+            var record=(quickSetCatalogue.data.collections||{})[id]
+            if(!record||!SetWorkspace.matches(record,mode)){
+                quickSetNotice(qsTr("This set is no longer available."),true);return
+            }
+            if(collectionsLoader.item&&collectionsLoader.item.editId===id&&collectionsLoader.item.editing){
+                quickSetNotice(qsTr("Finish or cancel the open edit of this set first."),true);return
+            }
+            if(mode==="multi"){
+                quickMatrixDialog.targetId=id
+                quickMatrixDialog.urls=urls.slice()
+                quickMatrixLoader.active=true
+                quickMatrixDialog.open()
+                return
+            }
+            pendingQuickSetAdd={id:id,record:JSON.parse(JSON.stringify(record)),urls:urls.slice()}
+            Qt.callLater(finishQuickSetAdd)
+        }
+        function finishQuickSetAdd(){
+            var job=pendingQuickSetAdd
+            if(!job)return
+            var folders=job.record.folders||{},hasFolders=Object.keys(folders).length>0
+            if(hasFolders&&quickSetScanner.scanning)return
+            var membership=quickSetCatalogue.collectionMembership(job.record,[],hasFolders?quickSetScanner.files:[],hasFolders?quickSetScanner.status:{})
+            if(!membership.ready){
+                if((membership.waiting||[]).length)return
+                pendingQuickSetAdd=null
+                quickSetNotice(qsTr("A linked folder is unavailable. Reconnect it before adding wallpapers to this set."),true);return
+            }
+            var next=SetWorkspace.appendImages(job.record,job.urls,membership,function(u){return quickSetCatalogue.canonicalImage(u)},Sequence.naturalCompare)
+            pendingQuickSetAdd=null
+            if(!next){quickSetNotice(qsTr("Choose local wallpaper files."),true);return}
+            if(!next.added){quickSetNotice(qsTr("The selected wallpapers are already in %1.").arg(job.record.name),false);return}
+            var record=job.record
+            var saved=quickSetCatalogue.saveCollectionOrdered(job.id,record,record.name,next.images,record.sets||[],folders,next.excludedImages,record.orderMode||"shuffle",next.imageOrder,record.setOrder||[])
+            if(!saved){quickSetNotice(quickSetCatalogue.error,true);return}
+            engine.reloadAssignments()
+            refresh()
+            quickSetNotice(qsTr("Added %n wallpaper(s) to %1.","",next.added).arg(record.name),false)
+        }
+        QQC.Dialog {
+            id:quickMatrixDialog;objectName:"quickAddMatrixDialog"
+            parent:library.contentItem;anchors.centerIn:parent
+            modal:true;closePolicy:QQC.Popup.CloseOnEscape
+            title:qsTr("Add to Multi-Monitor Set")
+            width:Math.min(library.width-24,1400);height:Math.min(library.height-24,940)
+            property string targetId:""
+            property var urls:[]
+            contentItem:Loader {
+                id:quickMatrixLoader;active:false
+                sourceComponent:MonitorMatrix {
+                    engine:library.engine;playback:quickSetPlayback
+                    expertControls:library.expertControls;quickAddMode:true
+                    onCancelled:quickMatrixDialog.close()
+                    onSaved:function(key,play,error){
+                        var count=selected.length-(original.sets||[]).length
+                        var name=original.name
+                        quickMatrixDialog.close()
+                        library.engine.reloadAssignments();library.refresh()
+                        library.quickSetNotice(qsTr("Added %n scene(s) to %1.","",count).arg(name),false)
+                    }
+                }
+                onLoaded:{item.begin("",quickMatrixDialog.targetId,[]);if(item.phase==="review")item.addLibraryArtwork(quickMatrixDialog.urls)}
+            }
+            onClosed:quickMatrixLoader.active=false
+        }
         function openDisplayMenu(url) {
             if (!url) return
             if(engine.sourceMode===0 && marked.indexOf(url)<0)selectTile(url,"context")
             engine.reloadAssignments()
             displayRows=engine.centralDisplays()
             menuUrl=url
+            prepareQuickSetChoices()
             imageMenu.popup()
         }
         QQC.Menu {
-            id:imageMenu
+            id:imageMenu;objectName:"libraryImageContextMenu"
+            QQC.Menu {
+                id:quickAddSetMenu;objectName:"quickAddSetMenu"
+                title:qsTr("Add to Set")
+                enabled:engine.sourceMode===0&&!engine.assignmentError&&!library.pendingQuickSetAdd&&!library.libraryPickMode&&library.quickSetSelection.length>0
+                Instantiator {
+                    model:library.quickSetChoices
+                    delegate:QQC.MenuItem {
+                        required property var modelData
+                        objectName:modelData.header?"quickAddCategory":"quickAddSet_"+modelData.mode+"_"+modelData.id
+                        text:modelData.label
+                        enabled:!modelData.header&&(modelData.mode!=="multi"||Object.keys(engine.assignmentDisplays).length>=2)
+                        onTriggered:{
+                            var id=modelData.id,mode=modelData.mode,urls=library.quickSetSelection.slice()
+                            Qt.callLater(function(){library.addSelectionToSet(id,mode,urls)})
+                        }
+                    }
+                    onObjectAdded:function(index,object){quickAddSetMenu.insertItem(index,object)}
+                    onObjectRemoved:function(index,object){quickAddSetMenu.removeItem(object)}
+                }
+                QQC.MenuSeparator {visible:library.quickSetChoices.length>0}
+                QQC.MenuItem {text:qsTr("Create New Set…");onTriggered:library.openCollections(library.quickSetSelection.slice())}
+            }
             QQC.MenuItem {
                 visible:engine.sourceMode===0 && library.markedImages().length>0
                 text:qsTr("Create Single Monitor set…")

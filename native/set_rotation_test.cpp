@@ -124,6 +124,8 @@ int main(int argc,char **argv) {
     ordered.setPaused(true);
     for(const auto &id:QStringList{"three","one","two","three","one","two","three"}){
         if(ordered.state().value("current").toString()!=id)return 48;
+        if(ordered.state().value("sequencePosition").toInt()!=narrative.indexOf(id)+1||
+           ordered.state().value("sequenceCount").toInt()!=3)return 75;
         ordered.next();
     }
     if(ordered.state().value("current").toString()!="one")return 49;
@@ -135,6 +137,8 @@ int main(int argc,char **argv) {
     orderedRestored.next();orderedRestored.next();orderedRestored.next();
     if(orderedRestored.state().value("current").toString()!="three")return 52;
     if(!orderedRestored.editQueue("playNext","two","",{"one","two"},"three").isEmpty())return 53;
+    if(orderedRestored.state().value("sequencePosition").toInt()!=1||
+       orderedRestored.state().value("sequenceCount").toInt()!=3)return 76;
     orderedRestored.reshuffle();
     if(orderedRestored.upcomingOrder()!=QStringList{"two","one"})return 54;
     if(!orderedRestored.configure(members,sets,60000,"custom",narrative)||
@@ -146,5 +150,7 @@ int main(int argc,char **argv) {
     if(!orderedRestored.select("one")||orderedRestored.upcomingOrder()!=QStringList{"three","two"})return 58;
     if(!orderedRestored.configure(members,sets,60000)||!orderedRestored.state().value("canShuffle").toBool()||
        !orderedRestored.state().value("paused").toBool())return 59;
+    if(orderedRestored.state().value("sequencePosition").toInt()!=0||
+       orderedRestored.state().value("sequenceCount").toInt()!=0)return 77;
     qInfo()<<"Set rotation checks passed";return 0;
 }

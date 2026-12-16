@@ -36,6 +36,8 @@ Item {
     property string mode: "shuffle"
     property bool advanced: false
     property bool expertControls:false
+    property bool quickAddMode:false
+    function retainedRow(row){return quickAddMode&&!!row.id&&(original.sets||[]).indexOf(row.id)>=0}
     readonly property Item settingsHost:matrixFooter
     property string initialSignature:""
     readonly property bool playing:!!setId&&Object.keys(groups).some(function(id){return groups[id].enabled&&groups[id].collectionId===setId})
@@ -104,7 +106,7 @@ Item {
             if(!key||used[key]||seen[key])return false
             seen[key]=true;return true
         })
-        if(!pendingFiles.length){addingArtwork=false;return}
+        if(!pendingFiles.length){addingArtwork=false;if(quickAddMode)error=qsTr("The selected wallpapers are already in this set.");return}
         phase = "index"
         metadata.request(pendingFiles)
         Qt.callLater(finishIndex)
@@ -210,7 +212,7 @@ Item {
         update(i, {members:map})
     }
     function move(i, j) {
-        if (i === j || j < 0 || j >= rows.length) return
+        if (quickAddMode || i === j || j < 0 || j >= rows.length) return
         var next = rows.slice()
         next.splice(j, 0, next.splice(i, 1)[0])
         if (previewRow === i) previewRow = j
@@ -220,7 +222,7 @@ Item {
         rows = next
     }
     function commit(play) {
-        if (!ready || (play && !playable.length)) return
+        if (!ready || (quickAddMode&&selected.length<=(original.sets||[]).length) || (play && !playable.length)) return
         var expected = {}
         ;(original.sets || []).forEach(function(id) { expected[id] = snapshots[id] })
         selected.forEach(function(r) { if (r.id) expected[r.id] = snapshots[r.id] })
@@ -251,7 +253,7 @@ Item {
         spacing: 8
         RowLayout {
             QQC.Label { text: qsTr("Multi-monitor set"); font.pixelSize: 21; font.bold: true }
-            ArcaneTextField { id: titleField; Layout.fillWidth: true; placeholderText: qsTr("Set name") }
+            ArcaneTextField { id: titleField; Layout.fillWidth: true; readOnly:root.quickAddMode; placeholderText: qsTr("Set name") }
             ArcaneButton { visible:root.expertControls; text: root.showDesktopPreview ? qsTr("Hide Preview") : qsTr("Desktop Preview"); checkable: true; checked: root.showDesktopPreview; enabled: root.phase === "review"; onClicked: root.showDesktopPreview = checked }
         }
         QQC.Label {
@@ -261,7 +263,7 @@ Item {
                 : root.phase === "index" ? qsTr("Checking %1 images…").arg(root.addingArtwork?root.pendingFiles.length:root.files.length)
                 : root.folder ? qsTr("%1 images including subfolders • %2").arg(root.files.length).arg(root.folder)
                 : !root.setId ? qsTr("%1 selected wallpapers").arg(root.files.length)
-                : qsTr("Drag the handles to reorder. Untick to remove from this set. Edit images to make a separate copy.")
+                : root.quickAddMode?qsTr("Review new scenes and assign unmatched wallpapers. Existing scenes are preserved."):qsTr("Drag the handles to reorder. Untick to remove from this set. Edit images to make a separate copy.")
         }
         RowLayout {
             Layout.fillWidth:true
@@ -295,7 +297,7 @@ Item {
             heading: root.rows[root.previewRow] ? qsTr("Preview · %1").arg(root.rows[root.previewRow].name) : qsTr("Desktop layout")
         }
         Flow {
-            visible: root.phase==="review" && root.displays.some(function(d){return root.columns.indexOf(d.id)<0})
+            visible: !root.quickAddMode && root.phase==="review" && root.displays.some(function(d){return root.columns.indexOf(d.id)<0})
             Layout.fillWidth: true
             Layout.preferredHeight: childrenRect.height
             QQC.Label {text:qsTr("Add Display:");color:Native.Appearance.colors.muted}
@@ -317,7 +319,7 @@ Item {
             DisplayOrderButtons {
                 objectName:"matrixOrderMode"
                 Layout.fillWidth:true;Layout.minimumWidth:0
-                mode:root.mode
+                mode:root.mode;enabled:!root.quickAddMode
                 onModeRequested:function(mode){root.mode=mode}
             }
             DurationEditor {id:interval;visible:false}
@@ -340,7 +342,7 @@ Item {
                         id:monitorCheck
                         anchors.horizontalCenter:parent.horizontalCenter
                         width:Math.min(parent.width,implicitWidth)
-                        checked:true;font.bold:true
+                        checked:true;font.bold:true;enabled:!root.quickAddMode
                         text:modelData.label+(modelData.monitorTag?" · "+modelData.monitorTag:"")+(modelData.available?"":qsTr(" (offline)"))
                         onToggled:if(!checked)root.choose(root.columns.filter(function(k){return k!==modelData.id}))
                         QQC.ToolTip.visible:hovered;QQC.ToolTip.text:text
@@ -386,6 +388,7 @@ Item {
                             QQC.ToolTip.visible:hovered
                             QQC.ToolTip.text:line.modelData.name
                             checked: line.modelData.included
+                            enabled:!root.retainedRow(line.modelData)
                             onToggled: root.update(line.index, {included:checked})
                         }
                         QQC.Label {
@@ -403,12 +406,12 @@ Item {
                                 onClicked: { root.previewRow = line.index; root.showDesktopPreview = true }
                             }
                             ArcaneToolButton {
-                                text: "↕"
+                                text: "↕";visible:!root.quickAddMode
                                 Accessible.name: qsTr("Drag to reorder")
                                 MatrixDrag { rowNumber: line.index }
                             }
                             ArcaneToolButton {
-                                visible: !!line.modelData.id
+                                visible: !!line.modelData.id&&!root.quickAddMode
                                 icon.name:"document-edit"
                                 Accessible.name:qsTr("Edit images")
                                 enabled: line.complete
@@ -476,6 +479,7 @@ Item {
                 DropArea {
                     anchors.fill: parent
                     keys: ["matrixRow"]
+                    enabled:!root.quickAddMode
                     onDropped: function(event) { Qt.callLater(root.move, event.source.rowNumber, line.index) }
                 }
             }
@@ -556,6 +560,7 @@ Item {
             Layout.fillWidth:true
             ArcaneButton {
                 objectName: "matrixAddLibraryArtwork"
+                visible:!root.quickAddMode
                 text: qsTr("Add Wallpapers from Library…")
                 icon.name: "list-add"
                 enabled: root.phase === "review"
@@ -572,11 +577,11 @@ Item {
             }
             Item { Layout.fillWidth: true }
             ArcaneButton { text: root.dirty?qsTr("Cancel"):qsTr("Close"); onClicked: root.cancelled() }
-            ArcaneButton { objectName:"matrixSave";text:root.playing?qsTr("Save Changes"):qsTr("Save");visible:root.dirty;enabled:root.ready;highlighted:root.playing;onClicked:root.commit(false) }
+            ArcaneButton { objectName:"matrixSave";text:root.quickAddMode?qsTr("Add to Set"):root.playing?qsTr("Save Changes"):qsTr("Save");visible:root.dirty;enabled:root.ready&&(!root.quickAddMode||root.selected.length>(root.original.sets||[]).length);highlighted:root.playing;onClicked:root.commit(false) }
             ArcaneButton {
                 objectName: "matrixPlay"
                 text: qsTr("Save and Play")
-                visible:root.dirty&&!root.playing
+                visible:!root.quickAddMode&&root.dirty&&!root.playing
                 icon.name: "media-playback-start"
                 highlighted: true
                 enabled: root.ready && root.playable.length > 0

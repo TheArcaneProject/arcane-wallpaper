@@ -291,6 +291,13 @@ Item {
     onTargetKeyChanged:{applyInterval();if(duration)duration.load(observedInterval>0?observedInterval/1000:300);sampleCountdown()}
     readonly property var selected:targets.find(function(t){return t.kind+":"+t.id===targetKey})||({})
     readonly property bool grouped:selected.kind==="group"
+    readonly property bool sequentialPlayback:selected.orderMode==="custom"||selected.orderMode==="filename"
+    readonly property string orderStatusText:{
+        if(!sequentialPlayback)return qsTr("Shuffled Playback")
+        var position=Number(selected.sequencePosition||0),count=Number(selected.sequenceCount||0)
+        if(position<1||position>count)return qsTr("Sequential Playback")
+        return qsTr("Sequential Playback — %1").arg(grouped?qsTr("Scene %1 of %2").arg(position).arg(count):qsTr("Image %1 of %2").arg(position).arg(count))
+    }
     readonly property var upcoming:grouped?(selected.upcomingRows||[]):(selected.upcoming||[]).map(function(u){return {id:u,name:engine.filenameFor(u),images:{"display":u}}})
     readonly property var previous:grouped?(selected.historyRows||[]):(selected.history||[]).map(function(u){return {id:u,name:engine.filenameFor(u),images:{"display":u}}})
     readonly property var currentImages:grouped?(selected.images||{}):(selected.current?{"display":selected.current}:({}))
@@ -795,13 +802,22 @@ Item {
                 }
                 RowLayout {
                     Layout.fillWidth:true
-                    QQC.Label {
-                        objectName:"rotationStatus"
-                        text:!page.selected.available?qsTr("Offline"):page.selected.waiting?(page.selected.unavailableFolders||[]).length?qsTr("Waiting for unavailable folder"):qsTr("Waiting for folder scan"):page.selected.paused?qsTr("Paused"):page.selected.timerRunning?"":qsTr("Not advancing automatically")
-                        visible:!!text
-                        color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight
+                    ColumnLayout {
+                        Layout.fillWidth:true;Layout.minimumWidth:0;spacing:1
+                        QQC.Label {
+                            id:orderStatus;objectName:"playbackOrderStatus"
+                            visible:!!page.selected.id&&!!page.selected.available&&!page.selected.legacy&&!!page.selected.orderMode
+                            text:page.orderStatusText
+                            color:Native.Appearance.colors.accentText;font.bold:true
+                            Layout.fillWidth:true;elide:Text.ElideRight
+                        }
+                        QQC.Label {
+                            objectName:"rotationStatus"
+                            text:!page.selected.available?qsTr("Offline"):page.selected.waiting?(page.selected.unavailableFolders||[]).length?qsTr("Waiting for unavailable folder"):qsTr("Waiting for folder scan"):page.selected.paused?qsTr("Paused"):page.selected.timerRunning?"":qsTr("Not advancing automatically")
+                            visible:!!text
+                            color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight
+                        }
                     }
-                    Item {Layout.fillWidth:true;visible:!page.selected.paused&&page.selected.available&&!page.selected.waiting&&page.selected.timerRunning}
                     QQC.Label {objectName:"rotationCountdown";visible:page.countdownActive;text:page.selected.paused?qsTr("%1 remaining").arg(page.countdownText(page.remainingMs)):qsTr("Next in %1").arg(page.countdownText(page.remainingMs));color:Native.Appearance.colors.text;font.bold:true}
                 }
                 QQC.Slider {
@@ -843,55 +859,53 @@ Item {
                         Rectangle {anchors.centerIn:parent;width:12;height:12;rotation:45;radius:2;color:Native.Appearance.colors.accent;opacity:seekBar.enabled?1:0.45;border.width:seekBar.hovered||seekBar.pressed?1:0;border.color:Native.Appearance.colors.accentText}
                     }
                 }
-                GridLayout {
-                    id:rotationControls
-                    Layout.fillWidth:true;columns:width>=2*Math.max(220,duration.presetMinimumWidth)+transport.implicitWidth+12?3:width>=duration.presetMinimumWidth+transport.implicitWidth+6?2:1;columnSpacing:6;rowSpacing:4
+                Item {
+                    id:rotationControls;objectName:"rotationControls"
+                    Layout.fillWidth:true;Layout.minimumHeight:implicitHeight;Layout.preferredHeight:implicitHeight
+                    readonly property real sideWidth:Math.max(duration.width,orderChoice.visible?orderChoice.width:0)
+                    readonly property bool singleRow:width>=2*sideWidth+transport.width+24
+                    readonly property bool sidesTogether:!orderChoice.visible||width>=duration.width+orderChoice.width+12
+                    readonly property real sidesHeight:Math.max(duration.height,orderChoice.visible?orderChoice.height:0)
+                    implicitHeight:singleRow?Math.max(transport.height,sidesHeight):
+                        transport.height+6+(sidesTogether?sidesHeight:duration.height+6+orderChoice.height)
                     ClockDurationEditor {
                         id:duration;objectName:"playbackInterval"
-                        compact:true;Layout.fillWidth:true;Layout.preferredWidth:Math.max(220,presetMinimumWidth);Layout.minimumWidth:presetMinimumWidth
+                        compact:true
+                        width:Math.min(rotationControls.width,Math.max(220,presetMinimumWidth))
+                        height:implicitHeight
+                        x:0;y:rotationControls.singleRow?(rotationControls.height-height)/2:transport.height+6
                         enabled:!!page.selected.available&&(page.grouped||page.selected.local&&!page.selected.legacy)
                         onEdited:function(value){page.stageInterval(value)}
                         onPresetSelected:function(value){page.applyInterval()}
                     }
                     PlaybackTransport {
-                        id:transport;keyboardNavigation:true
-                        Layout.alignment:Qt.AlignHCenter;Layout.preferredWidth:implicitWidth
+                        id:transport;objectName:"playbackTransport";keyboardNavigation:true
+                        width:implicitWidth;height:implicitHeight
+                        x:(rotationControls.width-width)/2
+                        y:rotationControls.singleRow?(rotationControls.height-height)/2:0
                         paused:!!page.selected.paused
                         canPrevious:!!page.selected.available&&!!page.selected.canPrevious
                         canPause:!!page.selected.available&&(page.grouped?page.selected.count>0:!!page.selected.local&&!page.selected.legacy)
                         canNext:!!page.selected.available&&!!page.selected.canNext
                         onCommand:function(action){page.command(action)}
                     }
-                    Item {
-                        Layout.fillWidth:true;Layout.preferredWidth:Math.max(220,duration.presetMinimumWidth);Layout.minimumWidth:orderChoice.visible?orderChoice.width:0;Layout.columnSpan:rotationControls.columns===2?2:1;implicitHeight:orderChoice.visible?orderColumn.implicitHeight:0
-                        Column {
-                            id:orderColumn
-                            spacing:3
-                            visible:!!page.playingSetId
-                            anchors.right:rotationControls.columns===3?parent.right:undefined
-                            anchors.horizontalCenter:rotationControls.columns===3?undefined:parent.horizontalCenter
-                            anchors.verticalCenter:parent.verticalCenter
-                            QQC.Label {
-                                id:orderStatus;objectName:"playbackOrderStatus"
-                                anchors.horizontalCenter:parent.horizontalCenter
-                                text:page.selected.orderMode==="custom"||page.selected.orderMode==="filename"?qsTr("Sequential Playback"):qsTr("Shuffled Playback")
-                                color:Native.Appearance.colors.accentText;font.bold:true
-                            }
-                        ArcaneComboBox {
-                            id:orderChoice;objectName:"playbackOrderMode"
-                            width:Math.max(116,orderMeasure.implicitWidth+58,orderStatus.implicitWidth+12)
-                            leftPadding:30
-                            ArcaneGlyph {anchors.left:parent.left;anchors.leftMargin:7;anchors.verticalCenter:parent.verticalCenter;width:16;height:16;glyph:["shuffle","custom-order","name-order"][orderChoice.currentIndex];color:Native.Appearance.colors.accentText}
-                            visible:!!page.playingSetId
-                            model:[qsTr("Shuffle"),qsTr("Custom Order"),qsTr("Filename Order")]
-                            currentIndex:Math.max(0,["shuffle","custom","filename"].indexOf(page.selected.orderMode||"shuffle"))
-                            onActivated:page.changePlaybackOrder(["shuffle","custom","filename"][currentIndex])
-                            Accessible.name:qsTr("Set Playback Order")
-                            QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Changes the saved playback order for this set.")
-                        }
-                        }
-                        QQC.Label {id:orderMeasure;visible:false;text:[qsTr("Shuffle"),qsTr("Custom Order"),qsTr("Filename Order")].sort(function(a,b){return b.length-a.length})[0]}
+                    ArcaneComboBox {
+                        id:orderChoice;objectName:"playbackOrderMode"
+                        width:Math.min(rotationControls.width,Math.max(116,orderMeasure.implicitWidth+58))
+                        height:implicitHeight
+                        x:rotationControls.width-width
+                        y:rotationControls.singleRow?(rotationControls.height-height)/2:
+                            rotationControls.sidesTogether?transport.height+6+(rotationControls.sidesHeight-height)/2:duration.y+duration.height+6
+                        leftPadding:30
+                        ArcaneGlyph {anchors.left:parent.left;anchors.leftMargin:7;anchors.verticalCenter:parent.verticalCenter;width:16;height:16;glyph:["shuffle","custom-order","name-order"][orderChoice.currentIndex];color:Native.Appearance.colors.accentText}
+                        visible:!!page.playingSetId
+                        model:[qsTr("Shuffle"),qsTr("Custom Order"),qsTr("Filename Order")]
+                        currentIndex:Math.max(0,["shuffle","custom","filename"].indexOf(page.selected.orderMode||"shuffle"))
+                        onActivated:page.changePlaybackOrder(["shuffle","custom","filename"][currentIndex])
+                        Accessible.name:qsTr("Set Playback Order")
+                        QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Changes the saved playback order for this set.")
                     }
+                    QQC.Label {id:orderMeasure;visible:false;text:[qsTr("Shuffle"),qsTr("Custom Order"),qsTr("Filename Order")].sort(function(a,b){return b.length-a.length})[0]}
                 }
             }
             Rectangle {

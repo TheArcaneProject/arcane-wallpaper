@@ -69,7 +69,8 @@ WallpaperItem {
         if(available===undefined)available=eligible()
         var queue=linkedRequested?[]:QueueEditing.order(state,forward,currentImage,available)
         var history=linkedRequested?[]:back.slice().reverse().filter(function(u){return available.indexOf(u)>=0})
-        var next={current:currentImage,source:collectionActive?collectionState.name:linkedRequested?qsTr("Legacy duo"):sourceMode===1?qsTr("Wallhaven"):qsTr("Folder rotation"),
+        var sequence=sequentialCollection?sequenceOrder(available):[]
+        var next={sequencePosition:sequence.indexOf(currentImage)+1,sequenceCount:sequence.length,current:currentImage,source:collectionActive?collectionState.name:linkedRequested?qsTr("Legacy duo"):sourceMode===1?qsTr("Wallhaven"):qsTr("Folder rotation"),
             paused:effectivePaused,interval:rotationSeconds*1000,timerRunning:rotationRunning,
             waiting:collectionWaiting,unavailableFolders:collectionWaiting?(collectionState.unavailable||[]):[],
             upcoming:queue,history:history,legacy:linkedRequested,local:sourceMode===0,

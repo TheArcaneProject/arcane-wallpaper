@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import Arcane.Wallpaper.Native 1.0 as Native
 import "../../contents/ui/libraryLayout.js" as Layout
 import "../../contents/ui" as UI
 Item {
@@ -44,6 +45,7 @@ Item {
         function companionFor(){return ""}
         function isUnseen(){return false}
     }
+    Native.WallpaperCatalogue {id:quickCatalogue}
     Component {id:workspace;UI.LibraryWindow {engine:fake}}
     TestCase {
         name:"LibrarySelectionLifetime";when:windowShown
@@ -90,6 +92,39 @@ Item {
             compare(Object.keys(editor.folders),[path])
             editor.load("")
             window.close()
+        }
+        function test_addToExistingSet(){
+            verify(quickCatalogue.reload(),quickCatalogue.error)
+            var first=quickCatalogue.canonicalImage(fake.urls[0]),second=quickCatalogue.canonicalImage(fake.urls[1])
+            var id=quickCatalogue.saveCollectionOrdered("",{},"Quick append fixture",[first],[],{},[],"custom",[first],[])
+            verify(id,quickCatalogue.error)
+            var window=createTemporaryObject(workspace,host)
+            verify(window);window.show();tryCompare(window,"visible",true)
+            tryVerify(function(){return window.entries.length===2})
+            window.setSelection(fake.urls.slice(),fake.urls[0])
+            window.openDisplayMenu(fake.urls[0])
+            var context=findChild(window,"libraryImageContextMenu"),submenu=findChild(window,"quickAddSetMenu")
+            verify(context&&submenu)
+            tryCompare(context,"visible",true)
+            submenu.open()
+            var target=findChild(window,"quickAddSet_single_"+id)
+            tryVerify(function(){return target&&target.visible&&target.enabled})
+            mouseClick(target)
+            tryVerify(function(){
+                quickCatalogue.reload()
+                var record=quickCatalogue.data.collections[id]
+                return record&&record.images.length===2
+            })
+            compare(Array.prototype.slice.call(quickCatalogue.data.collections[id].imageOrder),[first,second])
+            compare(window.pageIndex,0);compare(window.marked.length,2)
+            // A second request is a no-op rather than another catalogue entry.
+            window.addSelectionToSet(id,"single",fake.urls.slice())
+            tryVerify(function(){return window.pendingQuickSetAdd===null})
+            verify(quickCatalogue.reload())
+            compare(Array.prototype.slice.call(quickCatalogue.data.collections[id].images),[first,second])
+            compare(window.marked.length,2)
+            window.close()
+            verify(quickCatalogue.removeCollection(id,quickCatalogue.data.collections[id]),quickCatalogue.error)
         }
         function test_closeAndNavigation(){
             var window=createTemporaryObject(workspace,host)

@@ -1,0 +1,107 @@
+# Arcane Wallpaper Engine — living design decisions
+
+This is the agreed product specification, not a changelog or a claim that every
+requirement is already implemented. Read the relevant section before changing
+a component. Preserve existing decisions unless a change is explicitly agreed.
+Update this document and regression coverage in the same development batch as
+an agreed design change. Automated tests do not replace desktop acceptance.
+
+## Shared design
+
+- Artwork comes first. Use the Arcane palette and reliable Arcane glyphs; retain
+  fallback styling without Arcane Core. Avoid duplicate labels and controls.
+- Keep Library, Sets, Now Displaying, Displays and Sources terminology.
+- Essential controls are available in normal mode; Expert Mode exposes advanced
+  options only. Preserve selection, keyboard access, hover help and resize
+  behaviour. A collapsed sidebar must be reopenable without changing selection.
+- Do not remove functionality or modify user configurations merely to simplify
+  layout. Persist preferences and preserve them on upgrade and Plasma restart.
+
+## Library
+
+- Browse the complete enabled source library, with recursive parent-folder
+  selection. Folder expansion and selection are distinct.
+- Keep search/filter controls consistent, previews responsive at every zoom
+  level, full-size artwork preview and Ctrl+scroll zoom.
+- Support single, Ctrl/Shift and drag-box selection, Ctrl+A and Escape to clear.
+  Right-click on a selected image retains the current multi-selection.
+- Right-click **Add to Set** lists existing Single Monitor and Multi-Monitor
+  sets. Single-monitor additions save directly; stay in Library and preserve
+  selection, scroll and zoom. Deduplicate canonical image membership, restore
+  explicit exclusions when re-adding and append to custom order without
+  reordering existing entries. Keep linked-folder membership intact.
+- Multi-monitor additions open a focused companion/display review for the
+  selected set; save only complete scenes, preserve existing rows, display
+  membership and saved order, never start playback just by adding. Cancel
+  leaves the saved set unchanged. Creation and full editing remain available.
+
+## Sets
+
+- One unified workspace, with Single Monitor and Multi-Monitor categories.
+  Mixed legacy records remain visible in the applicable categories; classification
+  must never migrate or discard membership.
+- The set context menu supports play, edit, rename and delete; deletion never
+  deletes the original wallpaper files. Preserve existing assignments.
+- Use **Display Order** with visible themed Shuffle, Custom Order and Filename
+  Order choices. Custom and Filename are sequential; filename order is natural
+  numeric/alphabetical (scene name for multi-monitor). Custom order is editable
+  using drag-and-drop and accessible move controls. Saved order remains intact
+  across playback cycles and restart.
+- Multi-monitor review uses proportionate display columns, clear assignment
+  feedback, readable scene previews and useful zoom. No incomplete new scene
+  is silently saved. File naming conventions are optional.
+
+## Now Displaying
+
+- Large current artwork previews retain each monitor's aspect ratio; the Up
+  Next / History sidebar is collapsible and resizable. Keep queue edits
+  temporary and distinct from permanent saved set order.
+- Place the playback mode and sequence position **above the progress bar on
+  the left**, with the remaining-time countdown on the right. No redundant
+  Rotating or elapsed-time label. Keep meaningful paused/offline/waiting status.
+- Use **Sequential Playback — Image n of N** for independent playback and
+  **Sequential Playback — Scene n of N** for synchronised playback. Position
+  is the current item's ordinal in the eligible saved sequence, not queue or
+  history length. Temporary queue edits do not renumber the saved sequence.
+  Shuffled playback has no fixed sequence counter.
+- Keep the clickable progress bar and diamond seek handle. Beneath it: interval
+  editor/presets left, previous/play-pause/next geometrically centred within
+  the artwork pane, playback-order selector right. At narrow widths the
+  transport stays centred on its own row; side groups wrap without overlap.
+- Preserve previous/next keyboard navigation, pause/resume, interval editing,
+  autosave, queue editing/undo, and session inspection. Reshuffle is disabled
+  for sequential playback; the next cycle begins with the first saved entry.
+- Protect the visible layout with geometry tests at multiple widths, not only
+  tests for whether controls exist or can be clicked.
+
+## Displays and Sources
+
+- Use actual display identities and configured names; show relative screen
+  proportions and offer Identify, Configure and Rename from the display context
+  menu. Retain offline registrations and assignments.
+- Enabled sources contribute all their eligible images to the library. Preserve
+  source configuration, recursive folders and original files.
+
+## Setup Wizard
+
+- One purpose per page, plain English, examples where useful. Adapt to actual
+  monitor count; do not force multi-monitor concepts on single-display users.
+- Let users identify/name monitors. Explain independent and synchronised
+  playback separately from optional filename conventions and demonstrate
+  assignment within the application.
+- Use the same interval controls and interactions as Now Displaying. Preserve
+  existing settings by default during reconfiguration.
+- Final review is clear and transactional; cancel/recovery do not change saved
+  configuration. Finish opens Library, without additional destination choices.
+- Review the complete flow and wording before release; test a clean install
+  and an established configuration separately.
+
+## Performance and release acceptance
+
+- Preserve persistent preview caching, responsive zoom/scroll, bounded decoded
+  memory and smooth artwork transitions. Compare performance against a
+  measured baseline rather than assuming an improvement.
+- Preserve playback state, saved sets, folders, assignments and configuration
+  on update and restart. Test disconnected displays and unavailable sources.
+- Both automated workflows must pass, followed by relevant Berzerker and
+  Site B desktop acceptance. Do not mark an untested interaction as passed.

@@ -1,5 +1,7 @@
 # Development checkpoint — Arcane Wallpaper
 
+Agreed product requirements live in [design-decisions.md](design-decisions.md). Consult and update that specification when changing the interface or behaviour.
+
 - Stable main: `c777e17`, [v1.6.1](https://github.com/TheArcaneProject/arcane-wallpaper/releases/tag/v1.6.1), [CI #54](https://github.com/TheArcaneProject/arcane-wallpaper/actions/runs/48151791298) passed.
 - Active branch: `feature/advanced-collection-playback`. Sequence foundation `b89328c` passed CI #52.
 - Verified sequence persistence/editor commit `f80191d`, CI #56 passed. Desktop testing completed; reported usability concerns were tiny thumbnails and a blocking modal sequence editor. No detailed pass/fail checklist returned.

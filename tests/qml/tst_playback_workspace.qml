@@ -178,21 +178,51 @@ Item {
             compare(fake.commands,0)
         }
         function test_playbackOrderStatus(){
-            fake.rows=fake.rows.map(function(row){return row.kind==="group"?Object.assign({},row,{collectionId:"test-playing-set",orderMode:"filename"}):row})
+            fake.rows=fake.rows.map(function(row){return row.kind==="group"?Object.assign({},row,{collectionId:"test-playing-set",orderMode:"filename",sequencePosition:2,sequenceCount:3}):row})
             page.refresh()
             click("synchronisedSession")
             var status=findChild(page,"playbackOrderStatus"),choice=findChild(page,"playbackOrderMode")
             verify(status&&choice)
             tryVerify(function(){return status.visible&&choice.visible})
-            compare(status.text,"Sequential Playback")
+            compare(status.text,"Sequential Playback — Scene 2 of 3")
             compare(choice.displayText,"Filename Order")
             for(var mode of ["custom","shuffle"]){
                 fake.rows=fake.rows.map(function(row){return row.kind==="group"?Object.assign({},row,{orderMode:mode}):row})
                 page.refresh()
-                compare(status.text,mode==="custom"?"Sequential Playback":"Shuffled Playback")
+                compare(status.text,mode==="custom"?"Sequential Playback — Scene 2 of 3":"Shuffled Playback")
                 compare(choice.displayText,mode==="custom"?"Custom Order":"Shuffle")
             }
+            // Position is supplied by the runtime, independent of the editable queue.
+            fake.rows=fake.rows.map(function(row){return row.kind==="display"&&row.id==="wide"?Object.assign({},row,{orderMode:"filename",sequencePosition:1,sequenceCount:10,upcoming:[]}):row})
+            page.refresh();page.inspectSession("display");page.inspectTarget(fake.rows[0])
+            tryCompare(status,"text","Sequential Playback — Image 1 of 10")
             compare(fake.commands,0)
+        }
+        function test_transportLayout(){
+            fake.rows=fake.rows.map(function(row){return row.kind==="group"?Object.assign({},row,{collectionId:"test-layout-set",orderMode:"custom",sequencePosition:1,sequenceCount:3}):row})
+            page.refresh();click("synchronisedSession")
+            var controls=findChild(page,"rotationControls"),toggle=findChild(page,"togglePlayback")
+            var seek=findChild(page,"rotationSeek"),status=findChild(page,"playbackOrderStatus")
+            var countdown=findChild(page,"rotationCountdown"),duration=findChild(page,"playbackInterval")
+            var choice=findChild(page,"playbackOrderMode")
+            verify(controls&&toggle&&seek&&status&&countdown&&duration&&choice)
+            for(var w of [1900,1200,800]){
+                host.width=w
+                tryVerify(function(){
+                    var centre=toggle.mapToItem(controls,toggle.width/2,toggle.height/2)
+                    return Math.abs(centre.x-controls.width/2)<2
+                },3000,"Transport remains centred at "+w)
+                tryVerify(function(){
+                    var left=status.mapToItem(page,0,0),right=countdown.mapToItem(page,countdown.width,0)
+                    return left.x<right.x&&left.y<seek.mapToItem(page,0,0).y
+                })
+                verify(duration.x===0)
+                verify(Math.abs(choice.x+choice.width-controls.width)<2)
+                if(controls.singleRow){
+                    verify(duration.x+duration.width<=toggle.mapToItem(controls,0,0).x)
+                    verify(toggle.mapToItem(controls,toggle.width,0).x<=choice.x)
+                }
+            }
         }
         function test_normalPlaybackLabels(){
             var row=Object.assign({},fake.rows[2],{collectionName:"Assassins Creed"})

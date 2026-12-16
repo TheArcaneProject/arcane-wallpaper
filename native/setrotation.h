@@ -122,7 +122,8 @@ public:
                 {"count",sets_.size()},{"queue",queue_},{"paused",paused_},
                 {"interval",interval_},{"timerRunning",timer_.isActive()},
                 {"canNext",sets_.size()>1},{"canPrevious",!back_.isEmpty()},
-                {"orderMode",mode_},{"canShuffle",!orderedMode()&&queue_.size()>1}};
+                {"orderMode",mode_},{"sequencePosition",orderedMode()?int(order_.indexOf(current_)+1):0},
+                {"sequenceCount",orderedMode()?int(order_.size()):0},{"canShuffle",!orderedMode()&&queue_.size()>1}};
     }
     // Serializable session data, deliberately excluding connectivity and timer deadlines.
     QVariantMap session() const {
