@@ -7,3 +7,5 @@ The user can keep the current settings, use all wallpapers or create a named sel
 Multi-monitor setup retains scene discovery and manual editing. The wallpaper-style choice explains independent and matching wallpaper playback and lets independent users bypass scene editing.
 
 Acceptance: fresh one-monitor VM, no wizard completion flag, add source, choose all/selected wallpapers, choose interval and order, review, apply, verify actual rotation and persisted settings. Repeat with two eligible displays; verify matching and independent paths, backwards navigation, cancellation, recovery, and no hidden changes.
+
+The route is chosen when leaving Sources and stays stable while a draft is in progress, so unplugging a screen cannot silently hide or discard drafted choices. A newly registered display may require a final confirmation of live endpoint settings before rotation starts. The single-monitor finish screen prepares that confirmation when the display is available, without applying unreviewed settings automatically.

@@ -44,7 +44,8 @@ int main(int argc,char **argv){
         QVariantMap{{"draftKey","draft-set:1"},{"name","Linked pair"},{"sceneRefs",QVariantList{"draft-scene:pair"}},
             {"folder",folder},{"tags",QVariantMap{{id,"21x9"},{"draft:DP-2","16x9"}}},
             {"seen",QVariantList{image,other}}},
-        QVariantMap{{"draftKey","draft-set:2"},{"name","Solo pool"},{"images",QVariantList{image}}}
+        QVariantMap{{"draftKey","draft-set:2"},{"name","Solo pool"},{"images",QVariantList{image}},{"orderMode","filename"}},
+        QVariantMap{{"draftKey","draft-set:single"},{"name","All wallpapers"},{"folders",request.folders},{"orderMode","filename"}}
     };
     auto run=[&](const SetupApplyController::Request &r,bool cancel=false){
         QVariantMap result;
@@ -115,6 +116,11 @@ int main(int argc,char **argv){
     invalidRow.insert("seen",QVariantList{image});
     invalid[0]=invalidRow;missingSeen.insert("collections",invalid);
     if(runReviewed(1,missingSeen).value("ok").toBool()||bytes()!=before)return 19;
+    auto wrongSingleFolder=plan;
+    invalid=request.collections;invalidRow=invalid.last().toMap();
+    invalidRow.insert("folders",QVariantMap{{dir.filePath("unreviewed"),QVariantMap{{"enabled",true},{"recursive",true}}}});
+    invalid[invalid.size()-1]=invalidRow;wrongSingleFolder.insert("collections",invalid);
+    if(runReviewed(1,wrongSingleFolder).value("ok").toBool()||bytes()!=before)return 21;
     const auto result=runReviewed(1,plan);
     const auto mapped=result.value("displayIds").toMap().value("draft:DP-2").toString();
     const auto sets=result.value("setIds").toStringList();
@@ -128,7 +134,10 @@ int main(int argc,char **argv){
     const auto linked=saved.value("collections").toMap().value(setMap.value("draft-set:1").toString()).toMap();
     const auto solo=saved.value("collections").toMap().value(setMap.value("draft-set:2").toString()).toMap();
     const auto rule=linked.value("monitorFolder").toMap();
-    if(setMap.size()!=2||linked.value("sets").toStringList()!=sets||
+    const auto all=saved.value("collections").toMap().value(setMap.value("draft-set:single").toString()).toMap();
+    if(all.value("folders").toMap()!=request.folders||all.value("orderMode").toString()!="filename"||
+       !all.value("images").toList().isEmpty()||solo.value("orderMode").toString()!="filename")return 22;
+    if(setMap.size()!=3||linked.value("sets").toStringList()!=sets||
         rule.value("path").toString()!=folder||rule.value("tags").toMap().value(mapped).toString()!="16x9"||
         rule.value("seen").toList().size()!=2||solo.value("images").toList().size()!=1||
         result.value("sceneIds").toMap().value("draft-scene:pair").toString()!=sets.first())return 20;
