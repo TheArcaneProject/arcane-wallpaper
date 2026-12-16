@@ -4,8 +4,10 @@
 #include <QDebug>
 #include <QElapsedTimer>
 #include <QThread>
+#include <cstdio>
 static int failed(int code){
-    qCritical()<<"Rotation runtime assertion failed:"<<code;
+    std::fprintf(stderr,"Rotation runtime assertion failed: %d\n",code);
+    std::fflush(stderr);
     return code;
 }
 int main(int argc,char **argv){
@@ -28,8 +30,10 @@ int main(int argc,char **argv){
     const auto current=runtime.state(group).value("current").toString();
     if(!runtime.command(group,"next").isEmpty()||runtime.state(group).value("current").toString()==current)return failed(6);
     if(!runtime.command(group,"previous").isEmpty()||runtime.state(group).value("current").toString()!=current)return failed(7);
-    if(!runtime.seekRemaining(group,1250,current).isEmpty()||runtime.remaining(group)>1250||
-       runtime.state(group).value("interval").toInt()!=5000)return failed(141);
+    // saveRotationGroup is the legacy minutes-based creation API: 5 minutes,
+    // not 5 seconds. Seeking must leave that configured duration unchanged.
+    if(!runtime.seekRemaining(group,1250,current).isEmpty()||runtime.remaining(group)<0||
+       runtime.remaining(group)>1250||runtime.state(group).value("interval").toInt()!=300000)return failed(141);
     if(runtime.seekRemaining(group,1000,"stale").isEmpty())return failed(142);
     if(!runtime.command(group,"pause").isEmpty()||!runtime.state(group).value("paused").toBool())return failed(8);
     if(!runtime.seekRemaining(group,1500,current).isEmpty()||runtime.remaining(group)!=1500||
