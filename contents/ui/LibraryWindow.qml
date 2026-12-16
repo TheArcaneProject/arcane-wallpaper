@@ -1002,7 +1002,7 @@ Window {
                             onClicked:library.chooseGroup(null)
                         }
                         ListView {
-                            id:nav;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:0
+                            id:nav;objectName:"libraryFolderList";Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:0
                             model:library.sidebarGroups
                             QQC.ScrollBar.vertical:QQC.ScrollBar {id:navScroll}
                             delegate:QQC.ItemDelegate {

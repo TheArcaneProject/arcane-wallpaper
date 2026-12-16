@@ -256,6 +256,11 @@ Item {
             // Test the shared Library round-trip using the registered display IDs
             // that actually own these saved scene mappings in the test catalogue.
             var review=loader.item
+            page.expertControls=false
+            var order=findChild(review,"matrixOrderMode")
+            verify(order)
+            tryVerify(function(){return order.visible&&order.enabled})
+            compare(order.model.length,3)
             compare(review.monitors.length,2)
             tryVerify(function(){return review.width>600})
             review.thumbnail=72

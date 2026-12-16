@@ -19,8 +19,9 @@ Item {
         spacing:12
         QQC.ToolButton {
             objectName:"previousWallpaper"
-            icon.name:"media-skip-backward"
-            icon.width:24;icon.height:24
+            contentItem:Item {
+                ArcaneGlyph {objectName:"previousTransportGlyph";anchors.centerIn:parent;width:24;height:24;glyph:"transport-previous";color:Native.Appearance.colors.text;opacity:root.canPrevious?1:0.4}
+            }
             display:QQC.AbstractButton.IconOnly
             text:qsTr("Previous wallpaper")
             Accessible.name:text
@@ -32,8 +33,9 @@ Item {
         QQC.ToolButton {
             id:toggle
             objectName:"togglePlayback"
-            icon.name:root.paused?"media-playback-start":"media-playback-pause"
-            icon.width:24;icon.height:24;icon.color:Native.Appearance.colors.onPrimary
+            contentItem:Item {
+                ArcaneGlyph {objectName:"toggleTransportGlyph";anchors.centerIn:parent;width:24;height:24;glyph:root.paused?"transport-play":"transport-pause";color:root.paused?Native.Appearance.colors.text:Native.Appearance.colors.onPrimary;opacity:root.canPause?1:0.4}
+            }
             display:QQC.AbstractButton.IconOnly
             text:root.paused?qsTr("Resume rotation"):qsTr("Pause rotation")
             Accessible.name:text
@@ -50,8 +52,9 @@ Item {
         }
         QQC.ToolButton {
             objectName:"nextWallpaper"
-            icon.name:"media-skip-forward"
-            icon.width:24;icon.height:24
+            contentItem:Item {
+                ArcaneGlyph {objectName:"nextTransportGlyph";anchors.centerIn:parent;width:24;height:24;glyph:"transport-next";color:Native.Appearance.colors.text;opacity:root.canNext?1:0.4}
+            }
             display:QQC.AbstractButton.IconOnly
             text:qsTr("Next wallpaper")
             Accessible.name:text

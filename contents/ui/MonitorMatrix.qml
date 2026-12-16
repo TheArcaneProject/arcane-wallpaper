@@ -311,17 +311,16 @@ Item {
             }
         }
         RowLayout {
-            visible: root.expertControls
-            ArcaneComboBox {
-                model: [qsTr("Shuffle"), qsTr("Custom order"), qsTr("Name order (A–Z)")]
-                currentIndex: ["shuffle","custom","filename"].indexOf(root.mode)
-                onActivated: root.mode = ["shuffle","custom","filename"][currentIndex]
-            }
-            DurationEditor { id: interval;visible:false }
-            Item {Layout.fillWidth:true}
-        }
-        RowLayout {
             Layout.fillWidth:true
+            visible:root.phase==="review"
+            QQC.Label {text:qsTr("Display Order");color:Native.Appearance.colors.muted}
+            ArcaneComboBox {
+                objectName:"matrixOrderMode"
+                model:[qsTr("Shuffle"),qsTr("Custom order"),qsTr("Name order (A–Z)")]
+                currentIndex:["shuffle","custom","filename"].indexOf(root.mode)
+                onActivated:root.mode=["shuffle","custom","filename"][currentIndex]
+            }
+            DurationEditor {id:interval;visible:false}
             Item {Layout.fillWidth:true}
             GalleryZoomBar {sliderName:"matrixThumbnailSize";from:72;to:640;stepSize:4;value:root.thumbnail;onMoved:root.thumbnail=Math.round(value)}
         }

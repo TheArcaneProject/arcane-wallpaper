@@ -28,6 +28,19 @@ Canvas {
             path([12,3,21,8,12,13,3,8],true);path([3,12,12,17,21,12]);path([3,16,12,21,21,16]);break
         case "playing":
             circle(12,12,9);path([10,8,16,12,10,16],true);break
+        case "transport-play":
+        case "transport-pause":
+        case "transport-previous":
+        case "transport-next":
+            c.fillStyle=color
+            function triangle(x1,y1,x2,y2,x3,y3){
+                c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.lineTo(x3,y3);c.closePath();c.fill()
+            }
+            if(glyph==="transport-play")triangle(7,4,20,12,7,20)
+            else if(glyph==="transport-pause"){c.fillRect(6,4,4,16);c.fillRect(14,4,4,16)}
+            else if(glyph==="transport-previous"){c.fillRect(2,5,2.5,14);triangle(13,5,5,12,13,19);triangle(22,5,14,12,22,19)}
+            else {c.fillRect(19.5,5,2.5,14);triangle(2,5,10,12,2,19);triangle(11,5,19,12,11,19)}
+            break
         case "displays":
             c.strokeRect(2,4,20,13);path([12,17,12,21]);path([7,21,17,21]);break
         case "sources":

@@ -796,11 +796,13 @@ Item {
                 RowLayout {
                     Layout.fillWidth:true
                     QQC.Label {
-                        text:!page.selected.available?qsTr("Offline"):page.selected.waiting?(page.selected.unavailableFolders||[]).length?qsTr("Waiting for unavailable folder"):qsTr("Waiting for folder scan"):page.selected.paused?qsTr("Paused"):page.selected.timerRunning?qsTr("Rotating"):qsTr("Not advancing automatically")
-                        color:page.countdownActive&&!page.selected.paused?Native.Appearance.colors.success:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight
+                        objectName:"rotationStatus"
+                        text:!page.selected.available?qsTr("Offline"):page.selected.waiting?(page.selected.unavailableFolders||[]).length?qsTr("Waiting for unavailable folder"):qsTr("Waiting for folder scan"):page.selected.paused?qsTr("Paused"):page.selected.timerRunning?"":qsTr("Not advancing automatically")
+                        visible:!!text
+                        color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight
                     }
-                    QQC.Label {visible:page.countdownActive;text:qsTr("%1 elapsed").arg(page.countdownText(Math.max(0,page.selected.interval-page.remainingMs)));color:Native.Appearance.colors.muted}
-                    QQC.Label {text:page.countdownActive?qsTr("Next in %1").arg(page.countdownText(page.remainingMs)):page.selected.waiting?qsTr("Waiting"):page.selected.paused?qsTr("Timer paused"):qsTr("—");color:Native.Appearance.colors.text;font.bold:true}
+                    Item {Layout.fillWidth:true;visible:!page.selected.paused&&page.selected.available&&!page.selected.waiting&&page.selected.timerRunning}
+                    QQC.Label {objectName:"rotationCountdown";visible:page.countdownActive;text:page.selected.paused?qsTr("%1 remaining").arg(page.countdownText(page.remainingMs)):qsTr("Next in %1").arg(page.countdownText(page.remainingMs));color:Native.Appearance.colors.text;font.bold:true}
                 }
                 QQC.Slider {
                     id:seekBar;objectName:"rotationSeek"
