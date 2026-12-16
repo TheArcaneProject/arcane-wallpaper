@@ -7,6 +7,9 @@
 #include <QPointer>
 #include <QIcon>
 #include <QUrl>
+#include <QFileInfo>
+#include <QProcess>
+#include <QDesktopServices>
 #include <memory>
 
 // Owns the native submenu, but never owns the existing QML actions.
@@ -16,6 +19,16 @@ class MenuBridge : public QObject
 public:
     explicit MenuBridge(QObject *parent = nullptr) : QObject(parent) {}
     ~MenuBridge() override { detach(); }
+
+    Q_INVOKABLE bool showContainingFolder(const QUrl &url)
+    {
+        if (!url.isLocalFile()) return false;
+        const QFileInfo file(url.toLocalFile());
+        if (!file.exists()) return false;
+        if (QProcess::startDetached(QStringLiteral("dolphin"), {QStringLiteral("--select"), file.absoluteFilePath()}))
+            return true;
+        return QDesktopServices::openUrl(QUrl::fromLocalFile(file.absolutePath()));
+    }
 
     Q_INVOKABLE bool attach(QObject *object)
     {

@@ -261,17 +261,16 @@ Window {
         }
         property var usage: ({})
         property var collapsed: []
-        property string sourceFilter:""
-        property var sourceFiles:[]
         function browseSource(path,urls){
             navigate(0)
-            sourceFilter=path
-            sourceFiles=Array.prototype.slice.call(urls||[])
-            navigationKey=null;collapsed=[]
+            grouping.currentIndex=1
+            navigationKey=path;collapsed=[]
+            closedFolderBranches=closedFolderBranches.filter(function(k){return k!==path})
             search.text="";filter.currentIndex=0;thisDisplay.checked=false
+            preferencesChanged()
             refresh();grid.positionViewAtBeginning()
         }
-        function clearSourceFilter(){sourceFilter="";sourceFiles=[];refresh()}
+        Native.MenuBridge {id:fileManagerBridge}
         function collapseAll(){
             var keys=navigationGroups.map(function(g){return g.key})
             collapsed=collapsed.concat(keys.filter(function(k){return collapsed.indexOf(k)<0}))
@@ -608,6 +607,7 @@ Window {
             QQC.MenuItem {text:engine.favourites.indexOf(library.menuUrl)>=0?qsTr("Remove favourite"):qsTr("Add favourite");visible:!library.multiSelected;enabled:engine.files().indexOf(library.menuUrl)>=0;onTriggered:engine.toggleLibraryFavourite(library.menuUrl)}
             QQC.MenuItem {text:engine.excluded.indexOf(library.menuUrl)>=0?qsTr("Include in solo rotation"):qsTr("Exclude from solo rotation");visible:!library.multiSelected;enabled:engine.files().indexOf(library.menuUrl)>=0;onTriggered:engine.toggleExcluded(library.menuUrl)}
             QQC.MenuItem {text:qsTr("Open image");visible:!library.multiSelected;onTriggered:Qt.openUrlExternally(library.menuUrl)}
+            QQC.MenuItem {text:qsTr("Open Containing Folder");visible:!library.multiSelected&&String(library.menuUrl).indexOf("file:")===0;onTriggered:{if(!fileManagerBridge.showContainingFolder(library.menuUrl)){library.actionNotice=qsTr("Could not open containing folder.");library.actionError=true}}}
         }
         onAssignmentModeChanged: if (visible) refresh()
         function markedImages() {
@@ -725,14 +725,8 @@ Window {
             updateRelated();
             var nextUsage=engine.centralUsage()
             if(JSON.stringify(nextUsage)!==JSON.stringify(usage)) usage=nextUsage
-            if(sourceFilter&&engine.displayEndpoint&&engine.displayEndpoint.managedLibrary){
-                var source=engine.displayEndpoint.sourceScanner.details[sourceFilter]
-                if(source)sourceFiles=Array.prototype.slice.call(source.files||[])
-                else sourceFiles=[]
-            }
             var nextEntries=pool.filter(function(u){
                 if(libraryPickSuggestedOnly&&(!libraryPickContext[u]||libraryPickContext[u].kind!=="suggested"))return false;
-                if(sourceFilter&&sourceFiles.indexOf(u)<0)return false;
                 var name=(engine.filenameFor(u) + ' ' + LibraryLayout.folder(u)).toLowerCase();
                 var ex=engine.excluded.indexOf(u)>=0;
                 return name.indexOf(query)>=0 && (assignmentMode || mode===0 || (mode===1 && usage[u] && usage[u].favourite) || (mode===2 && !ex && engine.isUnseen(u)) || (mode===3 && ex) || (mode===4 && engine.companionFor(u)!==""));
@@ -869,7 +863,6 @@ Window {
                     }
                 }
                 ArcaneCheckBox {id:thisDisplay;objectName:"libraryThisDisplayOnly";visible:engine.sourceMode===0;enabled:!library.libraryPickMode;text:qsTr("This display only");onToggled:library.refresh()}
-                ArcaneButton {visible:!!library.sourceFilter;text:qsTr("Clear source filter");onClicked:library.clearSourceFilter();QQC.ToolTip.visible:hovered;QQC.ToolTip.text:library.sourceFilter}
                 }
             }
             QQC.Label {
@@ -1199,14 +1192,13 @@ Window {
                     visible:library.pageIndex===0&&!library.libraryPickMode
                     Layout.fillWidth:true;Layout.minimumWidth:0;spacing:8
                     QQC.Label {text:library.multiSelected?qsTr("%1 images selected (%2 outside this view)").arg(library.marked.length).arg(library.marked.filter(function(u){return library.entries.indexOf(u)<0}).length):library.selected?engine.filenameFor(library.selected):qsTr("Ctrl-click individual images · Shift-click a range");color:Native.Appearance.colors.text;elide:Text.ElideMiddle;Layout.fillWidth:true;Layout.minimumWidth:0;QQC.ToolTip.visible:truncated&&footerHover.hovered;QQC.ToolTip.text:text;HoverHandler {id:footerHover}}
-                    QQC.Label {text:engine.groupActive?qsTr("Group: %1").arg(engine.groupState.name):engine.collectionActive?qsTr("%1 · %2 eligible").arg(engine.collectionState.name).arg(engine.eligible().length):engine.linkedRequested?qsTr("Duo: %1").arg(engine.linkedState.status):qsTr("%1 in this display’s rotation").arg(engine.eligible().length);color:library.muted;elide:Text.ElideRight;Layout.maximumWidth:library.width*0.26;Layout.minimumWidth:0;QQC.ToolTip.visible:truncated&&rotationHover.hovered;QQC.ToolTip.text:text;HoverHandler {id:rotationHover}}
-                ArcaneButton {text:qsTr("Assign to displays… (%1)").arg(library.markedImages().length);visible:engine.sourceMode===0&&library.markedImages().length>0;enabled:library.markedImages().length>0 && Object.keys(engine.assignmentDisplays).length>0 && !engine.assignmentError;onClicked:library.openAssignments()}
-                    ArcaneButton { text: engine.sourceMode===0?qsTr("Display on…"):qsTr("Display now"); visible:library.selected!==""&&!library.multiSelected; enabled: !library.multiSelected && library.selected!=="" && (engine.sourceMode===0 || engine.eligible().indexOf(library.selected)>=0); onClicked: {if(engine.sourceMode===0) library.openDisplayMenu(library.selected);else engine.selectWallpaper(library.selected)} }
+                    ArcaneButton {text:qsTr("Display now");visible:engine.sourceMode!==0&&library.selected!==""&&!library.multiSelected;enabled:visible&&engine.eligible().indexOf(library.selected)>=0;onClicked:engine.selectWallpaper(library.selected)}
                 ArcaneToolButton {
                     objectName:"librarySelectionActions";text:qsTr("More");icon.name:"application-menu";Accessible.name:qsTr("More library actions")
                     onClicked:selectionActions.open()
                     QQC.Menu {
                         id:selectionActions
+                            QQC.MenuItem {text:qsTr("Assign to displays…");visible:engine.sourceMode===0&&library.markedImages().length>0;enabled:Object.keys(engine.assignmentDisplays).length>0&&!engine.assignmentError;onTriggered:library.openAssignments(library.markedImages())}
                             QQC.MenuItem {text:qsTr("Select All")+"    Ctrl+A";visible:engine.sourceMode===0;enabled:library.visibleImages().length>0;onTriggered:library.selectVisible()}
                             QQC.MenuItem {text:qsTr("Clear Selection")+"    Esc";enabled:library.marked.length>0||!!library.selected;onTriggered:library.setSelection([],"")}
                             QQC.MenuSeparator {}

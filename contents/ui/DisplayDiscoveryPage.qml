@@ -384,14 +384,14 @@ Item {
             ColumnLayout {
                 id:displayContent
                 objectName:"displayContent"
-                width:Math.min(920,Math.max(1,parent.width-16))
+                width:Math.min(Math.max(920,displayScroll.availableHeight*2.65),Math.max(1,parent.width-16))
                 anchors.horizontalCenter:parent.horizontalCenter
                 y:4;height:implicitHeight;spacing:6
                 DesktopLayoutPreview {
                     id:desktopPreview
                     objectName:"displaysDesktopArrangement"
                     Layout.fillWidth:true
-                    Layout.preferredHeight:Math.max(115,Math.min(340,displayScroll.availableHeight*0.46,(displayContent.width-16)*bounds.height/bounds.width+(win.expertControls?64:18)+(unknown.length?44:0)))
+                    Layout.preferredHeight:Math.max(115,Math.min(displayScroll.availableHeight*0.58,(displayContent.width-16)*bounds.height/bounds.width+(win.expertControls?64:18)+(unknown.length?44:0)))
                     displays:win.desktopScreens;members:win.desktopImages
                     heading:win.expertControls?qsTr("Desktop Arrangement"):"";headingDetail:win.expertControls||win.registrationWarning?win.displayCount:""
                     showCropHint:win.expertControls

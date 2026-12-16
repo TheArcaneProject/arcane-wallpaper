@@ -983,6 +983,7 @@ Item {
                 }
                 ColumnLayout {
                     anchors.fill:parent;anchors.margins:4;spacing:6
+                    ArcaneButton {objectName:"newCollectionInSidebar";action:newSetAction;Layout.fillWidth:true;highlighted:!win.showingCollection}
                     ListView {
                         id:sideList;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:2
                         model:win.visibleSidebarSets
@@ -1102,7 +1103,7 @@ Item {
                         objectName:"setHeaderActions"
                         Layout.alignment:Qt.AlignRight
                         spacing:6
-                        ArcaneButton {objectName:"newCollection";action:newSetAction;highlighted:!win.showingCollection}
+                        ArcaneButton {objectName:"newCollection";action:newSetAction;visible:!win.setsSidebarOpen;highlighted:!win.showingCollection}
                     ArcaneButton {
                         objectName:"playSavedSet"
                         visible:win.showingCollection&&!win.editing
@@ -1119,16 +1120,14 @@ Item {
                         QQC.Menu {id:collectionMenu;objectName:"setActionsMenu"
                              QQC.MenuItem {objectName:"manageScenesAction";action:manageGroupsAction;visible:win.expertControls&&win.embeddedWorkspace}
                              QQC.MenuSeparator {visible:win.expertControls&&win.embeddedWorkspace&&!!win.editId&&!win.editing}
-                             QQC.MenuItem {text:qsTr("Play on…");visible:!!win.editId&&!win.editing;enabled:!win.dirty&&(win.canPlayIndependent||win.setIds.length>0);onTriggered:Qt.callLater(function(){playMenu.popup()})}
                              QQC.MenuItem {text:qsTr("Edit scenes…");visible:win.expertControls&&!!win.editId&&!win.editing&&win.setIds.length>0;onTriggered:win.openMatrix("",win.editId)}
                              QQC.MenuItem {text:qsTr("Edit set details and membership…");visible:(win.expertControls||win.mixedSet)&&!!win.editId&&!win.editing;onTriggered:win.beginEdit()}
                              QQC.MenuSeparator {visible:!!win.editId&&!win.editing}
-                            QQC.MenuItem {text:qsTr("Reload set");visible:!!win.editId&&!win.editing;onTriggered:{win.reload();win.requestLoad(win.editId)}}
-                            QQC.MenuItem {text:qsTr("Unlink live folder");visible:!!win.editId&&!win.editing&&!!win.original.monitorFolder;onTriggered:{
+                            QQC.MenuItem {objectName:"linkMonitorFolder";text:win.original.monitorFolder?qsTr("Change Folder…"):qsTr("Link Folder…");visible:win.monitorMode==="multi"&&!win.editing&&!!win.editId;enabled:Matrix.commonColumns(win.setIds,win.sets).length>0&&!win.dirty;onTriggered:linkMonitorFolderDialog.open()}
+                            QQC.MenuItem {text:qsTr("Unlink Folder");visible:!!win.editId&&!win.editing&&!!win.original.monitorFolder;onTriggered:{
                                 if(catalogue.linkMonitorFolder(win.editId,win.original,"",{})){win.reload();win.load(win.editId);win.announce(qsTr("Live folder unlinked; saved scenes retained."),false)}
                                 else win.announce(catalogue.error,true)
                             }}
-                            QQC.MenuItem {text:qsTr("Delete set…");visible:!!win.editId&&!win.editing;onTriggered:win.requestDelete(win.editId)}
                         }
                     }
                     }
@@ -1149,7 +1148,7 @@ Item {
                     ArcaneButton {visible:win.editing&&!win.sequenceActive;text:(win.monitorMode==="multi"?qsTr("Single-monitor folders (%1)"):qsTr("Folders (%1)")).arg(Object.keys(win.folders).length);icon.name:"folder";onClicked:foldersDialog.open()}
                 }
                 RowLayout {
-                    Layout.fillWidth:true;visible:win.showingCollection&&(win.editing||win.hasFolders||win.monitorMode==="multi"||!!win.original.monitorFolder)
+                    Layout.fillWidth:true;visible:win.showingCollection&&(win.editing||win.hasFolders||!!win.original.monitorFolder)
                     QQC.Label {
                         visible:win.editing||win.hasFolders||!!win.original.monitorFolder
                         text:(win.original.monitorFolder?qsTr("Linked folder · %1").arg(win.original.monitorFolder.path):win.hasFolders?qsTr("Folder-backed set"):qsTr("Manually managed set"))+(win.hasFolders?qsTr(" · %1 manual · %2 discovered · %3 excluded").arg(win.images.length).arg(win.discoveredImages.length).arg(win.excludedImages.length):"")
@@ -1176,7 +1175,7 @@ Item {
                     color:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap
                 }
                 Flow {
-                    Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:5;visible:win.showingCollection&&!win.sequenceActive;layoutDirection:Qt.RightToLeft
+                    Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:5;visible:win.showingCollection&&win.editing&&!win.sequenceActive;layoutDirection:Qt.RightToLeft
                     ArcaneToolButton {visible:win.editing;text:qsTr("Select all");enabled:win.galleryItems.length>0;onClicked:win.selectAll()}
                     ArcaneToolButton {visible:win.editing;text:qsTr("Clear selection");enabled:win.selected.length>0;onClicked:win.clearSelection()}
                     ArcaneToolButton {visible:win.editing;text:qsTr("Remove selected (%1)").arg(win.selected.length);icon.name:"list-remove";enabled:win.selected.length>0;onClicked:win.removeSelected()}
@@ -1191,11 +1190,19 @@ Item {
                     id:gallery;objectName:"setsPreviewGallery";anchors.fill:parent;clip:true;focus:visible
                     readonly property real availableWidth:Math.max(1,width-12)
                     readonly property real baseWidth:win.thumbnailWidth*(win.setsMode?1.5:1)
-                    // Paired scenes must use the whole gallery when only one column fits.
-                    // Keep continuous zoom in multi-column mode; never leave a half-empty
-                    // single-column gallery while the slider approaches its maximum.
-                    readonly property bool singleSceneColumn:win.setsMode&&(baseWidth>availableWidth/2||win.thumbnailWidth===400)
-                    cellWidth:singleSceneColumn?availableWidth:Math.min(availableWidth,baseWidth)
+                    readonly property real fitWidth:{
+                        var n=Math.max(1,candidateItems.length)
+                        var minimum=win.setsMode?180:140
+                        var best=0
+                        var maxCols=Math.max(1,Math.min(n,Math.floor(availableWidth/minimum)))
+                        for(var cols=1;cols<=maxCols;cols++){
+                            var w=availableWidth/cols
+                            var h=win.setsMode?Math.max(100,Math.ceil(w*0.29)+36):Math.max(90,Math.ceil(w*0.57)+24)
+                            if(Math.ceil(n/cols)*h<=height)best=Math.max(best,w)
+                        }
+                        return best||availableWidth/maxCols
+                    }
+                    cellWidth:win.editing?Math.min(availableWidth,baseWidth):fitWidth
                     cellHeight:win.setsMode?Math.max(100,Math.ceil(cellWidth*0.29)+36):Math.max(90,Math.ceil(cellWidth*0.57)+24)
                     // Keep a bounded offscreen buffer so images can decode before
                     // entering the viewport, and survive short reverse scrolls.
@@ -1273,7 +1280,7 @@ Item {
                 // Intercept modified wheel events before the Flickable can scroll.
                 // No mouse buttons are accepted; clicks and ordinary scrolling pass through.
                 GalleryZoomWheel {
-                    objectName:"setsPreviewZoomWheel";anchors.fill:parent
+                    objectName:"setsPreviewZoomWheel";anchors.fill:parent;enabled:win.editing;visible:win.editing
                     onZoomRequested:function(steps){win.setGalleryZoom(win.thumbnailWidth+20*steps)}
                 }
                 }
