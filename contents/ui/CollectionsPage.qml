@@ -44,6 +44,16 @@ Item {
     property bool embeddedWorkspace:false
     readonly property Item settingsHost:matrix.active&&matrix.item?matrix.item.settingsHost:collectionFooter
     property bool expertControls:!embeddedWorkspace
+    // Folder context actions reuse the existing linked-folder draft flow.
+    // Never replace an editor that already holds unsaved changes.
+    function requestFolderSet(mode,url){
+        reload()
+        if(editing||dirty||matrix.active){announce(qsTr("Finish or cancel the current set edit first."),true);return false}
+        if((mode!=="single"&&mode!=="multi")||!folderScanner.localPath(url)||engine.assignmentError)return false
+        chooseMonitorMode(mode)
+        createFromFolder(url,true)
+        return editing||matrix.active
+    }
     function requestMultiSet(urls){
         reload()
         if(editing||dirty||matrix.active){announce(qsTr("Finish or cancel the current set edit first."),true);return}

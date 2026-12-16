@@ -472,13 +472,50 @@ Window {
             QQC.MenuItem {text:qsTr("Clear selection");enabled:library.markedImages().length>0;onTriggered:library.setSelection([],"")}
             QQC.MenuItem {text:qsTr("Preview");visible:!library.multiSelected;onTriggered:library.openImagePreview(library.menuUrl)}
         }
+        function folderUrlForPath(path){
+            return typeof path==="string"&&path.startsWith("/")?"file://"+path.split("/").map(encodeURIComponent).join("/"):""
+        }
         function selectedFolderUrl(){
-            if(navigationMode!==1||navigationKey===null)return ""
-            return "file://"+String(navigationKey).split("/").map(encodeURIComponent).join("/")
+            return navigationMode===1?folderUrlForPath(navigationKey):""
+        }
+        property string folderMenuPath:""
+        function folderHasArtwork(path){
+            return !!folderUrlForPath(path)&&centralPool.some(function(u){
+                var folder=LibraryLayout.folder(u)
+                return folder===path||folder.indexOf(path==="/"?"/":path+"/")===0
+            })
+        }
+        function openFolderMenu(path){
+            if(navigationMode!==1||engine.sourceMode!==0||libraryPickMode||!folderHasArtwork(path))return
+            folderMenuPath=path
+            folderMenu.popup()
+        }
+        function createFolderSet(mode,path){
+            if(libraryPickMode||engine.sourceMode!==0||engine.assignmentError||!folderHasArtwork(path)||
+                (mode!=="single"&&mode!=="multi"))return false
+            if(mode==="multi"&&(engine.assignmentError||Object.keys(engine.assignmentDisplays).length<2))return false
+            if(!navigate(1))return false
+            return collectionsLoader.item.requestFolderSet(mode,folderUrlForPath(path))
+        }
+        QQC.Menu {
+            id:folderMenu
+            objectName:"libraryFolderContextMenu"
+            QQC.MenuItem {
+                objectName:"folderCreateSingleSet"
+                text:qsTr("Create Single Monitor set…")
+                enabled:!engine.assignmentError&&library.folderHasArtwork(library.folderMenuPath)
+                onTriggered:library.createFolderSet("single",library.folderMenuPath)
+            }
+            QQC.MenuItem {
+                objectName:"folderCreateMultiSet"
+                text:qsTr("Create Multi-Monitor set…")
+                enabled:!engine.assignmentError&&Object.keys(engine.assignmentDisplays).length>=2&&library.folderHasArtwork(library.folderMenuPath)
+                onTriggered:library.createFolderSet("multi",library.folderMenuPath)
+            }
         }
         function navigate(index){
             if(index<0||index>5||(index>0&&engine.sourceMode!==0))return false
-            if(index!==pageIndex){pickerMenu.close();contextClick.cancelDrag();dragBase=[]}
+            if(index!==pageIndex){pickerMenu.close();folderMenu.close();contextClick.cancelDrag();dragBase=[]}
             var loader=[null,collectionsLoader,setsLoader,playbackLoader,displaysLoader,foldersLoader][index]
             if(loader&&!loader.active){
                 var files=["","CollectionsPage.qml","WallpaperSetsPage.qml","PlaybackPage.qml","DisplayDiscoveryPage.qml","LibraryFoldersPage.qml"]
@@ -792,7 +829,7 @@ Window {
             if(JSON.stringify(retained)!==JSON.stringify(marked))setSelection(retained,selected)
             else if(selected && !marked.length && pool.indexOf(selected)<0)selected="";
         }
-        readonly property bool galleryShortcutAvailable:pageIndex===0&&visible&&!viewOptions.visible&&!selectionActions.visible&&!imageMenu.visible&&!pickerMenu.visible&&!assignmentDialog.visible&&!imagePreview.visible&&!advancedPreferences.visible&&!(setupWizard&&setupWizard.visible)
+        readonly property bool galleryShortcutAvailable:pageIndex===0&&visible&&!viewOptions.visible&&!selectionActions.visible&&!imageMenu.visible&&!pickerMenu.visible&&!folderMenu.visible&&!assignmentDialog.visible&&!imagePreview.visible&&!advancedPreferences.visible&&!(setupWizard&&setupWizard.visible)
         GallerySelectionShortcuts {
             active:library.galleryShortcutAvailable
             canSelectAll:!!engine&&engine.sourceMode===0
@@ -971,6 +1008,7 @@ Window {
                             delegate:QQC.ItemDelegate {
                                 id:navItem
                                 required property var modelData
+                                objectName:"libraryFolderRow_"+modelData.key
                                 width:Math.max(1,nav.width-Math.max(10,navScroll.implicitWidth+2));height:32;padding:3;highlighted:library.navigationKey===modelData.key
                                 contentItem:RowLayout {
                                     spacing:5
@@ -989,6 +1027,13 @@ Window {
                                 }
                                 background:ArcaneSelectionSurface {selected:navItem.highlighted;hovered:navItem.hovered;selectedFill:Native.Appearance.colors.selection;hoverFill:Native.Appearance.colors.hover}
                                 onClicked:library.chooseGroup(modelData.key)
+                                MouseArea {
+                                    anchors.fill:parent
+                                    enabled:library.navigationMode===1&&!library.libraryPickMode
+                                    acceptedButtons:Qt.RightButton
+                                    scrollGestureEnabled:false
+                                    onClicked:library.openFolderMenu(navItem.modelData.key)
+                                }
                                 QQC.ToolTip.visible:hovered
                                 QQC.ToolTip.text:library.navigationMode===1?modelData.key:library.groupLabel(modelData.key)
                             }
@@ -1285,8 +1330,6 @@ Window {
                 RowLayout {
                     visible:library.pageIndex===0&&!!library.libraryPickMode;Layout.fillWidth:true
                     QQC.Label {text:qsTr("%1 selected · %2 outside this view").arg(library.markedImages().length).arg(library.markedImages().filter(function(u){return library.entries.indexOf(u)<0}).length);Layout.fillWidth:true;color:Native.Appearance.colors.text}
-                    ArcaneButton {text:qsTr("Select all shown");enabled:library.visibleImages().length>0;onClicked:library.selectVisible()}
-                    ArcaneButton {text:qsTr("Clear");enabled:library.markedImages().length>0;onClicked:library.setSelection([],"")}
                     ArcaneButton {text:qsTr("Use entire folder");visible:!library.libraryPickAdding&&!!library.selectedFolderUrl();onClicked:library.finishSetLibrarySelection(true,library.selectedFolderUrl());QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Link this library folder recursively and keep its membership updated.")}
                     ArcaneButton {objectName:"sharedLibraryConfirm";text:library.libraryPickConfirmText;highlighted:true;enabled:library.markedImages().length>0;onClicked:library.finishSetLibrarySelection(true,"")}
                 }

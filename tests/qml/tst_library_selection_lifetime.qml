@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import "../../contents/ui/libraryLayout.js" as Layout
 import "../../contents/ui" as UI
 Item {
     id:host
@@ -46,6 +47,36 @@ Item {
     Component {id:workspace;UI.LibraryWindow {engine:fake}}
     TestCase {
         name:"LibrarySelectionLifetime";when:windowShown
+        function test_folderContextCreation(){
+            var window=createTemporaryObject(workspace,host)
+            verify(window)
+            window.show()
+            tryCompare(window,"visible",true)
+            tryVerify(function(){return window.entries.length===2})
+            var path=Layout.folder(fake.urls[0])
+            verify(window.folderHasArtwork(path))
+            var browse=findChild(window,"libraryBrowseBy")
+            browse.currentIndex=1
+            window.refresh()
+            tryVerify(function(){return !!findChild(window,"libraryFolderRow_"+path)})
+            var row=findChild(window,"libraryFolderRow_"+path)
+            mouseClick(row,row.width/2,row.height/2,Qt.RightButton)
+            var menu=findChild(window,"libraryFolderContextMenu")
+            tryCompare(menu,"visible",true)
+            compare(window.folderMenuPath,path)
+            verify(findChild(window,"folderCreateSingleSet").enabled)
+            verify(!findChild(window,"folderCreateMultiSet").enabled)
+            mouseClick(findChild(window,"folderCreateSingleSet"))
+            tryCompare(window,"pageIndex",1)
+            var editor=findChild(window,"monitorReviewLoader").parent
+            verify(editor.editing)
+            compare(editor.folders[path].recursive,true)
+            compare(editor.folders[path].enabled,true)
+            verify(!editor.requestFolderSet("single",window.folderUrlForPath(path)))
+            compare(Object.keys(editor.folders),[path])
+            editor.load("")
+            window.close()
+        }
         function test_closeAndNavigation(){
             var window=createTemporaryObject(workspace,host)
             verify(window)
