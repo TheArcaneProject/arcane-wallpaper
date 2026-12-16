@@ -44,3 +44,9 @@ and its sidebar category opens after saving. Existing records, playback
 and preview cache behaviour are unchanged. Real desktop confirmation of the
 reported 102-to-48 selection discrepancy is still needed; the precise source
 of that earlier discrepancy is not established by these changes.
+
+Library entry-point correction: Create Multi-Monitor set is available in both
+normal and expert mode, in the context menu and More actions. Both route the
+entire selection to the unified set review. Expert Discover scenes remains a
+separate operation that opens the saved-scenes bulk editor; it no longer
+replaces the set-creation action.

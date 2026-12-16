@@ -495,11 +495,17 @@ Window {
         function selectTile(url,mode) {
             setSelection(Selection.choose(marked,url,mode),url)
         }
+        // Set creation always uses the unified review, regardless of expert mode.
+        function createMultiMonitorSet(){
+            var urls=markedImages()
+            if(urls.length<2)return
+            if(navigate(1))collectionsLoader.item.requestMultiSet(urls)
+        }
+        // Expert scene discovery remains available as a separate operation.
         function createBulkSets(){
             var urls=markedImages()
             if(urls.length<2)return
-            if(library.expertControls){if(openSets())setsWindow.openBulk(urls)}
-            else if(navigate(1))collectionsLoader.item.requestMultiSet(urls)
+            if(openSets())setsWindow.openBulk(urls)
         }
         function createSelectedSet() {
             var urls=markedImages()
@@ -554,7 +560,15 @@ Window {
             }
             QQC.MenuItem {
                 visible:engine.sourceMode===0&&library.multiSelected
-                text:library.expertControls?qsTr("Discover scenes…"):qsTr("Create multi-monitor set…")
+                objectName:"contextCreateMultiMonitorSet"
+                text:qsTr("Create Multi-Monitor set…")
+                enabled:!engine.assignmentError&&Object.keys(engine.assignmentDisplays).length>=2
+                onTriggered:library.createMultiMonitorSet()
+            }
+            QQC.MenuItem {
+                objectName:"contextDiscoverScenes"
+                visible:library.expertControls&&engine.sourceMode===0&&library.multiSelected
+                text:qsTr("Discover scenes…")
                 enabled:!engine.assignmentError&&Object.keys(engine.assignmentDisplays).length>=2
                 onTriggered:library.createBulkSets()
             }
@@ -1197,7 +1211,8 @@ Window {
                             QQC.MenuItem {text:qsTr("Clear Selection")+"    Esc";enabled:library.marked.length>0||!!library.selected;onTriggered:library.setSelection([],"")}
                             QQC.MenuSeparator {}
                             QQC.MenuItem {text:qsTr("Create Single Monitor set…");visible:engine.sourceMode===0 && library.multiSelected;enabled:!engine.assignmentError;onTriggered:library.openCollections(library.markedImages())}
-                            QQC.MenuItem {text:library.expertControls?qsTr("Discover scenes…"):qsTr("Create multi-monitor set…");visible:engine.sourceMode===0&&library.multiSelected;enabled:!engine.assignmentError&&Object.keys(engine.assignmentDisplays).length>=2;onTriggered:library.createBulkSets()}
+                            QQC.MenuItem {objectName:"moreCreateMultiMonitorSet";text:qsTr("Create Multi-Monitor set…");visible:engine.sourceMode===0&&library.multiSelected;enabled:!engine.assignmentError&&Object.keys(engine.assignmentDisplays).length>=2;onTriggered:library.createMultiMonitorSet()}
+                            QQC.MenuItem {objectName:"moreDiscoverScenes";text:qsTr("Discover scenes…");visible:library.expertControls&&engine.sourceMode===0&&library.multiSelected;enabled:!engine.assignmentError&&Object.keys(engine.assignmentDisplays).length>=2;onTriggered:library.createBulkSets()}
                             QQC.MenuItem {text:qsTr("Create scene…");visible:engine.sourceMode===0 && library.multiSelected && library.marked.length<=Object.keys(engine.assignmentDisplays).length;enabled:!engine.assignmentError;onTriggered:library.createSelectedSet()}
                             QQC.MenuItem { text: engine.favourites.indexOf(library.selected)>=0 ? qsTr("Remove favourite") : qsTr("Add favourite"); visible:library.selected!==""&&!library.multiSelected; enabled: !library.multiSelected && library.selected!=="" && engine.files().indexOf(library.selected)>=0; onTriggered: engine.toggleLibraryFavourite(library.selected) }
                             QQC.MenuItem { text: engine.excluded.indexOf(library.selected)>=0 ? qsTr("Include in solo rotation") : qsTr("Exclude from solo rotation"); visible:library.selected!==""&&!library.multiSelected; enabled: !library.multiSelected && library.selected!=="" && engine.files().indexOf(library.selected)>=0; onTriggered: engine.toggleExcluded(library.selected) }
