@@ -60,7 +60,7 @@ Item {
         playDiscovery.refresh()
         var row=FirstRun.newDisplays(playDiscovery.resolve(catalogue.data.displays||{}),control.endpoints||{}).find(function(r){return FirstRun.sameDisplay(r,target)})
         if(!row){announce(qsTr("The display changed. Choose a display again."),true);return}
-        // The explicit Remember & Play button also authorises a port binding
+        // The explicit Remember and Play button also authorises a port binding
         // when the screen has no unique serial number.
         var id=catalogue.rememberDisplay("",row.label||qsTr("Display %1").arg(row.number),
             row.connector,row.manufacturer||"",row.model||"",row.hardwareKey||"",!row.uniqueHardware)
@@ -603,7 +603,7 @@ Item {
                         }
                         ArcaneButton {
                             objectName:displayRow.modelData.unregistered?"rememberAndPlay_"+displayRow.modelData.connector:"playOnDisplay_"+displayRow.modelData.id
-                            text:displayRow.modelData.unregistered?qsTr("Remember & Play"):displayRow.modelData.group?qsTr("Use independently…"):
+                            text:displayRow.modelData.unregistered?qsTr("Remember and Play"):displayRow.modelData.group?qsTr("Use independently…"):
                                 displayDialog.quick?qsTr("Play"):
                                 displayRow.currentId===win.editId?qsTr("Selected"):qsTr("Use collection")
                             enabled:win.canPlayIndependent&&(displayDialog.quick||!!displayRow.modelData.group||displayRow.currentId!==win.editId)

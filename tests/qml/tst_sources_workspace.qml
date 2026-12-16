@@ -8,11 +8,13 @@ Item {
     width:1150;height:620
     property string folder:"/wallpapers/Duo"
     property var saved:({})
+    property bool managed:true
+    property int saves:0
     property string saveError:""
     property int rescans:0
     function reset(){
         var next={};next[folder]={enabled:true,recursive:true};saved=next
-        saveError="";rescans=0
+        saveError="";rescans=0;managed=true;saves=0
         page.reload()
     }
     QtObject {
@@ -29,11 +31,11 @@ Item {
         id:fakeEngine
         property var displayEndpoint:({sourceScanner:fakeScanner})
         function reloadAssignments(){}
-        function libraryFolderSettings(){return {managed:true,folders:JSON.parse(JSON.stringify(host.saved))}}
+        function libraryFolderSettings(){return {managed:host.managed,folders:JSON.parse(JSON.stringify(host.saved))}}
         function libraryFolderPath(url){return String(url)}
         function saveLibraryFolders(managed,expected,folders){
             if(host.saveError)return host.saveError
-            host.saved=JSON.parse(JSON.stringify(folders));return ""
+            host.saved=JSON.parse(JSON.stringify(folders));host.managed=true;host.saves++;return ""
         }
         function rescanLibraryFolders(){host.rescans++}
     }
@@ -133,6 +135,66 @@ Item {
             compare(status.scanTooltip,"Last scanned: 15 Dec 2026 · 05:30")
             fakeScanner.details=original
             fakeScanner.changed()
+        }
+        function test_freshInstallation(){
+            host.managed=false;host.saved=({});page.reload()
+            var warning=findChild(page,"pendingSourceChanges")
+            var adoption=findChild(page,"legacySourceInvitation")
+            var apply=findChild(page,"applySourceChanges")
+            var empty=findChild(page,"emptySources")
+            verify(warning&&adoption&&apply&&empty)
+            compare(page.dirty,false)
+            compare(page.canApply,false)
+            compare(warning.visible,false)
+            compare(adoption.visible,false)
+            compare(apply.visible,false)
+            compare(empty.visible,true)
+            page.save()
+            compare(host.saves,0)
+            page.add(host.folder)
+            tryCompare(empty,"visible",false)
+            compare(warning.visible,true)
+            compare(apply.visible,true)
+            compare(adoption.visible,false)
+            page.reload()
+            compare(warning.visible,false)
+            compare(apply.visible,false)
+            page.add(host.folder)
+            page.save()
+            compare(host.saves,1)
+            compare(page.managed,true)
+            compare(warning.visible,false)
+            compare(apply.visible,false)
+            page.remove(host.folder)
+            compare(warning.visible,true)
+            compare(apply.visible,true)
+            tryCompare(empty,"visible",true)
+            page.save()
+            compare(host.saves,2)
+            compare(warning.visible,false)
+            compare(apply.visible,false)
+        }
+        function test_adoptExistingFolders(){
+            host.managed=false;page.reload()
+            var warning=findChild(page,"pendingSourceChanges")
+            var adoption=findChild(page,"legacySourceInvitation")
+            var apply=findChild(page,"applySourceChanges")
+            compare(page.dirty,false)
+            compare(adoption.visible,true)
+            compare(warning.visible,false)
+            compare(apply.visible,true)
+            compare(apply.text,"Adopt folders")
+            page.edit(host.folder,"recursive",false)
+            compare(warning.visible,true)
+            compare(apply.text,"Apply changes")
+            page.reload()
+            compare(warning.visible,false)
+            page.save()
+            compare(host.saves,1)
+            compare(page.managed,true)
+            compare(adoption.visible,false)
+            compare(apply.visible,false)
+            verify(!!host.saved[host.folder])
         }
         function test_draftAndNotice(){
             var apply=findChild(page,"applySourceChanges")

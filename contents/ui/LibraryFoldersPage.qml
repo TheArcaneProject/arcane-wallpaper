@@ -25,6 +25,10 @@ Item {
     property bool managed:false
     property var committed:({})
     readonly property bool dirty:JSON.stringify(folders)!==JSON.stringify(committed)
+    // Legacy sources can be adopted explicitly without pretending that the
+    // user has edited anything. An empty fresh installation needs no migration.
+    readonly property bool canAdoptLegacy:!draftMode&&!managed&&Object.keys(committed).length>0
+    readonly property bool canApply:!draftMode&&(dirty||canAdoptLegacy)
     readonly property int removedCount:Object.keys(committed).filter(function(k){return !folders[k]}).length
     readonly property int addedCount:Object.keys(folders).filter(function(k){return !committed[k]}).length
     readonly property var scanner:draftMode?draftScanner:managed&&engine.displayEndpoint?engine.displayEndpoint.sourceScanner:legacyScanner
@@ -96,7 +100,7 @@ Item {
         setNotice("",false)
     }
     function save() {
-        if(draftMode)return
+        if(!canApply)return
         var error=engine.saveLibraryFolders(managed,expected,folders)
         if(error){setNotice(error,true);return}
         reload();setNotice(qsTr("Library folders saved."),false)
@@ -170,14 +174,40 @@ Item {
         }
         Rectangle {Layout.fillWidth:true;Layout.preferredHeight:1;color:Native.Appearance.colors.border}
         QQC.Label {
-            visible:!win.managed&&!win.draftMode
-            text:qsTr("Existing folders from active local displays are listed below. Apply to adopt them as central library folders; add any missing offline display folders first.")
+            objectName:"legacySourceInvitation"
+            visible:win.canAdoptLegacy
+            text:qsTr("Existing folders from active local displays are listed below. Adopt them as central library folders; add any missing offline display folders first.")
             color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap
         }
         ListView {
             id:list;objectName:"libraryFolderList";Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:4
             model:Object.keys(win.folders).sort()
             QQC.ScrollBar.vertical:QQC.ScrollBar {}
+            ColumnLayout {
+                objectName:"emptySources"
+                anchors.centerIn:parent
+                width:Math.min(parent.width-24,480)
+                visible:list.count===0
+                spacing:12
+                ArcaneGlyph {glyph:"sources";color:Native.Appearance.colors.muted;Layout.preferredWidth:40;Layout.preferredHeight:40;Layout.alignment:Qt.AlignHCenter}
+                QQC.Label {
+                    text:qsTr("No wallpaper folders")
+                    font.bold:true;font.pixelSize:Math.round(18*win.sourceScale)
+                    color:Native.Appearance.colors.text;Layout.fillWidth:true
+                    horizontalAlignment:Text.AlignHCenter;wrapMode:Text.WordWrap
+                }
+                QQC.Label {
+                    text:!win.draftMode&&win.dirty?qsTr("Apply changes to remove these sources from the library. Your wallpaper files will not be deleted."):qsTr("Add a folder containing your wallpapers to get started.")
+                    color:Native.Appearance.colors.muted;Layout.fillWidth:true
+                    horizontalAlignment:Text.AlignHCenter;wrapMode:Text.WordWrap
+                }
+                ArcaneButton {
+                    objectName:"addFirstLibraryFolder"
+                    text:qsTr("Add Source Folder…");icon.name:"folder-new"
+                    Layout.alignment:Qt.AlignHCenter;highlighted:true
+                    onClicked:chooser.open()
+                }
+            }
             delegate:Rectangle {
                 id:folderRow
                 required property string modelData
@@ -283,10 +313,9 @@ Item {
                 }
             }
         }
-        QQC.Label {visible:!list.count;text:qsTr("No folders selected. Applying will create an empty central library.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
-        Rectangle {
+         Rectangle {
             objectName:"pendingSourceChanges"
-            visible:!win.draftMode&&(win.dirty||!win.managed)
+            visible:!win.draftMode&&win.dirty
             Layout.fillWidth:true;implicitHeight:pendingRow.implicitHeight+20
             radius:8;color:Native.Appearance.colors.panel;border.color:Native.Appearance.colors.warning
             RowLayout {
@@ -312,8 +341,8 @@ Item {
             ArcaneButton {
                 id:applySources
                 objectName:"applySourceChanges"
-                text:qsTr("Apply changes")
-                visible:win.dirty||!win.managed
+                text:win.canAdoptLegacy&&!win.dirty?qsTr("Adopt folders"):qsTr("Apply changes")
+                visible:win.canApply
                 onClicked:win.save()
                 highlighted:true
                 implicitWidth:150
