@@ -89,6 +89,7 @@ GridLayout {
         onValueModified:editor.commit()
     }
     Item {
+        objectName:"clockEnclosure"
         Layout.alignment:Qt.AlignHCenter
         Layout.columnSpan:1
         implicitWidth:segments.implicitWidth+(editor.compact?8:0)
@@ -117,7 +118,7 @@ GridLayout {
         }
     }
     Flow {
-        id:presets
+        id:presets;objectName:"intervalPresets"
         readonly property real fullWidth:{
             var total=0
             for(var i=0;i<presetRepeater.count;i++){

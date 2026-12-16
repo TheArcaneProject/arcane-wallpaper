@@ -33,7 +33,7 @@ public:
     }
     Q_INVOKABLE void prefer(){preferred_=this;}
 public slots:
-    void Open(){
+    Q_SCRIPTABLE void Open(){
         auto *target=preferred_.data();
         if(!target&&!instances_.isEmpty())target=instances_.first();
         if(target)emit target->openRequested();
@@ -46,7 +46,7 @@ private:
         auto bus=QDBusConnection::sessionBus();
         if(!bus.registerService(QString::fromLatin1(service_)))return;
         auto *candidate=instances_.first();
-        if(bus.registerObject(QString::fromLatin1(path_),candidate,QDBusConnection::ExportAllSlots))
+        if(bus.registerObject(QString::fromLatin1(path_),candidate,QDBusConnection::ExportScriptableSlots))
             owner_=candidate;
         else bus.unregisterService(QString::fromLatin1(service_));
     }

@@ -48,7 +48,7 @@ Item {
     TestCase {
         name:"PlaybackWorkspace";when:windowShown
         function init(){
-            fake.reset();page.visible=true
+            fake.reset();page.expertControls=true;page.visible=true
             page.queueOpen=true;page.queueWidth=0
             page.pendingInterval=null;page.sessionView="";page.targetKey=""
             page.lastIndependent="";page.lastSynchronised="";page.refresh()
@@ -177,6 +177,18 @@ Item {
             compare(page.targetKey,"")
             compare(fake.commands,0)
         }
+        function test_normalPlaybackLabels(){
+            var row=Object.assign({},fake.rows[2],{collectionName:"Assassins Creed"})
+            fake.rows=[fake.rows[0],fake.rows[1],row]
+            page.refresh()
+            click("synchronisedSession")
+            var combo=findChild(page,"sessionTarget")
+            verify(combo)
+            tryCompare(combo,"displayText","Assassins Creed — Test arrangement")
+            page.expertControls=false
+            tryCompare(combo,"displayText","Assassins Creed")
+            compare(page.groupMembers(row),"Other display + Third display")
+        }
         function test_compactDesktopLayout(){
             host.width=1150;host.height=620
             click("synchronisedSession")
@@ -194,6 +206,16 @@ Item {
             tryVerify(function(){var image=findChild(queue.itemAtIndex(0),"queuePreview");return image&&image.status===Image.Ready},4000,"Queue thumbnails must load after current artwork")
             tryVerify(function(){return artwork.height>=170&&preview.paintedWidth>=200&&preview.paintedHeight>=85},3000,"Current artwork should use available space")
             tryVerify(function(){return preset.mapToItem(page,0,preset.height).y<=page.height},3000,"Interval controls must fit at desktop size")
+            var editor=findChild(page,"playbackInterval")
+            var enclosure=findChild(editor,"clockEnclosure"),presets=findChild(editor,"intervalPresets")
+            verify(enclosure&&presets)
+            tryVerify(function(){return Math.abs(enclosure.x+enclosure.width/2-presets.x-presets.width/2)<2})
+            for(var seconds of [30,60,300,900,1800]){
+                var button=findChild(editor,"intervalPreset"+seconds)
+                verify(button&&button.visible)
+                verify(button.contentItem.width+1>=button.contentItem.implicitWidth,
+                    "Preset label fits: "+button.text)
+            }
             tryVerify(function(){return queueName.width>=120},3000,"Queue names need readable space")
             host.height=360
             tryVerify(function(){return viewport.contentHeight>viewport.height})

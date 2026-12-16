@@ -66,6 +66,11 @@ Item {
             compare(browseSpy.signalArguments[0][0],host.folder)
             mouseClick(refresh)
             compare(host.rescans,1)
+            var normalScale=page.sourceScale
+            host.width=3200
+            tryCompare(workspace,"width",1920)
+            verify(page.sourceScale>normalScale)
+            verify(Math.abs(workspace.mapToItem(page,workspace.width/2,0).x-page.width/2)<2)
             host.width=600
             tryCompare(workspace,"width",568)
         }
