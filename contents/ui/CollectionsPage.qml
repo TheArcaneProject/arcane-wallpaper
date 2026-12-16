@@ -40,6 +40,7 @@ Item {
     readonly property Item settingsHost:matrix.active&&matrix.item?matrix.item.settingsHost:collectionFooter
     property bool expertControls:!embeddedWorkspace
     function requestMultiSet(urls){
+        reload()
         if(editing||dirty||matrix.active){announce(qsTr("Finish or cancel the current set edit first."),true);return}
         chooseMonitorMode("multi");createFromImages(urls)
     }
@@ -60,7 +61,9 @@ Item {
     function setGalleryZoom(value){thumbnailWidth=Math.max(120,Math.min(400,Math.round(value)))}
     property bool sequenceActive:false
     property int sequenceThumbnailWidth:300
-    readonly property bool setsMode:tabs.currentIndex===1
+    // A pure scene set has no visible content tabs. Derive its gallery from
+    // the saved membership, not the state of a hidden TabBar.
+    readonly property bool setsMode:!editing&&!mixedSet?setIds.length>0:tabs.currentIndex===1
     readonly property var galleryItems:orderMode==="shuffle"?(setsMode?setIds:effectiveImages):sequenceItems(setsMode,false)
     function selectItem(key,modifiers,context){
         if(context){selected=Selection.choose(selected,key,"context");anchor=key;return}
@@ -947,6 +950,12 @@ Item {
                 win.engine.reloadAssignments()
                 win.reload()
                 win.monitorMode = "multi"
+                // Reveal the saved record even if its category was collapsed.
+                win.collapsedCategories=win.collapsedCategories.filter(function(k){return k!=="multi"})
+                if(!win.collections[key]){
+                    win.announce(qsTr("Set saved, but could not reload its record. Use Refresh to reload the catalogue."),true)
+                    return
+                }
                 win.load(key)
                 win.announce(error ? qsTr("Set saved. Playback could not start. %1").arg(error)
                                    : play ? qsTr("Synchronised set applied.") : qsTr("Set saved."), !!error)

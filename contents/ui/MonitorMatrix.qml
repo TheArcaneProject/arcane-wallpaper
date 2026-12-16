@@ -41,7 +41,8 @@ Item {
     readonly property bool playing:!!setId&&Object.keys(groups).some(function(id){return groups[id].enabled&&groups[id].collectionId===setId})
     function draftSignature(){return JSON.stringify([titleField.text,columns,rows,mode,linkFolder])}
     readonly property bool dirty:!setId||initialSignature!==draftSignature()
-    property int thumbnail: 180
+    // Start at a useful review size on large desktops, but fit narrow windows.
+    property int thumbnail: 280
     readonly property int rowControlsWidth: 148
     readonly property int scrollbarGutter: 16
     readonly property int cellSpacing: 6
@@ -91,7 +92,19 @@ Item {
     function addLibraryArtwork(urls) {
         if (phase !== "review" || !urls.length) return
         addingArtwork = true
-        pendingFiles = Array.prototype.slice.call(urls)
+        // New companions can complete previously unmatched selections.
+        // Never re-propose artwork already assigned to an included row.
+        var used=Object.create(null)
+        rows.forEach(function(row){if(row.included)Object.keys(row.members).forEach(function(id){
+            used[catalogue.canonicalImage(row.members[id])]=true
+        })})
+        var seen=Object.create(null)
+        pendingFiles=remaining.concat(Array.prototype.slice.call(urls)).filter(function(u){
+            var key=catalogue.canonicalImage(u)
+            if(!key||used[key]||seen[key])return false
+            seen[key]=true;return true
+        })
+        if(!pendingFiles.length){addingArtwork=false;return}
         phase = "index"
         metadata.request(pendingFiles)
         Qt.callLater(finishIndex)
@@ -163,6 +176,7 @@ Item {
             unmatched = Array.from(new Set(unmatched.concat(result.unmatched)))
             files = Array.from(new Set(files.concat(pendingFiles)))
             pendingFiles = []; addingArtwork = false; phase = "review"
+            if(remaining.length)showUnmatched=true
             return
         }
         unmatched = result.unmatched
@@ -171,9 +185,11 @@ Item {
     function review(items) {
         rows = items
         previewRow = 0
-        var ids = items.length ? Object.keys(items[0].members) : displays.map(function(d) { return d.id })
+        var preferred=Object.keys(groups).map(function(id){return groups[id]}).find(function(g){return g.enabled&&g.collectionId===setId})
+        var ids = Matrix.initialColumns(items,displays,preferred?preferred.members:[])
         choose(ids)
         phase = "review"
+        showUnmatched=remaining.length>0
         advanced = !items.length || items.some(function(r) { return !Matrix.complete(r, ids) })
         initialSignature=draftSignature()
     }
@@ -234,7 +250,7 @@ Item {
         anchors.margins: 12
         spacing: 8
         RowLayout {
-            QQC.Label { text: qsTr("Scenes"); font.pixelSize: 21; font.bold: true }
+            QQC.Label { text: qsTr("Multi-monitor set"); font.pixelSize: 21; font.bold: true }
             ArcaneTextField { id: titleField; Layout.fillWidth: true; placeholderText: qsTr("Set name") }
             ArcaneButton { visible:root.expertControls; text: root.showDesktopPreview ? qsTr("Hide Preview") : qsTr("Desktop Preview"); checkable: true; checked: root.showDesktopPreview; enabled: root.phase === "review"; onClicked: root.showDesktopPreview = checked }
         }
@@ -247,6 +263,20 @@ Item {
                 : !root.setId ? qsTr("%1 selected wallpapers").arg(root.files.length)
                 : qsTr("Drag the handles to reorder. Untick to remove from this set. Edit images to make a separate copy.")
         }
+        RowLayout {
+            Layout.fillWidth:true
+            visible:root.phase==="review"
+            QQC.Label {
+                Layout.fillWidth:true;wrapMode:Text.WordWrap
+                text:qsTr("%1 complete scenes · %2 unmatched wallpapers · %3 selected displays").arg(root.playable.length).arg(root.remaining.length).arg(root.columns.length)
+                color:root.remaining.length?Native.Appearance.colors.warning:Native.Appearance.colors.muted
+            }
+            ArcaneButton {
+                visible:root.remaining.length>0
+                text:root.showUnmatched?qsTr("Hide unmatched"):qsTr("Review unmatched")
+                onClicked:root.showUnmatched=!root.showUnmatched
+            }
+        }
         ArcaneCheckBox {
             visible: !!root.folder && root.phase === "review"
             enabled: root.canLinkFolder
@@ -257,7 +287,7 @@ Item {
         }
         DesktopLayoutPreview {
             objectName: "matrixDesktopPreview"
-            visible: root.expertControls && root.showDesktopPreview && root.phase === "review"
+            visible: root.showDesktopPreview && root.phase === "review"
             Layout.fillWidth: true
             Layout.preferredHeight: 140
             displays: root.monitors
@@ -453,8 +483,10 @@ Item {
             }
             QQC.Label {
                 anchors.centerIn: parent
+                width:Math.max(1,parent.width-24)
+                horizontalAlignment:Text.AlignHCenter;wrapMode:Text.WordWrap
                 visible: !list.count && root.phase === "review"
-                text: qsTr("No automatic matches. Add a scene and choose an image for each monitor.")
+                text: qsTr("No complete automatic matches. Add a scene manually, then drag unmatched wallpapers into the monitor columns below.")
             }
         }
         GalleryZoomWheel {
@@ -462,16 +494,17 @@ Item {
             onZoomRequested:function(steps){root.thumbnail=Math.max(72,Math.min(640,Math.round(root.thumbnail+16*steps)))}
         }
         }
-        ArcaneToolButton {
-            visible: root.remaining.length > 0
-            text: root.showUnmatched ? qsTr("Hide Unmatched Images") : qsTr("Review %1 Unmatched Images…").arg(root.remaining.length)
-            onClicked: root.showUnmatched = !root.showUnmatched
+        QQC.Label {
+            visible:root.showUnmatched&&root.remaining.length>0
+            Layout.fillWidth:true;wrapMode:Text.WordWrap
+            text:qsTr("Unmatched wallpapers — drag into an editable scene. Nothing is paired without sufficient evidence.")
+            color:Native.Appearance.colors.muted
         }
         ListView {
             id: tray
             visible: root.showUnmatched && count > 0
             Layout.fillWidth: true
-            Layout.preferredHeight: 112
+            Layout.preferredHeight: Math.min(180,Math.max(112,root.height*0.18))
             orientation: ListView.Horizontal
             clip: true
             spacing: 6
@@ -481,11 +514,11 @@ Item {
                 id: candidate
                 required property string modelData
                 required property int index
-                width: 160
-                height: 98
+                width: Math.max(160,tray.height*1.65)
+                height: Math.max(98,tray.height-14)
                 ArcanePreview {
                     width: parent.width
-                    height: 74
+                    height: parent.height-24
                     originalSource: candidate.modelData
                     previewEdge:256
                     asynchronous: true
@@ -531,6 +564,7 @@ Item {
                 onClicked: root.libraryRequested()
             }
             ArcaneButton {
+                objectName:"matrixAddManualScene"
                 text: qsTr("Add Scene Manually")
                 enabled: root.phase === "review"
                 onClicked: {

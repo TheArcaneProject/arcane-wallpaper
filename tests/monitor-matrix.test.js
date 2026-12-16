@@ -62,3 +62,11 @@ const narrowReview=m.reviewGeometry([wide,normal],650,640,148,16,6)
 assert.equal(narrowReview.width,650)
 assert.ok(narrowReview.artworkHeight<640)
 assert.ok(Math.abs(m.columnWidth(wide,[wide,normal],narrowReview.artworkWidth)+m.columnWidth(normal,[wide,normal],narrowReview.artworkWidth)-narrowReview.artworkWidth)<0.001)
+
+// Alphabetical order must not determine the default participating monitors.
+const three=[{id:"a",available:true},{id:"b",available:true},{id:"c",available:true}];
+const layouts=[{members:{a:"a",c:"c"}},{members:{a:"a1",b:"b1"}},{members:{a:"a2",b:"b2"}}];
+assert.deepEqual(Array.from(m.initialColumns(layouts,three,[])),["a","b"]);
+assert.deepEqual(Array.from(m.initialColumns(layouts.slice(0,2),three,["a","c"])),["a","c"]);
+assert.deepEqual(Array.from(m.initialColumns([],three.map(d=>({...d,available:d.id!=="c"})),[])),["a","b"]);
+assert.deepEqual(Array.from(m.initialColumns([{members:{a:"a",missing:"x"}}],three,[])),["a","b","c"]);

@@ -28,3 +28,19 @@ The native saveMonitorMatrix endpoint saves row records, collection membership a
 - Verify each monitor heading against its artwork. Click a draft cell to choose a file, drag to swap, or drag the row handle for custom order. Expand unmatched images and drag a thumbnail into a draft cell to place it manually. Use Edit copy for a saved row. Check that changing a copy leaves other sets untouched. Advanced exposes monitor selection, order, interval and thumbnail size.
 - Save writes the reviewed rows together. Play saves first, then starts playback or switches the matching active arrangement at its existing interval unless edited. If playback fails, the saved set remains available. Verify pause, previous/next, switching, restart and independent display isolation on Plasma.
 - Edit rows reopens the grid. Check that mixed records keep independent sources and rows for other monitor layouts. Uncheck a saved row only to detach it. Original files and global rows remain intact.
+
+## Review refinement
+The matrix starts at a larger thumbnail height and presents complete-scene,
+unmatched-artwork and display counts together. Unmatched artwork is expanded
+by default and remains manually assignable; adding artwork can complete
+previously unmatched selections. Initial monitor columns favour the layout
+with the greatest number of complete scenes, with an active arrangement as
+a tie-breaker. The explicit Duo/Set folder convention tolerates untagged
+extras only when the remaining tagged images have unique monitor tags and
+there is no competing stem group; duplicate tags remain review-only. The
+native linked-folder detector follows the same fallback. A pure saved scene
+set derives its gallery content from membership rather than a hidden tab,
+and its sidebar category opens after saving. Existing records, playback
+and preview cache behaviour are unchanged. Real desktop confirmation of the
+reported 102-to-48 selection discrepancy is still needed; the precise source
+of that earlier discrepancy is not established by these changes.

@@ -10,6 +10,27 @@ function complete(row, columns) {
         && files.every(function(url, i) { return !!url && files.indexOf(url) === i })
 }
 
+// Prefer the layout with the most complete scenes, not the first name.
+function initialColumns(rows,displays,preferred){
+    var ids=displays.map(function(d){return d.id}),groups=Object.create(null);
+    rows.forEach(function(row){
+        var keys=Object.keys(row.members).sort();
+        if(!keys.every(function(id){return ids.indexOf(id)>=0})||!complete(row,keys))return;
+        var key=JSON.stringify(keys);
+        if(!groups[key])groups[key]={ids:keys,count:0};
+        groups[key].count++;
+    });
+    var preferredKey=JSON.stringify((preferred||[]).slice().sort());
+    var layouts=Object.keys(groups).sort(function(a,b){
+        return groups[b].count-groups[a].count ||
+            Number(b===preferredKey)-Number(a===preferredKey) ||
+            groups[b].ids.length-groups[a].ids.length || a.localeCompare(b);
+    });
+    if(layouts.length)return groups[layouts[0]].ids;
+    var online=displays.filter(function(d){return d.available&&d.local!==false}).map(function(d){return d.id});
+    return online.length>=2?online:ids;
+}
+
 function savedRow(id, record) {
     return {id:id, name:record.name, members:Object.assign({}, record.members), included:true}
 }

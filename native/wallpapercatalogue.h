@@ -789,7 +789,13 @@ public:
             const bool explicitFolder=std::any_of(parts.cbegin(),parts.cend(),[](const QString &p){
                 return p.compare("duo",Qt::CaseInsensitive)==0||p.compare("set",Qt::CaseInsensitive)==0||p.compare("sets",Qt::CaseInsensitive)==0;
             });
-            if(!hasStemGroup&&explicitFolder)append(f.value(),QFileInfo(f.key()).fileName());
+            if(!hasStemGroup&&explicitFolder){
+                // Match the review editor: ignore unrelated untagged extras,
+                // but do not choose between duplicate monitor tags.
+                QStringList taggedFiles;
+                for(const auto &url:f.value())if(!identify(url).first.isEmpty())taggedFiles.append(url);
+                append(taggedFiles,QFileInfo(f.key()).fileName());
+            }
         }
         return rows;
     }

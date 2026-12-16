@@ -41,3 +41,10 @@ assert.deepEqual(plain(c.draftMembers([borderline],displays,()=>["b"],meta,(w,h,
 assert.deepEqual(plain(c.draftMembers([borderline],displays,()=>["a","b"],meta,(w,h,d)=>l.bestFit(w,h,d,0.20))),{});
 assert.deepEqual(plain(c.draftMembers([borderline],displays.concat([{...displays[0],id:"d"}]),()=>[],meta,(w,h,d)=>l.bestFit(w,h,d,0.10))),{});
 console.log("Reviewed draft suggestions preserve explicit assignments and ambiguity checks");
+
+// An untagged extra must not prevent a unique tagged folder pair.
+const extra="file:///wall/Duo/StarWars/reference.png";
+const withExtra=bulk([a,b,extra]);
+assert.deepEqual(withExtra.find(r=>r.status==="ready").members,{a,b});
+assert.deepEqual(withExtra.find(r=>r.status==="review").urls,[extra]);
+assert.ok(bulk([a,b,extra,"file:///wall/Duo/StarWars/16x9-other.png"]).every(r=>r.status==="review"));

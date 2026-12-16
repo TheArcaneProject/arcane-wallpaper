@@ -70,9 +70,16 @@ function bulkProposals(urls,displays,sets,assignments,metadata,bestFit,canonical
         // Only use the explicit folder convention if the entire folder is a
         // single unambiguous tagged group; never pair leftovers by convenience.
         if(remaining.length===list.length&&remaining.length>1&&explicit){
-            var tags=remaining.map(function(u){var t=tagged(u,known);return t?t.tag:""})
-            var unique=tags.every(function(t,i){return !!t&&tags.indexOf(t)===i})
-            proposal(remaining,folder,folderName,"folder",!unique)
+            // Untagged extras do not make an otherwise unique tagged scene
+            // ambiguous. Duplicate monitor tags still require manual review.
+            var taggedFiles=remaining.filter(function(u){return !!tagged(u,known)})
+            var tags=taggedFiles.map(function(u){return tagged(u,known).tag})
+            var unique=tags.every(function(t,i){return tags.indexOf(t)===i})
+            if(taggedFiles.length>=2&&unique){
+                proposal(taggedFiles,folder,folderName,"folder",false)
+                var extras=remaining.filter(function(u){return taggedFiles.indexOf(u)<0})
+                if(extras.length)proposal(extras,folder,folderName,"unmatched",true)
+            }else proposal(remaining,folder,folderName,"folder",true)
         }else if(remaining.length){
             proposal(remaining,folder,folderName,"unmatched",true)
         }
