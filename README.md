@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="contents/ui/icons/arcane-wallpaper.svg" width="96" alt="Arcane Wallpaper Engine emblem">
+  <img src="contents/ui/icons/arcane-wallpaper-256.png" width="112" alt="Arcane Wallpaper Engine moonlit mountain emblem">
 
   <h1>Arcane Wallpaper Engine</h1>
 

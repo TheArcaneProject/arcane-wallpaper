@@ -10,6 +10,11 @@ an agreed design change. Automated tests do not replace desktop acceptance.
 
 - Artwork comes first. Use the Arcane palette and reliable Arcane glyphs; retain
   fallback styling without Arcane Core. Avoid duplicate labels and controls.
+- Use the approved moonlit-mountain Wallpaper Engine emblem and silver serif
+  wordmark. Keep the Arcane Project celestial A distinct from the Wallpaper
+  Engine icon. Preserve original illustrated SVG masters; use faithful
+  pre-rendered PNGs for frequently displayed interface and desktop icons.
+  Keep the existing application identity `org.arcane.wallpaper`.
 - Keep Library, Sets, Now Displaying, Displays and Sources terminology.
 - Essential controls are available in normal mode; Expert Mode exposes advanced
   options only. Preserve selection, keyboard access, hover help and resize

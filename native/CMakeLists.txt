@@ -53,6 +53,12 @@ endif()
 include(GNUInstallDirs)
 install(FILES org.arcane.wallpaper.desktop DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
 install(FILES ../contents/ui/icons/arcane-wallpaper.svg DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps" RENAME org.arcane.wallpaper.svg)
+# Approved illustrated vector artwork, pre-rendered for common desktop icon sizes.
+foreach(icon_size 32 48 64 128 256)
+    install(FILES ../contents/ui/icons/arcane-wallpaper-${icon_size}.png
+        DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/${icon_size}x${icon_size}/apps"
+        RENAME org.arcane.wallpaper.png)
+endforeach()
 set(module_dir "${ARCANE_QML_INSTALL_DIR}/Arcane/Wallpaper/Native")
 install(TARGETS arcanecontextmenu LIBRARY DESTINATION "${module_dir}")
 install(FILES qmldir DESTINATION "${module_dir}")

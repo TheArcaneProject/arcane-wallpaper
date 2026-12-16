@@ -19,7 +19,7 @@ Window {
         property bool setupSuccessNotice:false
         Timer {id:setupNoticeTimer;interval:4500;onTriggered:library.setupSuccessNotice=false}
         Native.WindowIdentity {id:windowIdentity}
-        Component.onCompleted:{windowIdentity.apply(library,Qt.resolvedUrl("icons/arcane-wallpaper.svg"));Native.Appearance.setLegacyTheme(!!engine&&engine.nightshade)}
+        Component.onCompleted:{windowIdentity.apply(library,Qt.resolvedUrl("icons/arcane-wallpaper-128.png"));Native.Appearance.setLegacyTheme(!!engine&&engine.nightshade)}
         Connections {target:library.engine;ignoreUnknownSignals:true;function onNightshadeChanged(){Native.Appearance.setLegacyTheme(!!library.engine&&library.engine.nightshade)}}
         function openImagePreview(url) {
             if(!url)return
@@ -973,11 +973,12 @@ Window {
             anchors.fill:parent;anchors.margins:12;spacing:8
             RowLayout {
                 Layout.fillWidth:true
-                Image {source:Qt.resolvedUrl("icons/arcane-wallpaper.svg");Layout.preferredWidth:52;Layout.preferredHeight:52;fillMode:Image.PreserveAspectFit}
-                ColumnLayout {
-                    spacing:1
-                    QQC.Label {text:qsTr("ARCANE");font.pixelSize:25;font.letterSpacing:4;color:Native.Appearance.colors.text;font.weight:Font.DemiBold}
-                    QQC.Label {text:qsTr("WALLPAPER ENGINE");font.pixelSize:11;font.letterSpacing:2;color:library.muted}
+                Image {
+                    objectName:"workspaceBranding"
+                    source:Qt.resolvedUrl("icons/arcane-wallpaper-header.png")
+                    Layout.preferredWidth:208;Layout.preferredHeight:54
+                    fillMode:Image.PreserveAspectFit
+                    Accessible.name:qsTr("Arcane Wallpaper Engine")
                 }
                 Item {Layout.fillWidth:true}
                 ArcaneAppearanceButton {
