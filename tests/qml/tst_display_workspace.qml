@@ -57,7 +57,9 @@ Item {
             verify(findChild(page,"advancedDetails_DP-1#1").visible)
             clickControl(toggle)
             verify(!page.detailsExpanded)
-            host.width=700
+            host.width=2600;host.height=1200
+            tryVerify(function(){return content.width>1500&&wide.width+normal.width>1200},3000,"Display arrangement expands on an ultrawide window")
+            host.width=700;host.height=620
             tryVerify(function(){return content.width<=700&&wide.width+normal.width<=content.width})
         }
         function test_monitorSelectionAndActions(){

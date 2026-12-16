@@ -64,14 +64,22 @@ console.log("Library layout tests passed (48 checks)");
 
 const treeGroups=[{key:"/wall/Duo/StarWars",count:2},{key:"/wall/Duo/JurassicPark",count:2},{key:"/wall/Blossom/21x9",count:9},{key:"/wall/Blossom/21x9/Extra",count:3}];
 const tree=closed=>plain(ctx.folderTreeRows(treeGroups,["/wall"],closed));
-assert.deepEqual(tree([]).map(r=>[r.label,r.depth,r.count]),[["Blossom",0,0],["21x9",1,9],["Extra",2,3],["Duo",0,0],["JurassicPark",1,2],["StarWars",1,2]]);
+assert.deepEqual(tree([]).map(r=>[r.label,r.depth,r.count]),[["wall",0,0],["Blossom",1,0],["21x9",2,9],["Extra",3,3],["Duo",1,0],["JurassicPark",2,2],["StarWars",2,2]]);
 assert.equal(tree([]).find(r=>r.key==="/wall/Blossom").total,12);
 assert.equal(tree([]).find(r=>r.key==="/wall/Blossom/21x9").branch,true);
-assert.deepEqual(tree(["/wall/Duo"]).map(r=>r.label),["Blossom","21x9","Extra","Duo"]);
+assert.deepEqual(tree(["/wall/Duo"]).map(r=>r.label),["wall","Blossom","21x9","Extra","Duo"]);
 assert.deepEqual(plain(ctx.folderTreeRows([{key:"/one/A",count:1},{key:"/two/A",count:2}],["/one","/two"],[])).map(r=>[r.key,r.depth]),[["/one",0],["/one/A",1],["/two",0],["/two/A",1]]);
 assert.equal(plain(ctx.folderTreeRows([{key:"/wall",count:3}],["/wall"],[]))[0].count,3);
 assert.equal(plain(ctx.folderTreeRows([{key:"/external/A",count:2}],["/wall"],[]))[0].key,"/external/A");
-console.log("Folder hierarchy checks passed");
+const sources=["file:///Nightshade/01.png","file:///Wallpaper/Duo/01.png","file:///Wallpaper/Duo/02.png"];
+const sourceGroups=ctx.navigationGroups(sources,1,{},()=>"",()=> "");
+const sourceTree=plain(ctx.folderTreeRows(sourceGroups,["/Nightshade","/Wallpaper"],[]));
+assert.deepEqual(sourceTree.filter(r=>r.depth===0).map(r=>[r.key,r.total]),[["/Nightshade",1],["/Wallpaper",2]]);
+assert.deepEqual(plain(ctx.navigationFilter(sources,1,"/Nightshade",{},()=> "")),sources.slice(0,1));
+assert.deepEqual(plain(ctx.navigationFilter(sources,1,"/Wallpaper",{},()=> "")),sources.slice(1));
+assert.deepEqual(plain(ctx.navigationFilter(sources,1,null,{},()=> "")),sources);
+assert.equal(plain(ctx.folderTreeRows(sourceGroups,["/Nightshade","/Wallpaper"],[])).length,sourceTree.length);
+console.log("Folder hierarchy and unified source navigation checks passed");
 
 assert.equal(ctx.ratioLabel(1870,841),"Other ultrawide (2.22:1)");
 assert.equal(ctx.ratioLabel(1920,1080),"16:9");

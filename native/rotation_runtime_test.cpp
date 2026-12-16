@@ -24,7 +24,12 @@ int main(int argc,char **argv){
     const auto current=runtime.state(group).value("current").toString();
     if(!runtime.command(group,"next").isEmpty()||runtime.state(group).value("current").toString()==current)return 6;
     if(!runtime.command(group,"previous").isEmpty()||runtime.state(group).value("current").toString()!=current)return 7;
+    if(!runtime.seekRemaining(group,1250,current).isEmpty()||runtime.remaining(group)>1250||
+       runtime.state(group).value("interval").toInt()!=5000)return 141;
+    if(runtime.seekRemaining(group,1000,"stale").isEmpty())return 142;
     if(!runtime.command(group,"pause").isEmpty()||!runtime.state(group).value("paused").toBool())return 8;
+    if(!runtime.seekRemaining(group,1500,current).isEmpty()||runtime.remaining(group)!=1500||
+       runtime.state(group).value("timerRunning").toBool())return 144;
     if(!runtime.command(group,"select",second).isEmpty()||runtime.state(group).value("current").toString()!=second)return 9;
     if(!catalogue.reload()||catalogue.saveRotationGroup(group,record(),"Changed membership",{a,b,"unknown"},5)!="")return 10;
     const auto c=catalogue.createDisplay("C","DP-3","c");

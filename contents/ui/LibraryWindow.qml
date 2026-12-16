@@ -708,7 +708,7 @@ Window {
         function refresh() {
             if (!engine || !search || !filter) return;
             deferredLibraryRefresh=false
-            if(engine.sourceMode===0){var roots=Object.keys(engine.libraryFolderSettings().folders||{}).sort();if(JSON.stringify(roots)!==JSON.stringify(sourceRoots))sourceRoots=roots}
+            if(engine.sourceMode===0){var sources=engine.libraryFolderSettings().folders||{};var roots=Object.keys(sources).filter(function(k){return sources[k]!==false&&(!sources[k]||sources[k].enabled!==false)}).sort();if(JSON.stringify(roots)!==JSON.stringify(sourceRoots))sourceRoots=roots}
             engine.updatePairIndex();
             var query=search.text.toLowerCase(); var mode=filter.currentIndex;
             var all=engine.sourceMode===0?engine.centralFiles():[]

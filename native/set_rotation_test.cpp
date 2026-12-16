@@ -28,7 +28,12 @@ int main(int argc,char **argv) {
     const auto upcoming=group.state().value("upcoming").toStringList();
     if(upcoming.isEmpty()||upcoming.first()!=forwardTarget||
         upcoming.contains(third)||!group.state().value("history").toStringList().contains(second))return 23;
+    if(!group.seekRemaining(15000)||group.remaining()>15000||group.state().value("interval").toInt()!=60000)return 71;
     group.setPaused(true);if(running())return 7;
+    if(!group.seekRemaining(12000)||group.remaining()!=12000||running())return 72;
+    group.setPaused(false);if(!running()||group.remaining()>12000)return 73;
+    group.setPaused(true);
+    if(group.seekRemaining(-1)||group.seekRemaining(60001))return 74;
     group.next(true);if(current()!=third)return 8;
     group.next();if(current()==third)return 9;
     group.setOnline({"a"});

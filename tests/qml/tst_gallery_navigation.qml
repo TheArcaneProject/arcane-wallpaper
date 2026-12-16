@@ -35,6 +35,7 @@ Item {
         when:windowShown
         property string temporaryCollection:""
         function cleanup(){
+            if(collectionPage.editing)collectionPage.load(collectionPage.editId)
             collectionPage.useSharedLibrary=false
             sharedRequest.clear()
             findChild(collectionPage,"setSourceMenu").close()
@@ -72,7 +73,16 @@ Item {
             compare(collectionPage.editId,id)
             var actions=findChild(collectionPage,"setHeaderActions")
             verify(actions)
-            compare(findChild(collectionPage,"newCollection").parent,actions)
+            verify(findChild(collectionPage,"newCollection").parent!==actions)
+            var newButton=findChild(collectionPage,"newCollection")
+            var sidebar=findChild(collectionPage,"setsSidebar")
+            verify(newButton.mapToItem(sidebar,0,0).x>=0)
+            verify(newButton.mapToItem(sidebar,newButton.width,0).x<=sidebar.width+1)
+            var gallery=findChild(collectionPage,"setsPreviewGallery")
+            verify(gallery)
+            tryVerify(function(){return gallery.count===1&&gallery.cellWidth>0})
+            verify(!findChild(collectionPage,"setsThumbnailSize").visible)
+            verify(gallery.contentHeight<=gallery.height+1)
             compare(findChild(collectionPage,"playSavedSet").parent,actions)
             compare(findChild(collectionPage,"editCollection").parent,actions)
             compare(findChild(collectionPage,"collectionName").visible,false)
@@ -188,23 +198,17 @@ Item {
             compare(gallery.cellWidth,tileBefore)
             mouseWheel(gallery,Math.round(gallery.width/2),Math.round(gallery.height/2),0,120,Qt.NoButton,Qt.NoModifier)
             compare(collectionPage.thumbnailWidth,before)
-            // Reproduce the regression at every zoom step, not just the maximum.
-            // Any single-column scene gallery must fill its usable width.
-            var sawTwoColumns=false
-            var sawOneColumn=false
+            // Editing zoom is continuous; it no longer jumps to full gallery width.
+            var lastWidth=0
             for(var zoom=120;zoom<=400;zoom+=10){
                 collectionPage.setGalleryZoom(zoom)
-                var columns=Math.floor(gallery.width/gallery.cellWidth)
-                if(columns>=2)sawTwoColumns=true
-                if(columns===1){
-                    sawOneColumn=true
-                    compare(gallery.cellWidth,gallery.availableWidth,"single-column width at zoom "+zoom)
-                }
+                compare(gallery.cellWidth,Math.min(gallery.availableWidth,zoom*1.5))
+                verify(gallery.cellWidth>=lastWidth)
+                lastWidth=gallery.cellWidth
             }
-            verify(sawTwoColumns&&sawOneColumn)
             collectionPage.setGalleryZoom(1000)
             compare(collectionPage.thumbnailWidth,400)
-            compare(gallery.cellWidth,gallery.availableWidth)
+            compare(gallery.cellWidth,Math.min(gallery.availableWidth,600))
             // Populate the actual multi-monitor gallery until it overflows.
             // Draft-only IDs exercise delegate hit testing without writing test scenes to disk.
             collectionPage.setIds=Array.from({length:48},function(_,i){return "zoom-test-"+i})

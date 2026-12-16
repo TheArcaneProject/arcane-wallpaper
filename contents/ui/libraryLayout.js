@@ -219,7 +219,7 @@ function folderTreeRows(groups,roots,closed) {
         var root=roots.filter(function(r){return path===r||path.indexOf(r==="/"?"/":r+"/")===0;}).sort(function(a,b){return b.length-a.length;})[0];
         if(!root){add(top,path,path||"/").count=group.count;return;}
         var rel=relativeFolder(path,[root]),children=top,node=null,full=root;
-        if(roots.length>1||rel==="."){
+        {
             node=add(children,root,root.split("/").pop()||"/");
             children=node.children;
         }
@@ -230,8 +230,8 @@ function folderTreeRows(groups,roots,closed) {
         });
         if(node)node.count=group.count;
     });
-    // With one source and direct root images, keep the root entry separate;
-    // other groups still appear at the top level instead of duplicating root.
+    // Keep an explicit root for every populated source so navigation from
+    // Sources can select it without introducing a separate source filter.
     var rows=[];
     function total(node){return node.count+Object.keys(node.children).reduce(function(n,k){return n+total(node.children[k]);},0);}
     function walk(children,depth){

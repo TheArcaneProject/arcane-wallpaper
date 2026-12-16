@@ -22,6 +22,7 @@ Item {
         property var rows:[]
         function reset(){
             commands=0;lastCommand="";commandTarget="";intervalWrites=0;submittedInterval=0;submittedTarget=""
+            seekWrites=0;soughtRemaining=-1;seekTarget=""
             rows=[
                 {kind:"display",id:"wide",label:"Ultrawide",available:true,local:true,interval:300000,timerRunning:true,canNext:true,canShuffle:true,count:3,upcoming:[testFixture.urls.starWide,testFixture.urls.parkWide]},
                 {kind:"display",id:"normal",label:"Other display",available:true,local:true,interval:60000,timerRunning:true,count:2},
@@ -48,6 +49,7 @@ Item {
         name:"PlaybackWorkspace";when:windowShown
         function init(){
             fake.reset();page.visible=true
+            page.queueOpen=true;page.queueWidth=0
             page.pendingInterval=null;page.sessionView="";page.targetKey=""
             page.lastIndependent="";page.lastSynchronised="";page.refresh()
         }
@@ -57,6 +59,37 @@ Item {
             verify(item,name)
             tryVerify(function(){return item.visible&&item.enabled&&item.width>0&&item.height>0},2000,name)
             wait(50);mouseClick(item)
+        }
+        function test_seekAndQueueCollapse(){
+            fake.rows=fake.rows.map(function(row){return Object.assign({},row,{current:"seek-test"})})
+            page.refresh()
+            var seek=findChild(page,"rotationSeek")
+            verify(seek)
+            tryCompare(seek,"enabled",true)
+            page.seekRotation(0.75,page.targetKey,"seek-test")
+            compare(fake.seekWrites,1)
+            compare(fake.soughtRemaining,75000)
+            compare(fake.seekTarget,"display:wide")
+            compare(fake.intervalWrites,0)
+            page.seekRotation(0.5,page.targetKey,"stale")
+            compare(fake.seekWrites,1)
+            page.inspectSession("group")
+            page.seekRotation(0.75,page.targetKey,"seek-test")
+            compare(fake.soughtRemaining,225000)
+            compare(fake.seekTarget,"group:duo")
+            fake.rows=fake.rows.map(function(row){return Object.assign({},row,{paused:true,timerRunning:false})})
+            page.refresh()
+            page.seekRotation(0.5,page.targetKey,"seek-test")
+            compare(fake.soughtRemaining,450000)
+            compare(fake.commands,0)
+            var artwork=findChild(page,"currentArtworkArea")
+            var queue=findChild(page,"playbackQueue")
+            var oldWidth=artwork.width
+            click("hidePlaybackQueue")
+            tryVerify(function(){return !queue.visible&&artwork.width>oldWidth})
+            click("showPlaybackQueue")
+            tryCompare(queue,"visible",true)
+            compare(fake.commands,0)
         }
         function test_transportKeyboardNavigation(){
             var left=findChild(page,"previousPlaybackShortcut")

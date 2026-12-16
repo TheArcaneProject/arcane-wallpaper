@@ -39,6 +39,12 @@ int main(int argc,char **argv){
     QObject::connect(&watchdog,&QTimer::timeout,&rotation,&QEventLoop::quit);
     QObject::connect(&timer,&PlaybackTimer::timeout,&rotation,[&]{++count;rotation.quit();});
     timer.setInterval(5000);
+    if(!timer.seekRemaining(100,false)||timer.interval()!=5000||timer.remaining()>100)return 11;
+    if(timer.seekRemaining(-1,false)||timer.seekRemaining(5001,false))return 12;
+    timer.setRunning(false);
+    if(!timer.seekRemaining(200,true)||timer.running()||timer.remaining()!=200)return 13;
+    timer.setRunning(true);
+    if(!timer.running()||timer.remaining()>200||timer.interval()!=5000)return 14;
     // Observe the actual timeout instead of guessing its delivery time with a
     // coarse fixed sleep. Bound the wait so broken timers still fail CI.
     watchdog.start(8000);

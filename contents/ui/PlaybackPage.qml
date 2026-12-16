@@ -96,8 +96,9 @@ Item {
         if(!renameCatalogue.savePlaybackSidebar(queueOpen,queueWidth))notice=renameCatalogue.error
     }
     function toggleQueue(){queueOpen=!queueOpen;saveQueuePreferences()}
+    property var liveMonitorGeometry:({})
     function monitorAspect(id){
-        var d=(engine.assignmentDisplays||{})[id]||{}
+        var d=liveMonitorGeometry[id]||(engine.assignmentDisplays||{})[id]||{}
         return d.width>0&&d.height>0?d.width/d.height:16/9
     }
     property var pendingInterval:null
@@ -342,6 +343,11 @@ Item {
         var rows=engine.playbackTargets()
         if(tracing&&transitionTrace.snapshotMs===undefined)traceStage("snapshot")
         if(JSON.stringify(rows)!==JSON.stringify(targets))targets=rows
+        if(!Object.keys(liveMonitorGeometry).length&&typeof engine.centralDisplays==="function"){
+            var geometry={}
+            engine.centralDisplays().forEach(function(d){geometry[d.id]={width:d.width,height:d.height}})
+            liveMonitorGeometry=geometry
+        }
         if(!targets.some(function(t){return t.kind+":"+t.id===targetKey})){
             var key=followDisplay&&workspaceWindow?engine.playbackTargetForWindow(workspaceWindow):""
             var preferred
@@ -402,8 +408,8 @@ Item {
         if(!saved){notice=renameCatalogue.error;return}
         engine.reloadAssignments();refresh()
     }
-    onVisibleChanged:{if(visible){engine.reloadAssignments();followDisplay=engine.followWindowDisplay();refresh();renameCatalogue.reload();loadQueuePreferences()}else applyInterval()}
-    Component.onCompleted:{syncPreviewMonitors();if(visible){followDisplay=engine.followWindowDisplay();refresh();followWindow()}}
+    onVisibleChanged:{if(visible){engine.reloadAssignments();followDisplay=engine.followWindowDisplay();liveMonitorGeometry={};refresh();renameCatalogue.reload();loadQueuePreferences()}else applyInterval()}
+    Component.onCompleted:{syncPreviewMonitors();if(visible){followDisplay=engine.followWindowDisplay();refresh();loadQueuePreferences();followWindow()}}
     QQC.Menu {
         id:queueMenu
         property var context:null
@@ -794,7 +800,6 @@ Item {
                     Layout.fillWidth:true;Layout.preferredHeight:20
                     from:0;to:1;stepSize:0;live:true
                     enabled:page.seekable
-                    value:page.rotationProgress
                     property string seekTarget:""
                     property string seekCurrent:""
                     onPressedChanged:{
@@ -802,7 +807,7 @@ Item {
                         else if(seekTarget){page.seekRotation(value,seekTarget,seekCurrent);seekTarget=""}
                     }
                     onMoved:if(!pressed)page.seekRotation(value,page.targetKey,String(page.selected.current||""))
-                    Binding {target:seekBar;property:"value";value:page.rotationProgress;when:!seekBar.pressed}
+                    Binding {target:seekBar;property:"value";value:page.rotationProgress;when:!seekBar.pressed;restoreMode:Binding.RestoreNone}
                     Accessible.name:qsTr("Adjust rotation countdown")
                     QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Seek to %1 remaining").arg(page.countdownText(page.selected.interval*(1-value)))
                     background:Rectangle {

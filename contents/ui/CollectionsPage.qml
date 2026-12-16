@@ -983,7 +983,7 @@ Item {
                 }
                 ColumnLayout {
                     anchors.fill:parent;anchors.margins:4;spacing:6
-                    ArcaneButton {objectName:"newCollectionInSidebar";action:newSetAction;Layout.fillWidth:true;highlighted:!win.showingCollection}
+                    ArcaneButton {objectName:win.setsSidebarOpen?"newCollection":"newCollectionHidden";action:newSetAction;Layout.fillWidth:true;highlighted:!win.showingCollection}
                     ListView {
                         id:sideList;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:2
                         model:win.visibleSidebarSets
@@ -1103,7 +1103,7 @@ Item {
                         objectName:"setHeaderActions"
                         Layout.alignment:Qt.AlignRight
                         spacing:6
-                        ArcaneButton {objectName:"newCollection";action:newSetAction;visible:!win.setsSidebarOpen;highlighted:!win.showingCollection}
+                        ArcaneButton {objectName:win.setsSidebarOpen?"newCollectionCollapsed":"newCollection";action:newSetAction;visible:!win.setsSidebarOpen;highlighted:!win.showingCollection}
                     ArcaneButton {
                         objectName:"playSavedSet"
                         visible:win.showingCollection&&!win.editing
@@ -1181,7 +1181,7 @@ Item {
                     ArcaneToolButton {visible:win.editing;text:qsTr("Remove selected (%1)").arg(win.selected.length);icon.name:"list-remove";enabled:win.selected.length>0;onClicked:win.removeSelected()}
                     GalleryZoomBar {
                         id:thumb;sliderName:"setsThumbnailSize";from:120;to:400;stepSize:10;value:win.thumbnailWidth
-                        onMoved:win.setGalleryZoom(value)
+                        onMoved:function(value){win.setGalleryZoom(value)}
                     }
                 }
                 Item {
