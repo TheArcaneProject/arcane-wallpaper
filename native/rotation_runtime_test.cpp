@@ -244,5 +244,72 @@ int main(int argc,char **argv){
         if(!bound.value("ok").toBool()||bound.value("snapshot").toMap().value("displayCollections").toMap().value(soloDisplay).toString()!=soloPool||
             mixed.groupFor(left)!=groupId||!mixed.groupFor(soloDisplay).isEmpty())return 87;
     }
+    {
+        // Distinct artwork per display and scene catches crossed assignments
+        // that the same-file fixtures above cannot detect.
+        const auto distinctPath=dir.filePath("distinct-scenes.json");
+        WallpaperCatalogue cat(distinctPath);
+        const QStringList members{cat.createDisplay("Ultrawide","DP-1","wide"),
+            cat.createDisplay("Regular","HDMI-A-1","normal"),
+            cat.createDisplay("Third","DP-2","third")};
+        if(members.contains(QString()))return 88;
+        QStringList sceneIds;
+        QMap<QString,QVariantMap> expectedImages;
+        for(int n=0;n<4;++n){
+            QVariantMap images;
+            for(int m=0;m<members.size();++m){
+                const auto path=dir.filePath(QString("scene-%1-display-%2.png").arg(n).arg(m));
+                QFile image(path);
+                if(!image.open(QIODevice::WriteOnly)||image.write("fixture")!=7)return 89;
+                image.close();
+                images.insert(members.at(m),QUrl::fromLocalFile(path).toString());
+            }
+            const auto id=cat.saveSet("",QString("Scene %1").arg(n),images);
+            if(id.isEmpty())return 90;
+            sceneIds.append(id);expectedImages.insert(id,images);
+        }
+        const auto pool=cat.saveCollectionOrdered("",{},"Distinct custom scenes",{},sceneIds,{},{},
+            "custom",{},sceneIds);
+        if(pool.isEmpty())return 91;
+        auto matches=[&](RotationRuntime &runtime,const QString &groupId,const QString &scene){
+            const auto state=runtime.state(groupId);
+            if(state.value("current").toString()!=scene||state.value("images").toMap()!=expectedImages.value(scene))return false;
+            for(const auto &display:members){
+                const auto perDisplay=runtime.state(groupId,display);
+                if(runtime.groupFor(display)!=groupId||
+                   perDisplay.value("url").toString()!=expectedImages.value(scene).value(display).toString())return false;
+            }
+            return true;
+        };
+        QString groupId;
+        QVariantMap savedState;
+        {
+            RotationRuntime writer(distinctPath);
+            if(!writer.startSynchronised(members,pool,600).isEmpty())return 92;
+            groupId=writer.groupFor(members.first());
+            if(groupId.isEmpty()||!writer.command(groupId,"select",sceneIds.at(0)).isEmpty())return 93;
+            for(int i=0;i<sceneIds.size();++i){
+                if(!matches(writer,groupId,sceneIds.at(i)))return 94;
+                if(!writer.command(groupId,"next").isEmpty())return 95;
+            }
+            if(!matches(writer,groupId,sceneIds.first())||
+               !writer.command(groupId,"next").isEmpty()||
+               !writer.command(groupId,"next").isEmpty()||
+               !writer.command(groupId,"previous").isEmpty()||
+               !matches(writer,groupId,sceneIds.at(1)))return 96;
+            if(!writer.command(groupId,"pause").isEmpty())return 97;
+            savedState=writer.state(groupId);
+        }
+        {
+            RotationRuntime reader(distinctPath);
+            if(!matches(reader,groupId,sceneIds.at(1)))return 98;
+            const auto state=reader.state(groupId);
+            for(const auto &key:{"current","images","history","queue","upcoming","paused","interval","orderMode"})
+                if(state.value(key)!=savedState.value(key))return 99;
+            if(!state.value("paused").toBool()||state.value("timerRunning").toBool())return 100;
+            if(!reader.command(groupId,"next").isEmpty()||
+                !matches(reader,groupId,sceneIds.at(2)))return 101;
+        }
+    }
     qInfo()<<"Rotation runtime checks passed";return 0;
 }

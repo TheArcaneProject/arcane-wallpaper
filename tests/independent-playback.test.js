@@ -85,3 +85,53 @@ batchContext.run(batch,()=>{
     assert.equal(batchContext.defer(another,"configuration"),false);
 },flush);
 console.log("Synchronous playback batch checks passed");
+
+
+// Combine the real independent-session serializer, batch helper and queue
+// ordering helper. This models staging/flush, not Plasma's KConfig backend.
+const queueContext=vm.createContext({});
+vm.runInContext(fs.readFileSync(path.join(__dirname,"../contents/ui/queueEditing.js"),"utf8").replace(/^\.pragma library\s*/,""),queueContext);
+{
+    const key="collection:ordered",otherKey="collection:other";
+    const eligible=["a","b","c","d","e"];
+    const batch=batchContext.create();
+    const rotation={folder:key,current:"c",queue:["d","e"],seen:["a","b","c"],sequenceKey:"custom:a,b,c,d,e"};
+    const otherRecord=ctx.snapshot({folder:otherKey,current:"z",queue:["y"],seen:["z"]},[],[],"z",false);
+    let stagedSessions={[otherKey]:otherRecord};
+    let persisted="",writes=0,published=[];
+    function stage(back,forward,display){
+        stagedSessions[key]=ctx.snapshot(rotation,back,forward,display,true);
+        assert.equal(batchContext.defer(batch,"configuration"),true);
+        batchContext.defer(batch,"snapshot");
+    }
+    function flush(flags){
+        assert.equal(flags.configuration,2);
+        assert.equal(flags.snapshot,2);
+        persisted=JSON.stringify({schemaVersion:1,sessions:stagedSessions});
+        writes++;
+        published.push(stagedSessions[key].display);
+    }
+    batchContext.run(batch,()=>{
+        stage(["a","b"],[],"c");
+        batchContext.run(batch,()=>stage(["a"],["c"],"b"),flush);
+        assert.equal(writes,0);
+    },flush);
+    assert.equal(writes,1);
+    assert.deepEqual(published,["b"]);
+    // Reconstruct from the committed bytes, not the in-memory object.
+    const restored=ctx.get(ctx.read(persisted).sessions,key,null,false);
+    assert.equal(restored.display,"b");
+    assert.equal(restored.rotation.current,"c");
+    assert.equal(restored.rotation.sequenceKey,rotation.sequenceKey);
+    assert.equal(restored.paused,true);
+    assert.deepEqual(plain(restored.back),["a"]);
+    assert.deepEqual(plain(restored.forward),["c"]);
+    assert.deepEqual(plain(queueContext.order(restored.rotation,restored.forward,restored.display,eligible)),["c","d","e"]);
+    assert.deepEqual(plain(ctx.get(ctx.read(persisted).sessions,otherKey,null,true)),plain(otherRecord));
+    // Simulate the actual forward-stack handoff after restoration.
+    const forward=restored.forward.slice(),target=forward.pop();
+    const resumed=ctx.snapshot(restored.rotation,restored.back.concat([restored.display]),forward,target,restored.paused);
+    assert.equal(resumed.display,"c");
+    assert.deepEqual(plain(queueContext.order(resumed.rotation,resumed.forward,resumed.display,eligible)),["d","e"]);
+}
+console.log("Batched independent session restoration and forward queue checks passed");

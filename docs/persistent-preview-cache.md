@@ -160,3 +160,30 @@ can temporarily exceed the steady-state retention estimate. Other preview
 consumers and desktop rendering are unchanged. Tests cover continuity, rapid
 changes, recycled identity, errors, parked tiles and dense tier handoff. CI
 readiness samples are not a guarantee of physical GPU presentation timing.
+
+
+## Desktop acceptance before merging
+
+The Library zoom/scroll responsiveness and independent playback speed have
+been accepted provisionally on the real desktop at d3d5eb6. The new tests
+exercise distinct per-monitor artwork across four scenes, three members,
+forward/reverse navigation and native runtime reconstruction from disk.
+The independent-session test combines the actual JS serializer, batching
+helper and queue ordering with a simulated configuration flush. Neither
+substitutes for a running Plasma instance and its KConfig backend.
+
+Use an existing known-good multi-monitor set (do not overwrite or recreate
+the user's collection merely to test). Pause the rotation to eliminate
+automatic timer changes. Record the scene name and artwork on each monitor,
+the first Up next entry, History and interval. Advance twice, reverse once
+and verify each monitor displays the corresponding member of the same scene.
+Close and reopen the workspace, then restart plasmashell while still paused.
+Verify the same scene, member mapping, history, upcoming queue, pause and
+interval survive, and that Next follows the recorded queue. Repeat on an
+independent set with at least three wallpapers, advancing twice then reversing
+once before the restart. Check that the other independent display is
+unaffected. Restore the original pause state when finished.
+
+The earlier multi-monitor set creation/pairing issue is a separate workflow
+from this playback acceptance and remains open until reproduced and checked.
+No merge or release is implied by passing the isolated tests.
