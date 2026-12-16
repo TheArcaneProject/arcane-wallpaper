@@ -1199,6 +1199,11 @@ public:
         });
     }
 
+    // Manual configuration and dismissing the invitation are not wizard completion.
+    Q_INVOKABLE bool dismissSetupInvitation() {
+        return mutate([](QJsonObject &doc, QString &) { doc.insert("setupInvitationDismissed",true); return true; });
+    }
+
     // Wizard state is global and is only written when explicitly completed or skipped.
     Q_INVOKABLE bool setSetupCompleted(bool completed) {
         return mutate([&](QJsonObject &doc, QString &) { doc.insert("setupCompleted",completed); return true; });
@@ -1277,6 +1282,7 @@ private:
         if (doc.value("schemaVersion")!=QJsonValue(1) || !doc.value("setupCompleted").isBool()
             || !doc.value("displays").isObject() || !doc.value("assignments").isObject()
             || !doc.value("sets").isObject()) return false;
+        if(doc.contains("setupInvitationDismissed")&&!doc.value("setupInvitationDismissed").isBool())return false;
         if(doc.contains("followWindowDisplay")&&!doc.value("followWindowDisplay").isBool())return false;
         if(doc.contains("expertControls")&&!doc.value("expertControls").isBool())return false;
         if (doc.contains("libraryFolders") && (!doc.value("libraryFolders").isObject() || !validFolders(doc.value("libraryFolders").toObject()))) return false;

@@ -7,6 +7,7 @@ import "wallpaperAssignments.js" as Assignments
 import "libraryLayout.js" as LibraryLayout
 import "companionDiscovery.js" as Companions
 import "librarySelection.js" as Selection
+import "firstRun.js" as FirstRun
 Window {
         id: library; title: library.expertControls ? qsTr("Arcane Wallpaper Engine (Expert Mode)") : qsTr("Arcane Wallpaper Engine"); width: 1180; height: 780; minimumWidth: 700; minimumHeight: 580; color:Native.Appearance.colors.background
         SystemPalette { id: systemPalette }
@@ -146,7 +147,18 @@ Window {
                 ArcaneButton {text:qsTr("Done");Layout.alignment:Qt.AlignRight;onClicked:advancedPreferences.close()}
             }
         }
-        readonly property bool setupOffered:engine&&engine.sourceMode===0&&!setupStatus.error&&setupStatus.data.setupCompleted===false
+        readonly property bool setupOffered:FirstRun.offerSetup(setupStatus.data,setupStatus.error,engine&&engine.sourceMode===0)
+        function dismissSetupInvitation(){
+            if(!setupStatus.dismissSetupInvitation()){actionError=true;actionNotice=setupStatus.error}
+        }
+        function checkManualSetup(){
+            if(setupOffered&&engine&&FirstRun.configured(engine.centralDisplays()))dismissSetupInvitation()
+        }
+        // Only poll during first run; normal playback never incurs this work.
+        Timer {
+            interval:1000;repeat:true;running:library.visible&&library.setupOffered
+            onTriggered:library.checkManualSetup()
+        }
         Connections {
             target:library.setupWizard
             function onClosed(){setupStatus.reload();library.refresh()}
@@ -161,7 +173,16 @@ Window {
             }
             setupWizard.openDraft()
         }
-        onVisibleChanged: if (visible) {setupStatus.reload();engine.reloadAssignments();loadPreferences();refresh()}
+        onVisibleChanged: if (visible) {setupStatus.reload();engine.reloadAssignments();loadPreferences();refresh();checkManualSetup()}
+        onClosing: {
+            if(libraryPickMode)finishSetLibrarySelection(false,"")
+            clearTemporarySelection()
+        }
+        function clearTemporarySelection(){
+            contextClick.cancelDrag()
+            dragBase=[]
+            setSelection([],"")
+        }
         property var entries: []
         property string selectionAnchor:""
         property int sidebarWidth:260
@@ -774,10 +795,12 @@ Window {
                 ArcaneWizardButton {accent:library.accent;enabled:engine.sourceMode===0;onClicked:library.openSetupWizard()}
             }
             RowLayout {
+                objectName:"setupInvitation"
                 visible:library.setupOffered
                 Layout.fillWidth:true
                 QQC.Label {text:qsTr("New to Arcane Wallpaper Engine? Configure displays, sources and rotation with the optional setup wizard.");color:library.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                 ArcaneButton {text:qsTr("Get started");onClicked:library.openSetupWizard()}
+                ArcaneToolButton {objectName:"dismissSetupInvitation";text:qsTr("Dismiss");icon.name:"window-close";display:QQC.AbstractButton.IconOnly;Accessible.name:text;QQC.ToolTip.visible:hovered;QQC.ToolTip.text:text;onClicked:library.dismissSetupInvitation()}
             }
             QQC.Label {visible:library.setupSuccessNotice;Layout.fillWidth:true;text:qsTr("Setup complete — your wallpaper settings are ready.");color:Native.Appearance.colors.success;wrapMode:Text.WordWrap}
             WorkspaceNavigation {
@@ -1156,6 +1179,8 @@ Window {
                         Loader {id:collectionsLoader;active:false;asynchronous:false
                             Connections {target:collectionsLoader.item;function onReturnToLibrary(){library.navigate(0)}
                                 function onManageSavedGroups(){library.navigate(2)}
+                                function onSetCreated(id){library.clearTemporarySelection()}
+                                function onConfigureDisplaysRequested(){library.navigate(4)}
                                 function onSharedLibraryRequested(mode,urls,context){library.beginSetLibrarySelection(mode,urls,context)}}
                             onLoaded:if(item){item.embeddedWorkspace=true;item.useSharedLibrary=true;item.expertControls=Qt.binding(function(){return library.expertControls})}
                         }

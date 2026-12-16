@@ -10,12 +10,15 @@ import "librarySelection.js" as Selection
 import "collectionSequence.js" as Sequence
 import "setWorkspace.js" as Workspace
 import "monitorMatrix.js" as Matrix
+import "firstRun.js" as FirstRun
 
 Item {
     id:win
     required property var engine
     signal returnToLibrary()
     signal manageSavedGroups()
+    signal setCreated(string id)
+    signal configureDisplaysRequested()
     property bool useSharedLibrary:false
     signal sharedLibraryRequested(string mode,var urls,var context)
     function requestSharedAdditions(forMatrix){
@@ -46,7 +49,28 @@ Item {
     }
     Native.WallpaperCatalogue {id:catalogue}
     Native.DisplayControl {id:control}
+    Native.DisplayDiscovery {id:playDiscovery}
     property var displays:[]
+    readonly property var unregisteredTargets:{
+        var screens=playDiscovery.screens // Keep the binding live across display changes.
+        return FirstRun.newDisplays(playDiscovery.resolve(catalogue.data.displays||{}),control.endpoints||{})
+    }
+    function rememberAndPlay(target){
+        if(!catalogue.reload()){announce(catalogue.error,true);return}
+        playDiscovery.refresh()
+        var row=FirstRun.newDisplays(playDiscovery.resolve(catalogue.data.displays||{}),control.endpoints||{}).find(function(r){return FirstRun.sameDisplay(r,target)})
+        if(!row){announce(qsTr("The display changed. Choose a display again."),true);return}
+        // The explicit Remember & Play button also authorises a port binding
+        // when the screen has no unique serial number.
+        var id=catalogue.rememberDisplay("",row.label||qsTr("Display %1").arg(row.number),
+            row.connector,row.manufacturer||"",row.model||"",row.hardwareKey||"",!row.uniqueHardware)
+        if(!id){announce(catalogue.error,true);return}
+        engine.reloadAssignments();reload()
+        var registered=displays.find(function(d){return d.id===id&&d.available&&d.local&&!d.linked})
+        if(!registered){announce(qsTr("Display remembered. It is not ready for playback yet; choose it again when available."),true);return}
+        displayDialog.close()
+        playOnDisplay(registered)
+    }
     readonly property var bindings:catalogue.data.displayCollections||({})
     readonly property var groups:catalogue.data.rotationGroups||({})
     property var selected:[]
@@ -123,7 +147,8 @@ Item {
         load(id)
         if(!canQuickPlay){announce(qsTr("Add wallpapers before playing this set."),true);return}
         if(monitorMode==="single"){
-            if(displays.length===1 && displays[0].available && displays[0].local && !displays[0].linked)
+            playDiscovery.refresh()
+            if(displays.length===1 && displays[0].available && displays[0].local && !displays[0].linked&&!unregisteredTargets.length)
                 playOnDisplay(displays[0])
             else displayDialog.showTargets(true)
             return
@@ -390,11 +415,13 @@ Item {
     function announce(message,error){successNoticeTimer.stop();notice=message;problem=error;if(message&&!error)successNoticeTimer.restart()}
     function save(play){
         if(!editing)return
+        var creating=!editId
         var id=catalogue.saveCollectionOrdered(editId,original,nameField.text,images,setIds,folders,excludedImages,orderMode,imageOrder,setOrder)
         if(!id){announce(catalogue.error,true);return}
         reload()
         if(!Workspace.matches(collections[id]||{},monitorMode))monitorMode=monitorMode==="single"?"multi":"single"
         load(id);announce(qsTr("Set saved."),false)
+        if(creating)setCreated(id)
         if(play)playSaved(id)
     }
     function requestDelete(id){
@@ -550,12 +577,17 @@ Item {
         title:quick?qsTr("Play “%1” on…").arg(nameField.text):qsTr("Independent display playback")
         modal:true;anchors.centerIn:parent
         width:Math.min(win.width-24,620);height:Math.min(win.height-24,410)
-        onOpened:win.reload()
+        onOpened:{win.reload();playDiscovery.refresh()}
         contentItem:ColumnLayout {
+            QQC.Label {
+                visible:win.unregisteredTargets.length>0
+                text:qsTr("Choose a display to remember and play your set. You can rename it later in Displays.")
+                Layout.fillWidth:true;wrapMode:Text.WordWrap
+            }
             QQC.Label {visible:!displayDialog.quick;text:qsTr("Choose a monitor for this set. Switching a synchronised monitor will ask for confirmation first. Clear restores folder rotation.");Layout.fillWidth:true;wrapMode:Text.WordWrap}
             ListView {
                 id:displayList;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:6
-                model:win.displays
+                model:win.displays.concat(win.unregisteredTargets.map(function(r){return Object.assign({},r,{unregistered:true})}))
                 QQC.ScrollBar.vertical:QQC.ScrollBar {}
                 delegate:Rectangle {
                     id:displayRow;required property var modelData
@@ -565,17 +597,19 @@ Item {
                         anchors.fill:parent;anchors.margins:8
                         ColumnLayout {
                             Layout.fillWidth:true
-                            QQC.Label {text:displayRow.modelData.label;color:Native.Appearance.colors.text;font.bold:true;Layout.fillWidth:true;elide:Text.ElideRight}
-                            QQC.Label {text:displayRow.modelData.group?qsTr("Synchronised • %1").arg(win.arrangementLabel(win.groups[displayRow.modelData.group]||{})||qsTr("Active")):displayRow.currentId && win.collections[displayRow.currentId]?win.collections[displayRow.currentId].name:qsTr("Folder rotation");color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight}
-                            QQC.Label {visible:!displayRow.modelData.available;text:qsTr("Offline — applies when available");color:Native.Appearance.colors.warning;font.pixelSize:11}
+                            QQC.Label {text:displayRow.modelData.unregistered?qsTr("Display %1").arg(displayRow.modelData.number):displayRow.modelData.label;color:Native.Appearance.colors.text;font.bold:true;Layout.fillWidth:true;elide:Text.ElideRight}
+                            QQC.Label {text:displayRow.modelData.unregistered?qsTr("Connected · not yet remembered"):displayRow.modelData.group?qsTr("Synchronised • %1").arg(win.arrangementLabel(win.groups[displayRow.modelData.group]||{})||qsTr("Active")):displayRow.currentId && win.collections[displayRow.currentId]?win.collections[displayRow.currentId].name:qsTr("Folder rotation");color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight}
+                            QQC.Label {visible:!displayRow.modelData.unregistered&&!displayRow.modelData.available;text:qsTr("Offline — applies when available");color:Native.Appearance.colors.warning;font.pixelSize:11}
                         }
                         ArcaneButton {
-                            text:displayRow.modelData.group?qsTr("Use independently…"):
+                            objectName:displayRow.modelData.unregistered?"rememberAndPlay_"+displayRow.modelData.connector:"playOnDisplay_"+displayRow.modelData.id
+                            text:displayRow.modelData.unregistered?qsTr("Remember & Play"):displayRow.modelData.group?qsTr("Use independently…"):
                                 displayDialog.quick?qsTr("Play"):
                                 displayRow.currentId===win.editId?qsTr("Selected"):qsTr("Use collection")
                             enabled:win.canPlayIndependent&&(displayDialog.quick||!!displayRow.modelData.group||displayRow.currentId!==win.editId)
                                 &&(!displayRow.modelData.available||(displayRow.modelData.local&&!displayRow.modelData.linked))
                             onClicked:{
+                                if(displayRow.modelData.unregistered){win.rememberAndPlay(displayRow.modelData);return}
                                 if(displayDialog.quick)displayDialog.close()
                                 win.playOnDisplay(displayRow.modelData)
                             }
@@ -583,6 +617,16 @@ Item {
                         ArcaneButton {visible:!displayDialog.quick;text:qsTr("Clear");enabled:!!displayRow.currentId&&!displayRow.modelData.group;onClicked:win.setDisplay(displayRow.modelData.id,"")}
                     }
                 }
+            }
+            QQC.Label {
+                visible:displayList.count===0
+                text:qsTr("No displays are ready for local playback. Open Displays to check your connected monitors. You do not need to run the Setup Wizard.")
+                Layout.fillWidth:true;wrapMode:Text.WordWrap
+            }
+            ArcaneButton {
+                objectName:"configurePlaybackDisplays";visible:displayList.count===0
+                text:qsTr("Open Displays");Layout.alignment:Qt.AlignHCenter
+                onClicked:{displayDialog.close();win.configureDisplaysRequested()}
             }
             QQC.Label {visible:!!win.notice;text:win.notice;color:win.problem?Native.Appearance.colors.danger:Native.Appearance.colors.success;Layout.fillWidth:true;wrapMode:Text.WordWrap}
             ArcaneButton {text:displayDialog.quick?qsTr("Cancel"):qsTr("Done");Layout.alignment:Qt.AlignRight;onClicked:displayDialog.close()}
@@ -935,11 +979,13 @@ Item {
     }
     function openMatrix(path, id, selection) {
         if (editing || dirty || matrix.active) return
+        matrix.existingSetId=id||""
         matrix.active = true
         matrix.item.begin(path, id, selection || [])
     }
     Loader {
         id: matrix
+        property string existingSetId:""
         objectName: "monitorReviewLoader"
         anchors.fill: parent
         active: false
@@ -950,7 +996,9 @@ Item {
             onLibraryRequested: picker.openForMatrix()
             onCancelled: matrix.active = false
             onSaved: function(key, play, error) {
+                var created=!matrix.existingSetId
                 matrix.active = false
+                if(created)win.setCreated(key)
                 win.engine.reloadAssignments()
                 win.reload()
                 win.monitorMode = "multi"
