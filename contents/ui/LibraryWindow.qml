@@ -1386,7 +1386,7 @@ Window {
                     }
                 }
                 Loader {id:playbackLoader;active:false;asynchronous:false
-                    onLoaded:if(item){item.artworkDetailsFor=function(url,extra){return library.imageTooltip(url,extra)};item.expertControls=Qt.binding(function(){return library.expertControls})}}
+                    onLoaded:if(item){item.artworkDetailsFor=function(url,extra){return library.imageTooltip(url,extra)};item.expertControls=Qt.binding(function(){return library.expertControls})}
                     Connections {target:playbackLoader.item;function onReturnToLibrary(){library.navigate(0)}}
                 }
                 Loader {id:displaysLoader;active:false;asynchronous:false
