@@ -1426,6 +1426,7 @@ Item {
                                         delegate:ArcanePreview {
                                             required property var modelData
                                             originalSource:tile.members[modelData.id]||""
+                                            showUnavailable:true
                                             ArtworkHoverDetails {
                                                 objectName:"setArtworkHover"
                                                 anchors.fill:parent;artworkUrl:String(parent.originalSource);engine:win.engine;detailsFor:win.artworkDetailsFor
@@ -1441,7 +1442,7 @@ Item {
                                     }
                                 }
                                 ArcanePreview {
-                                    anchors.fill:parent;visible:!win.setsMode;originalSource:win.setsMode?"":tile.modelData;fillMode:Image.PreserveAspectFit;previewEdge:1024;asynchronous:true
+                                    anchors.fill:parent;visible:!win.setsMode;originalSource:win.setsMode?"":tile.modelData;showUnavailable:true;fillMode:Image.PreserveAspectFit;previewEdge:1024;asynchronous:true
                                     ArtworkHoverDetails {
                                         objectName:"singleArtworkHover"
                                         anchors.fill:parent;artworkUrl:tile.modelData;engine:win.engine;detailsFor:win.artworkDetailsFor

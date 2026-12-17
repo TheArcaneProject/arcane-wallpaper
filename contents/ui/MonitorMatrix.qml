@@ -487,6 +487,7 @@ Item {
                                 anchors.fill: parent
                                 anchors.bottomMargin: 24
                                 originalSource: cell.url
+                                showUnavailable:true
                                 ArtworkHoverDetails {
                                     objectName:"assignedArtworkHover"
                                     anchors.fill:parent;artworkUrl:cell.url;engine:root.engine

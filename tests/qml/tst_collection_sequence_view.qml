@@ -18,7 +18,32 @@ Item {
     TestCase {
         name:"CollectionSequenceView"
         when:windowShown
-        function init(){editor.editing=true;editor.orderMode="custom";editor.entries=["a","b","c"];editor.thumbnailWidth=300;editor.selectFirst();moveSpy.clear();dropSpy.clear()}
+        function init(){editor.editing=true;editor.forSets=true;editor.setRecords={a:{name:"A",members:{}},b:{name:"B",members:{}},c:{name:"C",members:{}}};editor.orderMode="custom";editor.entries=["a","b","c"];editor.thumbnailWidth=300;editor.selectFirst();moveSpy.clear();dropSpy.clear()}
+        function test_unavailableArtworkPreservesSavedScene(){
+            editor.setRecords={
+                a:{name:"Missing scene",members:{wide:"file:///nonexistent-arcane-saved-scene.png"}},
+                b:{name:"Available scene",members:{wide:String(testFixture.urls.starWide)}},
+                c:{name:"Empty slot",members:{wide:""}}
+            }
+            var grid=findChild(editor,"collectionSequenceGrid")
+            tryVerify(function(){return !!grid.itemAtIndex(0)&&!!grid.itemAtIndex(1)&&!!grid.itemAtIndex(2)})
+            var missing=findChild(grid.itemAtIndex(0),"sequenceArtworkPreview")
+            var available=findChild(grid.itemAtIndex(1),"sequenceArtworkPreview")
+            var empty=findChild(grid.itemAtIndex(2),"sequenceArtworkPreview")
+            verify(missing&&available&&empty)
+            tryCompare(missing,"status",Image.Error,4000)
+            tryCompare(missing,"artworkUnavailable",true)
+            verify(findChild(missing,"unavailableArtworkPlaceholder").active)
+            tryCompare(available,"status",Image.Ready,4000)
+            verify(!available.artworkUnavailable)
+            verify(!empty.artworkUnavailable)
+            compare(editor.entries,["a","b","c"])
+            compare(editor.setRecords.a.name,"Missing scene")
+            editor.setRecords={a:{name:"Missing scene",members:{wide:String(testFixture.urls.starWide)}},b:editor.setRecords.b,c:editor.setRecords.c}
+            tryCompare(missing,"status",Image.Ready,4000)
+            verify(!missing.artworkUnavailable)
+            compare(editor.entries,["a","b","c"])
+        }
         function test_inlineGridAndMove(){
             var grid=findChild(editor,"collectionSequenceGrid")
             verify(!!grid);tryCompare(grid,"count",3)

@@ -107,7 +107,9 @@ ColumnLayout {
                         model:Object.keys(tile.members).sort()
                         delegate:ArcanePreview {
                             required property string modelData
+                            objectName:"sequenceArtworkPreview"
                             originalSource:tile.members[modelData]||""
+                            showUnavailable:true
                             ArtworkHoverDetails {anchors.fill:parent;artworkUrl:String(parent.originalSource);engine:view.artworkEngine;detailsFor:view.artworkDetailsFor;scrollGuard:sequenceTipGuard;suspended:grid.moving||tileMouse.pressed}
                             Layout.fillWidth:true;Layout.fillHeight:true
                             fillMode:Image.PreserveAspectFit;previewEdge:1024
