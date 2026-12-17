@@ -130,14 +130,24 @@ Item {
         if(message&&!isError)noticeExpiry.restart()
     }
     Timer {id:noticeExpiry;interval:win.successNoticeDuration;repeat:false;onTriggered:if(!win.problem)win.notice=""}
+    function adoptSavedSources(config) {
+        managed=config.managed
+        expected=managed?config.folders:({})
+        folders=JSON.parse(JSON.stringify(config.folders||{}))
+        committed=JSON.parse(JSON.stringify(config.folders||{}))
+    }
+    // The workspace is retained while other tabs and the wizard are open.
+    // Refresh its saved snapshot when returning, but never replace a draft.
+    function refreshSavedSources(){
+        if(draftMode||dirty)return
+        var config=engine.libraryFolderSettings()
+        if(managed!==config.managed||JSON.stringify(committed)!==JSON.stringify(config.folders||{}))
+            adoptSavedSources(config)
+    }
     function reload() {
         if(draftMode)return
         engine.reloadAssignments()
-        var config=engine.libraryFolderSettings()
-        managed=config.managed
-        expected=managed?config.folders:({})
-        folders=Object.assign({},config.folders)
-        committed=JSON.parse(JSON.stringify(config.folders))
+        adoptSavedSources(engine.libraryFolderSettings())
         requestMetadata()
         setNotice("",false)
     }
@@ -167,7 +177,11 @@ Item {
         engine.rescanLibraryFolders()
     }
     property bool started:false
-    onVisibleChanged:if(visible){if(!started){started=true;reload()}else requestMetadata();showRestoreResult()}else if(restoreResult.created&&restoreResult.ok)dismissRestoreResult()
+    onVisibleChanged:if(visible){
+        if(!started){started=true;reload()}
+        else {refreshSavedSources();requestMetadata()}
+        showRestoreResult()
+    }else if(restoreResult.created&&restoreResult.ok)dismissRestoreResult()
     Component.onCompleted:if(visible&&!started){started=true;reload();showRestoreResult()}
     Dialogs.FileDialog {
         id:exportDialog;objectName:"configurationExportDialog"

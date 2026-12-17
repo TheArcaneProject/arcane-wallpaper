@@ -212,6 +212,36 @@ Item {
             fakeScanner.details=original
             fakeScanner.changed()
         }
+        function test_returnFromWizardRefreshesSavedSourcesWithoutDiscardingDraft(){
+            // Open Sources before the first-run wizard commits its configuration.
+            host.managed=false;host.saved=({});page.reload()
+            compare(Object.keys(page.committed).length,0)
+            compare(findChild(page,"emptySources").visible,true)
+            page.visible=false
+            host.managed=true
+            var next={};next[host.folder]={enabled:true,recursive:true};host.saved=next
+            page.visible=true
+            tryVerify(function(){return page.managed&&!!page.committed[host.folder]})
+            compare(Object.keys(page.folders).length,1)
+            compare(findChild(page,"emptySources").visible,false)
+            compare(page.scanner,fakeScanner)
+            compare(page.dirty,false)
+            compare(host.saves,0)
+            // A hidden workspace may also contain an unsaved draft.
+            page.edit(host.folder,"recursive",false)
+            verify(page.dirty)
+            page.visible=false
+            next={};next[host.folder]={enabled:false,recursive:true};host.saved=next
+            page.visible=true
+            verify(page.dirty)
+            compare(page.folders[host.folder].recursive,false)
+            compare(page.folders[host.folder].enabled,true)
+            compare(page.expected[host.folder].enabled,true)
+            compare(host.saves,0)
+            page.reload()
+            compare(page.folders[host.folder].enabled,false)
+            compare(page.dirty,false)
+        }
         function test_freshInstallation(){
             host.managed=false;host.saved=({});page.reload()
             var warning=findChild(page,"pendingSourceChanges")
