@@ -1235,9 +1235,11 @@ QQC.Dialog {
                         QQC.Label {visible:root.singleChoice==="choose"&&root.sourceReady&&root.reviewedUrls.length>0&&!root.singlePlaybackValid();text:qsTr("Enter a set name and select at least one wallpaper to continue.");color:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                         Item {Layout.fillHeight:true}
                     }
+                    ColumnLayout {
+                    Layout.minimumHeight:0;Layout.minimumWidth:0
                     QQC.ScrollView {
                     id:rotationScroll;objectName:"wizardRotationScroll";clip:true
-                    Layout.minimumHeight:0;Layout.minimumWidth:0
+                    Layout.fillWidth:true;Layout.fillHeight:true;Layout.minimumHeight:0;Layout.minimumWidth:0
                     contentWidth:availableWidth;QQC.ScrollBar.horizontal.policy:QQC.ScrollBar.AlwaysOff
                     rightPadding:QQC.ScrollBar.vertical.visible?QQC.ScrollBar.vertical.implicitWidth+4:0
                     ColumnLayout {
@@ -1266,7 +1268,6 @@ QQC.Dialog {
                     }
                     QQC.Label {visible:!root.advancedRotation&&root.playbackMode==="keep"&&!root.plannedRotations.length;text:root.freshPlaybackSetup?qsTr("Automatic wallpaper changes will not start until you configure rotation."):qsTr("Your existing playback settings will be kept.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     ArcaneButton {objectName:"wizardConfigureSimpleRotation";visible:!root.advancedRotation&&root.playbackMode==="keep"&&!root.plannedRotations.length;text:qsTr("Configure Rotation");enabled:root.availablePlaybackTargets.length>0;onClicked:root.configureSimpleRotation()}
-                    ArcaneButton {objectName:"wizardAdvancedRotation";text:(root.advancedRotation?"▾ ":"▸ ")+qsTr("Advanced Rotation Options");onClicked:root.advancedRotation=!root.advancedRotation}
                     QQC.ButtonGroup {id:playbackChoice}
                     Repeater {
                         id:playbackRepeater
@@ -1403,6 +1404,8 @@ QQC.Dialog {
                         }
                     }
                     }
+                    }
+                    ArcaneButton {objectName:"wizardAdvancedRotation";text:(root.advancedRotation?"▾ ":"▸ ")+qsTr("Advanced Rotation Options");onClicked:{root.advancedRotation=!root.advancedRotation;rotationScroll.contentItem.contentY=0}}
                     }
                 }
                 QQC.ScrollView {

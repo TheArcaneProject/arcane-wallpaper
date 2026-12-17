@@ -256,6 +256,7 @@ Item {
             page.expertControls=false
             tryCompare(combo,"displayText","Assassins Creed")
             compare(page.groupMembers(row),"Other display + Third display")
+            tryCompare(findChild(page,"synchronisedDisplaySummary"),"text","Synchronised Across Other display + Third display")
         }
         function test_compactDesktopLayout(){
             host.width=1150;host.height=620

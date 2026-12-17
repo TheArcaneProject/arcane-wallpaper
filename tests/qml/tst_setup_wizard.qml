@@ -47,6 +47,24 @@ Item {
         name:"SetupWizardDraft"
         when:windowShown
         function cleanup(){wizard.close();tryCompare(wizard,"visible",false);verify(testCatalogueIsolation.restoreCatalogue());verify(statusCatalogue.reload());engine.endpoints=engine.initialEndpoints()}
+        function clickRotationControl(control){
+            verify(control)
+            var scroll=findChild(wizard,"wizardRotationScroll")
+            verify(scroll)
+            tryVerify(function(){return control.visible&&control.enabled&&control.width>0&&control.height>0})
+            wait(75)
+            // Scroll real controls into the viewport, rather than clicking a
+            // clipped item with stale layout geometry.
+            var inside=control.mapToItem(scroll.contentItem,control.width/2,control.height/2)
+            if(control!==findChild(wizard,"wizardAdvancedRotation")){
+                var flick=scroll.contentItem
+                var local=control.mapToItem(flick,control.width/2,control.height/2)
+                flick.contentY=Math.max(0,Math.min(flick.contentHeight-flick.height,flick.contentY+local.y-flick.height/2))
+                wait(75)
+                tryVerify(function(){var point=control.mapToItem(flick,control.width/2,control.height/2);return point.y>=0&&point.y<flick.height})
+            }
+            mouseClick(control)
+        }
         function test_navigationAndCancel(){
             verify(statusCatalogue.setSetupCompleted(false))
             wizard.openDraft()
@@ -217,7 +235,7 @@ Item {
             compare(wizard.step,5)
             compare(wizard.playbackMode,"keep")
             verify(wizard.playbackValid)
-            mouseClick(findChild(wizard,"wizardAdvancedRotation"))
+            clickRotationControl(findChild(wizard,"wizardAdvancedRotation"))
             tryCompare(wizard,"advancedRotation",true)
             // All three indicators must be to the left of the text, even
             // under a native Qt style that uses leftPadding for indicators.
@@ -227,8 +245,8 @@ Item {
                 tryVerify(function(){return card.visible&&card.contentItem.width>0&&
                     card.indicator.x+card.indicator.width+8<=card.contentItem.x})
             }
-            mouseClick(wizard.playbackCard(1))
-            compare(wizard.playbackMode,"sync")
+            clickRotationControl(wizard.playbackCard(1))
+            tryCompare(wizard,"playbackMode","sync")
             verify(wizard.playbackCard(1).checked)
             verify(!wizard.playbackCard(2).checked)
             var editor=findChild(wizard,"wizardIntervalEditor")
@@ -533,7 +551,7 @@ Item {
             verify(rotationScroll&&next)
             tryVerify(function(){return next.mapToItem(wizard.contentItem,0,next.height).y<=wizard.contentItem.height+1})
             verify(rotationScroll.contentHeight>=0)
-            mouseClick(findChild(wizard,"wizardAdvancedRotation"))
+            clickRotationControl(findChild(wizard,"wizardAdvancedRotation"))
             tryCompare(wizard,"advancedRotation",true)
             host.height=590
             tryVerify(function(){return next.mapToItem(wizard.contentItem,0,next.height).y<=wizard.contentItem.height+1})
