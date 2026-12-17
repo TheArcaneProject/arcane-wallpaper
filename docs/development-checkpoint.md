@@ -32,3 +32,11 @@ Agreed product requirements live in [design-decisions.md](design-decisions.md). 
 ### Desktop acceptance — completed 14 December 2026
 
 Maintainer explicitly confirmed all seven final smoke checks passed: existing wallpapers/settings, independent rotation, synchronised rotation and direct set switching, playback controls and queue editing, wizard Review demonstration, successful Apply returning to Library, and playback state restoration after Plasma restart. This supersedes the pending seven-check gate above; it does not establish separate fresh-install, Cancel or every failure-mode check. Release metadata and documentation only follow this acceptance. No new feature changes.
+
+## Current pre-release gates — 17 December 2026
+
+Active development branch: `perf/persistent-preview-cache`. Configuration backup feature at `1544ec8`: automated tests #288 and performance comparison #63 passed. Berzerker export contents inspected; actual import/restore and recovery archive acceptance remain outstanding. The earlier v1.7.0 acceptance above does not cover this newer development branch.
+
+- [ ] Eliminate orphaned (ghost) playback session records before final release. The real Berzerker export contains independent playback sessions referencing deleted collection IDs. Audit both independent per-display sessions and synchronised runtime sessions. Remove records only for definitively deleted catalogue entities; retain valid inactive sessions, folder sessions, disconnected-display state and legitimate history. Preserve active queues, pause state, preferences and ordering. Implement safe cleanup on deletion and reconciliation of previously orphaned records, with regression coverage including restart and backup export/import. Verify on a disposable fixture and Berzerker; never edit artwork files.
+- [ ] Backup acceptance requires three separate gates: export creation, inspection of actual exported contents (completeness and referential integrity), and restoration with comparison against the original saved configuration. Check automatic recovery backup and failure/cancellation behaviour. A successfully created file alone is insufficient.
+- [ ] Complete wizard review and fresh setup acceptance; Site B clean-install/upgrade checks; final desktop regression and performance verification before release approval.
