@@ -370,6 +370,27 @@ QQC.Dialog {
     property var collectionDrafts:[]
     property int collectionSerial:0
     property string setName:""
+    readonly property bool canNameSet:sourceReady&&(setSceneRefs.length>0||setImages.length>0||!!setFolder)
+    function suggestedSetName(){
+        if(setName.trim())return setName.trim()
+        if(setFolder)return folderName(setFolder)
+        var urls=setImages.slice()
+        sceneOptions.filter(function(row){return setSceneRefs.indexOf(row.key)>=0}).forEach(function(row){
+            Object.keys(row.members).forEach(function(id){if(row.members[id])urls.push(row.members[id])})
+        })
+        var paths=urls.map(function(u){return LibraryLayout.folder(u)})
+        return paths.length&&paths[0]&&paths.every(function(p){return p===paths[0]})?folderName(paths[0]):""
+    }
+    function openSetNaming(){
+        if(!canNameSet)return
+        setNamingField.text=suggestedSetName()
+        setNamingDialog.open()
+    }
+    function confirmSetNaming(){
+        if(!canNameSet||!setNamingField.text.trim())return
+        setName=setNamingField.text
+        if(addDraftCollection())setNamingDialog.close()
+    }
     property bool setEditorExpanded:true
     property bool manualSceneListExpanded:false
     property var setSceneRefs:[]
@@ -861,7 +882,7 @@ QQC.Dialog {
         if(position>0)navigateTo(stageIds[position-1])
     }
     onClosed:{
-        registrationDialog.close();manualPicker.close();folderPreview.close();wizardSources.closeSourceBrowser()
+        registrationDialog.close();manualPicker.close();folderPreview.close();setNamingDialog.close();sceneSelectionMenu.close();wizardSources.closeSourceBrowser()
         resetDemo();completionError="";applyController.cancel();pendingCataloguePlan=null;catalogueApplyResult=null;playbackHandoffPlan=null;playbackExpected=null;renewalReview=[];recoveryNotice="";catalogueApplyError="";reviewSnapshot=null;reviewIssues=[];catalogueSnapshot=({});resetPlayback();clearCompanions();resetManualScenes();scanStarted=false;savedSets=({});liveEndpoints=[];folders=({});originalFolders=({});displays=[];registered=({});displayNames=({});registrations=[];displayNotice="";step=0;visitedPages=[0];routeMonitorCount=-1;inventoryError=""
         if(completedDestinationPending){completedDestinationPending=false;destinationRequested(0)}
     }
@@ -892,6 +913,34 @@ QQC.Dialog {
                 }
             }
         }
+    }
+    QQC.Dialog {
+        id:setNamingDialog
+        objectName:"wizardSetNamingDialog"
+        parent:root.contentItem;anchors.centerIn:parent
+        width:Math.min(root.width-48,420);modal:true
+        title:qsTr("Name Set")
+        background:ArcaneAmbient {radius:8;border.color:Native.Appearance.colors.border}
+        onOpened:{setNamingField.forceActiveFocus();setNamingField.selectAll()}
+        contentItem:ColumnLayout {
+            spacing:10
+            QQC.Label {text:qsTr("Choose a name for your selected artwork.");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:Native.Appearance.colors.muted}
+            ArcaneTextField {id:setNamingField;objectName:"wizardSetName";Layout.fillWidth:true;placeholderText:qsTr("Set Name");onAccepted:root.confirmSetNaming()}
+            QQC.Label {visible:!!root.setNotice;text:root.setNotice;Layout.fillWidth:true;wrapMode:Text.WordWrap;color:Native.Appearance.colors.warning}
+            RowLayout {
+                Layout.fillWidth:true
+                Item {Layout.fillWidth:true}
+                ArcaneButton {objectName:"wizardCancelSetName";text:qsTr("Cancel");onClicked:setNamingDialog.close()}
+                ArcaneButton {objectName:"wizardConfirmSetName";text:qsTr("Create Set");highlighted:true;enabled:root.canNameSet&&!!setNamingField.text.trim();onClicked:root.confirmSetNaming()}
+            }
+        }
+    }
+    QQC.Menu {
+        id:sceneSelectionMenu;objectName:"wizardSceneSelectionMenu"
+        QQC.MenuItem {objectName:"wizardSelectSetScenes";text:qsTr("Select All");enabled:root.setSceneRefs.length<root.sceneOptions.length;onTriggered:root.setSceneRefs=root.sceneOptions.map(function(s){return s.key})}
+        QQC.MenuItem {objectName:"wizardDeselectSetScenes";text:qsTr("Deselect All");enabled:root.setSceneRefs.length>0;onTriggered:root.setSceneRefs=[]}
+        QQC.MenuSeparator {}
+        QQC.MenuItem {text:qsTr("Name Set…");enabled:root.canNameSet;onTriggered:root.openSetNaming()}
     }
     QQC.Dialog {
         id:folderPreview
@@ -1683,33 +1732,66 @@ QQC.Dialog {
                             QQC.Label {text:qsTr("A scene groups wallpapers across displays. A set groups scenes or individual wallpapers for rotation. Scenes selected earlier are preselected for your first set.");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:Native.Appearance.colors.muted}
                             ColumnLayout {
                                 visible:root.setEditorExpanded;Layout.fillWidth:true;spacing:8
-                            ArcaneTextField {objectName:"wizardSetName";Layout.fillWidth:true;placeholderText:qsTr("Set Name");text:root.setName;onTextEdited:root.setName=text}
                             RowLayout {
-                                visible:root.sceneOptions.length>0;Layout.fillWidth:true
-                                QQC.Label {text:qsTr("Select Scenes");font.bold:true;color:Native.Appearance.colors.text;Layout.fillWidth:true}
-                                ArcaneButton {objectName:"wizardSelectSetScenes";text:qsTr("Select All");onClicked:root.setSceneRefs=root.sceneOptions.map(function(s){return s.key})}
-                                ArcaneButton {text:qsTr("Deselect All");onClicked:root.setSceneRefs=[]}
+                                Layout.fillWidth:true
+                                QQC.Label {text:root.sceneOptions.length?qsTr("Select Scenes"):qsTr("Select Wallpapers");font.bold:true;color:Native.Appearance.colors.text;Layout.fillWidth:true}
+                                QQC.Label {visible:root.sceneOptions.length>0;text:qsTr("%1 selected").arg(root.setSceneRefs.length);color:Native.Appearance.colors.muted}
+                                ArcaneButton {objectName:"wizardAddSet";text:qsTr("Name Set");highlighted:true;enabled:root.canNameSet;onClicked:root.openSetNaming()}
                             }
-                            Repeater {
-                                model:root.sceneOptions
-                                delegate:ArcaneCheckBox {
-                                    id:sceneChoice
-                                    required property var modelData
-                                    Layout.fillWidth:true
-                                    text:modelData.name
-                                    checked:root.setSceneRefs.indexOf(modelData.key)>=0
-                                    onToggled:root.toggleSetScene(modelData.key,checked)
-                                    contentItem:RowLayout {
-                                        spacing:8
-                                        Item {Layout.preferredWidth:22}
-                                        QQC.Label {text:sceneChoice.text;Layout.fillWidth:true;color:Native.Appearance.colors.text;elide:Text.ElideRight}
-                                        Repeater {
-                                            model:root.orderedMemberUrls(sceneChoice.modelData.members)
-                                            delegate:ArcanePreview {required property string modelData;originalSource:modelData;Layout.preferredWidth:Math.min(140,Math.max(64,(setScroll.availableWidth-180)/Math.max(2,Object.keys(sceneChoice.modelData.members).length)));Layout.preferredHeight:80;previewEdge:320;fillMode:Image.PreserveAspectFit;asynchronous:true}
+                            GridLayout {
+                                id:setSceneGallery;objectName:"wizardSetSceneGallery"
+                                visible:root.sceneOptions.length>0
+                                Layout.fillWidth:true
+                                columns:Math.max(1,Math.floor((width+8)/290))
+                                columnSpacing:8;rowSpacing:8
+                                TapHandler {acceptedButtons:Qt.RightButton;onTapped:sceneSelectionMenu.popup()}
+                                Shortcut {
+                                    sequence:StandardKey.SelectAll
+                                    enabled:root.visible&&root.step===9&&!root.singleDisplayRoute&&root.setEditorExpanded&&!setNamingDialog.visible&&!manualPicker.visible
+                                    onActivated:root.setSceneRefs=root.sceneOptions.map(function(s){return s.key})
+                                }
+                                Repeater {
+                                    model:root.sceneOptions
+                                    delegate:ArcaneButton {
+                                        id:sceneChoice
+                                        required property var modelData
+                                        required property int index
+                                        objectName:"wizardSetSceneCard_"+index
+                                        Layout.fillWidth:true;Layout.preferredWidth:1;Layout.minimumWidth:0
+                                        Layout.preferredHeight:108
+                                        text:modelData.name
+                                        checked:root.setSceneRefs.indexOf(modelData.key)>=0
+                                        Accessible.name:text;Accessible.description:checked?qsTr("Selected"):qsTr("Not selected")
+                                        onClicked:root.toggleSetScene(modelData.key,!checked)
+                                        background:Rectangle {
+                                            radius:6;color:sceneChoice.down?Native.Appearance.colors.pressed:sceneChoice.checked?Native.Appearance.colors.selection:sceneChoice.hovered?Native.Appearance.colors.hover:Native.Appearance.colors.panel
+                                            border.width:sceneChoice.checked||sceneChoice.activeFocus?2:1
+                                            border.color:sceneChoice.checked||sceneChoice.activeFocus?root.accent:Native.Appearance.colors.border
+                                        }
+                                        contentItem:ColumnLayout {
+                                            spacing:4
+                                            RowLayout {
+                                                Layout.fillWidth:true;Layout.fillHeight:true;spacing:4
+                                                Repeater {
+                                                    model:root.orderedMemberUrls(sceneChoice.modelData.members)
+                                                    delegate:ArcanePreview {required property string modelData;originalSource:modelData;Layout.fillWidth:true;Layout.fillHeight:true;Layout.preferredWidth:1;Layout.minimumWidth:0;previewEdge:320;fillMode:Image.PreserveAspectFit;asynchronous:true}
+                                                }
+                                            }
+                                            RowLayout {
+                                                Layout.fillWidth:true;spacing:6
+                                                Rectangle {
+                                                    Layout.preferredWidth:16;Layout.preferredHeight:16;radius:3
+                                                    color:sceneChoice.checked?Native.Appearance.colors.primary:Native.Appearance.colors.input
+                                                    border.color:sceneChoice.checked?root.accent:Native.Appearance.colors.border
+                                                    ArcaneGlyph {anchors.centerIn:parent;width:14;height:14;visible:sceneChoice.checked;glyph:"apply";color:Native.Appearance.colors.onPrimary}
+                                                }
+                                                QQC.Label {text:sceneChoice.text;Layout.fillWidth:true;color:Native.Appearance.colors.text;elide:Text.ElideRight}
+                                            }
                                         }
                                     }
                                 }
                             }
+                            QQC.Label {visible:root.sceneOptions.length>0;text:qsTr("Right-click for selection actions.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                             RowLayout {
                                 Layout.fillWidth:true
                                 QQC.Label {text:qsTr("%1 individual wallpapers selected").arg(root.setImages.length);Layout.fillWidth:true;color:Native.Appearance.colors.muted}
@@ -1739,12 +1821,7 @@ QQC.Dialog {
                             ArcaneButton {objectName:"wizardCreateAnotherSet";visible:!root.setEditorExpanded;text:qsTr("Create Another Set");onClicked:root.setEditorExpanded=true}
                         }
                     }
-                    RowLayout {
-                        Layout.fillWidth:true
-                        Item {Layout.fillWidth:true}
-                        ArcaneButton {objectName:"wizardAddSet";visible:root.setEditorExpanded;text:qsTr("Add Set");highlighted:true;enabled:root.sourceReady&&!!root.setName.trim()&&(root.setSceneRefs.length>0||root.setImages.length>0||!!root.setFolder);onClicked:root.addDraftCollection()}
-                    }
-                }
+                 }
                 }
                 ColumnLayout {
                     id:manualPicker
