@@ -79,7 +79,13 @@ QQC.Dialog {
         sceneRefs:[],images:singleChoice==="choose"?setImages.slice():[],folder:"",tags:{},seen:[],
         folders:singleChoice==="all"?singleSourceFolders:{},orderMode:singleOrder
     }:null
-    readonly property var effectiveCollectionDrafts:singleDisplayRoute?(singleDraft?[singleDraft]:[]):collectionDrafts
+    readonly property bool hasExistingPlayback:liveEndpoints.some(function(row){return row.ready||!!row.current||!!row.group})||Object.keys(catalogueSnapshot.displayCollections||{}).length>0||Object.keys(catalogueSnapshot.rotationGroups||{}).length>0
+    readonly property bool freshPlaybackSetup:firstRun&&!catalogueSnapshot.setupInvitationDismissed&&!hasExistingPlayback
+    readonly property var allWallpapersDraft:enabledSourceCount>0&&reviewedUrls.length>0?{
+        draftKey:"draft-set:all-wallpapers",name:qsTr("All wallpapers"),sceneRefs:[],images:[],folder:"",tags:{},seen:[],folders:singleSourceFolders,orderMode:"shuffle"
+    }:null
+    readonly property bool allWallpapersSelected:!!allWallpapersDraft&&Draft.rotationOperations(rotationDraft()).some(function(op){return op.collectionId===allWallpapersDraft.draftKey})
+    readonly property var effectiveCollectionDrafts:singleDisplayRoute?(singleDraft?[singleDraft]:[]):collectionDrafts.concat(allWallpapersSelected?[allWallpapersDraft]:[])
     readonly property var effectiveScenes:singleDisplayRoute?[]:reviewedScenes()
     function sectionButton(index){var position=stageIds.indexOf(index);return position<0?null:sectionRepeater.itemAt(position)}
     function initializeSingleChoice(){
@@ -110,6 +116,7 @@ QQC.Dialog {
         if(catalogueApplying||committed||stageIds.indexOf(index)<0||(index===6&&!playbackValid))return
         if(index>=3&&routeMonitorCount<0)routeMonitorCount=availableMonitorCount
         if((index===9||index===5)&&singleDisplayRoute)initializeSingleChoice()
+        if(index===5&&!singleDisplayRoute)initializeMultiRotation()
         if(index!==6){showReviewDemo=false;resetDemo();reviewSnapshot=null;reviewIssues=[];catalogueApplyResult=null;catalogueApplyError=""}
         step=index
         if(visitedPages.indexOf(index)<0)visitedPages=visitedPages.concat([index])
@@ -269,6 +276,7 @@ QQC.Dialog {
     property var approved: []
     property string analysedSignature:""
     property bool scanStarted:false
+    property bool multiRotationInitialised:false
     property string playbackMode:"keep"
     property var playbackIds:[]
     property int playbackSeconds:300
@@ -281,9 +289,9 @@ QQC.Dialog {
         playbackCollectionId?Draft.rotationCollectionScenes(playbackCollectionId,savedSets,reviewedScenes(),catalogueSnapshot.collections,collectionDrafts):chosenSets)
     readonly property var rotationCollections:Object.keys(catalogueSnapshot.collections||{}).map(function(id){
         return {id:id,name:catalogueSnapshot.collections[id].name}
-    }).concat(collectionDrafts.map(function(row){return {id:row.draftKey,name:row.name}}))
+    }).concat(collectionDrafts.map(function(row){return {id:row.draftKey,name:row.name}})).concat(allWallpapersDraft?[{id:allWallpapersDraft.draftKey,name:allWallpapersDraft.name}]:[])
     readonly property var selectableRotationCollections:rotationCollections.filter(function(row){
-        if(playbackMode==="independent")return Draft.independentCollection(row.id,catalogueSnapshot.collections,collectionDrafts)
+        if(playbackMode==="independent")return Draft.independentCollection(row.id,catalogueSnapshot.collections,collectionDrafts.concat(allWallpapersDraft?[allWallpapersDraft]:[]))
         if(playbackMode==="sync")return Draft.compatibleSets(playbackIds,{},Draft.rotationCollectionScenes(row.id,savedSets,reviewedScenes(),catalogueSnapshot.collections,collectionDrafts)).length>0
         return false
     })
@@ -321,11 +329,11 @@ QQC.Dialog {
         return qsTr("%1 · %2 · every %3").arg(row.ids.map(function(id){return companionLabel(id)}).join(", "))
             .arg(set?set.name:row.kind==="sync"?qsTr("All compatible scenes"):qsTr("Current wallpaper source")).arg(intervalText(row.seconds))
     }
-    function rotationTitle(row){return row.kind==="sync"?qsTr("Synchronised"):qsTr("Independent")}
+    function rotationTitle(row){return row.kind==="sync"?qsTr("Multi-Monitor"):qsTr("Single Monitor")}
     function rotationReviewText(){
         if(singleDisplayRoute)return singleChoice==="keep"?qsTr("Keep current settings"):qsTr("Every %1 · %2").arg(intervalText(playbackSeconds)).arg(singleOrder==="filename"?qsTr("Sequential"):qsTr("Shuffle"))
         var rows=Draft.rotationOperations(rotationDraft())
-        return rows.length?rows.map(function(row){return rotationTitle(row)+": "+rotationSummary(row)}).join("\n"):qsTr("Your rotation preferences stay as they are.")
+        return rows.length?rows.map(function(row){return rotationTitle(row)+": "+rotationSummary(row)}).join("\n"):freshPlaybackSetup?qsTr("Rotation will be configured later. No wallpaper will start automatically."):qsTr("Your rotation preferences stay as they are.")
     }
     onPlaybackTargetsChanged: {
         // Remove invalid targets, but do not choose replacements automatically.
@@ -462,7 +470,10 @@ QQC.Dialog {
     }
     function resetManualScenes(){manualScenes=[];manualName="";manualMembers=({});manualNotice="";resetCollections()}
     onCompanionSignatureChanged:if(analysedSignature&&analysedSignature!==companionSignature)clearCompanions()
-    onSourceReadyChanged:if(!sourceReady&&sourceIssues.length)clearCompanions()
+    onSourceReadyChanged:{
+        if(!sourceReady&&sourceIssues.length)clearCompanions()
+        if(sourceReady&&step===5&&!singleDisplayRoute)initializeMultiRotation()
+    }
     property bool existingManaged:false
     property string inventoryError:""
     readonly property color accent:engine&&engine.nightshade?Native.Appearance.colors.accent:Native.Appearance.colors.accent
@@ -499,7 +510,7 @@ QQC.Dialog {
                 root.step=7
                 if(root.engine.reloadAssignments)root.engine.reloadAssignments()
                 root.attemptReviewedPlayback()
-                if(root.awaitingNewSingleDisplay)root.checkNewDisplay()
+                if(root.awaitingNewDisplay)root.checkNewDisplay()
             }
             // Success closes the wizard automatically; step 7 is recovery only.
         }
@@ -563,8 +574,26 @@ QQC.Dialog {
         approved=next
     }
     function companionLabel(id){var row=companionDisplays.find(function(d){return d.id===id});return row?row.label:id}
+    function initializeMultiRotation(){
+        if(multiRotationInitialised||!sourceReady)return
+        multiRotationInitialised=true
+        if(!freshPlaybackSetup||!availablePlaybackTargets.length||!reviewedUrls.length)return
+        var ids=availablePlaybackTargets.map(function(row){return row.id})
+        // The previous page is the user’s mode choice. Do not silently fall
+        // back to independent playback when a synchronised scene is missing.
+        if(multiIntent==="together"&&ids.length>=2){
+            setPlaybackMode("sync");playbackIds=ids
+            var syncSet=selectableRotationCollections.find(function(row){return collectionDrafts.some(function(d){return d.draftKey===row.id})})||selectableRotationCollections[0]
+            if(syncSet)playbackCollectionId=syncSet.id
+        }else{
+            setPlaybackMode("independent");playbackIds=ids
+            var soloSet=selectableRotationCollections.find(function(row){return collectionDrafts.some(function(d){return d.draftKey===row.id})})||selectableRotationCollections.find(function(row){return row.id!=="draft-set:all-wallpapers"})
+            playbackCollectionId=soloSet?soloSet.id:allWallpapersDraft?allWallpapersDraft.draftKey:""
+        }
+    }
     function setPlaybackMode(mode){
         if(["keep","independent","sync"].indexOf(mode)<0)return
+        multiRotationInitialised=true
         if(playbackMode!==mode)playbackCollectionId=""
         playbackMode=mode
         if(mode==="keep"){playbackIds=[];playbackCollectionId=""}
@@ -574,7 +603,7 @@ QQC.Dialog {
         if(checked&&playbackIds.indexOf(id)<0)playbackIds=playbackIds.concat([id])
         else if(!checked)playbackIds=playbackIds.filter(function(k){return k!==id})
     }
-    function resetPlayback(){plannedRotations=[];playbackMode="keep";playbackIds=[];playbackCollectionId="";playbackSeconds=300;duration.load(300);singleDuration.load(300);singleChoice="keep";singleOrder="shuffle";singleSetName="";singleChoiceInitialised=false;showReviewDemo=false;multiIntent=""}
+    function resetPlayback(){multiRotationInitialised=false;plannedRotations=[];playbackMode="keep";playbackIds=[];playbackCollectionId="";playbackSeconds=300;duration.load(300);singleDuration.load(300);singleChoice="keep";singleOrder="shuffle";singleSetName="";singleChoiceInitialised=false;showReviewDemo=false;multiIntent=""}
     function openDraft(){
         if(catalogueApplying||visible)return
         completionError=""
@@ -687,14 +716,14 @@ QQC.Dialog {
         if(!persistCompletion())return false
         close();destinationRequested(0);return true
     }
-    readonly property bool awaitingNewSingleDisplay:singleDisplayRoute&&step===7&&committed&&
+    readonly property bool awaitingNewDisplay:step===7&&committed&&
         !!playbackHandoffPlan&&playbackHandoffPlan.ok&&playbackHandoffPlan.operations.some(function(op){
             return op.status!=="applied"&&op.ids.some(function(id){return !op.baseline[id]})
         })
     // Newly registered endpoints require an explicit confirmation, but
     // a first rotation must not wait for an already running legacy source.
     function checkNewDisplay(){
-        if(!awaitingNewSingleDisplay)return false
+        if(!awaitingNewDisplay)return false
         newDisplayChecks++
         if(engine.reloadAssignments)engine.reloadAssignments()
         var context=recoveryContext()
@@ -705,7 +734,8 @@ QQC.Dialog {
         }
         renewalReview=Draft.renewedOperations(playbackHandoffPlan,context)
         if(renewalReview.length){
-            recoveryNotice=qsTr("Your display is ready. Select Start rotation to finish.")
+            if(firstRun&&!hasExistingPlayback&&Draft.freshEndpointRenewal(renewalReview,context))return confirmRenewal()
+            recoveryNotice=qsTr("Your new displays are ready. Select Start rotation to finish.")
             return true
         }
         if(newDisplayChecks>=maxNewDisplayChecks){
@@ -722,7 +752,7 @@ QQC.Dialog {
     }
     Timer {
         interval:500;repeat:true
-        running:root.visible&&root.awaitingNewSingleDisplay&&!root.renewalReview.length&&root.newDisplayChecks<root.maxNewDisplayChecks
+        running:root.visible&&root.awaitingNewDisplay&&!root.renewalReview.length&&root.newDisplayChecks<root.maxNewDisplayChecks
         onTriggered:root.checkNewDisplay()
     }
     function recoveryContext(){
@@ -731,7 +761,7 @@ QQC.Dialog {
     }
     function prepareRenewal(){
         if(!committed||step!==7||playbackHandoffComplete)return false
-        if(awaitingNewSingleDisplay)return retryNewDisplay()
+        if(awaitingNewDisplay)return retryNewDisplay()
         var context=recoveryContext()
         renewalReview=Draft.renewedOperations(playbackHandoffPlan,context)
         recoveryNotice=renewalReview.length?qsTr("Review the current display settings below before confirming."):
@@ -1218,7 +1248,7 @@ QQC.Dialog {
                             required property var modelData
                             objectName:"wizardPlayback_"+modelData.key
                             Layout.fillWidth:true;leftPadding:40;rightPadding:12;topPadding:8;bottomPadding:8
-                            text:modelData.key==="keep"&&root.plannedRotations.length?qsTr("No more rotation changes"):modelData.key==="keep"&&root.firstRun&&root.liveEndpoints.every(function(d){return !d.playbackLabel})?qsTr("Configure rotation later"):modelData.title;checked:root.playbackMode===modelData.key
+                            text:modelData.key==="keep"&&root.plannedRotations.length?qsTr("No more rotation changes"):modelData.key==="keep"&&root.freshPlaybackSetup?qsTr("Configure rotation later"):modelData.title;checked:root.playbackMode===modelData.key
                             QQC.ButtonGroup.group:playbackChoice
                             Accessible.description:modelData.detail
                             onClicked:root.setPlaybackMode(modelData.key)
@@ -1305,6 +1335,7 @@ QQC.Dialog {
                     QQC.Label {visible:root.playbackMode==="independent";text:qsTr("Selected displays use this interval independently. Add a separate rotation for a different interval. Paused displays stay paused.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {visible:root.playbackMode==="sync";text:qsTr("%1 compatible scenes will be available for this arrangement.").arg(root.matchingSets.length);color:root.matchingSets.length?Native.Appearance.colors.success:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {visible:!root.playbackValid;text:qsTr("Check selected displays, sets and intervals. A display can appear in only one rotation; synchronised rotation needs at least two displays with a compatible scene.");color:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {visible:root.freshPlaybackSetup&&root.rotationDraft().mode==="keep";text:qsTr("No wallpaper will start automatically. Choose a rotation above, or continue to configure it later.");color:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {text:qsTr("You can change these preferences later in Now Displaying. New displays may need one final check before rotation starts.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     ArcaneButton {
                         objectName:"wizardAddRotation"
@@ -1358,7 +1389,7 @@ QQC.Dialog {
                             {glyph:"sources",name:qsTr("Wallpaper folders"),value:qsTr("%1 wallpapers from %2 %3").arg(scanner.files.length).arg(root.enabledSourceCount).arg(root.enabledSourceCount===1?qsTr("folder"):qsTr("folders")),detail:root.sourcesChanged?qsTr("Your selected folders will be saved."):qsTr("Existing folders retained."),good:root.sourceReady},
                             {glyph:"displays",name:qsTr("Displays"),value:root.plannedDisplayCount?root.readyDisplayText(root.plannedDisplayCount):qsTr("No displays ready"),detail:root.displaySummary()+(root.registrations.length?" · "+qsTr("%1 to add").arg(root.registrations.length):"")+(root.displayDirty?" · "+qsTr("Names updated"):""),good:root.plannedDisplayCount===root.displays.length&&root.plannedDisplayCount>0},
                             {glyph:"sets",name:root.singleDisplayRoute?qsTr("Wallpapers"):qsTr("Scenes and sets"),value:root.singleDisplayRoute?(root.singleChoice==="choose"?qsTr("%1 selected · %2").arg(root.setImages.length).arg(root.singleSetName):root.singleChoice==="all"?qsTr("All wallpapers"):qsTr("Keep current selection")):qsTr("%1 scenes · %2 new sets").arg(root.savedSetCount+root.chosenSets.length).arg(root.collectionDrafts.length),detail:"",good:true},
-                            {glyph:"playing",name:qsTr("Wallpaper rotation"),value:root.singleDisplayRoute?root.rotationReviewText():Draft.rotationOperations(root.rotationDraft()).length?qsTr("%1 rotation choices").arg(Draft.rotationOperations(root.rotationDraft()).length):qsTr("Keep current settings"),detail:root.singleDisplayRoute?"":root.rotationReviewText(),good:root.playbackValid}
+                            {glyph:"playing",name:qsTr("Wallpaper rotation"),value:root.singleDisplayRoute?root.rotationReviewText():Draft.rotationOperations(root.rotationDraft()).length?qsTr("%1 rotation choices").arg(Draft.rotationOperations(root.rotationDraft()).length):(root.freshPlaybackSetup?qsTr("Configure rotation later"):qsTr("Keep current settings")),detail:root.singleDisplayRoute?"":root.rotationReviewText(),good:root.playbackValid}
                         ]
                         delegate:Rectangle {
                             required property var modelData
@@ -1475,8 +1506,8 @@ QQC.Dialog {
                     }
                 }
                 ColumnLayout {
-                    QQC.Label {text:root.awaitingNewSingleDisplay?qsTr("Start your wallpaper rotation"):qsTr("Setup needs attention");font.pixelSize:25;font.bold:true;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                    QQC.Label {text:root.awaitingNewSingleDisplay?qsTr("Your wallpaper folders and display have been saved. Arcane is checking that the display is ready for your chosen rotation."):root.playbackHandoffComplete?qsTr("Your settings have been saved, but setup completion could not be recorded. Retry completion below."):root.catalogueApplyResult&&root.catalogueApplyResult.catalogueSaved?qsTr("Your wallpaper settings have been saved. Check the remaining rotation changes."):qsTr("Your existing catalogue settings are unchanged. Check the remaining rotation changes.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {text:root.awaitingNewDisplay?qsTr("Start your wallpaper rotation"):qsTr("Setup needs attention");font.pixelSize:25;font.bold:true;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {text:root.awaitingNewDisplay?qsTr("Your wallpaper folders and displays have been saved. Arcane is checking that the displays are ready for your chosen rotation."):root.playbackHandoffComplete?qsTr("Your settings have been saved, but setup completion could not be recorded. Retry completion below."):root.catalogueApplyResult&&root.catalogueApplyResult.catalogueSaved?qsTr("Your wallpaper settings have been saved. Check the remaining rotation changes."):qsTr("Your existing catalogue settings are unchanged. Check the remaining rotation changes.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {visible:!!root.playbackHandoffPlan&&!root.playbackHandoffPlan.ok;text:root.playbackResultError(root.playbackHandoffPlan?root.playbackHandoffPlan.error:"");color:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     ListView {
                         id:resultList
@@ -1487,10 +1518,10 @@ QQC.Dialog {
                             required property var modelData
                             width:Math.max(1,resultList.width-12)
                             QQC.Label {text:modelData.ids.map(function(id){return root.resultLabel(id)}).join(" + ")+" · "+root.intervalText(modelData.seconds);font.bold:true;color:Native.Appearance.colors.text;Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                            QQC.Label {text:modelData.status==="applied"?qsTr("Applied"):root.awaitingNewSingleDisplay?root.renewalReview.length?qsTr("Ready to start"):root.newDisplayChecks>=root.maxNewDisplayChecks?qsTr("Display needs attention"):qsTr("Checking display…"):qsTr("Not applied: %1").arg(root.playbackResultError(modelData.error));color:modelData.status==="applied"?Native.Appearance.colors.success:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                            QQC.Label {text:modelData.status==="applied"?qsTr("Applied"):root.awaitingNewDisplay?root.renewalReview.length?qsTr("Ready to start"):root.newDisplayChecks>=root.maxNewDisplayChecks?qsTr("Display needs attention"):qsTr("Checking display…"):qsTr("Not applied: %1").arg(root.playbackResultError(modelData.error));color:modelData.status==="applied"?Native.Appearance.colors.success:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                         }
                     }
-                    QQC.Label {visible:!root.playbackHandoffComplete&&!root.awaitingNewSingleDisplay;text:qsTr("Your saved settings and successful rotation changes will be kept. You can retry the remaining changes or finish them later in Now Displaying.");color:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {visible:!root.playbackHandoffComplete&&!root.awaitingNewDisplay;text:qsTr("Your saved settings and successful rotation changes will be kept. You can retry the remaining changes or finish them later in Now Displaying.");color:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {visible:!!root.recoveryNotice;text:root.recoveryNotice;color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     ListView {
                         id:renewalList
@@ -1510,9 +1541,9 @@ QQC.Dialog {
                         columns:root.width<830?1:3
                         Layout.fillWidth:true
                         visible:!!root.playbackHandoffPlan&&root.playbackHandoffPlan.ok&&!root.playbackHandoffComplete
-                        ArcaneButton {objectName:"wizardRetryPlayback";text:qsTr("Try again");visible:!root.awaitingNewSingleDisplay||!root.renewalReview.length;Layout.fillWidth:true;onClicked:root.awaitingNewSingleDisplay?root.retryNewDisplay():root.attemptReviewedPlayback()}
-                        ArcaneButton {objectName:"wizardRenewPlayback";visible:!root.awaitingNewSingleDisplay;text:qsTr("Check display settings");Layout.fillWidth:true;onClicked:root.prepareRenewal()}
-                        ArcaneButton {objectName:"wizardConfirmRenewal";visible:root.renewalReview.length>0&&!root.awaitingNewSingleDisplay;text:qsTr("Confirm and retry");highlighted:true;Layout.fillWidth:true;onClicked:root.confirmRenewal()}
+                        ArcaneButton {objectName:"wizardRetryPlayback";text:qsTr("Try again");visible:!root.awaitingNewDisplay||!root.renewalReview.length;Layout.fillWidth:true;onClicked:root.awaitingNewDisplay?root.retryNewDisplay():root.attemptReviewedPlayback()}
+                        ArcaneButton {objectName:"wizardRenewPlayback";visible:!root.awaitingNewDisplay;text:qsTr("Check display settings");Layout.fillWidth:true;onClicked:root.prepareRenewal()}
+                        ArcaneButton {objectName:"wizardConfirmRenewal";visible:root.renewalReview.length>0&&!root.awaitingNewDisplay;text:qsTr("Confirm and retry");highlighted:true;Layout.fillWidth:true;onClicked:root.confirmRenewal()}
                     }
                 }
                 ColumnLayout {
@@ -1709,9 +1740,9 @@ QQC.Dialog {
                 ArcaneButton {
                     objectName:"wizardNext"
                     highlighted:true
-                    text:root.step===7?(root.awaitingNewSingleDisplay&&root.renewalReview.length?qsTr("Start rotation"):root.playbackHandoffComplete?qsTr("Retry completion"):qsTr("Close and finish later")):root.step===6?qsTr("Finish"):qsTr("Next")
+                    text:root.step===7?(root.awaitingNewDisplay&&root.renewalReview.length?qsTr("Start rotation"):root.playbackHandoffComplete?qsTr("Retry completion"):qsTr("Close and finish later")):root.step===6?qsTr("Finish"):qsTr("Next")
                     enabled:root.step===6?root.canApply:!root.catalogueApplying&&(root.step!==5||root.playbackValid)
-                    onClicked:if(root.step===7){if(root.awaitingNewSingleDisplay&&root.renewalReview.length)root.confirmRenewal();else if(root.playbackHandoffComplete)root.finishSetup();else root.close()}else if(root.step===6)root.beginReviewedCatalogue();else root.next()
+                    onClicked:if(root.step===7){if(root.awaitingNewDisplay&&root.renewalReview.length)root.confirmRenewal();else if(root.playbackHandoffComplete)root.finishSetup();else root.close()}else if(root.step===6)root.beginReviewedCatalogue();else root.next()
                 }
             }
         }

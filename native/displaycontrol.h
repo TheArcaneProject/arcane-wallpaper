@@ -214,7 +214,9 @@ public:
         const auto seconds=operation.value("seconds").toInt();
         const auto baseline=operation.value("baseline").toMap();
         const auto collection=operation.value("collectionId").toString();
-        const bool suppliesSource=kind=="independent"&&!collection.isEmpty();
+        // Synchronised playback validates a complete readable scene under the
+        // catalogue lock, so it can bootstrap a new local endpoint too.
+        const bool suppliesSource=kind=="sync"||(kind=="independent"&&!collection.isEmpty());
         if(seconds<5||seconds>86400||
             (kind!="independent"&&kind!="sync")||(kind=="independent"&&ids.size()!=1)||
             (kind=="sync"&&ids.size()<2))return failure(tr("Invalid reviewed playback operation."));

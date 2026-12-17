@@ -112,7 +112,9 @@ assert.equal(ctx.handoffProblem(sync.operations[0],context),"");
 assert.equal(ctx.handoffProblem(sync.operations[0],{...context,groups:{saved:{enabled:false,members:["a","b"]}}}),"saved-group-conflict");
 assert.equal(ctx.handoffProblem(sync.operations[0],{...context,sets:{}}),"no-compatible-sets");
 assert.equal(ctx.handoffProblem(sync.operations[0],{...context,endpoints:[e1,{...e2,paused:false}]}),"endpoint-changed");
-assert.equal(ctx.handoffProblem(sync.operations[0],{...context,endpoints:[e1,{...e2,ready:false}]}),"endpoint-unavailable");
+assert.equal(ctx.handoffProblem(sync.operations[0],{...context,endpoints:[e1,{...e2,ready:false}]}),"");
+assert.equal(ctx.handoffProblem(sync.operations[0],{...context,endpoints:[e1,{...e2,ready:false}],sets:{}}),"no-compatible-sets");
+assert.equal(ctx.handoffProblem(sync.operations[0],{...context,endpoints:[e1,{...e2,ready:false,available:false}]}),"endpoint-unavailable");
 // A freshly remembered local display has no legacy wallpaper source. The
 // newly reviewed collection provides it; a missing baseline still requires consent.
 const freshPlan={playback:{mode:"independent",ids:["draft:Virtual-1"],seconds:300,collectionId:"draft-set:single",baseline:{}}};
@@ -124,6 +126,8 @@ const freshRenewal=ctx.renewedOperations(freshHandoff,freshContext);
 assert.equal(freshRenewal.length,1);
 const confirmedFresh=ctx.acceptRenewal(freshHandoff,freshRenewal,freshContext);
 assert.equal(ctx.handoffProblem(confirmedFresh.operations[0],freshContext),"");
+assert.equal(ctx.freshEndpointRenewal(freshRenewal,freshContext),!freshEndpoint.paused);
+assert.equal(ctx.freshEndpointRenewal(freshRenewal,{...freshContext,endpoints:[{...freshEndpoint,ready:true}]}),false);
 assert.equal(ctx.handoffProblem({...confirmedFresh.operations[0],collectionId:""},freshContext),"endpoint-unavailable");
 assert.equal(ctx.handoffProblem(confirmedFresh.operations[0],{...freshContext,snapshot:{collections:{}}}),"no-compatible-collection");
 for(const patch of [{available:false},{local:false},{linked:true},{group:"existing"}])

@@ -238,10 +238,10 @@ function handoffProblem(op,context) {
         var id=op.ids[i],rows=context.endpoints.filter(function(r){return r.id===id})
         if(rows.length!==1)return "endpoint-unavailable"
         var row=rows[0]
-        // A reviewed independent set supplies its own wallpaper pool. The
-        // previous source may be empty, especially on a fresh installation.
+        // A reviewed independent set or synchronised scene supplies its own
+        // wallpaper pool. The previous source may be empty on first run.
         if(!row.available||!row.local||row.linked||row.group||
-            (!row.ready&&!(op.kind==="independent"&&op.collectionId)))return "endpoint-unavailable"
+            (!row.ready&&op.kind!=="sync"&&!(op.kind==="independent"&&op.collectionId)))return "endpoint-unavailable"
         if(!op.baseline[id])return "endpoint-review-required"
         if(!same(op.baseline[id],playbackBaseline([id],rows)[id]))return "endpoint-changed"
     }
@@ -300,6 +300,20 @@ function renewedOperations(handoff,context) {
         }
     })
     return candidates
+}
+function freshEndpointRenewal(reviewed,context) {
+    if(!reviewed.length||context.error)return false
+    return reviewed.every(function(row){
+        var missing=false
+        return row.operation.ids.every(function(id){
+            var endpoint=(context.endpoints||[]).find(function(e){return e.id===id})
+            if(!endpoint)return false
+            if(row.previous[id])return same(row.previous[id],row.operation.baseline[id])
+            missing=true
+            return !endpoint.ready&&!endpoint.current&&!endpoint.paused&&!endpoint.group&&!endpoint.linked&&
+                !((context.snapshot||{}).displayCollections||{})[id]
+        })&&missing
+    })
 }
 function acceptRenewal(handoff,reviewed,context) {
     if(!reviewed.length||!same(reviewed,renewedOperations(handoff,context)))return null
