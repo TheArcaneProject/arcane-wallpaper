@@ -1745,7 +1745,7 @@ QQC.Dialog {
                         close()
                     }
                     Keys.onEscapePressed:function(event){close();event.accepted=true}
-                    function close(){selecting=false;multiSelect=false;draftImages=[]}
+                    function close(){draftImages=[];multiSelect=false;selecting=false}
                     QQC.Label {text:manualPicker.multiSelect?qsTr("Choose Wallpapers"):qsTr("Choose wallpaper for %1").arg(root.companionLabel(manualPicker.targetId));font.pixelSize:18;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     RowLayout {
                         Layout.fillWidth:true
@@ -1777,18 +1777,31 @@ QQC.Dialog {
             }
             QQC.ScrollBar.vertical:QQC.ScrollBar {}
         }
+                    // A separate footer owns the picker's accept/cancel actions.
+                    // Do not share the wizard's navigation row while selecting.
+                    RowLayout {
+                        Layout.fillWidth:true
+                        ArcaneButton {
+                            objectName:"wizardCancelArtworkSelection";text:qsTr("Cancel")
+                            onClicked:manualPicker.close()
+                        }
+                        Item {Layout.fillWidth:true}
+                        ArcaneButton {
+                            objectName:"wizardAcceptSetImages";visible:manualPicker.multiSelect
+                            text:qsTr("Use Selected Wallpapers");highlighted:true
+                            enabled:root.sourceReady;onClicked:manualPicker.acceptSelection()
+                        }
+                    }
                 }
             }
             QQC.Label {visible:!!root.completionError;text:root.completionError;color:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap}
             RowLayout {
+                visible:!manualPicker.selecting
                 Layout.fillWidth:true
                 ArcaneButton {objectName:"wizardCancel";visible:!root.committed;text:qsTr("Cancel");onClicked:manualPicker.selecting?manualPicker.close():wizardSources.browsing?wizardSources.closeSourceBrowser():root.close()}
                 ArcaneButton {objectName:"wizardSkip";visible:root.step===0&&root.firstRun;text:qsTr("Skip Setup");onClicked:root.skipSetup()}
                 Item {Layout.fillWidth:true}
                 ArcaneButton {objectName:"wizardBack";visible:!root.committed;text:qsTr("Back");enabled:root.step>0&&!root.catalogueApplying;onClicked:manualPicker.selecting?manualPicker.close():wizardSources.browsing?wizardSources.closeSourceBrowser():root.back()}
-                ArcaneButton {
-                    objectName:"wizardAcceptSetImages";visible:manualPicker.selecting&&manualPicker.multiSelect;text:qsTr("Use Selected Wallpapers");highlighted:true;enabled:root.sourceReady;onClicked:manualPicker.acceptSelection()
-                }
                 ArcaneButton {
                     objectName:"wizardNext"
                     visible:!manualPicker.selecting&&!wizardSources.browsing
