@@ -108,6 +108,10 @@ QQC.Dialog {
     }
     function playbackCard(index){return playbackRepeater.itemAt(index)}
     function playbackModeOption(index){return modeRepeater.itemAt(index)}
+    function setSceneCard(index){return setSceneRepeater.itemAt(index)}
+    readonly property alias sceneSelectionActions:sceneSelectionMenu
+    readonly property alias setNameDialog:setNamingDialog
+    readonly property alias setNameField:setNamingField
     function canVisit(index){
         return visible&&!manualPicker.selecting&&!wizardSources.browsing&&!catalogueApplying&&!committed&&Number.isInteger(index)&&
             stageIds.indexOf(index)>=0&&visitedPages.indexOf(index)>=0&&index!==step&&
@@ -937,6 +941,7 @@ QQC.Dialog {
     }
     QQC.Menu {
         id:sceneSelectionMenu;objectName:"wizardSceneSelectionMenu"
+        parent:setSceneGallery
         QQC.MenuItem {objectName:"wizardSelectSetScenes";text:qsTr("Select All");enabled:root.setSceneRefs.length<root.sceneOptions.length;onTriggered:root.setSceneRefs=root.sceneOptions.map(function(s){return s.key})}
         QQC.MenuItem {objectName:"wizardDeselectSetScenes";text:qsTr("Deselect All");enabled:root.setSceneRefs.length>0;onTriggered:root.setSceneRefs=[]}
         QQC.MenuSeparator {}
@@ -1751,6 +1756,7 @@ QQC.Dialog {
                                     onActivated:root.setSceneRefs=root.sceneOptions.map(function(s){return s.key})
                                 }
                                 Repeater {
+                                    id:setSceneRepeater
                                     model:root.sceneOptions
                                     delegate:ArcaneButton {
                                         id:sceneChoice
