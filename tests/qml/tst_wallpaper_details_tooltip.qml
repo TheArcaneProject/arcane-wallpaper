@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import "../../contents/ui" as UI
+import "../../contents/ui/artworkDetails.js" as Details
 
 Item {
     id:host
@@ -18,10 +19,38 @@ Item {
             {label:"Folder",value:"Artwork/LongFolderNameWithNoSpaces/PowerRangers/MoreArtwork/LongName"}
         ]})
     }
+    UI.ArtworkHoverDetails {
+        id:hoverDetails;x:30;y:30;width:180;height:130
+        artworkUrl:"file:///tmp/Fancy%20Folder/First%20Image.png"
+        detailsFor:function(url,extra){return Details.describe(null,url,{width:3440,height:1440,bytes:3145728,format:"PNG"},{displays:[]})}
+    }
     TestCase {
         name:"WallpaperDetailsToolTip"
         when:windowShown
         function cleanup(){tip.close()}
+        function test_sharedHover(){
+            mouseMove(host,450,350)
+            verify(!hoverDetails.popupActive)
+            mouseMove(hoverDetails,50,50)
+            tryVerify(function(){return hoverDetails.popupActive})
+            var popup=findChild(hoverDetails,"artworkHoverPopup")
+            verify(popup)
+            tryCompare(popup,"visible",true)
+            compare(popup.details.heading,"First Image.png")
+            verify(popup.text.indexOf("Resolution: 3440 × 1440 px")>=0)
+            verify(popup.text.indexOf("File size: 3.00 MiB")>=0)
+            verify(popup.text.indexOf("Fancy Folder")>=0)
+            verify(popup.text.indexOf("%20")<0&&popup.text.indexOf("file:///")<0)
+            hoverDetails.artworkUrl="file:///tmp/Second%20Image.png"
+            tryVerify(function(){return hoverDetails.popupActive})
+            popup=findChild(hoverDetails,"artworkHoverPopup")
+            tryCompare(popup,"visible",true)
+            compare(popup.details.heading,"Second Image.png")
+            hoverDetails.suspended=true
+            tryVerify(function(){return !hoverDetails.popupActive})
+            mouseMove(host,450,350)
+            hoverDetails.suspended=false
+        }
         function test_plainTextAndRows(){
             tip.open()
             tryCompare(tip,"visible",true)

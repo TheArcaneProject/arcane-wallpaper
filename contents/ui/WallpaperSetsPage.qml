@@ -10,6 +10,7 @@ import "librarySelection.js" as Selection
 Item {
     id:win
     required property var engine
+    property var artworkDetailsFor:null
     signal returnToLibrary()
     property bool embedded:false
     property bool sharedSettings:false
@@ -205,7 +206,9 @@ Item {
                     Rectangle {anchors.fill:parent;anchors.margins:3;radius:5;color:picker.chosen===modelData?Native.Appearance.colors.selection:Native.Appearance.colors.panel}
                     ColumnLayout {
                         anchors.fill:parent;anchors.margins:7
-                        ArcanePreview {originalSource:modelData;Layout.fillWidth:true;Layout.fillHeight:true;fillMode:Image.PreserveAspectFit;previewEdge:256;asynchronous:true}
+                        ArcanePreview {originalSource:modelData;Layout.fillWidth:true;Layout.fillHeight:true;fillMode:Image.PreserveAspectFit;previewEdge:256;asynchronous:true
+                            ArtworkHoverDetails {anchors.fill:parent;artworkUrl:String(parent.originalSource);engine:win.engine;detailsFor:win.artworkDetailsFor}
+                        }
                         QQC.Label {text:engine.filenameFor(modelData);Layout.fillWidth:true;elide:Text.ElideMiddle;font.pixelSize:11;color:Native.Appearance.colors.text}
                     }
                     MouseArea {
@@ -256,7 +259,9 @@ Item {
                             delegate:ColumnLayout {
                                 required property string modelData
                                 Layout.fillWidth:true;Layout.fillHeight:true;Layout.preferredWidth:1
-                                ArcanePreview {originalSource:card.memberMap[modelData]||"";Layout.fillWidth:true;Layout.fillHeight:true;fillMode:Image.PreserveAspectFit;previewEdge:512;asynchronous:true}
+                                ArcanePreview {originalSource:card.memberMap[modelData]||"";Layout.fillWidth:true;Layout.fillHeight:true;fillMode:Image.PreserveAspectFit;previewEdge:512;asynchronous:true
+                                    ArtworkHoverDetails {anchors.fill:parent;artworkUrl:String(parent.originalSource);engine:win.engine;detailsFor:win.artworkDetailsFor;suspended:gallery.moving}
+                                }
                                 QQC.Label {text:win.displayName(modelData);color:Native.Appearance.colors.muted;font.pixelSize:10;Layout.fillWidth:true;horizontalAlignment:Text.AlignHCenter;elide:Text.ElideRight}
                             }
                         }
@@ -313,7 +318,9 @@ Item {
                             readonly property real ratio:displayCard.modelData.width>0&&displayCard.modelData.height>0?displayCard.modelData.width/displayCard.modelData.height:16/9
                             width:Math.min(parent.width,parent.height*ratio);height:width/ratio
                             color:Native.Appearance.colors.background;radius:4;border.color:Native.Appearance.colors.border;clip:true
-                            ArcanePreview {id:preview;anchors.fill:parent;anchors.margins:3;originalSource:displayCard.imageUrl;fillMode:Image.PreserveAspectCrop;clip:true;previewEdge:1024;asynchronous:true}
+                            ArcanePreview {id:preview;anchors.fill:parent;anchors.margins:3;originalSource:displayCard.imageUrl;fillMode:Image.PreserveAspectCrop;clip:true;previewEdge:1024;asynchronous:true
+                                ArtworkHoverDetails {anchors.fill:parent;artworkUrl:String(parent.originalSource);engine:win.engine;detailsFor:win.artworkDetailsFor}
+                            }
                             QQC.Label {anchors.centerIn:parent;visible:!displayCard.imageUrl||preview.status===Image.Error;text:displayCard.imageUrl?qsTr("Image unavailable"):qsTr("No image selected");color:Native.Appearance.colors.muted}
                         }
                     }

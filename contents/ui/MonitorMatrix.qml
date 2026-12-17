@@ -11,6 +11,7 @@ Item {
     id: root
     required property var engine
     required property var playback
+    property var artworkDetailsFor:null
     signal cancelled()
     signal libraryRequested()
     signal saved(string setId, bool play, string error)
@@ -479,6 +480,12 @@ Item {
                                 anchors.fill: parent
                                 anchors.bottomMargin: 24
                                 originalSource: cell.url
+                                ArtworkHoverDetails {
+                                    anchors.fill:parent;artworkUrl:cell.url;engine:root.engine
+                                    detailsFor:root.artworkDetailsFor
+                                    extraMetadata:metadata.details[cell.url]||{}
+                                    suspended:list.moving||cellDrag.pressed||drop.containsDrag||sceneMenu.visible
+                                }
                                 // Keep the existing decode bound at small zoom; increase it only for large review.
                                 previewEdge:root.thumbnail<=280?1024:2048
                                 asynchronous: true
@@ -492,6 +499,7 @@ Item {
                                 text: cell.url ? root.engine.filenameFor(cell.url) : line.modelData.id ? "—" : qsTr("Choose image…")
                             }
                             MatrixDrag {
+                                id:cellDrag
                                 enabled: !line.modelData.id
                                 rowNumber: line.index
                                 columnId: cell.modelData.id
@@ -573,6 +581,12 @@ Item {
                     previewEdge:256
                     asynchronous: true
                     fillMode: Image.PreserveAspectFit
+                    ArtworkHoverDetails {
+                        anchors.fill:parent;artworkUrl:candidate.modelData;engine:root.engine
+                        detailsFor:root.artworkDetailsFor
+                        extraMetadata:metadata.details[candidate.modelData]||{}
+                        suspended:tray.moving||candidateDrag.pressed||sceneMenu.visible
+                    }
                 }
                 QQC.Label {
                     anchors.bottom: parent.bottom
@@ -581,11 +595,10 @@ Item {
                     text: root.engine.filenameFor(candidate.modelData)
                 }
                 MatrixDrag {
+                    id:candidateDrag
                     rowNumber: candidate.index
                     imageUrl: candidate.modelData
                     hoverEnabled: true
-                    QQC.ToolTip.visible: containsMouse && !drag.active
-                    QQC.ToolTip.text: qsTr("Drag onto an editable cell to assign this image.\n%1").arg(imageUrl)
                 }
             }
         }

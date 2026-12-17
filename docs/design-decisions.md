@@ -18,6 +18,11 @@ an agreed design change. Automated tests do not replace desktop acceptance.
   window uses the bundled approved icon directly rather than a potentially
   stale theme override; preserve the Wayland app ID for desktop/taskbar identity.
 - Keep Library, Sets, Now Displaying, Displays and Sources terminology.
+- Artwork previews share the Library's structured plain-text tooltip and
+  information model (resolution, aspect ratio, format, file size, display
+  recommendations, applicable relationships and readable folder names).
+  Never expose raw encoded file URLs in artwork hover text. Load metadata and
+  tooltip content lazily on hover; suppress while dragging or scrolling.
 - Essential controls are available in normal mode; Expert Mode exposes advanced
   options only. Preserve selection, keyboard access, hover help and resize
   behaviour. A collapsed sidebar must be reopenable without changing selection.

@@ -8,6 +8,7 @@ import QtQuick.Window
 Item {
     id:page
     required property var engine
+    property var artworkDetailsFor:null
     property bool expertControls:true
     signal returnToLibrary()
     property var targets:[]
@@ -777,6 +778,10 @@ Item {
                                             visible:previewUrl===monitorPreview.displayedSource&&status===Image.Ready
                                         }
                                     }
+                                    ArtworkHoverDetails {
+                                        anchors.fill:parent;artworkUrl:monitorPreview.displayedSource;engine:page.engine;detailsFor:page.artworkDetailsFor
+                                        suspended:page.queueDragging||queueMenu.visible
+                                    }
                                     QQC.Label {
                                         anchors.centerIn:parent
                                         visible:page.previewsReady&&monitorPreview.currentItem&&monitorPreview.currentItem.status===Image.Error
@@ -1010,6 +1015,7 @@ Item {
                                 delegate:ArcanePreview {
                                     required property string modelData
                                     objectName:"queuePreview";originalSource:page.queuePreviewsStarted?queueRow.modelData.images[modelData]:"";Layout.minimumWidth:0;Layout.preferredWidth:queueRow.previewWidth;Layout.maximumWidth:queueRow.previewWidth;Layout.fillHeight:true;fillMode:Image.PreserveAspectFit;previewEdge:256;retainWhileLoading:false;asynchronous:true
+                                    ArtworkHoverDetails {anchors.fill:parent;artworkUrl:String(parent.originalSource);engine:page.engine;detailsFor:page.artworkDetailsFor;suspended:queueList.moving||page.queueDragging||queueMenu.visible}
                                 }
                             }
                             QQC.Label {objectName:"queueSceneName";text:queueRow.modelData.name||"";color:Native.Appearance.colors.text;Layout.fillWidth:true;Layout.minimumWidth:queueRow.nameMinimum;wrapMode:Text.Wrap;maximumLineCount:2;elide:Text.ElideRight

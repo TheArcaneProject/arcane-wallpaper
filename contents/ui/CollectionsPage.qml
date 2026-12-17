@@ -15,6 +15,7 @@ import "firstRun.js" as FirstRun
 Item {
     id:win
     required property var engine
+    property var artworkDetailsFor:null
     signal returnToLibrary()
     signal manageSavedGroups()
     signal setCreated(string id)
@@ -763,7 +764,10 @@ Item {
                     Rectangle {anchors.fill:parent;anchors.margins:3;radius:5;color:picker.chosen.indexOf(tile.modelData)>=0?Native.Appearance.colors.selection:Native.Appearance.colors.panel;border.color:picker.chosen.indexOf(tile.modelData)>=0?Native.Appearance.colors.accent:tile.context.kind==="suggested"?Native.Appearance.colors.success:"transparent"}
                     ColumnLayout {
                         anchors.fill:parent;anchors.margins:7;spacing:3
-                        ArcanePreview {originalSource:tile.modelData;Layout.fillWidth:true;Layout.fillHeight:true;fillMode:Image.PreserveAspectFit;previewEdge:256;asynchronous:true}
+                        ArcanePreview {
+                            originalSource:tile.modelData;Layout.fillWidth:true;Layout.fillHeight:true;fillMode:Image.PreserveAspectFit;previewEdge:256;asynchronous:true
+                            ArtworkHoverDetails {anchors.fill:parent;artworkUrl:tile.modelData;engine:win.engine;detailsFor:win.artworkDetailsFor;suspended:pickerGrid.moving}
+                        }
                         QQC.Label {text:engine.filenameFor(tile.modelData);Layout.fillWidth:true;elide:Text.ElideMiddle;font.pixelSize:11;color:Native.Appearance.colors.text}
                         QQC.Label {visible:tile.context.kind!=="other";text:tile.context.kind==="included"?qsTr("✓ Included"):tile.context.scene?qsTr("Missing: %1").arg(tile.context.scene):qsTr("Suggested");Layout.fillWidth:true;elide:Text.ElideRight;font.pixelSize:10;color:tile.context.kind==="included"?Native.Appearance.colors.muted:Native.Appearance.colors.success}
                     }
@@ -808,6 +812,7 @@ Item {
                             delegate:ArcanePreview {
                                 required property string modelData
                                 originalSource:(win.sets[setChoice.modelData.id]||{}).members[modelData]||""
+                                ArtworkHoverDetails {anchors.fill:parent;artworkUrl:String(parent.originalSource);engine:win.engine;detailsFor:win.artworkDetailsFor;suspended:setChoices.moving}
                                 Layout.preferredWidth:95;Layout.fillHeight:true
                                 fillMode:Image.PreserveAspectFit;previewEdge:256;asynchronous:true
                             }
@@ -1065,6 +1070,7 @@ Item {
         sourceComponent: MonitorMatrix {
             engine: win.engine
             playback: control
+            artworkDetailsFor:win.artworkDetailsFor
             expertControls:win.expertControls
             onLibraryRequested: picker.openForMatrix()
             onCancelled: matrix.active = false
@@ -1385,6 +1391,7 @@ Item {
                                         delegate:ArcanePreview {
                                             required property var modelData
                                             originalSource:tile.members[modelData.id]||""
+                                            ArtworkHoverDetails {anchors.fill:parent;artworkUrl:String(parent.originalSource);engine:win.engine;detailsFor:win.artworkDetailsFor;suspended:gallery.moving||tileMouse.pressed||itemMenu.visible}
                                             width:Matrix.columnWidth(modelData,tile.monitorRows,Math.max(1,artwork.width-3*(tile.monitorRows.length-1)))
                                             height:artwork.height
                                             fillMode:Image.PreserveAspectFit;previewEdge:1024
@@ -1392,7 +1399,10 @@ Item {
                                         }
                                     }
                                 }
-                                ArcanePreview {anchors.fill:parent;visible:!win.setsMode;originalSource:win.setsMode?"":tile.modelData;fillMode:Image.PreserveAspectFit;previewEdge:1024;asynchronous:true}
+                                ArcanePreview {
+                                    anchors.fill:parent;visible:!win.setsMode;originalSource:win.setsMode?"":tile.modelData;fillMode:Image.PreserveAspectFit;previewEdge:1024;asynchronous:true
+                                    ArtworkHoverDetails {anchors.fill:parent;artworkUrl:tile.modelData;engine:win.engine;detailsFor:win.artworkDetailsFor;suspended:gallery.moving||tileMouse.pressed||itemMenu.visible}
+                                }
                             }
                             QQC.Label {text:tile.label;Layout.fillWidth:true;elide:Text.ElideMiddle;color:Native.Appearance.colors.text}
                             QQC.Label {visible:!win.setsMode&&win.hasFolders;text:win.origin(tile.modelData);font.pixelSize:11;color:Native.Appearance.colors.muted}
@@ -1409,9 +1419,7 @@ Item {
                             onClicked:function(mouse){gallery.forceActiveFocus();if(win.editing){win.selectItem(tile.modelData,mouse.modifiers,mouse.button===Qt.RightButton);if(mouse.button===Qt.RightButton)itemMenu.popup()}else if(mouse.button===Qt.RightButton&&!win.setsMode){win.selected=[tile.modelData];itemMenu.popup()}}
                             onDoubleClicked:function(mouse){if(!win.setsMode&&mouse.button===Qt.LeftButton&&!(mouse.modifiers&(Qt.ControlModifier|Qt.ShiftModifier)))Qt.openUrlExternally(tile.modelData)}
                         }
-                        QQC.ToolTip.visible:tileMouse.containsMouse&&!gallery.moving&&!itemMenu.visible
-                        QQC.ToolTip.delay:500
-                        QQC.ToolTip.text:tile.label+(win.setsMode?"\n"+Object.keys(tile.members).map(function(id){return win.displayLabel(id)}).join(", "):"\n"+Companions.directory(tile.modelData))
+
                     }
                     QQC.Label {anchors.centerIn:parent;visible:win.showingCollection&&!gallery.count;text:win.setsMode?qsTr("No scenes in this set"):qsTr("No wallpapers in this collection");color:Native.Appearance.colors.muted}
                 }
@@ -1425,6 +1433,8 @@ Item {
                 CollectionSequenceView {
                     id:sequenceView
                     objectName:"collectionSequenceView"
+                    artworkEngine:win.engine
+                    artworkDetailsFor:win.artworkDetailsFor
                     Layout.fillWidth:true;Layout.fillHeight:true
                     visible:win.showingCollection&&win.sequenceActive
                     editing:win.editing

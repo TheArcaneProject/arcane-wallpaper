@@ -10,6 +10,7 @@ import "librarySelection.js" as Selection
 import "firstRun.js" as FirstRun
 import "setWorkspace.js" as SetWorkspace
 import "collectionSequence.js" as Sequence
+import "artworkDetails.js" as ArtworkDetails
 Window {
         id: library; title: library.expertControls ? qsTr("Arcane Wallpaper Engine (Expert Mode)") : qsTr("Arcane Wallpaper Engine"); width: 1180; height: 780; minimumWidth: 700; minimumHeight: 580; color:Native.Appearance.colors.background
         SystemPalette { id: systemPalette }
@@ -237,26 +238,12 @@ Window {
             var m=imageMetadata[url] || {}
             return LibraryLayout.ratioCategory(m.width,m.height)
         }
-        function imageTooltip(url) {
-            var m=imageMetadata[url]||{}
-            var rows=[]
-            function row(label,value){if(value)rows.push({label:label,value:String(value)})}
-            if(m.width>0 && m.height>0) {
-                row(qsTr("Resolution"),m.width+" × "+m.height+" px")
-                row(qsTr("Aspect ratio"),LibraryLayout.ratioLabel(m.width,m.height))
-                row(qsTr("Format"),m.format)
-                if(m.bytes>0)row(qsTr("File size"),(m.bytes/1048576).toFixed(2)+" MiB")
-                var fit=LibraryLayout.bestFit(m.width,m.height,displayRows)
-                if(fit.names.length)row(fit.close?qsTr("Recommended display"):qsTr("Closest display (may crop)"),fit.names.join(", "))
-            } else if(engine.sourceMode===0)row(qsTr("Resolution"),engine.libraryImageIndexing?qsTr("Reading dimensions…"):qsTr("Unavailable"))
-            row(qsTr("Assigned"),engine.assignmentLabel(url))
-            row(qsTr("Showing on"),displayNames(url))
-            row(qsTr("Companion"),engine.companionFor(url)?engine.filenameFor(engine.companionFor(url)):"")
-            row(qsTr("Relationship"),relationText(relationFor(url)))
-            var saved=Object.keys(knownSets).filter(function(id){var m=knownSets[id].members||{};return Object.keys(m).some(function(d){return Companions.key(m[d])===Companions.key(url)})}).map(function(id){return knownSets[id].name})
-            if(saved.length)row(qsTr("Saved scenes"),saved.join(", "))
-            if(engine.sourceMode===0)row(qsTr("Folder"),folderLabel(LibraryLayout.folder(url)))
-            return {heading:engine.filenameFor(url),rows:rows}
+        function imageTooltip(url,extra) {
+            return ArtworkDetails.describe(engine,url,extra,{
+                metadata:imageMetadata,displays:displayRows,
+                showing:displayNames(url),relation:relationText(relationFor(url)),
+                sets:knownSets,folder:folderLabel(LibraryLayout.folder(url))
+            })
         }
         property bool sidebarOpen: true
         function toggleSidebar() {
@@ -719,6 +706,7 @@ Window {
                 sourceComponent:MonitorMatrix {
                     id:quickMatrix
                     engine:library.engine;playback:quickSetPlayback
+                    artworkDetailsFor:function(url,extra){return library.imageTooltip(url,extra)}
                     expertControls:library.expertControls;quickAddMode:true
                     onCancelled:quickMatrixDialog.close()
                     onSaved:function(key,play,error){
@@ -1290,36 +1278,6 @@ Window {
                         id:tileMouse
                         anchors.fill:parent
                         hoverEnabled:true
-                        // Do not allocate a popup or query saved scenes and
-                        // metadata for every thumbnail. Restart when a slot
-                        // changes identity, even under a stationary pointer.
-                        readonly property bool wantsDetails:containsMouse&&!grid.moving&&!rubberBand.pressed&&tile.visible
-                        onWantsDetailsChanged:{
-                            detailDelay.stop();detailPopup.active=false
-                            if(wantsDetails)detailDelay.restart()
-                        }
-                        Connections {
-                            target:tile
-                            function onArtworkUrlChanged(){
-                                detailDelay.stop();detailPopup.active=false
-                                if(tileMouse.wantsDetails)detailDelay.restart()
-                            }
-                        }
-                        Timer {id:detailDelay;interval:650;onTriggered:if(tileMouse.wantsDetails)detailPopup.active=true}
-                        Loader {
-                            id:detailPopup;active:false
-                            sourceComponent:Component {
-                                Item {
-                                    WallpaperDetailsToolTip {
-                                        parent:tileMouse
-                                        visible:tileMouse.wantsDetails
-                                        delay:0
-                                        details:library.imageTooltip(tile.modelData)
-                                        accent:library.accent
-                                    }
-                                }
-                            }
-                        }
                         acceptedButtons:Qt.LeftButton
                         onClicked:function(mouse){
                             if(engine.sourceMode===0) {
@@ -1331,6 +1289,14 @@ Window {
                             }
                         }
                         onDoubleClicked:function(mouse){if (mouse.button===Qt.LeftButton && !library.assignmentMode && !library.multiSelected && !(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier))) {library.openImagePreview(tile.modelData)}}
+                    }
+                    ArtworkHoverDetails {
+                        anchors.fill:parent
+                        artworkUrl:tile.modelData
+                        engine:library.engine
+                        detailsFor:function(url,extra){return library.imageTooltip(url,extra)}
+                        accent:library.accent
+                        suspended:grid.moving||rubberBand.pressed||imageMenu.visible||pickerMenu.visible||!library.galleryShortcutAvailable
                     }
                     ArcaneCheckBox {
                         visible:library.assignmentMode
@@ -1411,16 +1377,16 @@ Window {
                                 function onConfigureDisplaysRequested(){library.navigate(4)}
                                 function onSharedLibraryRequested(mode,urls,context){library.beginSetLibrarySelection(mode,urls,context)}
                                 function onSharedLibraryInvalidated(){library.invalidateSetLibrarySelection()}}
-                            onLoaded:if(item){item.embeddedWorkspace=true;item.useSharedLibrary=true;item.expertControls=Qt.binding(function(){return library.expertControls})}
+                            onLoaded:if(item){item.embeddedWorkspace=true;item.useSharedLibrary=true;item.artworkDetailsFor=function(url,extra){return library.imageTooltip(url,extra)};item.expertControls=Qt.binding(function(){return library.expertControls})}
                         }
                         Loader {id:setsLoader;active:false;asynchronous:false
-                            onLoaded:if(item)item.sharedSettings=true
+                            onLoaded:if(item){item.sharedSettings=true;item.artworkDetailsFor=function(url,extra){return library.imageTooltip(url,extra)}}
                             Connections {target:setsLoader.item;function onReturnToLibrary(){library.navigate(1)}}
                         }
                     }
                 }
                 Loader {id:playbackLoader;active:false;asynchronous:false
-                    onLoaded:if(item)item.expertControls=Qt.binding(function(){return library.expertControls})
+                    onLoaded:if(item){item.artworkDetailsFor=function(url,extra){return library.imageTooltip(url,extra)};item.expertControls=Qt.binding(function(){return library.expertControls})}}
                     Connections {target:playbackLoader.item;function onReturnToLibrary(){library.navigate(0)}}
                 }
                 Loader {id:displaysLoader;active:false;asynchronous:false

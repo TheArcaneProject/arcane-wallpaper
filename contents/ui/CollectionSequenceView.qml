@@ -8,6 +8,8 @@ import "libraryLayout.js" as LibraryLayout
 ColumnLayout {
     id:view
     property bool editing:false
+    property var artworkEngine:null
+    property var artworkDetailsFor:null
     property bool forSets:false
     property string orderMode:"shuffle"
     property var entries:[]
@@ -105,6 +107,7 @@ ColumnLayout {
                         delegate:ArcanePreview {
                             required property string modelData
                             originalSource:tile.members[modelData]||""
+                            ArtworkHoverDetails {anchors.fill:parent;artworkUrl:String(parent.originalSource);engine:view.artworkEngine;detailsFor:view.artworkDetailsFor;suspended:grid.moving||tileMouse.pressed}
                             Layout.fillWidth:true;Layout.fillHeight:true
                             fillMode:Image.PreserveAspectFit;previewEdge:1024
                             asynchronous:true
