@@ -26,7 +26,7 @@ assert.deepEqual(rows.find(r=>r.status==="ready").members,{a,b,c:third});
 assert.equal(bulk([a,b],{saved:{name:"Existing",members:{a,b}}})[0].status,"existing");
 assert.equal(bulk([a,b],{saved:{name:"Existing",members:{b,a}}})[0].existingId,"saved");
 assert.equal(bulk([rootA,rootB,rootC]).find(r=>r.status==="ready").evidence,"stem");
-assert.equal(bulk([rootA,rootC]).every(r=>r.status==="review"),true);
+assert.equal(bulk([rootA,rootC])[0].status,"ready");
 assert.equal(bulk([a,b,"file:///wall/Duo/StarWars/16x9-duplicate.png"]).every(r=>r.status==="review"),true);
 assert.equal(bulk([a,b],{},()=>["a","b"])[0].status,"review");
 assert.equal(bulk([a])[0].status,"review");
@@ -48,3 +48,12 @@ const withExtra=bulk([a,b,extra]);
 assert.deepEqual(withExtra.find(r=>r.status==="ready").members,{a,b});
 assert.deepEqual(withExtra.find(r=>r.status==="review").urls,[extra]);
 assert.ok(bulk([a,b,extra,"file:///wall/Duo/StarWars/16x9-other.png"]).every(r=>r.status==="review"));
+
+const moonA="file:///wall/Nightshade/01%20-%20Moonlit%20-%2021x9.png",moonB="file:///wall/Nightshade/01%20-%20MOONLIT%20-%2016x9.png"
+assert.equal(bulk([moonA,moonB])[0].name,"01 - MOONLIT")
+assert.equal(find(moonA,[moonA,moonB]).name,"01 - Moonlit")
+const forestA="file:///wall/Forest%20Lake/21x9-Lake.png",forestB="file:///wall/Forest%20Lake/16x9-Forest.png"
+assert.equal(bulk([forestA,forestB])[0].name,"Forest Lake")
+assert.equal(find(forestA,[forestA,forestB]).kind,"detected")
+assert.ok(bulk([forestA,forestB,"file:///wall/Forest%20Lake/16x9-Other.png"]).every(r=>r.status==="review"))
+assert.equal(bulk([moonA,moonB, "file:///wall/Nightshade/21x9-Lake.png","file:///wall/Nightshade/16x9-Forest.png"]).filter(r=>r.status==="ready").length,1)

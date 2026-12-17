@@ -215,11 +215,11 @@ int main(int argc,char **argv){
         if(!write(nested+"/21x9-new.png")||!write(nested+"/16x9-new.png")||!write(nested+"/21x9-orphan.png"))return failed(73);
         // The explicit folder fallback can identify a unique tagged pair
         // despite unrelated untagged extras, but never duplicate tags.
-        const auto extraDir=duo+"/Extra";
+        const auto extraDir=dir.filePath("Ordinary Folder");
         if(!QDir().mkpath(extraDir))return failed(102);
         const auto wa=extraDir+"/21x9-Blossom.png",wb=extraDir+"/16x9-Bella.png",extra=extraDir+"/reference.png";
         if(!write(wa)||!write(wb)||!write(extra))return failed(103);
-        const QVariantMap extraFolderRule{{"path",duo},{"tags",QVariantMap{{left,"21x9"},{right,"16x9"}}}};
+        const QVariantMap extraFolderRule{{"path",extraDir},{"tags",QVariantMap{{left,"21x9"},{right,"16x9"}}}};
         QStringList candidates{QUrl::fromLocalFile(wa).toString(),QUrl::fromLocalFile(wb).toString(),QUrl::fromLocalFile(extra).toString()};
         const auto matches=WallpaperCatalogue::monitorFolderRows(extraFolderRule,candidates);
         if(matches.size()!=1||matches.first().toMap().value("members").toMap().value(left).toString()!=candidates.first())return failed(104);
@@ -227,6 +227,11 @@ int main(int argc,char **argv){
         if(!write(duplicate))return failed(105);
         candidates.append(QUrl::fromLocalFile(duplicate).toString());
         if(!WallpaperCatalogue::monitorFolderRows(extraFolderRule,candidates).isEmpty())return failed(106);
+        const auto moonA=extraDir+"/01 - Moonlit - 21x9.png",moonB=extraDir+"/01 - Moonlit - 16x9.png";
+        if(!write(moonA)||!write(moonB))return failed(119);
+        const auto named=WallpaperCatalogue::monitorFolderRows(extraFolderRule,{QUrl::fromLocalFile(moonA).toString(),QUrl::fromLocalFile(moonB).toString()});
+        if(named.size()!=1||named.first().toMap().value("name")!="01 - Moonlit")return failed(120);
+        if(!QFile::remove(moonA)||!QFile::remove(moonB))return failed(121);
         // Remove these separate fixtures before the live scan completes.
         for(const auto &file:{wa,wb,extra,duplicate})if(!QFile::remove(file))return failed(107);
         QElapsedTimer elapsed;elapsed.start();

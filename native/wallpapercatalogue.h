@@ -777,7 +777,8 @@ public:
             auto &list=byFolder[folder];if(!list.contains(url))list.append(url);
         }
         auto identify=[&](const QString &url){
-            const auto base=QFileInfo(QUrl(url).toLocalFile()).completeBaseName().toLower();
+            const auto original=QFileInfo(QUrl(url).toLocalFile()).completeBaseName();
+            const auto base=original.toLower();
             QString tag,stem;
             for(auto it=byTag.cbegin();it!=byTag.cend();++it){
                 const QRegularExpression pattern("(?<![a-z0-9])"+QRegularExpression::escape(it.key())+"(?![a-z0-9])");
@@ -785,15 +786,18 @@ public:
                 if(!matches.hasNext())continue;
                 const auto match=matches.next();
                 if(!tag.isEmpty()||matches.hasNext())return QPair<QString,QString>{};
-                tag=it.key();stem=base.left(match.capturedStart())+base.mid(match.capturedEnd());
-                stem.remove(QRegularExpression("^[\\s_.-]+|[\\s_.-]+$"));
+                tag=it.key();
+                auto left=original.left(match.capturedStart()),right=original.mid(match.capturedEnd());
+                left.remove(QRegularExpression("[\\s_.-]+$"));
+                right.remove(QRegularExpression("^[\\s_.-]+"));
+                stem=(left+(left.isEmpty()||right.isEmpty()?QString():QString(" "))+right).trimmed();
             }
             return qMakePair(tag,stem);
         };
         QVariantList rows;
         for(auto f=byFolder.cbegin();f!=byFolder.cend();++f){
             QMap<QString,QStringList> stems;
-            for(const auto &url:f.value()){const auto info=identify(url);if(!info.first.isEmpty())stems[info.second].append(url);}
+            for(const auto &url:f.value()){const auto info=identify(url);if(!info.first.isEmpty())stems[info.second.toLower().simplified()].append(url);}
             auto append=[&](const QStringList &urls,QString name){
                 if(urls.size()!=tags.size())return;
                 QVariantMap members;
@@ -802,18 +806,13 @@ public:
                     if(display.isEmpty()||members.contains(display)||seen.contains(url))return;
                     members.insert(display,url);
                 }
-                name.replace(QRegularExpression("[_-]+")," ");
                 rows.append(QVariantMap{{"name",name.trimmed().isEmpty()?QFileInfo(f.key()).fileName():name.trimmed()},{"members",members}});
             };
             bool hasStemGroup=false;
             for(auto it=stems.cbegin();it!=stems.cend();++it)if(it.value().size()>1){
-                hasStemGroup=true;append(it.value(),it.key());
+                hasStemGroup=true;append(it.value(),identify(it.value().first()).second);
             }
-            const auto parts=f.key().split('/');
-            const bool explicitFolder=std::any_of(parts.cbegin(),parts.cend(),[](const QString &p){
-                return p.compare("duo",Qt::CaseInsensitive)==0||p.compare("set",Qt::CaseInsensitive)==0||p.compare("sets",Qt::CaseInsensitive)==0;
-            });
-            if(!hasStemGroup&&explicitFolder){
+            if(!hasStemGroup){
                 // Match the review editor: ignore unrelated untagged extras,
                 // but do not choose between duplicate monitor tags.
                 QStringList taggedFiles;
