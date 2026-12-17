@@ -42,6 +42,14 @@ int main(int argc,char **argv){
     const auto empty=sub+"/empty";
     if(!QDir().mkpath(empty))return 11;
     LibrarySourceScanner scanner;
+    LibrarySourceScanner otherScanner;
+    if(scanner.sourceBrowserDirectory(root)!=QUrl::fromLocalFile(root)||
+        !scanner.sourceBrowserDirectory(root+"/root.PNG").isEmpty()||
+        !scanner.sourceBrowserDirectory("https://example.org").isEmpty()||
+        !scanner.sourceBrowserDirectory(other).isEmpty()||
+        !scanner.rememberSourceBrowserFolder(QUrl::fromLocalFile(sub))||
+        otherScanner.sourceBrowserFolder()!=QUrl::fromLocalFile(sub)||
+        scanner.rememberSourceBrowserFolder(QUrl::fromLocalFile(root+"/root.PNG")))return 22;
     scanner.setFolders({{root,recursive}});
     const auto url=[](const QString &p){return QUrl::fromLocalFile(p).toString();};
     if(!waitFor([&]{return !scanner.scanning()&&scanner.files().contains(url(root+"/root.PNG"));}))return 12;

@@ -49,6 +49,36 @@ Item {
         function init(){host.reset();browseSpy.clear()}
         function cleanup(){fakeScanner.scanning=false;fakeScanner.changed();host.width=1150;host.reset()}
         function folderItem(name){return findChild(page,name+"_"+host.folder)}
+        function test_sourceBrowser(){
+            var add=findChild(page,"addLibraryFolder")
+            var browser=findChild(page,"sourceBrowser")
+            var grid=findChild(page,"sourceBrowserGrid")
+            verify(add&&browser&&grid)
+            mouseClick(add)
+            tryCompare(browser,"visible",true)
+            verify(browser.navigate(testFixture.folder))
+            tryVerify(function(){return grid.count>=3})
+            var folderIndex=-1
+            for(var i=0;i<grid.count;i++)if(browser.isDirectory(i)&&String(browser.entry(i)).endsWith("/StarWars"))folderIndex=i
+            verify(folderIndex>=0)
+            grid.positionViewAtIndex(folderIndex,GridView.Contain)
+            tryVerify(function(){return !!browser.entryItem(folderIndex)})
+            mouseClick(browser.entryItem(folderIndex))
+            tryVerify(function(){return browser.currentPath().endsWith("/StarWars")&&grid.count===2})
+            verify(!browser.isDirectory(0))
+            var before=JSON.stringify(page.folders)
+            mouseClick(browser.entryItem(0))
+            compare(JSON.stringify(page.folders),before)
+            mouseClick(findChild(page,"cancelSourceBrowser"))
+            tryCompare(browser,"visible",false)
+            mouseClick(add)
+            tryCompare(browser,"visible",true)
+            tryVerify(function(){return browser.currentPath().endsWith("/StarWars")&&grid.count===2})
+            mouseClick(findChild(page,"confirmSourceBrowser"))
+            tryCompare(browser,"visible",false)
+            verify(page.dirty)
+            compare(host.saves,0)
+        }
         function test_layoutAndBrowse(){
             var workspace=findChild(page,"sourcesWorkspace")
             var add=findChild(page,"addLibraryFolder")

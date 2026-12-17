@@ -3,6 +3,7 @@ import QtQuick.Controls as QQC
 import QtQuick.Layouts
 import QtQuick.Window
 import QtQuick.Dialogs as Dialogs
+import Qt.labs.folderlistmodel
 import Arcane.Wallpaper.Native 1.0 as Native
 import "libraryLayout.js" as LibraryLayout
 
@@ -174,13 +175,100 @@ Item {
             }
         }
     }
+    property bool browsing:false
+    function openSourceBrowser(){
+        var remembered=legacyScanner.sourceBrowserFolder()
+        sourceBrowser.navigate(remembered)
+        browsing=true
+    }
+    function closeSourceBrowser(){browsing=false}
+    onBrowsingChanged:if(!browsing)browserModel.folder=""
+    // The browser is inline, including in Setup, so no extra modal overlay is needed.
+    // The native picker remains available for KDE Places, mounts and bookmarks.
     Dialogs.FolderDialog {
         id:chooser;objectName:"libraryFolderChooser";title:qsTr("Add wallpaper folder")
-        onAccepted:win.add(selectedFolder)
+        onAccepted:{legacyScanner.rememberSourceBrowserFolder(selectedFolder);win.add(selectedFolder);win.closeSourceBrowser()}
+    }
+    ColumnLayout {
+        id:sourceBrowser;objectName:"sourceBrowser"
+        visible:win.browsing;anchors.fill:parent;anchors.margins:win.draftMode?0:12;spacing:8
+        property string problem:""
+        property bool previews:true
+        function navigate(value){
+            var url=legacyScanner.sourceBrowserDirectory(String(value))
+            if(!String(url)){problem=qsTr("Choose a readable local folder.");return false}
+            problem="";browserModel.folder=url;legacyScanner.rememberSourceBrowserFolder(url)
+            return true
+        }
+        function currentPath(){return legacyScanner.localPath(browserModel.folder)}
+        function entry(index){return browserModel.get(index,"fileUrl")}
+        function isDirectory(index){return browserModel.isFolder(index)}
+        function entryItem(index){return browserGrid.itemAtIndex(index)}
+        function confirm(){
+            var url=legacyScanner.sourceBrowserDirectory(String(browserModel.folder))
+            if(!String(url)){problem=qsTr("Choose a readable local folder.");return}
+            win.add(url);win.closeSourceBrowser()
+        }
+        FolderListModel {
+            id:browserModel
+            showDirs:true;showFiles:true;showDirsFirst:true;showDotAndDotDot:false;showOnlyReadable:true
+            caseSensitive:false
+            nameFilters:["*.png","*.jpg","*.jpeg","*.webp","*.bmp","*.avif"]
+            folder:""
+        }
+        QQC.Label {text:qsTr("Choose a wallpaper source folder");font.bold:true;font.pixelSize:18;color:Native.Appearance.colors.text;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+        RowLayout {
+            Layout.fillWidth:true
+            ArcaneButton {text:qsTr("Up");enabled:String(browserModel.parentFolder)!==""&&String(browserModel.parentFolder)!==String(browserModel.folder);onClicked:sourceBrowser.navigate(browserModel.parentFolder)}
+            ArcaneButton {text:qsTr("Home");onClicked:sourceBrowser.navigate(legacyScanner.sourceBrowserHome())}
+            ArcaneTextField {id:locationField;objectName:"sourceBrowserLocation";Layout.fillWidth:true;text:sourceBrowser.currentPath();onAccepted:sourceBrowser.navigate(text)}
+            ArcaneButton {text:qsTr("Go");onClicked:sourceBrowser.navigate(locationField.text)}
+        }
+        RowLayout {
+            Layout.fillWidth:true
+            QQC.Label {text:qsTr("Open folders to browse. Only folders can be added as sources.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+            ArcaneCheckBox {objectName:"sourceBrowserPreviews";text:qsTr("Previews");checked:sourceBrowser.previews;onToggled:sourceBrowser.previews=checked}
+        }
+        GridView {
+            id:browserGrid;objectName:"sourceBrowserGrid"
+            Layout.fillWidth:true;Layout.fillHeight:true;clip:true
+            cellWidth:Math.min(150,Math.max(100,width/3));cellHeight:112
+            model:win.browsing?browserModel:null
+            QQC.ScrollBar.vertical:QQC.ScrollBar {}
+            delegate:ArcaneButton {
+                id:browserTile
+                required property string fileName
+                required property url fileUrl
+                required property bool fileIsDir
+                width:browserGrid.cellWidth-6;height:browserGrid.cellHeight-6
+                text:fileName;Accessible.description:fileIsDir?qsTr("Open folder"):qsTr("Wallpaper preview")
+                onClicked:if(fileIsDir)sourceBrowser.navigate(fileUrl)
+                contentItem:ColumnLayout {
+                    spacing:3
+                    Item {
+                        Layout.fillWidth:true;Layout.fillHeight:true
+                        ArcaneGlyph {visible:browserTile.fileIsDir;glyph:"sources";color:Native.Appearance.colors.accent;anchors.centerIn:parent;width:42;height:42}
+                        ArcanePreview {visible:!browserTile.fileIsDir&&sourceBrowser.previews;anchors.fill:parent;originalSource:visible?browserTile.fileUrl:"";previewEdge:256}
+                        QQC.Label {visible:!browserTile.fileIsDir&&!sourceBrowser.previews;anchors.centerIn:parent;text:qsTr("Image");color:Native.Appearance.colors.muted}
+                    }
+                    QQC.Label {text:browserTile.fileName;Layout.fillWidth:true;horizontalAlignment:Text.AlignHCenter;elide:Text.ElideMiddle;color:Native.Appearance.colors.text}
+                }
+            }
+            QQC.Label {anchors.centerIn:parent;visible:browserGrid.count===0&&browserModel.status===FolderListModel.Ready;text:qsTr("No folders or supported images here.");color:Native.Appearance.colors.muted}
+        }
+        QQC.Label {visible:!!sourceBrowser.problem;text:sourceBrowser.problem;color:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+        RowLayout {
+            Layout.fillWidth:true
+            ArcaneButton {text:qsTr("System folder picker…");onClicked:{chooser.currentFolder=browserModel.folder;chooser.open()}}
+            Item {Layout.fillWidth:true}
+            ArcaneButton {objectName:"cancelSourceBrowser";text:qsTr("Cancel");onClicked:win.closeSourceBrowser()}
+            ArcaneButton {objectName:"confirmSourceBrowser";text:qsTr("Add This Folder");highlighted:true;enabled:browserModel.status===FolderListModel.Ready;onClicked:sourceBrowser.confirm()}
+        }
     }
     readonly property real sourceScale:draftMode?1:Math.max(1,Math.min(1.4,1+(workspace.width-920)/2200))
     ColumnLayout {
         id:workspace
+        visible:!win.browsing
         objectName:"sourcesWorkspace"
         anchors.top:parent.top;anchors.bottom:parent.bottom;anchors.topMargin:win.draftMode?0:12;anchors.bottomMargin:win.draftMode?0:12
         anchors.horizontalCenter:parent.horizontalCenter
@@ -196,7 +284,7 @@ Item {
                 Layout.preferredWidth:38;Layout.preferredHeight:36;Accessible.name:text
                 contentItem:ArcaneGlyph {glyph:"folder-add";color:Native.Appearance.colors.onPrimary}
                 QQC.ToolTip {parent:addFolderButton;z:10000;visible:addFolderButton.hovered;delay:500;text:addFolderButton.text}
-                onClicked:chooser.open()
+                onClicked:win.openSourceBrowser()
             }
             ArcaneToolButton {
                 id:rescanButton
@@ -270,7 +358,7 @@ Item {
                     objectName:"addFirstLibraryFolder"
                     text:qsTr("Add Source Folder…");icon.name:"folder-new"
                     Layout.alignment:Qt.AlignHCenter;highlighted:true
-                    onClicked:chooser.open()
+                    onClicked:win.openSourceBrowser()
                 }
             }
             delegate:Rectangle {

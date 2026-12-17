@@ -105,7 +105,7 @@ QQC.Dialog {
     function playbackCard(index){return playbackRepeater.itemAt(index)}
     function playbackModeOption(index){return modeRepeater.itemAt(index)}
     function canVisit(index){
-        return visible&&!manualPicker.selecting&&!catalogueApplying&&!committed&&Number.isInteger(index)&&
+        return visible&&!manualPicker.selecting&&!wizardSources.browsing&&!catalogueApplying&&!committed&&Number.isInteger(index)&&
             stageIds.indexOf(index)>=0&&visitedPages.indexOf(index)>=0&&index!==step&&
             (index!==6||playbackValid)
     }
@@ -827,7 +827,7 @@ QQC.Dialog {
         if(position>0)navigateTo(stageIds[position-1])
     }
     onClosed:{
-        registrationDialog.close();setImagePicker.close();manualPicker.close();folderPreview.close()
+        registrationDialog.close();setImagePicker.close();manualPicker.close();folderPreview.close();wizardSources.closeSourceBrowser()
         resetDemo();completionError="";applyController.cancel();pendingCataloguePlan=null;catalogueApplyResult=null;playbackHandoffPlan=null;playbackExpected=null;renewalReview=[];recoveryNotice="";catalogueApplyError="";reviewSnapshot=null;reviewIssues=[];catalogueSnapshot=({});resetPlayback();clearCompanions();resetManualScenes();scanStarted=false;savedSets=({});liveEndpoints=[];folders=({});originalFolders=({});displays=[];registered=({});displayNames=({});registrations=[];displayNotice="";step=0;visitedPages=[0];routeMonitorCount=-1;inventoryError=""
         if(completedDestinationPending){completedDestinationPending=false;destinationRequested(0)}
     }
@@ -1751,13 +1751,13 @@ QQC.Dialog {
             QQC.Label {visible:!!root.completionError;text:root.completionError;color:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap}
             RowLayout {
                 Layout.fillWidth:true
-                ArcaneButton {objectName:"wizardCancel";visible:!root.committed;text:qsTr("Cancel");onClicked:manualPicker.selecting?manualPicker.close():root.close()}
+                ArcaneButton {objectName:"wizardCancel";visible:!root.committed;text:qsTr("Cancel");onClicked:manualPicker.selecting?manualPicker.close():wizardSources.browsing?wizardSources.closeSourceBrowser():root.close()}
                 ArcaneButton {objectName:"wizardSkip";visible:root.step===0&&root.firstRun;text:qsTr("Skip setup");onClicked:root.skipSetup()}
                 Item {Layout.fillWidth:true}
-                ArcaneButton {objectName:"wizardBack";visible:!root.committed;text:qsTr("Back");enabled:root.step>0&&!root.catalogueApplying;onClicked:manualPicker.selecting?manualPicker.close():root.back()}
+                ArcaneButton {objectName:"wizardBack";visible:!root.committed;text:qsTr("Back");enabled:root.step>0&&!root.catalogueApplying;onClicked:manualPicker.selecting?manualPicker.close():wizardSources.browsing?wizardSources.closeSourceBrowser():root.back()}
                 ArcaneButton {
                     objectName:"wizardNext"
-                    visible:!manualPicker.selecting
+                    visible:!manualPicker.selecting&&!wizardSources.browsing
                     highlighted:true
                     text:root.step===7?(root.awaitingNewDisplay&&root.renewalReview.length?qsTr("Start rotation"):root.playbackHandoffComplete?qsTr("Retry completion"):qsTr("Close and finish later")):root.step===6?qsTr("Finish"):qsTr("Next")
                     enabled:root.step===6?root.canApply:!root.catalogueApplying&&(root.step!==5||root.playbackValid)

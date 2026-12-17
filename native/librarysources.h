@@ -116,6 +116,20 @@ public:
         if(folders_.isEmpty())timer_.stop();else timer_.start();
         rescan();
     }
+    // Shared for the lifetime of Plasma, including recreated wizard pages.
+    // Browsing never writes the catalogue or other user configuration.
+    Q_INVOKABLE QUrl sourceBrowserFolder() const {return lastBrowserFolder();}
+    Q_INVOKABLE QUrl sourceBrowserDirectory(const QString &value) const {
+        const auto path=LibrarySources::path(value);
+        const QFileInfo info(path);
+        return !path.isEmpty()&&info.isDir()&&info.isReadable()?QUrl::fromLocalFile(path):QUrl{};
+    }
+    Q_INVOKABLE bool rememberSourceBrowserFolder(const QUrl &url) {
+        const auto validated=sourceBrowserDirectory(url.toString());
+        if(validated.isEmpty())return false;
+        lastBrowserFolder()=validated;return true;
+    }
+    Q_INVOKABLE QUrl sourceBrowserHome() const {return QUrl::fromLocalFile(QDir::homePath());}
     Q_INVOKABLE QString localPath(const QUrl &url) const {
         return url.isLocalFile() && url.host().isEmpty()?LibrarySources::path(url.toLocalFile()):QString();
     }
@@ -130,6 +144,7 @@ signals:
     void foldersChanged();
     void changed();
 private:
+    static QUrl &lastBrowserFolder(){static QUrl value=QUrl::fromLocalFile(QDir::homePath());return value;}
     bool updateWatches(const QStringList &paths) {
         const QSet<QString> desired(paths.cbegin(),paths.cend());
         const auto existing=directoryWatcher_.directories();
