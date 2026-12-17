@@ -74,6 +74,19 @@ Item {
             host.width=700;host.height=620
             tryVerify(function(){return content.width<=700&&wide.width+normal.width<=content.width})
         }
+        function test_scrollDismissesMonitorTooltip(){
+            host.height=620;page.detailsExpanded=true
+            var scroll=findChild(page,"displayWorkspaceScroll")
+            var preview=findChild(page,"displaysDesktopArrangement")
+            verify(scroll&&preview)
+            var flick=scroll.contentItem
+            tryVerify(function(){return flick.contentHeight>flick.height+10})
+            flick.contentY=10
+            tryCompare(preview,"tooltipsSuspended",true)
+            tryCompare(preview,"tooltipsSuspended",false,2000)
+            verify(!preview.tooltipAllowed(preview,Qt.point(0,-10000)))
+            flick.contentY=0
+        }
         function test_monitorSelectionAndActions(){
             var wide=findChild(page,"desktopScreen_DP-1#1")
             var normal=findChild(page,"desktopScreen_HDMI-A-1#2")

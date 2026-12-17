@@ -1031,6 +1031,10 @@ Item {
         QQC.MenuItem {text:qsTr("Manage independent playback…");onTriggered:displayDialog.showTargets(false)}
     }
     QQC.Menu {
+        id:setWhitespaceMenu;objectName:"setWhitespaceMenu"
+        QQC.MenuItem {objectName:"editSetFromWhitespace";text:qsTr("Edit Set");enabled:!!win.editId&&!win.editing&&!win.dirty;onTriggered:win.editSelected()}
+    }
+    QQC.Menu {
         id:itemMenu
         QQC.MenuItem {text:qsTr("Open image");visible:!win.setsMode;enabled:win.selected.length===1;onTriggered:Qt.openUrlExternally(win.selected[0])}
         QQC.MenuItem {text:qsTr("Select all");visible:win.editing;onTriggered:win.selectAll()}
@@ -1376,6 +1380,14 @@ Item {
                     onCandidateItemsChanged:updateItems()
                     Component.onCompleted:updateItems()
                     model:stableItems
+                    TapHandler {
+                        acceptedButtons:Qt.RightButton
+                        enabled:win.showingCollection&&!win.editing&&!win.dirty&&!!win.editId
+                        onTapped:function(point){
+                            if(gallery.indexAt(point.position.x+gallery.contentX,point.position.y+gallery.contentY)<0)
+                                setWhitespaceMenu.popup()
+                        }
+                    }
                     QQC.ScrollBar.vertical:QQC.ScrollBar {}
                     Keys.onPressed:function(event){
                          if(event.key===Qt.Key_Delete&&event.modifiers===Qt.NoModifier){

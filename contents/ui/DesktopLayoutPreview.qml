@@ -22,12 +22,20 @@ Rectangle {
     property bool flat:false
     property bool showCropHint:true
     property bool identifyActions:false
+    property bool tooltipsSuspended:false
+    property Item tooltipViewport:null
+    function tooltipAllowed(item,position){
+        if(tooltipsSuspended||!root.visible||!item.visible)return false
+        if(!tooltipViewport)return true
+        var pos=item.mapToItem(tooltipViewport,position.x,position.y)
+        return pos.x>=0&&pos.y>=0&&pos.x<tooltipViewport.width&&pos.y<tooltipViewport.height
+    }
     signal identifyRequested(string id)
     readonly property var known: displays.filter(function(d){return d.positioned})
     readonly property var unknown: displays.filter(function(d){return !d.positioned})
     readonly property var bounds: Matrix.desktopBounds(displays)
     HoverHandler {id:cropHover}
-    QQC.ToolTip.visible:!root.interactive&&!root.showCropHint&&cropHover.hovered
+    QQC.ToolTip.visible:!root.interactive&&!root.showCropHint&&cropHover.hovered&&root.tooltipAllowed(root,cropHover.point.position)
     QQC.ToolTip.delay:800
     QQC.ToolTip.text:qsTr("Preview follows the detected desktop layout; actual crop depends on display settings.")
     color: flat?"transparent":Native.Appearance.colors.panel
@@ -119,9 +127,9 @@ Rectangle {
                         icon.name:display===QQC.AbstractButton.IconOnly?"video-display":""
                         implicitHeight:28
                         onClicked:{root.displaySelected(screenCard.modelData.id);root.identifyRequested(screenCard.modelData.id)}
-                        QQC.ToolTip {parent:identifyButton;z:10000;visible:identifyButton.hovered;delay:500;text:identifyButton.text}
+                        QQC.ToolTip {parent:identifyButton;z:10000;visible:identifyButton.hovered&&root.tooltipAllowed(identifyButton,Qt.point(identifyButton.width/2,identifyButton.height/2));delay:500;text:identifyButton.text}
                     }
-                    QQC.ToolTip {parent:screenCard;z:10000;visible:hover.hovered&&!identifyButton.hovered;delay:600;text:screenCard.modelData.label+" · "+screenCard.modelData.width+" × "+screenCard.modelData.height}
+                    QQC.ToolTip {objectName:"desktopScreenTooltip_"+screenCard.modelData.id;parent:screenCard;z:10000;visible:hover.hovered&&!identifyButton.hovered&&root.tooltipAllowed(screenCard,hover.point.position);delay:600;text:screenCard.modelData.label+" · "+screenCard.modelData.width+" × "+screenCard.modelData.height}
                     HoverHandler { id: hover }
                 }
             }
@@ -152,7 +160,7 @@ Rectangle {
                     text:modelData.label;icon.name:"video-display"
                     highlighted:root.selectedId===modelData.id
                     Accessible.name:qsTr("%1 — desktop position unavailable").arg(modelData.label)
-                    QQC.ToolTip.visible:hovered
+                    QQC.ToolTip.visible:hovered&&root.tooltipAllowed(unknownDisplay,Qt.point(width/2,height/2))
                     QQC.ToolTip.text:Accessible.name
                     onClicked:root.displaySelected(modelData.id)
                     TapHandler {

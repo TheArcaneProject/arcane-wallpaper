@@ -30,6 +30,19 @@ Item {
     property var selectedIds: []
     property string inspectedScreen:""
     property bool detailsExpanded:false
+    readonly property bool scrollingTooltips:tooltipScrollGuard.running||(displayScroll.contentItem&&!!displayScroll.contentItem.moving)
+    Timer {id:tooltipScrollGuard;interval:250;repeat:false}
+    Connections {
+        target:displayScroll.contentItem
+        ignoreUnknownSignals:true
+        function onContentYChanged(){tooltipScrollGuard.restart()}
+        function onContentXChanged(){tooltipScrollGuard.restart()}
+    }
+    function tooltipAllowed(item,point){
+        if(scrollingTooltips||!item.visible||!displayScroll.contentItem)return false
+        var viewport=displayScroll.contentItem,pos=item.mapToItem(viewport,point.x,point.y)
+        return pos.x>=0&&pos.y>=0&&pos.x<viewport.width&&pos.y<viewport.height
+    }
     readonly property string displayCount:qsTr("%1 connected · %2 ready").arg(desktopScreens.length).arg(desktopScreens.filter(function(row){return row.status==="matched"&&!!row.displayId}).length)
     readonly property real typographyScale:Math.max(1,Math.min(1.35,1+(displayContent.width-920)/2400))
     function playbackSourceLabel(value){
@@ -53,7 +66,7 @@ Item {
             id:factValue
             text:fact.value;color:fact.valueColor;font.pixelSize:Math.round(17*win.typographyScale);font.weight:Font.Medium
             Layout.fillWidth:true;wrapMode:Text.Wrap;maximumLineCount:2;elide:Text.ElideMiddle
-            QQC.ToolTip.visible:factHover.hovered&&truncated;QQC.ToolTip.text:text
+            QQC.ToolTip.visible:factHover.hovered&&truncated&&win.tooltipAllowed(factValue,factHover.point.position);QQC.ToolTip.delay:600;QQC.ToolTip.text:text
             HoverHandler {id:factHover}
         }
     }
@@ -378,6 +391,7 @@ Item {
         }
         QQC.ScrollView {
             id:displayScroll
+            objectName:"displayWorkspaceScroll"
             Layout.fillWidth:true;Layout.fillHeight:true
             contentWidth:availableWidth
             contentHeight:displayContent.implicitHeight+12
@@ -402,6 +416,7 @@ Item {
                     showCropHint:win.expertControls
                     showResolution:true;labelPixelSize:Math.round(13*win.typographyScale);previewImageWidth:1200;previewImageHeight:700
                     interactive:true;contextActions:true;flat:true;selectedId:win.effectiveInspected
+                    tooltipsSuspended:win.scrollingTooltips;tooltipViewport:displayScroll.contentItem
                     onDisplaySelected:function(id){win.inspectedScreen=id}
                     onDisplayContextRequested:function(id){win.openDisplayActions(id,null)}
                 }
@@ -436,7 +451,7 @@ Item {
                                     text:qsTr("Display actions")
                                     icon.name:"view-more-symbolic";display:QQC.AbstractButton.IconOnly
                                     Accessible.name:text
-                                    QQC.ToolTip.visible:hovered;QQC.ToolTip.text:text
+                                    QQC.ToolTip.visible:hovered&&win.tooltipAllowed(moreButton,Qt.point(width/2,height/2));QQC.ToolTip.delay:600;QQC.ToolTip.text:text
                                     onClicked:win.openDisplayActions(win.effectiveInspected,moreButton)
                                 }
                                 Item {Layout.fillWidth:true}

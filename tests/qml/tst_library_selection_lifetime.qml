@@ -130,6 +130,33 @@ Item {
             window.close()
             verify(quickCatalogue.removeCollection(id,quickCatalogue.data.collections[id]),quickCatalogue.error)
         }
+        function test_editSetFromWhitespace(){
+            verify(quickCatalogue.reload())
+            var image=quickCatalogue.canonicalImage(fake.urls[0])
+            var id=quickCatalogue.saveCollectionOrdered("",{},"Whitespace fixture",[image],[],{},[],"shuffle",[],[])
+            verify(id,quickCatalogue.error)
+            var window=createTemporaryObject(workspace,host)
+            verify(window);window.show();tryCompare(window,"visible",true)
+            window.navigate(1)
+            var editor=findChild(window,"monitorReviewLoader").parent
+            verify(editor)
+            editor.load(id)
+            var gallery=findChild(editor,"setsPreviewGallery"),menu=findChild(editor,"setWhitespaceMenu")
+            verify(gallery&&menu)
+            tryVerify(function(){return gallery.visible&&gallery.count===1&&gallery.width>100&&gallery.height>100})
+            waitForRendering(window.contentItem)
+            var point=null
+            for(var y=gallery.height-20;y>10&&!point;y-=20)for(var x=gallery.width-20;x>10&&!point;x-=20)
+                if(gallery.indexAt(x+gallery.contentX,y+gallery.contentY)<0)point=Qt.point(x,y)
+            verify(!!point,"A one-wallpaper set must leave usable whitespace")
+            mouseClick(gallery,point.x,point.y,Qt.RightButton)
+            tryCompare(menu,"visible",true)
+            mouseClick(findChild(menu,"editSetFromWhitespace"))
+            tryCompare(editor,"editing",true)
+            editor.load("");window.close()
+            verify(quickCatalogue.reload())
+            verify(quickCatalogue.removeCollection(id,quickCatalogue.data.collections[id]),quickCatalogue.error)
+        }
         function test_realGalleryDrag(){
             var window=createTemporaryObject(workspace,host)
             verify(window);window.show();tryCompare(window,"visible",true)
