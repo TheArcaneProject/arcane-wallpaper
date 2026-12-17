@@ -285,8 +285,8 @@ Item {
         anchors.margins: 12
         spacing: 8
         RowLayout {
-            QQC.Label { text: qsTr("Multi-monitor set"); font.pixelSize: 21; font.bold: true }
-            ArcaneTextField { id: titleField; Layout.fillWidth: true; readOnly:root.quickAddMode; placeholderText: qsTr("Set name") }
+            QQC.Label { text: qsTr("Multi-Monitor Set"); font.pixelSize: 21; font.bold: true }
+            ArcaneTextField { id: titleField; Layout.fillWidth: true; readOnly:root.quickAddMode; placeholderText: qsTr("Set Name") }
             ArcaneButton { visible:root.expertControls; text: root.showDesktopPreview ? qsTr("Hide Preview") : qsTr("Desktop Preview"); checkable: true; checked: root.showDesktopPreview; enabled: root.phase === "review"; onClicked: root.showDesktopPreview = checked }
         }
         QQC.Label {
@@ -445,24 +445,24 @@ Item {
                             ArcaneToolButton {
                                 id:scenePreviewButton
                                 icon.name:"view-preview"
-                                Accessible.name:qsTr("Preview scene")
+                                Accessible.name:qsTr("Preview Scene")
                                 QQC.ToolTip.visible:hovered&&matrixTipGuard.allows(scenePreviewButton)&&!sceneMenu.visible
                                 QQC.ToolTip.delay:600
-                                QQC.ToolTip.text:qsTr("Preview scene")
+                                QQC.ToolTip.text:qsTr("Preview Scene")
                                 checkable: true
                                 checked: root.showDesktopPreview && root.previewRow === line.index
                                 onClicked: { root.previewRow = line.index; root.showDesktopPreview = true }
                             }
                             ArcaneToolButton {
                                 text: "↕";visible:!root.quickAddMode
-                                Accessible.name: qsTr("Drag to reorder")
+                                Accessible.name: qsTr("Drag to Reorder")
                                 MatrixDrag { rowNumber: line.index }
                             }
                             ArcaneToolButton {
                                 id:sceneEditButton
                                 visible: !!line.modelData.id&&!root.quickAddMode
                                 icon.name:"document-edit"
-                                Accessible.name:qsTr("Edit images")
+                                Accessible.name:qsTr("Edit Images")
                                 enabled: line.complete
                                 onClicked: root.update(line.index, {id:"",included:true})
                                 QQC.ToolTip.visible:hovered&&matrixTipGuard.allows(sceneEditButton)&&!sceneMenu.visible

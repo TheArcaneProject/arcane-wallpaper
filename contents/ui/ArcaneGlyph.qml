@@ -60,6 +60,8 @@ Canvas {
             if(glyph==="config-export")path([7,8,12,3,17,8])
             else path([7,11,12,16,17,11])
             break
+        case "config-reset":
+            path([6,7,12,3,18,7,18,21,6,21,6,7]);path([9,12,15,18]);path([15,12,9,18]);break
         case "folder-add":
             path([2,19,2,5,9,5,12,8,22,8,22,19],true);path([8,13,16,13]);path([12,9.5,12,16.5]);break
         case "shuffle":

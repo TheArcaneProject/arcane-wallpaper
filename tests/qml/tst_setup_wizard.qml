@@ -149,6 +149,29 @@ Item {
             wizard.setName="Test rotation set"
             var key=wizard.sceneOptions.find(function(s){return s.name==="Manual landscape"}).key
             verify(wizard.setSceneRefs.indexOf(key)>=0)
+            var chooseImages=findChild(wizard,"wizardChooseSetImages")
+            var scroll=findChild(wizard,"wizardSetScroll")
+            verify(chooseImages&&scroll)
+            tryVerify(function(){return chooseImages.visible&&chooseImages.enabled&&chooseImages.height>0})
+            scroll.contentItem.contentY=Math.max(0,Math.min(scroll.contentHeight-scroll.availableHeight,
+                scroll.contentItem.contentY+chooseImages.mapToItem(scroll,0,0).y-40))
+            wait(50)
+            mouseClick(chooseImages)
+            tryCompare(picker,"visible",true)
+            tryVerify(function(){return !!wizard.manualArtworkItem(0)})
+            mouseClick(wizard.manualArtworkItem(0))
+            compare(picker.draftImages.length,1)
+            mouseClick(findChild(wizard,"wizardCancel"))
+            tryCompare(picker,"visible",false)
+            compare(wizard.setImages.length,0)
+            mouseClick(chooseImages)
+            tryCompare(picker,"visible",true)
+            tryVerify(function(){return !!wizard.manualArtworkItem(0)})
+            mouseClick(wizard.manualArtworkItem(0))
+            mouseClick(findChild(wizard,"wizardAcceptSetImages"))
+            tryCompare(picker,"visible",false)
+            compare(wizard.setImages.length,1)
+            wizard.setImages=[]
             wizard.toggleSetScene(key,false)
             wizard.back();wizard.next()
             verify(wizard.setSceneRefs.indexOf(key)<0)
@@ -477,6 +500,10 @@ Item {
             verify(rotationScroll&&next)
             tryVerify(function(){return next.mapToItem(wizard.contentItem,0,next.height).y<=wizard.contentItem.height+1})
             verify(rotationScroll.contentHeight>=0)
+            host.height=590
+            tryVerify(function(){return next.mapToItem(wizard.contentItem,0,next.height).y<=wizard.contentItem.height+1})
+            tryVerify(function(){return rotationScroll.contentHeight>rotationScroll.availableHeight})
+            host.height=800
             wizard.next();compare(wizard.step,6)
             compare(wizard.reviewSnapshot.playback.mode,"sync")
             wizard.close();tryCompare(wizard,"visible",false)

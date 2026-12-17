@@ -432,19 +432,19 @@ Item {
         property var context:null
         readonly property int position:context?context.expected.indexOf(context.item):-1
         onClosed:Qt.callLater(page.syncQueueRows)
-        QQC.MenuItem {text:qsTr("Play now");icon.name:"media-playback-start";onTriggered:page.queueEdit("playNow",queueMenu.context,"")}
-        QQC.MenuItem {text:qsTr("Play next");icon.name:"media-skip-forward";enabled:queueMenu.position>0;onTriggered:page.queueEdit("playNext",queueMenu.context,"")}
+        QQC.MenuItem {text:qsTr("Play Now");icon.name:"media-playback-start";onTriggered:page.queueEdit("playNow",queueMenu.context,"")}
+        QQC.MenuItem {text:qsTr("Play Next");icon.name:"media-skip-forward";enabled:queueMenu.position>0;onTriggered:page.queueEdit("playNext",queueMenu.context,"")}
         QQC.MenuSeparator {}
         QQC.MenuItem {
-            text:qsTr("Move up");icon.name:"go-up";enabled:queueMenu.position>0
+            text:qsTr("Move Up");icon.name:"go-up";enabled:queueMenu.position>0
             onTriggered:page.queueEdit("moveBefore",queueMenu.context,queueMenu.context.expected[queueMenu.position-1])
         }
         QQC.MenuItem {
-            text:qsTr("Move down");icon.name:"go-down";enabled:queueMenu.position>=0&&queueMenu.position<queueMenu.context.expected.length-1
+            text:qsTr("Move Down");icon.name:"go-down";enabled:queueMenu.position>=0&&queueMenu.position<queueMenu.context.expected.length-1
             onTriggered:page.queueEdit("moveAfter",queueMenu.context,queueMenu.context.expected[queueMenu.position+1])
         }
         QQC.MenuSeparator {}
-        QQC.MenuItem {text:qsTr("Skip this cycle");icon.name:"list-remove";onTriggered:page.queueEdit("skip",queueMenu.context,"")}
+        QQC.MenuItem {text:qsTr("Skip This Cycle");icon.name:"list-remove";onTriggered:page.queueEdit("skip",queueMenu.context,"")}
     }
     SyncPlaybackDialog {
         id:synchronise;anchors.centerIn:parent;width:Math.min(page.width-24,620);height:Math.min(page.height-24,530)
@@ -453,7 +453,7 @@ Item {
     QQC.Dialog {
         id:arrangementPicker
         property string action:"stop"
-        title:action==="stop"?qsTr("Return displays to independent playback"):action==="rename"?qsTr("Rename arrangement"):qsTr("Change synchronised playback")
+        title:action==="stop"?qsTr("Return displays to independent playback"):action==="rename"?qsTr("Rename Arrangement"):qsTr("Change synchronised playback")
         modal:true;anchors.centerIn:parent
         width:Math.min(page.width-24,600);height:Math.min(page.height-24,420)
         contentItem:ColumnLayout {
@@ -497,7 +497,7 @@ Item {
         }
     }
     QQC.Dialog {
-        id:renameDialog;objectName:"renameArrangementDialog";title:qsTr("Rename arrangement");modal:true;anchors.centerIn:parent
+        id:renameDialog;objectName:"renameArrangementDialog";title:qsTr("Rename Arrangement");modal:true;anchors.centerIn:parent
         width:Math.min(page.width-24,460)
         property string targetId:""
         property string originalName:""
@@ -510,7 +510,7 @@ Item {
         }
         contentItem:ColumnLayout {
             QQC.Label {text:qsTr("Only the name changes. Wallpaper playback continues unchanged.");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:Native.Appearance.colors.muted}
-            ArcaneTextField {id:renameField;objectName:"arrangementName";Layout.fillWidth:true;placeholderText:qsTr("Arrangement name");onAccepted:renameDialog.save()}
+            ArcaneTextField {id:renameField;objectName:"arrangementName";Layout.fillWidth:true;placeholderText:qsTr("Arrangement Name");onAccepted:renameDialog.save()}
             QQC.Label {visible:!!renameDialog.problem;text:renameDialog.problem;color:Native.Appearance.colors.danger;Layout.fillWidth:true;wrapMode:Text.WordWrap}
             RowLayout {
                 Item {Layout.fillWidth:true}
@@ -520,7 +520,7 @@ Item {
         }
     }
     QQC.Dialog {
-        id:advanced;title:qsTr("Advanced playback");modal:true;anchors.centerIn:parent
+        id:advanced;title:qsTr("Advanced Playback");modal:true;anchors.centerIn:parent
         width:Math.min(page.width-24,920);height:Math.min(page.height-24,660)
         contentItem:Loader {
             id:advancedLoader;active:advanced.visible;source:"RotationGroupsPage.qml"
@@ -529,7 +529,7 @@ Item {
         footer:QQC.DialogButtonBox {
             ArcaneCheckBox {
                 objectName:"transitionDiagnostics"
-                text:qsTr("Log playback transition timings")
+                text:qsTr("Log Playback Transition Timings")
                 checked:page.transitionDiagnostics
                 onToggled:page.setTransitionDiagnostics(checked)
             }
@@ -557,7 +557,7 @@ Item {
                     objectName:"independentSession";text:qsTr("Independent")
                     onClicked:page.inspectSession("display")
                     opacity:page.sessionView==="group"?0.65:1
-                    QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("View independent playback")
+                    QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("View Independent Playback")
                 }
                 QQC.Switch {
                     id:sessionSwitch;objectName:"playbackModeSwitch"
@@ -581,7 +581,7 @@ Item {
                     objectName:"synchronisedSession";text:qsTr("Synchronised")
                     onClicked:page.inspectSession("group")
                     opacity:page.sessionView==="group"?1:0.65
-                    QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("View synchronised playback")
+                    QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("View Synchronised Playback")
                 }
             }
             Row {
@@ -615,14 +615,14 @@ Item {
                     QQC.MenuItem {text:qsTr("Return to Independent…");onTriggered:page.grouped?page.stopSync(page.selected.id):page.chooseArrangement("stop")}
                 }
             }
-            ArcaneToolButton {visible:page.expertControls;text:qsTr("Advanced…");icon.name:"configure";onClicked:advanced.open();QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Advanced playback")}
+            ArcaneToolButton {visible:page.expertControls;text:qsTr("Advanced…");icon.name:"configure";onClicked:advanced.open();QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Advanced Playback")}
         }
         QQC.Label {
             visible:page.hasLegacy;text:qsTr("Legacy duo is active. Open Displays to return legacy peers to independent playback, then start a synchronised arrangement here.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap
         }
         Flow {
             Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:6
-            ArcaneCheckBox {text:qsTr("Follow window’s display");checked:page.followDisplay;onToggled:page.setFollow(checked)}
+            ArcaneCheckBox {text:qsTr("Follow Window’s Display");checked:page.followDisplay;onToggled:page.setFollow(checked)}
             QQC.Label {
                 visible:page.grouped&&!!page.selected.id
                 text:page.expertControls?page.groupMembers(page.selected):qsTr("Synchronised across %1 displays").arg((page.selected.members||[]).length)+" · "+page.groupMembers(page.selected);color:Native.Appearance.colors.accentText
@@ -645,7 +645,7 @@ Item {
                 RowLayout {
                     Layout.fillWidth:true;Layout.preferredHeight:36
                     QQC.Label {
-                        text:(page.grouped?page.selected.setName:engine.filenameFor(page.selected.current||""))||(page.grouped?qsTr("Current scene"):qsTr("Current wallpaper"))
+                        text:(page.grouped?page.selected.setName:engine.filenameFor(page.selected.current||""))||(page.grouped?qsTr("Current Scene"):qsTr("Current Wallpaper"))
                         font.pixelSize:17;font.bold:true;color:Native.Appearance.colors.text;Layout.fillWidth:true;elide:Text.ElideMiddle
                     }
                     QQC.Label {text:page.grouped?(page.selected.collectionName||qsTr("All compatible scenes")):(page.selected.source||qsTr("Unavailable"));color:Native.Appearance.colors.muted;Layout.maximumWidth:artworkColumn.width*0.43;elide:Text.ElideRight}
@@ -852,7 +852,7 @@ Item {
                         else if(!pressed)page.seekRotation(value,page.targetKey,String(page.selected.current||""))
                     }
                     Binding {target:seekBar;property:"value";value:page.rotationProgress;when:!seekBar.pressed&&!seekBar.seekTarget;restoreMode:Binding.RestoreNone}
-                    Accessible.name:qsTr("Adjust rotation countdown")
+                    Accessible.name:qsTr("Adjust Rotation Countdown")
                     QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Seek to %1 remaining").arg(page.countdownText(page.selected.interval*(1-value)))
                     background:Rectangle {
                         x:seekBar.leftPadding;y:seekBar.topPadding+(seekBar.availableHeight-height)/2
@@ -948,7 +948,7 @@ Item {
                         icon.name:"edit-undo";text:qsTr("Undo");display:QQC.AbstractButton.IconOnly;padding:4;Accessible.name:text
                         onClicked:page.queueEdit("undo",page.queueContext(""),"")
                         QQC.ToolTip.visible:hovered
-                        QQC.ToolTip.text:qsTr("Undo the last queue edit")
+                        QQC.ToolTip.text:qsTr("Undo the Last Queue Edit")
                     }
                     ArcaneSidebarToggle {objectName:"hidePlaybackQueue";expanded:true;rightSide:true;sidebarName:qsTr("playback queue");Layout.preferredWidth:30;Layout.preferredHeight:34;onClicked:page.toggleQueue()}
                 }

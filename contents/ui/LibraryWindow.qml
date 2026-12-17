@@ -41,7 +41,7 @@ Window {
             property real zoom:1
             property bool showInfo:false
             property string previewDisplay:""
-            readonly property var displayChoices:[{id:"",label:qsTr("Fit original image")}].concat(library.displayRows.filter(function(d){return d.available&&d.width>0&&d.height>0}))
+            readonly property var displayChoices:[{id:"",label:qsTr("Fit Original Image")}].concat(library.displayRows.filter(function(d){return d.available&&d.width>0&&d.height>0}))
             readonly property var targetDisplay:displayChoices.find(function(d){return d.id===imagePreview.previewDisplay})||displayChoices[0]
             readonly property bool cropPreview:previewDisplay!==""&&!!targetDisplay.id
             readonly property string url:urls[position]||""
@@ -103,7 +103,7 @@ Window {
                     RowLayout {
                         Layout.fillWidth:true
                         visible:imagePreview.displayChoices.length>1
-                        QQC.Label {text:qsTr("Preview on display");color:library.muted}
+                        QQC.Label {text:qsTr("Preview on Display");color:library.muted}
                         ArcaneComboBox {
                             model:imagePreview.displayChoices;textRole:"label";valueRole:"id"
                             currentIndex:Math.max(0,imagePreview.displayChoices.findIndex(function(d){return d.id===imagePreview.previewDisplay}))
@@ -120,9 +120,9 @@ Window {
                         QQC.Label {visible:!imagePreview.cropPreview;text:qsTr("Ctrl + scroll to zoom · Drag to pan");color:library.muted;Layout.fillWidth:true;elide:Text.ElideRight}
                         Item {Layout.fillWidth:true}
                         QQC.Label {text:qsTr("Zoom");color:library.muted;visible:!imagePreview.cropPreview}
-                        ArcaneSlider {visible:!imagePreview.cropPreview;from:1;to:4;stepSize:0.1;value:imagePreview.zoom;Layout.preferredWidth:110;onMoved:imagePreview.zoom=value;Accessible.name:qsTr("Preview zoom")}
-                        ArcaneButton {visible:!imagePreview.cropPreview;text:qsTr("Fit");onClicked:imagePreview.fitImage();QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Fit to window (F)")}
-                        ArcaneToolButton {text:qsTr("Open externally");icon.name:"document-open";onClicked:Qt.openUrlExternally(imagePreview.url)}
+                        ArcaneSlider {visible:!imagePreview.cropPreview;from:1;to:4;stepSize:0.1;value:imagePreview.zoom;Layout.preferredWidth:110;onMoved:imagePreview.zoom=value;Accessible.name:qsTr("Preview Zoom")}
+                        ArcaneButton {visible:!imagePreview.cropPreview;text:qsTr("Fit");onClicked:imagePreview.fitImage();QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Fit to Window (F)")}
+                        ArcaneToolButton {text:qsTr("Open Externally");icon.name:"document-open";onClicked:Qt.openUrlExternally(imagePreview.url)}
                     }
                 }
             }
@@ -132,17 +132,17 @@ Window {
         readonly property bool expertControls:!!setupStatus.data.expertControls
         QQC.Dialog {
             id:advancedPreferences;objectName:"advancedPreferences";parent:library.contentItem;anchors.centerIn:parent;modal:true
-            title:qsTr("Advanced settings");width:Math.min(library.width-32,480)
+            title:qsTr("Advanced Settings");width:Math.min(library.width-32,480)
             property string problem:""
             onOpened:{setupStatus.reload();problem=""}
             contentItem:ColumnLayout {
                 spacing:10
-                ArcaneCheckBox {objectName:"expertControlsPreference";text:qsTr("Enable expert controls");checked:library.expertControls;onToggled:{if(!setupStatus.saveExpertControls(checked)){advancedPreferences.problem=setupStatus.error;checked=library.expertControls}else if(!checked&&library.pageIndex===2)library.navigate(1)}}
+                ArcaneCheckBox {objectName:"expertControlsPreference";text:qsTr("Enable Expert Controls");checked:library.expertControls;onToggled:{if(!setupStatus.saveExpertControls(checked)){advancedPreferences.problem=setupStatus.error;checked=library.expertControls}else if(!checked&&library.pageIndex===2)library.navigate(1)}}
                 QQC.Label {text:qsTr("Expose standalone scene administration and additional playback controls. Your wallpaper configuration is unchanged.");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:library.muted}
-                QQC.Label {text:qsTr("Persistent preview cache");font.bold:true;color:Native.Appearance.colors.text}
+                QQC.Label {text:qsTr("Persistent Preview Cache");font.bold:true;color:Native.Appearance.colors.text}
                 RowLayout {
                     Layout.fillWidth:true
-                    QQC.Label {text:qsTr("Disk budget (MiB)");Layout.fillWidth:true}
+                    QQC.Label {text:qsTr("Disk Budget (MiB)");Layout.fillWidth:true}
                     QQC.SpinBox {objectName:"previewCacheBudget";from:128;to:16384;stepSize:128;editable:true;value:Native.PreviewCache.budgetMiB;onValueModified:Native.PreviewCache.budgetMiB=value}
                 }
                 QQC.Label {text:qsTr("Prepared previews are shared across tabs and retained between sessions. Original wallpapers are never modified.");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:library.muted}
@@ -243,7 +243,7 @@ Window {
             parent:library.contentItem;anchors.centerIn:parent
             modal:true;closePolicy:QQC.Popup.CloseOnEscape
             width:Math.min(library.width-24,470)
-            title:qsTr("Unsaved changes")
+            title:qsTr("Unsaved Changes")
             onRejected:library.closingDraft=""
             contentItem:ColumnLayout {
                 spacing:12
@@ -538,8 +538,8 @@ Window {
                 enabled:library.markedImages().length>0
                 onTriggered:library.finishSetLibrarySelection(true,"")
             }
-            QQC.MenuItem {text:qsTr("Select all shown");enabled:library.visibleImages().length>0;onTriggered:library.selectVisible()}
-            QQC.MenuItem {text:qsTr("Clear selection");enabled:library.markedImages().length>0;onTriggered:library.setSelection([],"")}
+            QQC.MenuItem {text:qsTr("Select All Shown");enabled:library.visibleImages().length>0;onTriggered:library.selectVisible()}
+            QQC.MenuItem {text:qsTr("Clear Selection");enabled:library.markedImages().length>0;onTriggered:library.setSelection([],"")}
             QQC.MenuItem {text:qsTr("Preview");visible:!library.multiSelected;onTriggered:library.openImagePreview(library.menuUrl)}
         }
         function folderUrlForPath(path){
@@ -574,13 +574,13 @@ Window {
             objectName:"libraryFolderContextMenu"
             QQC.MenuItem {
                 objectName:"folderCreateSingleSet"
-                text:qsTr("Create Single Monitor set…")
+                text:qsTr("Create Single Monitor Set…")
                 enabled:!engine.assignmentError&&library.folderHasArtwork(library.folderMenuPath)
                 onTriggered:library.createFolderSet("single",library.folderMenuPath)
             }
             QQC.MenuItem {
                 objectName:"folderCreateMultiSet"
-                text:qsTr("Create Multi-Monitor set…")
+                text:qsTr("Create Multi-Monitor Set…")
                 enabled:!engine.assignmentError&&Object.keys(engine.assignmentDisplays).length>=2&&library.folderHasArtwork(library.folderMenuPath)
                 onTriggered:library.createFolderSet("multi",library.folderMenuPath)
             }
@@ -837,31 +837,31 @@ Window {
             }
             QQC.MenuItem {
                 visible:engine.sourceMode===0 && library.markedImages().length>0
-                text:qsTr("Create Single Monitor set…")
+                text:qsTr("Create Single Monitor Set…")
                 enabled:!engine.assignmentError
                 onTriggered:library.openCollections(library.markedImages())
             }
             QQC.MenuItem {
                 visible:library.expertControls&&engine.sourceMode===0 && library.multiSelected
-                text:qsTr("Create scene from %1 selected images…").arg(library.marked.length)
+                text:qsTr("Create Scene from %1 Selected Images…").arg(library.marked.length)
                 enabled:!engine.assignmentError && Object.keys(engine.assignmentDisplays).length>=library.marked.length
                 onTriggered:library.createSelectedSet()
             }
             QQC.MenuItem {
                 visible:engine.sourceMode===0&&library.multiSelected
                 objectName:"contextCreateMultiMonitorSet"
-                text:qsTr("Create Multi-Monitor set…")
+                text:qsTr("Create Multi-Monitor Set…")
                 enabled:!engine.assignmentError&&Object.keys(engine.assignmentDisplays).length>=2
                 onTriggered:library.createMultiMonitorSet()
             }
             QQC.MenuItem {
                 objectName:"contextDiscoverScenes"
                 visible:library.expertControls&&engine.sourceMode===0&&library.multiSelected
-                text:qsTr("Discover scenes…")
+                text:qsTr("Discover Scenes…")
                 enabled:!engine.assignmentError&&Object.keys(engine.assignmentDisplays).length>=2
                 onTriggered:library.createBulkSets()
             }
-            QQC.MenuItem {text:qsTr("Display on this desktop");visible:!library.multiSelected && (engine.sourceMode!==0 || displayRows.length===0);enabled:visible && engine.eligible().indexOf(library.menuUrl)>=0;onTriggered:engine.selectWallpaper(library.menuUrl)}
+            QQC.MenuItem {text:qsTr("Display on This Desktop");visible:!library.multiSelected && (engine.sourceMode!==0 || displayRows.length===0);enabled:visible && engine.eligible().indexOf(library.menuUrl)>=0;onTriggered:engine.selectWallpaper(library.menuUrl)}
             Instantiator {
                 model:engine.sourceMode===0 && !library.multiSelected?library.displayRows:[]
                 delegate:QQC.MenuItem {
@@ -875,7 +875,7 @@ Window {
             }
             QQC.MenuSeparator {visible:engine.sourceMode===0}
             QQC.MenuItem {
-                text:qsTr("Assign to displays…");visible:engine.sourceMode===0
+                text:qsTr("Assign to Displays…");visible:engine.sourceMode===0
                 enabled:visible && Object.keys(engine.assignmentDisplays).length>0 && !engine.assignmentError
                 onTriggered:library.openAssignments(library.markedImages())
             }
@@ -896,7 +896,7 @@ Window {
             QQC.MenuItem {text:qsTr("Preview");visible:!library.multiSelected;onTriggered:library.openImagePreview(library.menuUrl)}
             QQC.MenuItem {text:engine.favourites.indexOf(library.menuUrl)>=0?qsTr("Remove favourite"):qsTr("Add favourite");visible:!library.multiSelected;enabled:engine.files().indexOf(library.menuUrl)>=0;onTriggered:engine.toggleLibraryFavourite(library.menuUrl)}
             QQC.MenuItem {text:engine.excluded.indexOf(library.menuUrl)>=0?qsTr("Include in solo rotation"):qsTr("Exclude from solo rotation");visible:!library.multiSelected;enabled:engine.files().indexOf(library.menuUrl)>=0;onTriggered:engine.toggleExcluded(library.menuUrl)}
-            QQC.MenuItem {text:qsTr("Open image");visible:!library.multiSelected;onTriggered:Qt.openUrlExternally(library.menuUrl)}
+            QQC.MenuItem {text:qsTr("Open Image");visible:!library.multiSelected;onTriggered:Qt.openUrlExternally(library.menuUrl)}
             QQC.MenuItem {text:qsTr("Open Containing Folder");visible:!library.multiSelected&&String(library.menuUrl).indexOf("file:")===0;onTriggered:{if(!fileManagerBridge.showContainingFolder(library.menuUrl)){library.actionNotice=qsTr("Could not open containing folder.");library.actionError=true}}}
         }
         onAssignmentModeChanged: if (visible) refresh()
@@ -920,7 +920,7 @@ Window {
         }
         QQC.Dialog {
             id: assignmentDialog
-            title: qsTr("Assign wallpapers to displays")
+            title: qsTr("Assign Wallpapers to Displays")
             anchors.centerIn: parent
             width: Math.min(library.width-32,580)
             modal: true
@@ -979,7 +979,7 @@ Window {
                 }
                 QQC.Label {visible:assignmentDialog.problem!=="";text:assignmentDialog.problem;color:Native.Appearance.colors.danger;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                 ArcaneButton {
-                    text:qsTr("Clear assignments — use filename rules")
+                    text:qsTr("Clear Assignments — Use Filename Rules")
                     Layout.fillWidth:true
                     enabled:!engine.assignmentError
                     onClicked:assignmentDialog.save([])
@@ -988,7 +988,7 @@ Window {
                     Item {Layout.fillWidth:true}
                     ArcaneButton {text:qsTr("Cancel");onClicked:assignmentDialog.close()}
                     ArcaneButton {
-                        text:qsTr("Save assignments")
+                        text:qsTr("Save Assignments")
                         enabled:assignmentDialog.chosen.length>0 && !engine.assignmentError
                         onClicked:assignmentDialog.save(assignmentDialog.chosen)
                     }
@@ -1069,7 +1069,7 @@ Window {
                 visible:library.setupOffered
                 Layout.fillWidth:true
                 QQC.Label {text:qsTr("New to Arcane Wallpaper Engine? Configure displays, sources and rotation with the optional setup wizard.");color:library.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                ArcaneButton {text:qsTr("Get started");onClicked:library.openSetupWizard()}
+                ArcaneButton {text:qsTr("Get Started");onClicked:library.openSetupWizard()}
                 ArcaneToolButton {objectName:"dismissSetupInvitation";text:qsTr("Dismiss");icon.name:"window-close";display:QQC.AbstractButton.IconOnly;Accessible.name:text;QQC.ToolTip.visible:hovered;QQC.ToolTip.text:text;onClicked:library.dismissSetupInvitation()}
             }
             QQC.Label {visible:library.setupSuccessNotice;Layout.fillWidth:true;text:qsTr("Setup complete — your wallpaper settings are ready.");color:Native.Appearance.colors.success;wrapMode:Text.WordWrap}
@@ -1089,8 +1089,8 @@ Window {
                 visible:!!library.libraryPickMode&&library.pageIndex!==0
                 Layout.fillWidth:true
                 QQC.Label {text:qsTr("Wallpaper selection in progress · %1 selected").arg(library.markedImages().length);color:library.muted;Layout.fillWidth:true;elide:Text.ElideRight}
-                ArcaneButton {text:qsTr("Resume selection");onClicked:library.navigate(0)}
-                ArcaneButton {text:qsTr("Cancel selection");onClicked:library.finishSetLibrarySelection(false,"",true)}
+                ArcaneButton {text:qsTr("Resume Selection");onClicked:library.navigate(0)}
+                ArcaneButton {text:qsTr("Cancel Selection");onClicked:library.finishSetLibrarySelection(false,"",true)}
             }
             StackLayout {
                 Layout.fillWidth:true;Layout.fillHeight:true;currentIndex:library.workspaceIndex
@@ -1099,13 +1099,13 @@ Window {
             RowLayout {
                 visible:!!library.libraryPickMode;Layout.fillWidth:true
                 QQC.Label {text:library.libraryPickAdding?qsTr("Add wallpapers to the current set"):library.libraryPickMode==="multi"?qsTr("Choose wallpapers for a Multi-Monitor Set"):qsTr("Choose wallpapers for a Single Monitor Set");font.bold:true;color:Native.Appearance.colors.accentText;Layout.fillWidth:true}
-                ArcaneCheckBox {visible:library.libraryPickAdding;text:qsTr("Suggested additions (%1)").arg(library.libraryPickSuggestionCount);checked:library.libraryPickSuggestedOnly;onToggled:{library.libraryPickSuggestedOnly=checked;library.refresh()}}
+                ArcaneCheckBox {visible:library.libraryPickAdding;text:qsTr("Suggested Additions (%1)").arg(library.libraryPickSuggestionCount);checked:library.libraryPickSuggestedOnly;onToggled:{library.libraryPickSuggestedOnly=checked;library.refresh()}}
                 ArcaneButton {text:qsTr("Cancel");onClicked:library.finishSetLibrarySelection(false,"")}
             }
             RowLayout {
                 Layout.fillWidth:true
                 Item {Layout.fillWidth:true;Layout.preferredWidth:1}
-                ArcaneTextField {id:search;objectName:"librarySearch";placeholderText:qsTr("Search wallpapers…");Layout.fillWidth:true;Layout.preferredWidth:720;Layout.minimumWidth:100;Layout.maximumWidth:720;onTextChanged:if(library.visible)library.refresh()}
+                ArcaneTextField {id:search;objectName:"librarySearch";placeholderText:qsTr("Search Wallpapers…");Layout.fillWidth:true;Layout.preferredWidth:720;Layout.minimumWidth:100;Layout.maximumWidth:720;onTextChanged:if(library.visible)library.refresh()}
                 Item {Layout.fillWidth:true;Layout.preferredWidth:1}
             }
             RowLayout {
@@ -1143,26 +1143,26 @@ Window {
                         closePolicy:QQC.Popup.CloseOnEscape|QQC.Popup.CloseOnPressOutside
                         contentItem:ColumnLayout {
                             spacing:8
-                            QQC.Label {text:qsTr("Library view");font.bold:true;color:Native.Appearance.colors.text}
+                            QQC.Label {text:qsTr("Library View");font.bold:true;color:Native.Appearance.colors.text}
                             Flow {
                                 Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:5
                                 ArcaneCheckBox {id:sections;visible:library.navigationMode!==0;enabled:library.navigationKey===null;text:qsTr("Sections");onToggled:library.sectionPreferencesChanged()}
-                                ArcaneToolButton {visible:sections.visible&&sections.checked;text:qsTr("Expand all");icon.name:"go-down";enabled:sections.enabled&&library.collapsed.length>0;onClicked:library.expandAll()}
-                                ArcaneToolButton {visible:sections.visible&&sections.checked;text:qsTr("Collapse all");icon.name:"go-up";enabled:sections.enabled&&library.navigationGroups.some(function(g){return library.collapsed.indexOf(g.key)<0});onClicked:library.collapseAll()}
+                                ArcaneToolButton {visible:sections.visible&&sections.checked;text:qsTr("Expand All");icon.name:"go-down";enabled:sections.enabled&&library.collapsed.length>0;onClicked:library.expandAll()}
+                                ArcaneToolButton {visible:sections.visible&&sections.checked;text:qsTr("Collapse All");icon.name:"go-up";enabled:sections.enabled&&library.navigationGroups.some(function(g){return library.collapsed.indexOf(g.key)<0});onClicked:library.collapseAll()}
                             }
                             RowLayout {
                                 visible:sections.checked&&library.navigationMode!==0&&library.navigationKey===null
                                 Layout.fillWidth:true
-                                QQC.Label {text:qsTr("Section order")}
+                                QQC.Label {text:qsTr("Section Order")}
                                 ArcaneComboBox {id:sectionSort;Layout.fillWidth:true;model:[qsTr("Folder name A–Z"),qsTr("Smallest first"),qsTr("Largest first"),qsTr("Folder name Z–A")];currentIndex:2;onActivated:library.sectionPreferencesChanged()}
                             }
-                            ArcaneCheckBox {id:compactSections;visible:sections.checked&&library.navigationMode!==0&&library.navigationKey===null;text:qsTr("Compact sections");checked:true;onToggled:library.sectionPreferencesChanged()}
-                            ArcaneCheckBox {text:qsTr("Show detailed thumbnail captions");checked:library.showTileDetails;onToggled:library.showTileDetails=checked}
-                            ArcaneCheckBox {text:qsTr("Show usage statistics on thumbnails");checked:library.showTileUsage;onToggled:library.showTileUsage=checked}
+                            ArcaneCheckBox {id:compactSections;visible:sections.checked&&library.navigationMode!==0&&library.navigationKey===null;text:qsTr("Compact Sections");checked:true;onToggled:library.sectionPreferencesChanged()}
+                            ArcaneCheckBox {text:qsTr("Show Detailed Thumbnail Captions");checked:library.showTileDetails;onToggled:library.showTileDetails=checked}
+                            ArcaneCheckBox {text:qsTr("Show Usage Statistics on Thumbnails");checked:library.showTileUsage;onToggled:library.showTileUsage=checked}
                         }
                     }
                 }
-                ArcaneCheckBox {id:thisDisplay;objectName:"libraryThisDisplayOnly";visible:engine.sourceMode===0;enabled:!library.libraryPickMode;text:qsTr("This display only");onToggled:library.refresh()}
+                ArcaneCheckBox {id:thisDisplay;objectName:"libraryThisDisplayOnly";visible:engine.sourceMode===0;enabled:!library.libraryPickMode;text:qsTr("This Display Only");onToggled:library.refresh()}
                 }
             }
             QQC.Label {
@@ -1449,8 +1449,8 @@ Window {
                     spacing:4
                     RowLayout {
                         Layout.fillWidth:true;visible:library.pageIndex===2
-                        ArcaneToolButton {visible:library.pageIndex===2;text:qsTr("Back to sets");icon.name:"go-previous";onClicked:library.navigate(1)}
-                        QQC.Label {visible:library.pageIndex===2;text:qsTr("Saved scenes");font.bold:true;color:library.muted}
+                        ArcaneToolButton {visible:library.pageIndex===2;text:qsTr("Back to Sets");icon.name:"go-previous";onClicked:library.navigate(1)}
+                        QQC.Label {visible:library.pageIndex===2;text:qsTr("Saved Scenes");font.bold:true;color:library.muted}
                         Item {Layout.fillWidth:true}
                     }
                     StackLayout {
@@ -1503,26 +1503,26 @@ Window {
                     visible:library.pageIndex===0&&!library.libraryPickMode
                     Layout.fillWidth:true;Layout.minimumWidth:0;spacing:8
                     QQC.Label {text:library.multiSelected?qsTr("%1 images selected (%2 outside this view)").arg(library.marked.length).arg(library.marked.filter(function(u){return library.entries.indexOf(u)<0}).length):library.selected?engine.filenameFor(library.selected): "";color:Native.Appearance.colors.text;elide:Text.ElideMiddle;Layout.fillWidth:true;Layout.minimumWidth:0;QQC.ToolTip.visible:truncated&&footerHover.hovered;QQC.ToolTip.text:text;HoverHandler {id:footerHover}}
-                    ArcaneButton {text:qsTr("Display now");visible:engine.sourceMode!==0&&library.selected!==""&&!library.multiSelected;enabled:visible&&engine.eligible().indexOf(library.selected)>=0;onClicked:engine.selectWallpaper(library.selected)}
+                    ArcaneButton {text:qsTr("Display Now");visible:engine.sourceMode!==0&&library.selected!==""&&!library.multiSelected;enabled:visible&&engine.eligible().indexOf(library.selected)>=0;onClicked:engine.selectWallpaper(library.selected)}
                 ArcaneToolButton {
-                    objectName:"librarySelectionActions";text:qsTr("More");icon.name:"application-menu";Accessible.name:qsTr("More library actions")
+                    objectName:"librarySelectionActions";text:qsTr("More");icon.name:"application-menu";Accessible.name:qsTr("More Library Actions")
                     onClicked:selectionActions.open()
                     QQC.Menu {
                         id:selectionActions
-                            QQC.MenuItem {text:qsTr("Assign to displays…");visible:engine.sourceMode===0&&library.markedImages().length>0;enabled:Object.keys(engine.assignmentDisplays).length>0&&!engine.assignmentError;onTriggered:library.openAssignments(library.markedImages())}
+                            QQC.MenuItem {text:qsTr("Assign to Displays…");visible:engine.sourceMode===0&&library.markedImages().length>0;enabled:Object.keys(engine.assignmentDisplays).length>0&&!engine.assignmentError;onTriggered:library.openAssignments(library.markedImages())}
                             QQC.MenuItem {text:qsTr("Select All")+"    Ctrl+A";visible:engine.sourceMode===0;enabled:library.visibleImages().length>0;onTriggered:library.selectVisible()}
                             QQC.MenuItem {text:qsTr("Clear Selection")+"    Esc";enabled:library.marked.length>0||!!library.selected;onTriggered:library.setSelection([],"")}
                             QQC.MenuSeparator {}
-                            QQC.MenuItem {text:qsTr("Create Single Monitor set…");visible:engine.sourceMode===0 && library.multiSelected;enabled:!engine.assignmentError;onTriggered:library.openCollections(library.markedImages())}
-                            QQC.MenuItem {objectName:"moreCreateMultiMonitorSet";text:qsTr("Create Multi-Monitor set…");visible:engine.sourceMode===0&&library.multiSelected;enabled:!engine.assignmentError&&Object.keys(engine.assignmentDisplays).length>=2;onTriggered:library.createMultiMonitorSet()}
-                            QQC.MenuItem {objectName:"moreDiscoverScenes";text:qsTr("Discover scenes…");visible:library.expertControls&&engine.sourceMode===0&&library.multiSelected;enabled:!engine.assignmentError&&Object.keys(engine.assignmentDisplays).length>=2;onTriggered:library.createBulkSets()}
-                            QQC.MenuItem {text:qsTr("Create scene…");visible:engine.sourceMode===0 && library.multiSelected && library.marked.length<=Object.keys(engine.assignmentDisplays).length;enabled:!engine.assignmentError;onTriggered:library.createSelectedSet()}
+                            QQC.MenuItem {text:qsTr("Create Single Monitor Set…");visible:engine.sourceMode===0 && library.multiSelected;enabled:!engine.assignmentError;onTriggered:library.openCollections(library.markedImages())}
+                            QQC.MenuItem {objectName:"moreCreateMultiMonitorSet";text:qsTr("Create Multi-Monitor Set…");visible:engine.sourceMode===0&&library.multiSelected;enabled:!engine.assignmentError&&Object.keys(engine.assignmentDisplays).length>=2;onTriggered:library.createMultiMonitorSet()}
+                            QQC.MenuItem {objectName:"moreDiscoverScenes";text:qsTr("Discover Scenes…");visible:library.expertControls&&engine.sourceMode===0&&library.multiSelected;enabled:!engine.assignmentError&&Object.keys(engine.assignmentDisplays).length>=2;onTriggered:library.createBulkSets()}
+                            QQC.MenuItem {text:qsTr("Create Scene…");visible:engine.sourceMode===0 && library.multiSelected && library.marked.length<=Object.keys(engine.assignmentDisplays).length;enabled:!engine.assignmentError;onTriggered:library.createSelectedSet()}
                             QQC.MenuItem { text: engine.favourites.indexOf(library.selected)>=0 ? qsTr("Remove favourite") : qsTr("Add favourite"); visible:library.selected!==""&&!library.multiSelected; enabled: !library.multiSelected && library.selected!=="" && engine.files().indexOf(library.selected)>=0; onTriggered: engine.toggleLibraryFavourite(library.selected) }
                             QQC.MenuItem { text: engine.excluded.indexOf(library.selected)>=0 ? qsTr("Include in solo rotation") : qsTr("Exclude from solo rotation"); visible:library.selected!==""&&!library.multiSelected; enabled: !library.multiSelected && library.selected!=="" && engine.files().indexOf(library.selected)>=0; onTriggered: engine.toggleExcluded(library.selected) }
                             QQC.MenuItem {objectName:"moreShowRelated";text:qsTr("Show Related in Library");visible:engine.sourceMode===0&&!library.multiSelected&&!!library.selected&&library.related.urls.some(function(u){return library.entries.indexOf(u)<0});onTriggered:library.showRelated()}
                             QQC.MenuItem {objectName:"moreOpenRelatedScene";text:library.related.setIds.length===1?qsTr("Open Scene…"):qsTr("Create Scene from Related Images…");visible:engine.sourceMode===0&&!library.multiSelected&&!!library.selected&&(library.related.urls.length>0||library.related.setIds.length>0);enabled:Object.keys(engine.assignmentDisplays).length>=2&&!engine.assignmentError;onTriggered:library.createRelatedSet()}
                             QQC.MenuItem {text:qsTr("Preview");visible:library.selected!==""&&!library.multiSelected;onTriggered:library.openImagePreview(library.selected)}
-                            QQC.MenuItem { text: qsTr("Open image"); visible:library.selected!==""&&!library.multiSelected; enabled: !library.multiSelected && library.selected!==""; onTriggered: Qt.openUrlExternally(library.selected) }
+                            QQC.MenuItem { text: qsTr("Open Image"); visible:library.selected!==""&&!library.multiSelected; enabled: !library.multiSelected && library.selected!==""; onTriggered: Qt.openUrlExternally(library.selected) }
                             QQC.MenuItem { text: qsTr("Statistics"); visible:library.expertControls; onTriggered: { engine.account(); dashboard.refresh(); dashboard.show(); dashboard.raise(); dashboard.requestActivate() } }
                     }
                 }
@@ -1530,7 +1530,7 @@ Window {
                 RowLayout {
                     visible:library.pageIndex===0&&!!library.libraryPickMode;Layout.fillWidth:true
                     QQC.Label {text:qsTr("%1 selected · %2 outside this view").arg(library.markedImages().length).arg(library.markedImages().filter(function(u){return library.entries.indexOf(u)<0}).length);Layout.fillWidth:true;color:Native.Appearance.colors.text}
-                    ArcaneButton {text:qsTr("Use entire folder");visible:!library.libraryPickAdding&&!!library.selectedFolderUrl();onClicked:library.finishSetLibrarySelection(true,library.selectedFolderUrl());QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Link this library folder recursively and keep its membership updated.")}
+                    ArcaneButton {text:qsTr("Use Entire Folder");visible:!library.libraryPickAdding&&!!library.selectedFolderUrl();onClicked:library.finishSetLibrarySelection(true,library.selectedFolderUrl());QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Link this library folder recursively and keep its membership updated.")}
                     ArcaneButton {objectName:"sharedLibraryConfirm";text:library.libraryPickConfirmText;highlighted:true;enabled:library.markedImages().length>0;onClicked:library.finishSetLibrarySelection(true,"")}
                 }
                 Item {visible:library.pageIndex!==0;Layout.fillWidth:true}

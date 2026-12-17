@@ -169,7 +169,7 @@ Item {
     }
     QQC.Dialog {
         id:importConfirm;objectName:"configurationImportConfirm"
-        title:qsTr("Restore configuration?");modal:true;anchors.centerIn:parent
+        title:qsTr("Restore Configuration?");modal:true;anchors.centerIn:parent
         width:Math.min(win.width-24,520)
         contentItem:ColumnLayout {
             spacing:12
@@ -180,7 +180,7 @@ Item {
                 Layout.fillWidth:true
                 Item {Layout.fillWidth:true}
                 ArcaneButton {text:qsTr("Cancel");onClicked:importConfirm.close()}
-                ArcaneButton {objectName:"confirmConfigurationImport";text:qsTr("Restore and restart Plasma");highlighted:true;enabled:win.canBackup&&!win.importing;onClicked:win.importBackup()}
+                ArcaneButton {objectName:"confirmConfigurationImport";text:qsTr("Restore and Restart Plasma");highlighted:true;enabled:win.canBackup&&!win.importing;onClicked:win.importBackup()}
             }
         }
     }
@@ -211,7 +211,7 @@ Item {
     // The browser is inline, including in Setup, so no extra modal overlay is needed.
     // The native picker remains available for KDE Places, mounts and bookmarks.
     Dialogs.FolderDialog {
-        id:chooser;objectName:"libraryFolderChooser";title:qsTr("Add wallpaper folder")
+        id:chooser;objectName:"libraryFolderChooser";title:qsTr("Add Wallpaper Folder")
         onAccepted:{legacyScanner.rememberSourceBrowserFolder(selectedFolder);win.add(selectedFolder);win.closeSourceBrowser()}
     }
     ColumnLayout {
@@ -241,7 +241,7 @@ Item {
             nameFilters:["*.png","*.jpg","*.jpeg","*.webp","*.bmp","*.avif"]
             folder:""
         }
-        QQC.Label {text:qsTr("Choose a wallpaper source folder");font.bold:true;font.pixelSize:18;color:Native.Appearance.colors.text;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+        QQC.Label {text:qsTr("Choose a Wallpaper Source Folder");font.bold:true;font.pixelSize:18;color:Native.Appearance.colors.text;Layout.fillWidth:true;wrapMode:Text.WordWrap}
         RowLayout {
             Layout.fillWidth:true
             ArcaneButton {text:qsTr("Up");enabled:String(browserModel.parentFolder)!==""&&String(browserModel.parentFolder)!==String(browserModel.folder);onClicked:sourceBrowser.navigate(browserModel.parentFolder)}
@@ -284,7 +284,7 @@ Item {
         QQC.Label {visible:!!sourceBrowser.problem;text:sourceBrowser.problem;color:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap}
         RowLayout {
             Layout.fillWidth:true
-            ArcaneButton {text:qsTr("System folder picker…");onClicked:{chooser.currentFolder=browserModel.folder;chooser.open()}}
+            ArcaneButton {text:qsTr("System Folder Picker…");onClicked:{chooser.currentFolder=browserModel.folder;chooser.open()}}
             Item {Layout.fillWidth:true}
             ArcaneButton {objectName:"cancelSourceBrowser";text:qsTr("Cancel");onClicked:win.closeSourceBrowser()}
             ArcaneButton {objectName:"confirmSourceBrowser";text:qsTr("Add This Folder");highlighted:true;enabled:browserModel.status===FolderListModel.Ready;onClicked:sourceBrowser.confirm()}
@@ -407,7 +407,7 @@ Item {
                 readonly property bool canBrowse:!!info.count&&(win.managed||win.draftMode)
                 color:canBrowse&&(rowHover.hovered||activeFocus)?Native.Appearance.colors.hover:"transparent"
                 activeFocusOnTab:canBrowse
-                Accessible.name:qsTr("Browse wallpapers from %1").arg(modelData)
+                Accessible.name:qsTr("Browse Wallpapers from %1").arg(modelData)
                 Keys.onReturnPressed:if(canBrowse)win.browseSource(modelData,info.files)
                 Keys.onSpacePressed:if(canBrowse)win.browseSource(modelData,info.files)
                 HoverHandler {id:rowHover;enabled:folderRow.canBrowse}
@@ -436,7 +436,7 @@ Item {
                         ArcaneToolButton {
                             id:folderActions
                             objectName:"folderActions_"+folderRow.modelData
-                            text:qsTr("Folder actions");display:QQC.AbstractButton.IconOnly;Accessible.name:text
+                            text:qsTr("Folder Actions");display:QQC.AbstractButton.IconOnly;Accessible.name:text
                             contentItem:ArcaneGlyph {glyph:"more";color:Native.Appearance.colors.accentText}
                             QQC.ToolTip {parent:folderActions;z:10000;visible:folderActions.hovered&&!sourceMenu.visible&&sourceTipGuard.allows(folderActions);delay:500;text:folderActions.text}
                             onClicked:sourceMenu.open()
@@ -444,7 +444,7 @@ Item {
                                 id:sourceMenu
                                 objectName:"folderMenu_"+folderRow.modelData
                                 QQC.MenuItem {
-                                    text:qsTr("Remove folder from library")
+                                    text:qsTr("Remove Folder from Library")
                                     onTriggered:win.remove(folderRow.modelData)
                                     QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Keep the files, saved sets and assignments. Apply changes to remove the folder from the library.")
                                 }
@@ -502,7 +502,7 @@ Item {
                 QQC.Label {text:"!";font.pixelSize:22;font.bold:true;color:Native.Appearance.colors.warning}
                 ColumnLayout {
                     Layout.fillWidth:true;spacing:3
-                    QQC.Label {text:qsTr("Unsaved folder changes");font.bold:true;color:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {text:qsTr("Unsaved Folder Changes");font.bold:true;color:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {
                         text:(win.addedCount||win.removedCount?qsTr("%1 to add · %2 to remove. ").arg(win.addedCount).arg(win.removedCount):"")+qsTr("Apply changes to save them. Closing or restarting without applying will discard the draft.")
                         color:Native.Appearance.colors.text;Layout.fillWidth:true;wrapMode:Text.WordWrap
@@ -533,18 +533,19 @@ Item {
             }
             ArcaneToolButton {
                 objectName:"resetConfiguration";visible:win.expertControls;text:qsTr("Reset Arcane Configuration")
-                display:QQC.AbstractButton.IconOnly;Accessible.name:text;icon.name:"edit-clear-all"
+                display:QQC.AbstractButton.IconOnly;Accessible.name:text
+                contentItem:Item {ArcaneGlyph {anchors.centerIn:parent;width:22;height:22;glyph:"config-reset";color:parent.parent.enabled?Native.Appearance.colors.text:Native.Appearance.colors.disabled}}
                 enabled:win.canBackup&&!win.importing
                 QQC.ToolTip.visible:hovered;QQC.ToolTip.delay:600;QQC.ToolTip.text:text
                 onClicked:resetConfirm.open()
             }
             QQC.Label {visible:!win.canBackup;text:qsTr("Save or discard drafts to back up or restore.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight}
             Item {Layout.fillWidth:true}
-            ArcaneButton {objectName:"discardFolderChanges";text:qsTr("Discard changes");visible:win.dirty;onClicked:win.reload()}
+            ArcaneButton {objectName:"discardFolderChanges";text:qsTr("Discard Changes");visible:win.dirty;onClicked:win.reload()}
             ArcaneButton {
                 id:applySources
                 objectName:"applySourceChanges"
-                text:win.canAdoptLegacy&&!win.dirty?qsTr("Adopt folders"):qsTr("Apply changes")
+                text:win.canAdoptLegacy&&!win.dirty?qsTr("Adopt Folders"):qsTr("Apply Changes")
                 visible:win.canApply
                 onClicked:win.save()
                 highlighted:true
