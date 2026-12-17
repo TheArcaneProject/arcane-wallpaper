@@ -103,16 +103,21 @@ Item {
         if(url)next[id]=url;else delete next[id]
         members=next
     }
+    readonly property bool hasUnsavedSet:editing&&dirty
+    readonly property bool canSaveUnsavedSet:hasUnsavedSet&&memberCount>=2&&unplacedImages.length===0&&!!nameField.text.trim()&&!engine.assignmentError
+    function discardUnsavedSet(){load(editId)}
+    function saveUnsavedSet(){return save()}
     function save() {
-        if(!editing)return
+        if(!editing)return false
         refreshData()
-        if(engine.assignmentError){announce(engine.assignmentError,true);return}
-        if(editId && signature(sets[editId])!==original){announce(qsTr("This scene changed elsewhere. Reload it before saving."),true);return}
-        if(unplacedImages.length){announce(qsTr("Assign every selected image before saving."),true);return}
-        if(memberCount<2 || !nameField.text.trim()){announce(qsTr("Enter a name and choose images for at least two displays."),true);return}
+        if(engine.assignmentError){announce(engine.assignmentError,true);return false}
+        if(editId && signature(sets[editId])!==original){announce(qsTr("This scene changed elsewhere. Reload it before saving."),true);return false}
+        if(unplacedImages.length){announce(qsTr("Assign every selected image before saving."),true);return false}
+        if(memberCount<2 || !nameField.text.trim()){announce(qsTr("Enter a name and choose images for at least two displays."),true);return false}
         var result=engine.saveWallpaperSet(editId,nameField.text.trim(),members)
-        if(result.error){announce(result.error,true);return}
+        if(result.error){announce(result.error,true);return false}
         refreshData();load(result.id);announce(qsTr("wallpaper scene saved."),false)
+        return true
     }
     function activateFromGallery(id){
         if(editing||dirty)return

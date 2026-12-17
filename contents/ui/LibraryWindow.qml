@@ -177,9 +177,82 @@ Window {
             setupWizard.openDraft()
         }
         onVisibleChanged: if (visible) {setupStatus.reload();engine.reloadAssignments();loadPreferences();refresh();checkManualSetup()}
-        onClosing: {
-            if(libraryPickMode)finishSetLibrarySelection(false,"")
+        // Check every loaded editor, not just the currently visible tab.
+        property string closingDraft:""
+        function nextClosingDraft(){
+            var quick=quickMatrixLoader.item
+            if(quickMatrixDialog.visible&&quick&&(quick.dirty||quick.phase!=="review"))return "quick"
+            if(collectionsLoader.item&&collectionsLoader.item.hasUnsavedSet)return "collection"
+            if(setsLoader.item&&setsLoader.item.hasUnsavedSet)return "scene"
+            return ""
+        }
+        readonly property bool canSaveClosingDraft:closingDraft==="quick"
+            ? !!quickMatrixLoader.item&&quickMatrixLoader.item.ready&&quickMatrixLoader.item.selected.length>(quickMatrixLoader.item.original.sets||[]).length
+            : closingDraft==="collection"?!!collectionsLoader.item&&collectionsLoader.item.canSaveUnsavedSet
+            : closingDraft==="scene"?!!setsLoader.item&&setsLoader.item.canSaveUnsavedSet:false
+        function resolveWindowClose(choice){
+            var target=closingDraft
+            if(!target)return
+            if(choice==="cancel"){
+                closingDraft="";closeSetPrompt.close();return
+            }
+            if(choice==="save"&&!canSaveClosingDraft)return
+            closeSetPrompt.close();closingDraft=""
+            var ok=true
+            if(target==="quick"){
+                if(choice==="save"){
+                    quickMatrixLoader.item.commit(false)
+                    ok=!quickMatrixDialog.visible
+                }else quickMatrixDialog.close()
+            }else{
+                var editor=target==="collection"?collectionsLoader.item:setsLoader.item
+                if(choice==="save")ok=editor.saveUnsavedSet()
+                else editor.discardUnsavedSet()
+            }
+            // A failed save leaves the draft open and exposes its error.
+            if(!ok){
+                if(target!=="quick")navigate(target==="collection"?1:2)
+                return
+            }
+            Qt.callLater(function(){library.close()})
+        }
+        onClosing:function(event){
+            var target=nextClosingDraft()
+            if(target){
+                event.accepted=false
+                if(!closeSetPrompt.visible){
+                    closingDraft=target
+                    closeSetPrompt.open()
+                }
+                return
+            }
+            if(libraryPickMode)finishSetLibrarySelection(false,"",true)
             clearTemporarySelection()
+        }
+        QQC.Dialog {
+            id:closeSetPrompt
+            objectName:"closeUnsavedSetPrompt"
+            parent:library.contentItem;anchors.centerIn:parent
+            modal:true;closePolicy:QQC.Popup.CloseOnEscape
+            width:Math.min(library.width-24,470)
+            title:qsTr("Unsaved changes")
+            onRejected:library.closingDraft=""
+            contentItem:ColumnLayout {
+                spacing:12
+                QQC.Label {
+                    Layout.fillWidth:true;wrapMode:Text.WordWrap
+                    text:library.closingDraft==="scene"?qsTr("Save the changes to your scene before closing Arcane Wallpaper Engine?"):
+                        library.closingDraft==="quick"?qsTr("Save the new scenes before closing Arcane Wallpaper Engine?"):
+                        qsTr("Save the changes to your set before closing Arcane Wallpaper Engine?")
+                }
+                RowLayout {
+                    Layout.fillWidth:true
+                    Item {Layout.fillWidth:true}
+                    ArcaneButton {objectName:"cancelWindowClose";text:qsTr("Cancel");onClicked:library.resolveWindowClose("cancel")}
+                    ArcaneButton {objectName:"discardWindowClose";text:qsTr("Discard");onClicked:library.resolveWindowClose("discard")}
+                    ArcaneButton {objectName:"saveWindowClose";text:qsTr("Save");highlighted:true;enabled:library.canSaveClosingDraft;onClicked:library.resolveWindowClose("save")}
+                }
+            }
         }
         function clearTemporarySelection(){
             contextClick.cancelDrag()

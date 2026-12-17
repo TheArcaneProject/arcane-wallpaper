@@ -12,7 +12,20 @@ Item {
     property var extraMetadata:({})
     property bool suspended:false
     property color accent:Native.Appearance.colors.accent
-    readonly property bool wantsDetails:visible&&hover.hovered&&!suspended&&!!artworkUrl
+    // Some previews sit below click/drag overlays. Use the actual top-level
+    // input surface's hover coordinates instead of competing for hover events.
+    property Item hoverSource:null
+    property point hoverPosition:Qt.point(0,0)
+    property bool hoverSourceActive:false
+    property real hoverRevision:0
+    readonly property bool pointerInside:{
+        if(!hoverSource)return hover.hovered
+        var revision=hoverRevision,geometry=[x,y,width,height]
+        if(!hoverSourceActive||!visible)return false
+        var p=mapFromItem(hoverSource,hoverPosition.x,hoverPosition.y)
+        return p.x>=0&&p.y>=0&&p.x<width&&p.y<height
+    }
+    readonly property bool wantsDetails:visible&&pointerInside&&!suspended&&!!artworkUrl
     readonly property bool popupActive:popup.active
     function restart(){
         delayTimer.stop()
@@ -21,7 +34,7 @@ Item {
     }
     onWantsDetailsChanged:restart()
     onArtworkUrlChanged:restart()
-    HoverHandler {id:hover;blocking:false;acceptedDevices:PointerDevice.Mouse|PointerDevice.TouchPad}
+    HoverHandler {id:hover;enabled:!root.hoverSource;blocking:false;acceptedDevices:PointerDevice.Mouse|PointerDevice.TouchPad}
     Timer {id:delayTimer;interval:650;onTriggered:if(root.wantsDetails)popup.active=true}
     Loader {
         id:popup

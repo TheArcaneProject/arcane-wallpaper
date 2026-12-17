@@ -96,6 +96,23 @@ Item {
                        order.mapToItem(editor,0,0).y>=bottom-0.5
             },5000,"Artwork toolbar must be above the gallery and order controls below it")
         }
+        function checkArtworkHover(viewport,objectName){
+            var target
+            tryVerify(function(){
+                // Find a real, visible delegate, not a recycled offscreen one.
+                var delegate=viewport.itemAtIndex(0)
+                target=delegate?findChild(delegate,objectName):null
+                return target&&target.visible&&target.width>20&&target.height>20
+            },5000,"Missing artwork hover target: "+objectName)
+            mouseMove(target,Math.round(target.width/2),Math.round(target.height/2))
+            tryVerify(function(){return target.popupActive},5000,"Hover did not open for "+objectName)
+            var popup=findChild(target,"artworkHoverPopup")
+            tryVerify(function(){return popup&&popup.visible})
+            verify(popup.details.heading.length>0)
+            verify(popup.text.indexOf("%20")<0)
+            mouseMove(viewport,Math.round(viewport.width-3),Math.round(viewport.height-3))
+            tryVerify(function(){return !target.popupActive})
+        }
         function test_bulkWorkflow() {
             verify(catalogue.filePath.indexOf(testFixture.config + "/") === 0,
                    "Refusing to write outside the temporary catalogue")
@@ -325,6 +342,7 @@ Item {
             verify(addArtwork.visible)
             compare(addArtwork.display,QQC.AbstractButton.IconOnly)
             checkEditorGeometry(page,addArtwork,singleGallery,editorOrder)
+            checkArtworkHover(singleGallery,"singleArtworkHover")
             var savedImages=page.images.slice()
             page.images=[]
             tryVerify(function(){return !editorOrder.enabled})
@@ -359,6 +377,7 @@ Item {
             verify(matrixAdd.visible&&manualAdd.enabled&&!sceneMenu.visible)
             compare(matrixAdd.display,QQC.AbstractButton.IconOnly)
             checkEditorGeometry(review,matrixAdd,matrixGallery,order)
+            checkArtworkHover(matrixGallery,"assignedArtworkHover")
             var initialRows=review.rows.slice()
             var contextArea=findChild(review,"matrixSceneContextArea")
             tryVerify(function(){return contextArea.visible&&contextArea.enabled&&contextArea.width>0&&contextArea.height>0})

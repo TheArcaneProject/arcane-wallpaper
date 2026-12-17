@@ -155,6 +155,43 @@ Item {
             tryVerify(function(){return window.marked.length===2})
             window.close()
         }
+        function test_unsavedWindowClose(){
+            var window=createTemporaryObject(workspace,host)
+            verify(window);window.show();tryCompare(window,"visible",true)
+            tryVerify(function(){return window.entries.length===2})
+            window.openCollections(fake.urls.slice())
+            var editor=findChild(window,"monitorReviewLoader").parent
+            tryVerify(function(){return editor.editing&&editor.hasUnsavedSet})
+            var name=findChild(editor,"collectionName")
+            name.text="Window close fixture"
+            window.navigate(0)
+            window.setSelection(fake.urls.slice(),fake.urls[0])
+            var prompt=findChild(window,"closeUnsavedSetPrompt")
+            window.close()
+            tryCompare(prompt,"opened",true)
+            verify(window.visible)
+            mouseClick(findChild(window,"cancelWindowClose"))
+            tryCompare(prompt,"visible",false)
+            verify(window.visible&&editor.hasUnsavedSet)
+            compare(window.marked.length,2)
+            compare(name.text,"Window close fixture")
+            window.close();tryCompare(prompt,"opened",true)
+            mouseClick(findChild(window,"saveWindowClose"))
+            tryCompare(window,"visible",false)
+            verify(quickCatalogue.reload())
+            var id=Object.keys(quickCatalogue.data.collections).find(function(k){return quickCatalogue.data.collections[k].name==="Window close fixture"})
+            verify(!!id)
+            compare(quickCatalogue.data.collections[id].images.length,2)
+            window.show();tryCompare(window,"visible",true)
+            editor.load(id);editor.beginEdit();name.text="Discard this rename"
+            window.close();tryCompare(prompt,"opened",true)
+            mouseClick(findChild(window,"discardWindowClose"))
+            tryCompare(window,"visible",false)
+            verify(quickCatalogue.reload())
+            compare(quickCatalogue.data.collections[id].name,"Window close fixture")
+            verify(!editor.hasUnsavedSet)
+            verify(quickCatalogue.removeCollection(id,quickCatalogue.data.collections[id]),quickCatalogue.error)
+        }
         function test_closeAndNavigation(){
             var window=createTemporaryObject(workspace,host)
             verify(window)

@@ -23,6 +23,8 @@ an agreed design change. Automated tests do not replace desktop acceptance.
   recommendations, applicable relationships and readable folder names).
   Never expose raw encoded file URLs in artwork hover text. Load metadata and
   tooltip content lazily on hover; suppress while dragging or scrolling.
+  For covered artwork use the actual input surface's hover coordinates, so
+  assigned scene images and single-monitor set previews also show details.
 - Essential controls are available in normal mode; Expert Mode exposes advanced
   options only. Preserve selection, keyboard access, hover help and resize
   behaviour. A collapsed sidebar must be reopenable without changing selection.
@@ -43,6 +45,10 @@ an agreed design change. Automated tests do not replace desktop acceptance.
 - Creating a new set from Library closes a clean existing editor automatically.
   Snapshot the requested artwork/folder and offer Save, Discard or Cancel for
   genuine unsaved changes. Never silently return to an unrelated old set.
+- Closing the workspace checks every loaded set/scene draft, even on a hidden
+  tab or in quick-add review. Offer Save, Discard or Cancel. A failed save
+  must keep the editor and its error available; cancelling close preserves
+  the draft and selection. Clean editors close without a prompt.
 - Right-click **Add to Set** lists existing Single Monitor and Multi-Monitor
   sets. Single-monitor additions save directly; stay in Library and preserve
   selection, scroll and zoom. Deduplicate canonical image membership, restore

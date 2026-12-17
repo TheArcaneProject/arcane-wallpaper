@@ -50,6 +50,23 @@ Item {
         ? matrix.item.dirty||matrix.item.phase!=="review" : dirty
     readonly property bool creationCanSave:matrix.active&&matrix.item
         ? matrix.item.ready : editing&&dirty&&!!nameField.text.trim()
+    // The window can ask about a draft even while this page is hidden.
+    readonly property bool hasUnsavedSet:creationDraftDirty
+    readonly property bool canSaveUnsavedSet:creationCanSave
+    function saveUnsavedSet(){
+        if(!canSaveUnsavedSet)return false
+        if(matrix.active&&matrix.item){
+            matrix.item.commit(false)
+            return !matrix.active
+        }
+        return save(false)
+    }
+    function discardUnsavedSet(){
+        pendingCreation=null;savingForCreation=false
+        creationHandover.close()
+        if(matrix.active)matrix.active=false
+        load(editId)
+    }
     function requestCreation(mode,urls,folder){
         if((mode!=="single"&&mode!=="multi")||engine.assignmentError)return false
         var selection=Array.prototype.slice.call(urls||[])
@@ -1391,7 +1408,13 @@ Item {
                                         delegate:ArcanePreview {
                                             required property var modelData
                                             originalSource:tile.members[modelData.id]||""
-                                            ArtworkHoverDetails {anchors.fill:parent;artworkUrl:String(parent.originalSource);engine:win.engine;detailsFor:win.artworkDetailsFor;suspended:gallery.moving||tileMouse.pressed||itemMenu.visible}
+                                            ArtworkHoverDetails {
+                                                objectName:"setArtworkHover"
+                                                anchors.fill:parent;artworkUrl:String(parent.originalSource);engine:win.engine;detailsFor:win.artworkDetailsFor
+                                                hoverSource:tileMouse;hoverSourceActive:tileMouse.containsMouse
+                                                hoverPosition:Qt.point(tileMouse.mouseX,tileMouse.mouseY);hoverRevision:gallery.contentY
+                                                suspended:gallery.moving||tileMouse.pressed||itemMenu.visible
+                                            }
                                             width:Matrix.columnWidth(modelData,tile.monitorRows,Math.max(1,artwork.width-3*(tile.monitorRows.length-1)))
                                             height:artwork.height
                                             fillMode:Image.PreserveAspectFit;previewEdge:1024
@@ -1401,7 +1424,13 @@ Item {
                                 }
                                 ArcanePreview {
                                     anchors.fill:parent;visible:!win.setsMode;originalSource:win.setsMode?"":tile.modelData;fillMode:Image.PreserveAspectFit;previewEdge:1024;asynchronous:true
-                                    ArtworkHoverDetails {anchors.fill:parent;artworkUrl:tile.modelData;engine:win.engine;detailsFor:win.artworkDetailsFor;suspended:gallery.moving||tileMouse.pressed||itemMenu.visible}
+                                    ArtworkHoverDetails {
+                                        objectName:"singleArtworkHover"
+                                        anchors.fill:parent;artworkUrl:tile.modelData;engine:win.engine;detailsFor:win.artworkDetailsFor
+                                        hoverSource:tileMouse;hoverSourceActive:tileMouse.containsMouse
+                                        hoverPosition:Qt.point(tileMouse.mouseX,tileMouse.mouseY);hoverRevision:gallery.contentY
+                                        suspended:gallery.moving||tileMouse.pressed||itemMenu.visible
+                                    }
                                 }
                             }
                             QQC.Label {text:tile.label;Layout.fillWidth:true;elide:Text.ElideMiddle;color:Native.Appearance.colors.text}

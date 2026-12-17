@@ -481,7 +481,10 @@ Item {
                                 anchors.bottomMargin: 24
                                 originalSource: cell.url
                                 ArtworkHoverDetails {
+                                    objectName:"assignedArtworkHover"
                                     anchors.fill:parent;artworkUrl:cell.url;engine:root.engine
+                                    hoverSource:sceneContextArea;hoverSourceActive:sceneContextArea.hoverActive
+                                    hoverPosition:sceneContextArea.hoverPosition;hoverRevision:list.contentY
                                     detailsFor:root.artworkDetailsFor
                                     extraMetadata:metadata.details[cell.url]||{}
                                     suspended:list.moving||cellDrag.pressed||drop.containsDrag||sceneMenu.visible
@@ -541,7 +544,12 @@ Item {
                 text: qsTr("No complete automatic matches. Right-click here and choose Add Empty Scene, then assign images to the displays.")
             }
         }
-        SceneContextArea {objectName:"matrixSceneContextArea";anchors.fill:parent}
+        SceneContextArea {
+            id:sceneContextArea;objectName:"matrixSceneContextArea";anchors.fill:parent
+            readonly property bool hoverActive:sceneHover.hovered
+            readonly property point hoverPosition:sceneHover.point.position
+            HoverHandler {id:sceneHover;blocking:false;acceptedDevices:PointerDevice.Mouse|PointerDevice.TouchPad}
+        }
         GalleryZoomWheel {
             anchors.fill:parent
             onZoomRequested:function(steps){root.thumbnail=Math.max(72,Math.min(640,Math.round(root.thumbnail+16*steps)))}
