@@ -616,6 +616,7 @@ Item {
                 objectName:"matrixOrderMode"
                 visible:root.phase==="review"&&!root.quickAddMode
                 Layout.preferredWidth:implicitWidth;Layout.minimumWidth:0
+                Layout.minimumHeight:implicitHeight;Layout.preferredHeight:implicitHeight
                 mode:root.mode
                 enabled:root.phase==="review"&&!root.quickAddMode&&root.playable.length>=2
                 onModeRequested:function(mode){root.mode=mode}

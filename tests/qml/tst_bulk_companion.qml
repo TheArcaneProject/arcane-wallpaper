@@ -79,6 +79,23 @@ Item {
             return Object.keys(catalogue.data.sets || {}).length
         }
 
+        // Layouts and Flow recalculate on a polish pass, particularly after
+        // changing draft mode or loading a new editor. Check actual settled
+        // viewport bounds, including the containing toolbar, not transient
+        // child positions during the change.
+        function checkEditorGeometry(editor,add,gallery,order) {
+            var toolbar=add.parent
+            var footer=order.parent
+            tryVerify(function(){
+                if(!add.visible||!order.visible||gallery.height<=0||gallery.width<=0||
+                   toolbar.height<=0||footer.height<=0||order.height<=0)return false
+                var top=gallery.mapToItem(editor,0,0).y
+                var bottom=gallery.mapToItem(editor,0,gallery.height).y
+                return toolbar.mapToItem(editor,0,toolbar.height).y<=top+0.5&&
+                       footer.mapToItem(editor,0,0).y>=bottom-0.5&&
+                       order.mapToItem(editor,0,0).y>=bottom-0.5
+            },5000,"Artwork toolbar must be above the gallery and order controls below it")
+        }
         function test_bulkWorkflow() {
             verify(catalogue.filePath.indexOf(testFixture.config + "/") === 0,
                    "Refusing to write outside the temporary catalogue")
@@ -288,8 +305,7 @@ Item {
             var addArtwork=findChild(page,"setAddArtwork")
             verify(addArtwork.visible)
             compare(addArtwork.display,QQC.AbstractButton.IconOnly)
-            verify(addArtwork.mapToItem(page,0,addArtwork.height).y<=singleGallery.mapToItem(page,0,0).y)
-            verify(editorOrder.mapToItem(page,0,0).y>=singleGallery.mapToItem(page,0,singleGallery.height).y)
+            checkEditorGeometry(page,addArtwork,singleGallery,editorOrder)
             var savedImages=page.images.slice()
             page.images=[]
             tryVerify(function(){return !editorOrder.enabled})
@@ -323,8 +339,7 @@ Item {
             var sceneMenu=findChild(review,"matrixSceneContextMenu")
             verify(matrixAdd.visible&&manualAdd.enabled&&!sceneMenu.visible)
             compare(matrixAdd.display,QQC.AbstractButton.IconOnly)
-            verify(matrixAdd.mapToItem(review,0,matrixAdd.height).y<=matrixGallery.mapToItem(review,0,0).y)
-            verify(order.mapToItem(review,0,0).y>=matrixGallery.mapToItem(review,0,matrixGallery.height).y)
+            checkEditorGeometry(review,matrixAdd,matrixGallery,order)
             var initialRows=review.rows.slice()
             mouseClick(matrixGallery,Math.round(matrixGallery.width/2),Math.round(matrixGallery.height/2),Qt.RightButton)
             tryCompare(sceneMenu,"visible",true)

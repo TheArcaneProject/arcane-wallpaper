@@ -1387,6 +1387,7 @@ Item {
                     DisplayOrderButtons {
                         objectName:"setEditorOrderMode"
                         Layout.fillWidth:true;Layout.minimumWidth:0
+                        Layout.minimumHeight:implicitHeight;Layout.preferredHeight:implicitHeight
                         mode:win.orderMode
                         enabled:win.effectiveImages.length>=2||win.setIds.length>=2
                         onModeRequested:function(mode){win.setSequenceMode(mode)}
