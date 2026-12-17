@@ -1168,7 +1168,7 @@ Window {
                 readonly property bool managedCentralLibrary:!!engine.displayEndpoint && engine.displayEndpoint.managedLibrary
                 readonly property bool relevantLegacyError:engine.sourceMode===0 && !!engine.recursiveError && (!managedCentralLibrary || (thisDisplay.checked && !engine.groupActive && !engine.collectionActive))
                 visible:!!engine.assignmentError || (engine.sourceMode===0 && engine.assignmentDisplayId==="") || relevantLegacyError
-                text:engine.assignmentError || (relevantLegacyError?engine.recursiveError:qsTr("Register this display in Display Manager to use explicit assignments."))
+                text:engine.assignmentError || (relevantLegacyError?engine.recursiveError:qsTr("Go to the Displays tab to register your monitors."))
                 color:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap
             }
             RowLayout {

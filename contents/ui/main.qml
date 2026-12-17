@@ -391,7 +391,7 @@ WallpaperItem {
     }
     PlasmaCore.Action {
         id: displaysAction
-        text: qsTr("Display Manager")
+        text: qsTr("Displays")
         icon.name: "video-display"
         onTriggered: root.openLibrary(4)
     }
