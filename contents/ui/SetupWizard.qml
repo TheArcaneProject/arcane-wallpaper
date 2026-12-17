@@ -92,7 +92,7 @@ QQC.Dialog {
     function initializeSingleChoice(){
         if(singleChoiceInitialised)return
         singleChoiceInitialised=true
-        singleChoice=firstRun&&!catalogueSnapshot.setupInvitationDismissed&&singleTarget&&enabledSourceCount>0?"all":"keep"
+        singleChoice=freshPlaybackSetup&&singleTarget&&enabledSourceCount>0?"all":"keep"
         var endpoint=singleTarget&&liveEndpoints.find(function(r){return r.id===singleTarget.id})
         if(endpoint&&endpoint.intervalSeconds>=5){playbackSeconds=endpoint.intervalSeconds;singleDuration.load(playbackSeconds)}
     }
@@ -284,7 +284,7 @@ QQC.Dialog {
     property int playbackSeconds:300
     property string playbackCollectionId:""
     property var plannedRotations:[]
-    readonly property var playbackTargets:Draft.playbackTargets(companionDisplays,liveEndpoints)
+    readonly property var playbackTargets:Draft.physicalPlaybackTargets(Draft.playbackTargets(companionDisplays,liveEndpoints),displays)
     readonly property var usedRotationIds:plannedRotations.reduce(function(ids,row){return ids.concat(row.ids)},[])
     readonly property var availablePlaybackTargets:playbackTargets.filter(function(row){return usedRotationIds.indexOf(row.id)<0})
     readonly property var matchingSets:Draft.compatibleSets(playbackIds,playbackCollectionId?{}:savedSets,
@@ -333,7 +333,7 @@ QQC.Dialog {
     }
     function rotationTitle(row){return row.kind==="sync"?qsTr("Multi-Monitor"):qsTr("Single Monitor")}
     function rotationReviewText(){
-        if(singleDisplayRoute)return singleChoice==="keep"?qsTr("Keep current settings"):qsTr("Every %1 · %2").arg(intervalText(playbackSeconds)).arg(singleOrder==="filename"?qsTr("Sequential"):qsTr("Shuffle"))
+        if(singleDisplayRoute)return singleChoice==="keep"?(freshPlaybackSetup?qsTr("Configure rotation later — no wallpaper will start automatically."):qsTr("Keep current settings")):qsTr("Every %1 · %2").arg(intervalText(playbackSeconds)).arg(singleOrder==="filename"?qsTr("Sequential"):qsTr("Shuffle"))
         var rows=Draft.rotationOperations(rotationDraft())
         return rows.length?rows.map(function(row){return rotationTitle(row)+": "+rotationSummary(row)}).join("\n"):freshPlaybackSetup?qsTr("Rotation will be configured later. No wallpaper will start automatically."):qsTr("Your rotation preferences stay as they are.")
     }
@@ -1611,7 +1611,7 @@ QQC.Dialog {
                             ArcaneTextField {objectName:"wizardSingleSetName";placeholderText:qsTr("Set name");text:root.singleSetName;onTextEdited:root.singleSetName=text;Layout.fillWidth:true}
                             ArcaneButton {objectName:"wizardSingleChooseImages";text:qsTr("Choose wallpapers… (%1)").arg(root.setImages.length);enabled:root.sourceReady;onClicked:setImagePicker.open()}
                         }
-                        QQC.RadioButton {objectName:"wizardSingleKeep";text:root.firstRun?qsTr("Configure rotation later"):qsTr("Keep my current settings");checked:root.singleChoice==="keep";QQC.ButtonGroup.group:singleChoiceGroup;onClicked:root.singleChoice="keep"}
+                        QQC.RadioButton {objectName:"wizardSingleKeep";text:root.freshPlaybackSetup?qsTr("Configure rotation later"):qsTr("Keep my current settings");checked:root.singleChoice==="keep";QQC.ButtonGroup.group:singleChoiceGroup;onClicked:root.singleChoice="keep"}
                         QQC.Label {visible:!root.singleTarget;text:qsTr("Remember an available display on the Displays page to start rotation, or finish setup and configure it later.");color:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                         QQC.Label {visible:root.singleChoice!=="keep"&&!root.sourceReady;text:qsTr("Waiting for wallpaper folders to finish scanning…");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                         QQC.Label {text:qsTr("A set is a collection of wallpapers. Choose all wallpapers to keep the set linked to your selected sources, or choose specific artwork.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}

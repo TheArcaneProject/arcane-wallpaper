@@ -42,6 +42,22 @@ assert.deepEqual(plain(unique.rotation.queue),["b"]);
 assert.deepEqual(plain(unique.rotation.seen),["a"]);
 assert.equal(ctx.snapshot(rotation,Array(220).fill("a"),Array(221).fill("b"),"b",true).back.length,200);
 assert.equal(ctx.snapshot(rotation,Array(220).fill("a"),Array(221).fill("b"),"b",true).forward.length,200);
+// Deleted collection histories are removed even if they were not the active
+// source. A missing catalogue is not proof of deletion. Folder histories and
+// existing but currently unbound collections retain their exact records.
+const histories={...sessions,[other]:ctx.fresh(other,true),[folder]:ctx.fresh(folder,false)};
+assert.equal(ctx.pruneDeletedCollections(histories,null),histories);
+assert.equal(ctx.pruneDeletedCollections(histories,{a:{},b:{}}),histories);
+const pruned=ctx.pruneDeletedCollections(histories,{b:{name:"Offline set"}});
+assert.deepEqual(plain(Object.keys(pruned).sort()),[other,folder].sort());
+assert.deepEqual(plain(pruned[other]),plain(histories[other]));
+assert.equal(Object.keys(histories).length,3);
+assert.equal(ctx.isDeletedCollection(key,{b:{}}),true);
+assert.equal(ctx.isDeletedCollection(other,{b:{}}),false);
+assert.equal(ctx.isDeletedCollection(folder,{}),false);
+assert.equal(ctx.isDeletedCollection(key,null),false);
+assert.equal(ctx.isDeletedCollection("collection:",{}),false);
+assert.equal(ctx.pruneDeletedCollections(pruned,{b:{}}),pruned);
 console.log("Independent playback session checks passed");
 
  // Synchronous batching: configuration is staged normally; nested actions

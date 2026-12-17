@@ -23,6 +23,9 @@ Native.DisplayControl {
     function publishCatalogue() {
         if (!catalogue || !engine || !engine.initialized) return
         var data=catalogue.data
+        // Do this before the assignment-key early return: deleting an unused
+        // collection may not change assignments, displays or saved scenes.
+        if(!catalogue.error&&engine.pruneIndependentSessions)engine.pruneIndependentSessions(data.collections||{})
         var id=registeredDisplayId(data.displays || {})
         var key=JSON.stringify([id,data.displays || {},data.assignments || {},data.sets || {},catalogue.error])
         if (key===snapshotKey) return

@@ -718,6 +718,7 @@ WallpaperItem {
     // KConfig already belongs to the individual Plasma wallpaper instance.
     // Keep sessions by source key in that configuration, separate from group state.
     property var independentSessions: ({})
+    property var knownIndependentCollections:null
     property var legacyIndependent: null
     property string independentKey: ""
     property bool restoringIndependent: false
@@ -763,8 +764,21 @@ WallpaperItem {
         save();persistPlayback();libraryRevision++;refreshLibrary()
         return ""
     }
+    function pruneIndependentSessions(collections){
+        // Invoked only after a valid catalogue read, including on startup.
+        // Retain histories when the catalogue is unreadable; never rewrite a
+        // malformed saved document that we deliberately could not decode.
+        knownIndependentCollections=collections
+        if(legacyIndependent&&Independent.isDeletedCollection(legacyIndependent.rotation.folder,collections))legacyIndependent=null
+        if(!independentWritable)return
+        var next=Independent.pruneDeletedCollections(independentSessions,collections)
+        if(next===independentSessions)return
+        independentSessions=next
+        wallpaper.configuration.IndependentPlayback=JSON.stringify({schemaVersion:1,sessions:next})
+        requestConfigurationWrite()
+    }
     function rememberIndependent(){
-        if(!independentKey||restoringIndependent||state.folder!==independentKey)return
+        if(!independentKey||restoringIndependent||state.folder!==independentKey||Independent.isDeletedCollection(independentKey,knownIndependentCollections))return
         // An out-of-pool one-off override is not a persistent rotation member.
         var shown=manualOverride?(back[back.length-1]||state.current):currentImage
         var record=Independent.snapshot(state,back,forward,shown,wallpaper.configuration.Paused)

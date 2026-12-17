@@ -46,6 +46,13 @@ assert.deepEqual(plain(ctx.chosen(proposals,["a","b","c"])),[{name:"Pair",member
 
 const targets=ctx.playbackTargets([{id:"a"},{id:"b"},{id:"draft:DP-1"},{id:"c"}],[{id:"a",available:true,local:true},{id:"b",available:true,local:true,group:"existing"},{id:"c",available:true,local:true,linked:true}]);
 assert.deepEqual(plain(targets.map(x=>x.id)),["a","draft:DP-1"]);
+const desktopOrder=ctx.physicalPlaybackTargets([{id:"right"},{id:"unknown"},{id:"draft:DP-1"},{id:"below"}],[
+    {displayId:"right",status:"matched",uniqueConnector:true,x:2560,y:0},
+    {connector:"DP-1",uniqueConnector:true,x:-880,y:0},
+    {displayId:"below",status:"matched",uniqueConnector:true,x:2560,y:1440}
+]);
+assert.deepEqual(plain(desktopOrder.map(row=>row.id)),["draft:DP-1","right","below","unknown"]);
+assert.deepEqual(plain(ctx.physicalPlaybackTargets(targets,[]).map(row=>row.id)),["a","draft:DP-1"]);
 const saved={one:{members:{a:"1","draft:DP-1":"2"}},other:{members:{a:"1",b:"2"}}};
 assert.equal(ctx.compatibleSets(["draft:DP-1","a"],saved,[]).length,1);
 assert.equal(ctx.compatibleSets(["a"],saved,[]).length,0);

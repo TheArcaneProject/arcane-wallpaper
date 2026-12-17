@@ -172,3 +172,9 @@ This specification supersedes the earlier seven-step presentation. Implementatio
 - Pre-release: eliminate orphaned deleted-set playback sessions safely, verify existing backup contents and restoration, recovery backup, clean-install/upgrade on Site B, real Berzerker first-run and reconfiguration, performance and functional regression, documentation/packaging. Do not merge/release without explicit approval.
 
 Observed on Berzerker: after fresh multi-display setup with four discovered scenes and no rotation choice, both desktops remained black; the library retained eight images. Wizard completion left the main window visibly dimmed, closing/reopening did not help, Plasma restart restored brightness. Investigate the cause rather than assume a modal overlay.
+
+### Source browsing and playback history maintenance
+
+- Sources and Setup share an inline folder browser with cached image previews, a folder-only confirmation, path entry, Up/Home and an optional KDE system folder picker. Remember the last readable location for the lifetime of Plasma; browsing does not persist or modify the catalogue. Cross-restart persistence is not implemented.
+- On every successfully read catalogue, remove independent playback histories only for deleted collection IDs. Do not discard histories for existing unbound collections, ordinary folders, unavailable mounts or unreadable catalogues; preserve malformed session documents unchanged. Do not recreate a deleted collection history while switching away from it. Synchronized group session cleanup remains the existing native runtime responsibility.
+- Order wizard rotation targets by verified desktop geometry, left-to-right then top-to-bottom; keep unknown positions in stable order at the end. The canonical IDs in saved transaction plans are unchanged.

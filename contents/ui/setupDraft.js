@@ -57,6 +57,24 @@ function playbackTargets(displays,live) {
         return !!endpoint&&endpoint.available&&endpoint.local&&!endpoint.linked&&!endpoint.group
     })
 }
+// Visual selection order follows verified physical desktop geometry. This
+// does not change canonical ID ordering used in the transactional review.
+function physicalPlaybackTargets(targets,screens) {
+    function screenFor(row){
+        return (screens||[]).find(function(screen){
+            return row.id.indexOf("draft:")===0?screen.connector===row.id.slice(6)&&screen.uniqueConnector:
+                screen.displayId===row.id&&screen.status==="matched"&&screen.uniqueConnector;
+        });
+    }
+    function positioned(screen){return screen&&Number.isFinite(screen.x)&&Number.isFinite(screen.y);}
+    return targets.map(function(row,index){return {row:row,index:index,screen:screenFor(row)};})
+        .sort(function(a,b){
+            var av=!!positioned(a.screen),bv=!!positioned(b.screen);
+            if(av!==bv)return av?-1:1;
+            if(av)return a.screen.x-b.screen.x||a.screen.y-b.screen.y||a.index-b.index;
+            return a.index-b.index;
+        }).map(function(entry){return entry.row;});
+}
 function compatibleSets(ids,saved,drafts) {
     if(ids.length<2||new Set(ids).size!==ids.length)return []
     var signature=JSON.stringify(ids.slice().sort())

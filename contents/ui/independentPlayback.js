@@ -31,6 +31,20 @@ function snapshot(rotation,back,forward,display,paused) {
 function fresh(key,paused) {
     return snapshot({folder:key,current:"",seen:[],queue:[]},[],[],"",paused);
 }
+// Only a successfully read catalogue is evidence that a saved set was deleted.
+// Unbound but existing sets, ordinary folders and unavailable mounts survive.
+function isDeletedCollection(key,collections) {
+    return typeof key==="string"&&key.indexOf("collection:")===0&&key.length>11&&
+        !!collections&&typeof collections==="object"&&!Array.isArray(collections)&&
+        !Object.prototype.hasOwnProperty.call(collections,key.slice(11));
+}
+function pruneDeletedCollections(sessions,collections) {
+    var stale=Object.keys(sessions).filter(function(key){return isDeletedCollection(key,collections);});
+    if(!stale.length)return sessions;
+    var next=Object.assign({},sessions);
+    stale.forEach(function(key){delete next[key];});
+    return next;
+}
 function get(sessions,key,legacy,paused) {
     var saved=Object.prototype.hasOwnProperty.call(sessions,key)?sessions[key]:null;
     if(!valid(saved,key))saved=valid(legacy,key)?legacy:null;
