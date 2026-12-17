@@ -153,6 +153,16 @@ inline bool capture(const QString &root,QJsonObject &archive,QString &error){
         {"activeContainments",QJsonArray::fromStringList(parts.active)},{"wallpaperGroups",parts.groups}};
     return validate(archive,error)&&compatible(archive,parts,error);
 }
+// A reset uses the same validated archive and containment scope as restore.
+// The catalogue payload is validated but not installed when cataloguePresent is false.
+inline bool resetTarget(const QString &root,QJsonObject &archive,QString &error){
+    if(!capture(root,archive,error))return false;
+    archive.insert("cataloguePresent",false);
+    archive.insert("playback",QJsonValue(QJsonValue::Null));
+    archive.insert("wallpaperGroups",QJsonObject{});
+    archive.insert("reset",true);
+    return validate(archive,error);
+}
 inline QByteArray mergePlasma(const PlasmaParts &parts,const QJsonObject &groups){
     auto bytes=parts.other;
     if(!bytes.isEmpty()&&!bytes.endsWith('\n'))bytes.append('\n');
@@ -184,7 +194,7 @@ inline bool applyOffline(const QString &root,const QJsonObject &archive,QString 
     if(!compatible(archive,parts,error))return false;
     QJsonObject previous;
     if(!capture(root,previous,error))return false;
-    const auto backup=QDir(root).filePath("arcane/backups/before-import-"+QUuid::createUuid().toString(QUuid::WithoutBraces)+".arcane-backup.json");
+    const auto backup=QDir(root).filePath(QString("arcane/backups/")+(archive.value("reset").toBool()?"before-reset-":"before-import-")+QUuid::createUuid().toString(QUuid::WithoutBraces)+".arcane-backup.json");
     if(!writeBytes(backup,json(previous),error))return false;
     QFile::setPermissions(backup,QFileDevice::ReadOwner|QFileDevice::WriteOwner);
     recovery=backup;
@@ -232,6 +242,17 @@ public:
         QByteArray bytes;QJsonObject archive;QString error;
         if(!readReview(url,bytes,archive,error))return failure(error);
         if(ConfigurationArchive::digest(bytes)!=reviewedDigest)return failure(tr("The backup changed after review. Select it again."));
+        return launchArchive(bytes,reviewedDigest);
+    }
+    Q_INVOKABLE QVariantMap startReset(){
+        QString error;QJsonObject archive;
+        if(!ConfigurationArchive::resetTarget(root(),archive,error))return failure(error);
+        const auto bytes=ConfigurationArchive::json(archive);
+        return launchArchive(bytes,ConfigurationArchive::digest(bytes));
+    }
+private:
+    QVariantMap launchArchive(const QByteArray &bytes,const QString &reviewedDigest){
+        QString error;
         const auto stage=QDir(root()).filePath("arcane/backup-staging/"+QUuid::createUuid().toString(QUuid::WithoutBraces)+".arcane-backup.json");
         if(!ConfigurationArchive::writeBytes(stage,bytes,error))return failure(error);
         QFile::setPermissions(stage,QFileDevice::ReadOwner|QFileDevice::WriteOwner);
@@ -247,7 +268,6 @@ public:
         }
         return {{"ok",true}};
     }
-private:
     static QString root(){return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation);}
     static QVariantMap failure(const QString &error){return {{"ok",false},{"error",error}};}
     static QString localArchive(const QUrl &url){

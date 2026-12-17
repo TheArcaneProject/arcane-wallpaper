@@ -33,7 +33,7 @@ int main(int argc,char **argv){
     QString ignored;
     auto report=[&]{
         ConfigurationArchive::writeBytes(ConfigurationArchive::resultPath(root),
-            ConfigurationArchive::json({{"ok",ok},{"error",error},{"recovery",recovery},
+            ConfigurationArchive::json({{"ok",ok},{"error",error},{"recovery",recovery},{"reset",archive.value("reset").toBool()},
                 {"created",QDateTime::currentDateTimeUtc().toString(Qt::ISODate)}}),ignored);
     };
     report();

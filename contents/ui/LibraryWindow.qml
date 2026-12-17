@@ -1480,9 +1480,12 @@ Window {
                         function onShowGroups(){library.navigate(3)}}
                 }
                 Loader {id:foldersLoader;active:false;asynchronous:false
-                    onLoaded:if(item)item.backupAllowed=Qt.binding(function(){
-                        return !library.nextClosingDraft()&&!library.libraryPickMode&&!library.pendingQuickSetAdd&&!(library.setupWizard&&library.setupWizard.visible)
-                    })
+                    onLoaded:if(item){
+                        item.expertControls=Qt.binding(function(){return library.expertControls})
+                        item.backupAllowed=Qt.binding(function(){
+                            return !library.nextClosingDraft()&&!library.libraryPickMode&&!library.pendingQuickSetAdd&&!(library.setupWizard&&library.setupWizard.visible)
+                        })
+                    }
                     Connections {target:foldersLoader.item;function onReturnToLibrary(){library.navigate(0)}
                         function onBrowseSource(path,urls){library.browseSource(path,urls)}}
                 }

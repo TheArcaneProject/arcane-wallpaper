@@ -60,5 +60,28 @@ int main(int argc,char **argv){
     // Lock contention and validation failures never replace an existing file.
     QLockFile lock(cataloguePath(root)+".lock");if(!lock.tryLock(0))return 23;
     if(applyOffline(root,archive,rejected,error))return 24;
+    lock.unlock();
+    // Exercise reset through the same offline write and rollback path.
+    const auto artwork=QDir(root).filePath("artwork.png"),cache=QDir(root).filePath("preview-cache/preview.png");
+    if(!writeBytes(artwork,"artwork",error)||!writeBytes(cache,"cache",error))return 25;
+    QJsonObject reset;
+    if(!resetTarget(root,reset,error)||!reset.value("reset").toBool())return 26;
+    QString resetRecovery;
+    if(!applyOffline(root,reset,resetRecovery,error)||!QFileInfo::exists(resetRecovery)||
+       !resetRecovery.contains("before-reset-")||QFileInfo::exists(cataloguePath(root))||
+       QFileInfo::exists(sessionPath(root)))return 27;
+    QByteArray cleared;
+    if(!readBytes(plasmaPath(root),cleared,error)||!splitPlasma(cleared).groups.isEmpty()||
+       splitPlasma(cleared).active!=splitPlasma(actual).active||cleared!=splitPlasma(actual).other||
+       !QFileInfo::exists(artwork)||!QFileInfo::exists(cache))return 28;
+    QJsonObject fresh;
+    if(!capture(root,fresh,error)||fresh.value("cataloguePresent").toBool()||
+       fresh.value("catalogue").toObject().value("setupCompleted").toBool())return 29;
+    QJsonObject recoveryArchive;
+    if(!readObject(resetRecovery,recoveryArchive,error)||recoveryArchive.value("catalogue")!=archive.value("catalogue")||
+       recoveryArchive.value("wallpaperGroups")!=archive.value("wallpaperGroups"))return 30;
+    QString undoRecovery;
+    if(!applyOffline(root,recoveryArchive,undoRecovery,error)||!capture(root,fresh,error)||
+       fresh.value("catalogue")!=archive.value("catalogue")||fresh.value("playback")!=archive.value("playback"))return 31;
     return 0;
 }

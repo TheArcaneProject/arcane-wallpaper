@@ -14,6 +14,7 @@ Item {
     signal browseSource(string path,var urls)
     property bool embedded:false
     property bool backupAllowed:true
+    property bool expertControls:false
     readonly property bool canBackup:!draftMode&&!dirty&&backupAllowed
     property var backupReview:({})
     property url selectedBackup:""
@@ -32,13 +33,21 @@ Item {
         importing=true
         setNotice(qsTr("Configuration restore started. Plasma will restart."),false)
     }
+    function resetConfiguration(){
+        if(!expertControls||!canBackup||importing)return
+        resetConfirm.close()
+        var result=backup.startReset()
+        if(!result.ok){setNotice(result.error,true);return}
+        importing=true
+        setNotice(qsTr("Configuration reset started. Plasma will restart."),false)
+    }
     property bool restoreNoticeShown:false
     function showRestoreResult(){
         if(draftMode||restoreNoticeShown)return
         restoreNoticeShown=true
         var result=backup.lastResult()
         if(result.created){
-            var message=result.ok?qsTr("Configuration restored successfully."):qsTr("Configuration restore failed: %1").arg(result.error)
+            var message=result.reset?(result.ok?qsTr("Configuration reset successfully."):qsTr("Configuration reset failed: %1").arg(result.error)):(result.ok?qsTr("Configuration restored successfully."):qsTr("Configuration restore failed: %1").arg(result.error))
             if(result.recovery)message+=" "+qsTr("Recovery backup: %1").arg(result.recovery)
             setNotice(message,!result.ok)
             noticeExpiry.stop()
@@ -172,6 +181,22 @@ Item {
                 Item {Layout.fillWidth:true}
                 ArcaneButton {text:qsTr("Cancel");onClicked:importConfirm.close()}
                 ArcaneButton {objectName:"confirmConfigurationImport";text:qsTr("Restore and restart Plasma");highlighted:true;enabled:win.canBackup&&!win.importing;onClicked:win.importBackup()}
+            }
+        }
+    }
+    QQC.Dialog {
+        id:resetConfirm;objectName:"configurationResetConfirm"
+        title:qsTr("Reset Arcane Configuration?");modal:true;anchors.centerIn:parent
+        width:Math.min(win.width-24,520)
+        contentItem:ColumnLayout {
+            spacing:12
+            QQC.Label {Layout.fillWidth:true;wrapMode:Text.WordWrap;text:qsTr("Reset Arcane to its first-run state? All saved sources, scenes, sets, display registrations, preferences and playback history will be cleared. Artwork, preview cache, existing backups and other Plasma settings will be kept.")}
+            QQC.Label {Layout.fillWidth:true;wrapMode:Text.WordWrap;color:Native.Appearance.colors.warning;text:qsTr("A recovery backup will be created automatically before resetting. Plasma will close and restart.")}
+            RowLayout {
+                Layout.fillWidth:true
+                Item {Layout.fillWidth:true}
+                ArcaneButton {objectName:"cancelConfigurationReset";text:qsTr("Cancel");onClicked:resetConfirm.close()}
+                ArcaneButton {objectName:"confirmConfigurationReset";text:qsTr("Reset and Restart Plasma");enabled:win.expertControls&&win.canBackup&&!win.importing;onClicked:win.resetConfiguration()}
             }
         }
     }
@@ -505,6 +530,13 @@ Item {
                 contentItem:Item {ArcaneGlyph {anchors.centerIn:parent;width:22;height:22;glyph:"config-import";color:parent.parent.enabled?Native.Appearance.colors.text:Native.Appearance.colors.disabled}}
                 QQC.ToolTip.visible:hovered;QQC.ToolTip.text:text
                 onClicked:importDialog.open()
+            }
+            ArcaneToolButton {
+                objectName:"resetConfiguration";visible:win.expertControls;text:qsTr("Reset Arcane Configuration")
+                display:QQC.AbstractButton.IconOnly;Accessible.name:text;icon.name:"edit-clear-all"
+                enabled:win.canBackup&&!win.importing
+                QQC.ToolTip.visible:hovered;QQC.ToolTip.delay:600;QQC.ToolTip.text:text
+                onClicked:resetConfirm.open()
             }
             QQC.Label {visible:!win.canBackup;text:qsTr("Save or discard drafts to back up or restore.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight}
             Item {Layout.fillWidth:true}

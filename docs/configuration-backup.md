@@ -26,3 +26,7 @@ A loss of power during a multi-file restore is not a single-filesystem
 transaction; retain the external export and the recovery archive. The helper
 does not remove backups automatically. Backups include local filenames,
 display identifiers and preferences: store them privately.
+
+### Expert Mode reset
+
+Sources exposes Reset Arcane Configuration beside Export and Import only in Expert Mode, with no unsaved drafts. Confirmation uses the offline restoration helper to remove only Arcane wallpaper groups, the catalogue and playback session; it leaves the active Plasma containments, artwork, preview cache and other Plasma settings intact. A `before-reset-*.arcane-backup.json` recovery archive is captured after Plasma stops and can be restored using Import Configuration. Reset is not performed if validation, backup or lock acquisition fails. As with import, individual writes use QSaveFile and rollback, not a multi-file crash-atomic transaction.

@@ -97,13 +97,24 @@ Item {
             compare(importButton.text,"Import Configuration")
             verify(exportButton.enabled&&importButton.enabled)
             verify(exportButton.x<importButton.x)
+            var resetButton=findChild(page,"resetConfiguration"),resetDialog=findChild(page,"configurationResetConfirm")
+            verify(resetButton&&resetDialog&&!resetButton.visible)
+            page.expertControls=true
+            tryVerify(function(){return resetButton.visible&&resetButton.enabled})
+            mouseClick(resetButton)
+            tryCompare(resetDialog,"visible",true)
+            mouseClick(findChild(page,"cancelConfigurationReset"))
+            tryCompare(resetDialog,"visible",false)
+            compare(host.saves,0)
             page.edit(host.folder,"recursive",false)
-            verify(!exportButton.enabled&&!importButton.enabled)
+            verify(!exportButton.enabled&&!importButton.enabled&&!resetButton.enabled)
             page.reload()
             page.backupAllowed=false
             verify(!exportButton.enabled&&!importButton.enabled)
             page.backupAllowed=true
-            verify(exportButton.enabled&&importButton.enabled)
+            verify(exportButton.enabled&&importButton.enabled&&resetButton.enabled)
+            page.expertControls=false
+            verify(!resetButton.visible)
             tryVerify(function(){return !!folderItem("browseFolder")})
             compare(folderItem("folderStatus").text,"Ready")
             var browse=folderItem("browseFolder")
