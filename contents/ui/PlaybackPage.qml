@@ -292,6 +292,8 @@ Item {
     onTargetKeyChanged:{applyInterval();if(duration)duration.load(observedInterval>0?observedInterval/1000:300);sampleCountdown()}
     readonly property var selected:targets.find(function(t){return t.kind+":"+t.id===targetKey})||({})
     readonly property bool grouped:selected.kind==="group"
+    readonly property bool emptyPlayback:!!selected.id&&!!selected.available&&!selected.legacy&&!selected.waiting&&selected.count===0
+    readonly property string emptyPlaybackMessage:grouped?(selected.linkedSource?qsTr("Waiting for compatible scenes in the linked folder. Playback will recover automatically."):qsTr("No readable scenes in this set. Restore its files or edit the set to add available scenes.")):qsTr("No readable wallpapers in this source. Restore the files or choose a different set.")
     readonly property bool sequentialPlayback:selected.orderMode==="custom"||selected.orderMode==="filename"
     readonly property string orderStatusText:{
         if(!sequentialPlayback)return qsTr("Shuffled Playback")
@@ -585,7 +587,7 @@ Item {
             Row {
                 spacing:6
                 QQC.Label {
-                    text:page.sessionView==="group"?qsTr("Playing"):qsTr("Display")
+                    objectName:"playbackTargetLabel";text:page.sessionView==="group"?(page.emptyPlayback?qsTr("Set"):qsTr("Playing")):qsTr("Display")
                     color:Native.Appearance.colors.muted;anchors.verticalCenter:parent.verticalCenter
                 }
                 ArcaneComboBox {
@@ -711,7 +713,7 @@ Item {
                                     }
                                 }
                                 function syncCache(){
-                                    if(!previewCache||!page.visible)return
+                                    if(!previewCache||!page||!page.visible)return
                                     if(cacheTarget!==page.targetKey){
                                         previewCache.clear();recentSources=[];cacheTarget=page.targetKey
                                     }
@@ -792,7 +794,7 @@ Item {
                             }
                         }
                     }
-                    QQC.Label {anchors.centerIn:parent;visible:!page.previewMonitorIds.length;text:qsTr("No current wallpaper available");color:Native.Appearance.colors.muted}
+                    QQC.Label {anchors.centerIn:parent;objectName:"emptyArtworkMessage";visible:!page.previewMonitorIds.length;text:page.emptyPlayback?page.emptyPlaybackMessage:qsTr("No current wallpaper available");width:Math.max(0,parent.width-32);horizontalAlignment:Text.AlignHCenter;wrapMode:Text.WordWrap;color:Native.Appearance.colors.muted}
                     QQC.Label {
                         objectName:"previewLoading"
                         readonly property bool holding:page.presentedTarget===page.targetKey&&Object.keys(page.presentedImages).length>0
@@ -818,7 +820,7 @@ Item {
                         }
                         QQC.Label {
                             objectName:"rotationStatus"
-                            text:!page.selected.available?qsTr("Offline"):page.selected.waiting?(page.selected.unavailableFolders||[]).length?qsTr("Waiting for unavailable folder"):qsTr("Waiting for folder scan"):page.selected.paused?qsTr("Paused"):page.selected.timerRunning?"":qsTr("Not advancing automatically")
+                            text:!page.selected.available?qsTr("Offline"):page.emptyPlayback?(page.grouped?qsTr("No Available Scenes"):qsTr("No Available Wallpapers")):page.selected.waiting?(page.selected.unavailableFolders||[]).length?qsTr("Waiting for unavailable folder"):qsTr("Waiting for folder scan"):page.selected.paused?qsTr("Paused"):page.selected.timerRunning?"":qsTr("Not advancing automatically")
                             visible:!!text
                             color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight
                         }
@@ -890,7 +892,7 @@ Item {
                         y:rotationControls.singleRow?(rotationControls.height-height)/2:0
                         paused:!!page.selected.paused
                         canPrevious:!!page.selected.available&&!!page.selected.canPrevious
-                        canPause:!!page.selected.available&&(page.grouped?page.selected.count>0:!!page.selected.local&&!page.selected.legacy)
+                        canPause:!!page.selected.available&&!page.emptyPlayback&&(page.grouped?page.selected.count>0:!!page.selected.local&&!page.selected.legacy)
                         canNext:!!page.selected.available&&!!page.selected.canNext
                         onCommand:function(action){page.command(action)}
                     }
@@ -1060,8 +1062,8 @@ Item {
                     color:Native.Appearance.colors.muted;font.pixelSize:11;Layout.fillWidth:true;wrapMode:Text.WordWrap
                 }
                 QQC.Label {
-                    visible:queueList.count===0;Layout.fillWidth:true;wrapMode:Text.WordWrap;color:Native.Appearance.colors.muted
-                    text:page.selected.legacy?qsTr("Legacy duo queue is not exposed. Use the desktop controls."):page.showHistory?qsTr("No recorded history yet."):((page.selected.orderMode==="custom"||page.selected.orderMode==="filename")?qsTr("End of sequence. The next cycle starts at the first eligible saved entry."):qsTr("No remaining items in this cycle. A new shuffled queue is generated when the next cycle starts."))
+                    objectName:"emptyQueueMessage";visible:queueList.count===0;Layout.fillWidth:true;wrapMode:Text.WordWrap;color:Native.Appearance.colors.muted
+                    text:page.emptyPlayback?(page.grouped?qsTr("No available scenes to queue."):qsTr("No available wallpapers to queue.")):page.selected.legacy?qsTr("Legacy duo queue is not exposed. Use the desktop controls."):page.showHistory?qsTr("No recorded history yet."):((page.selected.orderMode==="custom"||page.selected.orderMode==="filename")?qsTr("End of sequence. The next cycle starts at the first eligible saved entry."):qsTr("No remaining items in this cycle. A new shuffled queue is generated when the next cycle starts."))
                 }
             }
         }

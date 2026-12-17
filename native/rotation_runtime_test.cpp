@@ -251,6 +251,26 @@ int main(int argc,char **argv){
         if(fresh.isEmpty())return failed(80);
         const auto rule=cat.data().value("collections").toMap().value(fresh).toMap().value("monitorFolder").toMap();
         if(!WallpaperCatalogue::monitorFolderRows(rule,{QUrl::fromLocalFile(p).toString(),QUrl::fromLocalFile(r).toString()}).isEmpty())return failed(81);
+        // Replace the complete source directory while its linked set is active.
+        if(!QDir(duo).removeRecursively())return failed(108);
+        live.refresh();
+        if(live.state(groupId).value("count").toInt()!=0||
+           !live.state(groupId).value("current").toString().isEmpty()||
+           !live.state(groupId,left).value("url").toString().isEmpty()||
+           live.state(groupId).value("timerRunning").toBool())return failed(109);
+        elapsed.restart();
+        while(elapsed.elapsed()<1000){QCoreApplication::processEvents();QThread::msleep(10);}
+        const auto replacementLeft=duo+"/21x9-replacement.png",replacementRight=duo+"/16x9-replacement.png";
+        if(!QDir().mkpath(duo)||!write(replacementLeft)||!write(replacementRight))return failed(110);
+        elapsed.restart();
+        while(elapsed.elapsed()<8000&&live.state(groupId).value("count").toInt()!=1){
+            QCoreApplication::processEvents();QThread::msleep(10);
+        }
+        if(live.groupFor(left)!=groupId||live.state(groupId).value("count").toInt()!=1||
+           live.state(groupId,left).value("url").toString()!=QUrl::fromLocalFile(replacementLeft).toString()||
+           live.state(groupId,right).value("url").toString()!=QUrl::fromLocalFile(replacementRight).toString()||
+           !live.state(groupId).value("paused").toBool()||
+           live.state(groupId).value("interval").toInt()!=60000)return failed(111);
     }
     {
         // Sequential setup operations must advance only the verified snapshot,
@@ -344,6 +364,32 @@ int main(int argc,char **argv){
             if(!reader.command(groupId,"next").isEmpty()||
                 !matches(reader,groupId,sceneIds.at(2)))return failed(101);
         }
+    }
+    {
+        // A curated set must not acquire unrelated files after replacement.
+        const auto root=dir.filePath("manual-source"),manualPath=dir.filePath("manual-replacement.json");
+        if(!QDir().mkpath(root))return failed(112);
+        auto write=[](const QString &p){QFile f(p);return f.open(QIODevice::WriteOnly)&&f.write("fixture")==7;};
+        const auto x=root+"/old-left.png",y=root+"/old-right.png";
+        if(!write(x)||!write(y))return failed(113);
+        WallpaperCatalogue cat(manualPath);
+        const auto a=cat.createDisplay("Left","DP-1","left"),b=cat.createDisplay("Right","DP-2","right");
+        const auto scene=cat.saveSet("","Original",{{a,QUrl::fromLocalFile(x)},{b,QUrl::fromLocalFile(y)}});
+        const auto pool=cat.saveCollection("",{},"Manual",{},{scene});
+        RotationRuntime manual(manualPath);
+        if(pool.isEmpty()||!manual.startSynchronised({a,b},pool,90).isEmpty())return failed(114);
+        const auto group=manual.groupFor(a);
+        if(!QDir(root).removeRecursively()||!QDir().mkpath(root)||!write(root+"/new-left.png")||!write(root+"/new-right.png"))return failed(115);
+        manual.refresh();
+        if(manual.state(group).value("count").toInt()!=0||manual.state(group).value("linkedSource").toBool()||
+           !manual.state(group).value("current").toString().isEmpty()||
+           manual.state(group).value("timerRunning").toBool())return failed(116);
+        if(!write(x)||!write(y))return failed(117);
+        manual.refresh();
+        if(manual.state(group).value("current").toString()!=scene||
+           manual.state(group,a).value("url").toString()!=QUrl::fromLocalFile(x).toString()||
+           manual.state(group).value("interval").toInt()!=90000||manual.state(group).value("count").toInt()!=1||
+           !cat.reload()||cat.data().value("collections").toMap().value(pool).toMap().value("sets").toStringList()!=QStringList{scene})return failed(118);
     }
     qInfo()<<"Rotation runtime checks passed";return 0;
 }

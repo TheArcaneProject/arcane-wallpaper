@@ -65,6 +65,14 @@ int main(int argc,char **argv){
     if(!waitFor([&]{return !scanner.scanning()&&scanner.files().size()==1;}))return 19;
     const auto next=root+"/new.png";
     if(!write(next)||!waitFor([&]{return !scanner.scanning()&&scanner.files().contains(url(next));}))return 20;
+    const auto replaceable=root+"/Replaceable",old=replaceable+"/old.png",replacement=replaceable+"/new.png";
+    if(!QDir().mkpath(replaceable)||!write(old))return 23;
+    scanner.setFolders({{replaceable,recursive}});
+    if(!waitFor([&]{return !scanner.scanning()&&scanner.files().contains(url(old));}))return 24;
+    if(!QDir(replaceable).removeRecursively())return 25;
+    if(!waitFor([&]{return !scanner.scanning()&&scanner.status().value(replaceable)=="unavailable"&&scanner.files().isEmpty();}))return 26;
+    if(!QDir().mkpath(replaceable)||!write(replacement))return 27;
+    if(!waitFor([&]{return !scanner.scanning()&&scanner.status().value(replaceable)=="ready"&&scanner.files()==QStringList{url(replacement)};}))return 28;
     scanner.setFolders({});
     if(!waitFor([&]{return !scanner.scanning()&&scanner.files().isEmpty();}))return 21;
     qInfo()<<"Library source checks passed";return 0;

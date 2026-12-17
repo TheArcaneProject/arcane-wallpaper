@@ -177,6 +177,27 @@ Item {
             compare(page.targetKey,"")
             compare(fake.commands,0)
         }
+        function test_emptySetAndRecovery(){
+            click("synchronisedSession")
+            var original=fake.rows[2]
+            fake.rows=[fake.rows[0],fake.rows[1],Object.assign({},original,{count:0,current:"",images:{},upcomingRows:[],historyRows:[],timerRunning:false,linkedSource:false})]
+            page.refresh()
+            tryCompare(page,"emptyPlayback",true)
+            compare(findChild(page,"playbackTargetLabel").text,"Set")
+            compare(findChild(page,"rotationStatus").text,"No Available Scenes")
+            compare(findChild(page,"emptyQueueMessage").text,"No available scenes to queue.")
+            verify(findChild(page,"emptyArtworkMessage").text.indexOf("edit the set")>=0)
+            verify(!findChild(page,"togglePlayback").enabled)
+            fake.rows=[fake.rows[0],fake.rows[1],Object.assign({},fake.rows[2],{linkedSource:true})]
+            page.refresh()
+            verify(findChild(page,"emptyArtworkMessage").text.indexOf("linked folder")>=0)
+            fake.rows=[fake.rows[0],fake.rows[1],original]
+            page.refresh()
+            tryCompare(page,"emptyPlayback",false)
+            tryCompare(findChild(page,"playbackTargetLabel"),"text","Playing")
+            tryCompare(findChild(page,"togglePlayback"),"enabled",true)
+            compare(fake.commands,0)
+        }
         function test_playbackOrderStatus(){
             fake.rows=fake.rows.map(function(row){return row.kind==="group"?Object.assign({},row,{collectionId:"test-playing-set",orderMode:"filename",sequencePosition:2,sequenceCount:3}):row})
             page.refresh()

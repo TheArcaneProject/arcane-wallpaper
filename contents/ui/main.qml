@@ -71,7 +71,7 @@ WallpaperItem {
         var history=linkedRequested?[]:back.slice().reverse().filter(function(u){return available.indexOf(u)>=0})
         var sequence=sequentialCollection?sequenceOrder(available):[]
         var next={sequencePosition:sequence.indexOf(currentImage)+1,sequenceCount:sequence.length,current:currentImage,source:collectionActive?collectionState.name:linkedRequested?qsTr("Legacy duo"):sourceMode===1?qsTr("Wallhaven"):qsTr("Folder rotation"),
-            paused:effectivePaused,interval:rotationSeconds*1000,timerRunning:rotationRunning,
+            paused:effectivePaused,interval:rotationSeconds*1000,timerRunning:rotationRunning,count:available.length,
             waiting:collectionWaiting,unavailableFolders:collectionWaiting?(collectionState.unavailable||[]):[],
             upcoming:queue,history:history,legacy:linkedRequested,local:sourceMode===0,
             canNext:!linkedRequested&&playbackReady&&available.length>1,canPrevious:!linkedRequested&&playbackReady&&history.length>0,
@@ -222,7 +222,10 @@ WallpaperItem {
         if(groupActive) {
             manualOverride=""
             wasPaused=effectivePaused
+            // Do not keep a deleted scene painted after all readable members disappear.
+            // Keep the arrangement and resume when an eligible scene returns.
             if(next.url)display(next.url,false)
+            else if(next.count===0)display("",false)
             refreshLibrary()
         } else if(wasActive) {
             manualOverride=""

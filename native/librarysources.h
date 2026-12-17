@@ -146,7 +146,21 @@ signals:
 private:
     static QUrl &lastBrowserFolder(){static QUrl value=QUrl::fromLocalFile(QDir::homePath());return value;}
     bool updateWatches(const QStringList &paths) {
-        const QSet<QString> desired(paths.cbegin(),paths.cend());
+        QSet<QString> desired(paths.cbegin(),paths.cend());
+        // A watch on a deleted source disappears with its directory inode.
+        // Retain the nearest existing parent to detect a recreated root.
+        for(auto it=folders_.cbegin();it!=folders_.cend();++it){
+            if(!it.value().toMap().value("enabled").toBool())continue;
+            const auto root=LibrarySources::path(it.key());
+            if(root.isEmpty())continue;
+            QString parent=QFileInfo(root).absolutePath();
+            while(!QFileInfo(parent).isDir()){
+                const auto next=QFileInfo(parent).absolutePath();
+                if(next==parent)break;
+                parent=next;
+            }
+            if(QFileInfo(parent).isDir())desired.insert(QDir::cleanPath(parent));
+        }
         const auto existing=directoryWatcher_.directories();
         const QSet<QString> current(existing.cbegin(),existing.cend());
         const auto removed=(current-desired).values();

@@ -165,7 +165,9 @@ public:
         result.insert("members",record.value("members"));result.insert("error",error());
         const auto collectionId=record.value("collectionId").toString();
         result.insert("collectionId",collectionId);
-        result.insert("collectionName",catalogue_.data().value("collections").toMap().value(collectionId).toMap().value("name"));
+        const auto collection=catalogue_.data().value("collections").toMap().value(collectionId).toMap();
+        result.insert("collectionName",collection.value("name"));
+        result.insert("linkedSource",!collection.value("monitorFolder").toMap().value("path").toString().isEmpty());
         if(engine){
             const auto set= catalogue_.data().value("sets").toMap().value(result.value("current").toString()).toMap();
             result.insert("setName",set.value("name"));
