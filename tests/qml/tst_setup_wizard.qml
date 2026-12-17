@@ -543,7 +543,7 @@ Item {
             var menu=wizard.sceneSelectionActions
             verify(!!gallery,"Scene gallery not found")
             verify(!!menu,"Scene selection menu not found")
-            tryVerify(function(){return !!wizard.setSceneCard(0)},"Scene card not created")
+            tryVerify(function(){return !!wizard.setSceneCard(0)},5000,"Scene card not created")
             var card=wizard.setSceneCard(0)
             tryVerify(function(){return gallery.visible&&card.visible&&card.width>0&&card.height>0})
             verify(card.checked)
