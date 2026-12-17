@@ -49,6 +49,26 @@ Item {
         function init(){host.reset();browseSpy.clear()}
         function cleanup(){fakeScanner.scanning=false;fakeScanner.changed();host.width=1150;host.reset()}
         function folderItem(name){return findChild(page,name+"_"+host.folder)}
+        function test_configurationResultDismissal_data(){
+            return [{tag:"successful reset",ok:true,reset:true},{tag:"failed restore",ok:false,reset:false}]
+        }
+        function test_configurationResultDismissal(data){
+            verify(testCatalogueIsolation.seedConfigurationResult(data.ok,data.reset))
+            page.showRestoreResult()
+            var notice=findChild(page,"configurationResultNotice")
+            var dismiss=findChild(page,"dismissConfigurationResult")
+            verify(notice&&dismiss)
+            tryVerify(function(){return notice.visible&&dismiss.visible&&dismiss.enabled&&dismiss.width>=34&&dismiss.height>=34})
+            verify(page.restoreResult.message.indexOf("Recovery backup:")>=0)
+            wait(80)
+            mouseClick(dismiss)
+            tryCompare(notice,"visible",false)
+            verify(!page.restoreResult.created)
+            verify(!testCatalogueIsolation.configurationResultExists())
+            verify(testCatalogueIsolation.configurationRecoveryExists())
+            page.showRestoreResult()
+            compare(notice.visible,false)
+        }
         function test_sourceBrowser(){
             var add=findChild(page,"addLibraryFolder")
             var browser=findChild(page,"sourceBrowser")

@@ -43,16 +43,29 @@ Item {
         setNotice(qsTr("Configuration reset started. Plasma will restart."),false)
     }
     property var restoreResult:({})
+    property var dismissedRestoreResult:({})
     function dismissRestoreResult(){
         restoreExpiry.stop()
-        if(restoreResult.created)backup.acknowledgeResult(restoreResult.created,restoreResult.recovery||"")
+        var result=restoreResult
+        // Dismiss the visible notice even if the report cannot be removed.
+        // Acknowledgement never removes the recovery archive.
+        dismissedRestoreResult=result
         restoreResult=({})
+        if(result.created){
+            try {
+                if(!backup.acknowledgeResult(String(result.created),String(result.recovery||"")))
+                    console.warn("Arcane: configuration result could not be acknowledged")
+            } catch(error) {
+                console.warn("Arcane: configuration result acknowledgement failed: "+error)
+            }
+        }
     }
     Timer {id:restoreExpiry;interval:15000;repeat:false;onTriggered:win.dismissRestoreResult()}
     function showRestoreResult(){
         if(draftMode||restoreResult.created)return
         var result=backup.lastResult()
-        if(result.created){
+        if(result.created&&!(result.created===dismissedRestoreResult.created&&
+                (result.recovery||"")===(dismissedRestoreResult.recovery||""))){
             var message=result.reset?(result.ok?qsTr("Configuration reset successfully."):qsTr("Configuration reset failed: %1").arg(result.error)):(result.ok?qsTr("Configuration restored successfully."):qsTr("Configuration restore failed: %1").arg(result.error))
             if(result.recovery)message+=" "+qsTr("Recovery backup: %1").arg(result.recovery)
             restoreResult=Object.assign({},result,{message:message})
@@ -520,7 +533,13 @@ Item {
             objectName:"configurationResultNotice";visible:!!win.restoreResult.created;Layout.fillWidth:true
             QQC.Label {text:win.restoreResult.message||"";color:win.restoreResult.ok?Native.Appearance.colors.success:Native.Appearance.colors.danger;Layout.fillWidth:true;wrapMode:Text.WordWrap}
             ArcaneButton {visible:!!win.restoreResult.recoveryFolder;text:qsTr("Open Backup Folder");onClicked:Qt.openUrlExternally(win.restoreResult.recoveryFolder)}
-            ArcaneToolButton {objectName:"dismissConfigurationResult";text:qsTr("Dismiss");display:QQC.AbstractButton.IconOnly;contentItem:ArcaneGlyph {glyph:"cancel";color:Native.Appearance.colors.text} onClicked:win.dismissRestoreResult()}
+            ArcaneToolButton {
+                objectName:"dismissConfigurationResult";text:qsTr("Dismiss");display:QQC.AbstractButton.IconOnly
+                Layout.minimumWidth:34;Layout.preferredWidth:34;Layout.minimumHeight:34;Layout.preferredHeight:34
+                Accessible.name:text;QQC.ToolTip.visible:hovered;QQC.ToolTip.text:text
+                contentItem:Item {ArcaneGlyph {anchors.centerIn:parent;width:18;height:18;glyph:"cancel";color:Native.Appearance.colors.text}}
+                onClicked:win.dismissRestoreResult()
+            }
         }
         QQC.Label {objectName:"folderNotice";visible:win.notice!=="";text:win.notice;color:win.problem?Native.Appearance.colors.danger:Native.Appearance.colors.success;Layout.fillWidth:true;wrapMode:Text.WordWrap}
         RowLayout {

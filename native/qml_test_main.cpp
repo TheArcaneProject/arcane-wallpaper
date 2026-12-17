@@ -11,6 +11,9 @@
 #include <QStandardPaths>
 #include <QFile>
 #include <QSaveFile>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QUuid>
 
 class Setup : public QObject {
     Q_OBJECT
@@ -18,8 +21,25 @@ public:
     QString root;
     QByteArray savedCatalogue;
     bool freshCatalogueActive=false, catalogueExisted=false;
+    QString fixtureRecovery;
+    QString configurationResultPath() const {return QDir(root).filePath("config/arcane/last-configuration-restore.json");}
     QString cataloguePath() const {return QDir(root).filePath("config/arcane/wallpaper-library.json");}
 public slots:
+    bool seedConfigurationResult(bool ok,bool reset){
+        if(QFileInfo::exists(configurationResultPath()))return false;
+        fixtureRecovery=QDir(root).filePath("config/arcane/backups/fixture-"+QUuid::createUuid().toString(QUuid::WithoutBraces)+".arcane-backup.json");
+        if(!QDir().mkpath(QFileInfo(fixtureRecovery).absolutePath()))return false;
+        QSaveFile archive(fixtureRecovery);
+        const QByteArray payload("{}");
+        if(!archive.open(QIODevice::WriteOnly)||archive.write(payload)!=payload.size()||!archive.commit())return false;
+        const QJsonObject report{{"created",QUuid::createUuid().toString(QUuid::WithoutBraces)},
+                                 {"recovery",fixtureRecovery},{"ok",ok},{"reset",reset},{"error",ok?QString():QStringLiteral("Fixture restore failure")}};
+        QSaveFile file(configurationResultPath());
+        const auto bytes=QJsonDocument(report).toJson();
+        return file.open(QIODevice::WriteOnly)&&file.write(bytes)==bytes.size()&&file.commit();
+    }
+    bool configurationResultExists() const {return QFileInfo::exists(configurationResultPath());}
+    bool configurationRecoveryExists() const {return !fixtureRecovery.isEmpty()&&QFileInfo::exists(fixtureRecovery);}
     bool beginFreshCatalogue(){
         if(freshCatalogueActive)return false;
         QFile file(cataloguePath());catalogueExisted=file.exists();savedCatalogue.clear();
