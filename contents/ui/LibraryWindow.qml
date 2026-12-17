@@ -164,7 +164,15 @@ Window {
         }
         Connections {
             target:library.setupWizard
-            function onClosed(){setupStatus.reload();library.refresh()}
+            function onClosed(){
+                setupStatus.reload();library.refresh()
+                var closedWizard=library.setupWizard
+                Qt.callLater(function(){
+                    if(closedWizard&&library.setupWizard===closedWizard&&!closedWizard.visible){
+                        library.setupWizard=null;closedWizard.destroy()
+                    }
+                })
+            }
             function onDestinationRequested(pageIndex){library.navigate(0);library.setupSuccessNotice=true;setupNoticeTimer.restart()}
         }
         function openSetupWizard(){

@@ -16,6 +16,7 @@ QQC.Dialog {
     id:root
     required property var engine
     signal destinationRequested(int pageIndex)
+    property bool completedDestinationPending:false
     // Review playback is entirely local to the dialog.
     property var demoTracks:[]
     property real demoSeconds:0
@@ -102,6 +103,7 @@ QQC.Dialog {
             playbackSeconds>=5&&playbackSeconds<=86400
     }
     function playbackCard(index){return playbackRepeater.itemAt(index)}
+    function playbackModeOption(index){return modeRepeater.itemAt(index)}
     function canVisit(index){
         return visible&&!catalogueApplying&&!committed&&Number.isInteger(index)&&
             stageIds.indexOf(index)>=0&&visitedPages.indexOf(index)>=0&&index!==step&&
@@ -446,6 +448,8 @@ QQC.Dialog {
             return qsTr("That scene already exists or is selected for setup.")
         return ""
     }
+    function manualArtworkItem(index){return manualPickerGrid.itemAtIndex(index)}
+    function manualChooseButton(index){var card=manualRepeater.itemAt(index);return card?card.chooseButton:null}
     function chooseManualWallpaper(id,url){
         if(!companionDisplays.some(function(d){return d.id===id})||reviewedUrls.indexOf(String(url))<0)return false
         var next=copy(manualMembers);next[id]=String(url);manualMembers=next;manualNotice="";return true
@@ -714,7 +718,7 @@ QQC.Dialog {
     function finishSetup(){
         if(!visible||step!==7||!committed||!playbackHandoffComplete)return false
         if(!persistCompletion())return false
-        close();destinationRequested(0);return true
+        completedDestinationPending=true;close();return true
     }
     readonly property bool awaitingNewDisplay:step===7&&committed&&
         !!playbackHandoffPlan&&playbackHandoffPlan.ok&&playbackHandoffPlan.operations.some(function(op){
@@ -822,7 +826,11 @@ QQC.Dialog {
         var position=stageIds.indexOf(step)
         if(position>0)navigateTo(stageIds[position-1])
     }
-    onClosed:{resetDemo();completionError="";applyController.cancel();pendingCataloguePlan=null;catalogueApplyResult=null;playbackHandoffPlan=null;playbackExpected=null;renewalReview=[];recoveryNotice="";catalogueApplyError="";reviewSnapshot=null;reviewIssues=[];catalogueSnapshot=({});resetPlayback();clearCompanions();resetManualScenes();scanStarted=false;savedSets=({});liveEndpoints=[];folders=({});originalFolders=({});displays=[];registered=({});displayNames=({});registrations=[];displayNotice="";step=0;visitedPages=[0];routeMonitorCount=-1;inventoryError=""}
+    onClosed:{
+        registrationDialog.close();setImagePicker.close();manualPicker.close();folderPreview.close()
+        resetDemo();completionError="";applyController.cancel();pendingCataloguePlan=null;catalogueApplyResult=null;playbackHandoffPlan=null;playbackExpected=null;renewalReview=[];recoveryNotice="";catalogueApplyError="";reviewSnapshot=null;reviewIssues=[];catalogueSnapshot=({});resetPlayback();clearCompanions();resetManualScenes();scanStarted=false;savedSets=({});liveEndpoints=[];folders=({});originalFolders=({});displays=[];registered=({});displayNames=({});registrations=[];displayNotice="";step=0;visitedPages=[0];routeMonitorCount=-1;inventoryError=""
+        if(completedDestinationPending){completedDestinationPending=false;destinationRequested(0)}
+    }
     QQC.Dialog {
         id:registrationDialog
         parent:root.contentItem
@@ -884,6 +892,7 @@ QQC.Dialog {
         modal:true;standardButtons:QQC.Dialog.Cancel
         background:ArcaneAmbient {radius:8;border.color:Native.Appearance.colors.border}
         contentItem:GridView {
+            id:manualPickerGrid
             clip:true;model:root.reviewedUrls;cellWidth:145;cellHeight:110
             delegate:ArcaneButton {
                 id:pickerImage
@@ -1106,6 +1115,7 @@ QQC.Dialog {
                     RowLayout {
                         Layout.fillWidth:true;spacing:10
                         Repeater {
+                            id:modeRepeater
                             model:[{key:"independent",name:qsTr("Single Monitor"),description:qsTr("Each monitor plays its own selection of wallpapers, with independent rotation intervals and playback controls.")},{key:"together",name:qsTr("Multi-Monitor"),description:qsTr("Group wallpapers into scenes that display across multiple monitors and change together. They do not have to match visually.")}]
                             delegate:ArcaneButton {
                                 id:modeOption
@@ -1165,9 +1175,11 @@ QQC.Dialog {
                             QQC.Label {text:qsTr("New scene");font.bold:true;color:Native.Appearance.colors.text}
                             ArcaneTextField {objectName:"wizardManualSceneName";Layout.fillWidth:true;placeholderText:qsTr("Scene name");text:root.manualName;onTextEdited:root.manualName=text}
                             Repeater {
+                                id:manualRepeater
                                 model:root.companionDisplays
                                 delegate:Rectangle {
                                     id:manualCard
+                                    property alias chooseButton:manualChoose
                                     required property var modelData
                                     Layout.fillWidth:true;implicitHeight:74;radius:6;color:Native.Appearance.colors.panel
                                     RowLayout {
@@ -1181,7 +1193,7 @@ QQC.Dialog {
                                             QQC.Label {text:manualCard.modelData.label;Layout.fillWidth:true;color:Native.Appearance.colors.text;font.bold:true;elide:Text.ElideRight}
                                             QQC.Label {text:root.manualMembers[manualCard.modelData.id]?root.manualMembers[manualCard.modelData.id].split("/").pop():qsTr("No wallpaper selected");Layout.fillWidth:true;color:Native.Appearance.colors.muted;elide:Text.ElideMiddle}
                                         }
-                                        ArcaneButton {objectName:"wizardChooseScene_"+manualCard.modelData.id;text:qsTr("Choose…");enabled:root.sourceReady&&root.reviewedUrls.length>0;onClicked:{manualPicker.targetId=manualCard.modelData.id;manualPicker.open()}}
+                                        ArcaneButton {id:manualChoose;objectName:"wizardChooseScene_"+manualCard.modelData.id;text:qsTr("Choose…");enabled:root.sourceReady&&root.reviewedUrls.length>0;onClicked:{manualPicker.targetId=manualCard.modelData.id;manualPicker.open()}}
                                         ArcaneToolButton {text:qsTr("Clear");display:QQC.AbstractButton.IconOnly;visible:!!root.manualMembers[manualCard.modelData.id];contentItem:ArcaneGlyph {glyph:"cancel";color:root.accent}
                                             onClicked:root.clearManualWallpaper(manualCard.modelData.id)}
                                     }
