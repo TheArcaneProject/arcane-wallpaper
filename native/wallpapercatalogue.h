@@ -35,6 +35,7 @@ public:
     QString filePath() const { return path_; }
     QVariantMap data() const { return data_.toVariantMap(); }
     QString error() const { return error_; }
+    static bool validateDocument(const QJsonObject &document){return valid(document);}
 
     Q_INVOKABLE bool reload() {
         QJsonObject fresh;

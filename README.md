@@ -99,6 +99,7 @@ Local wallpaper management works without a mandatory online account. Wallhaven s
 - [Central library](docs/central-library.md)
 - [Display management](docs/display-manager.md)
 - [Setup wizard](docs/setup-wizard.md)
+- [Configuration backup and restore](docs/configuration-backup.md)
 - [Roadmap](docs/roadmap.md)
 
 ## Licence

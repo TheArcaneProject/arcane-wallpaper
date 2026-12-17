@@ -59,6 +59,19 @@ an agreed design change. Automated tests do not replace desktop acceptance.
   membership and saved order, never start playback just by adding. Cancel
   leaves the saved set unchanged. Creation and full editing remain available.
 
+## Configuration backup and restore
+
+- Sources footer, bottom-left: compact accessible Export Configuration and
+  Import Configuration glyph buttons, separate from the settings cog.
+- Export all saved Arcane configuration: catalogue, sources, display identities,
+  assignments, sets/order, preferences, wizard status, playback sessions and
+  Arcane-specific Plasma containment groups. No images or cache.
+- Validate a selected archive and show its summary before replacement. Preserve
+  other Plasma settings. Refuse incompatible machines or containment layouts;
+  migration is separate work. Require clean drafts. Restore offline via the
+  systemd user service, with an automatic recovery archive before any writes,
+  rollback on write failure, and a result on Sources after Plasma restarts.
+
 ## Sets
 
 - One unified workspace, with Single Monitor and Multi-Monitor categories.

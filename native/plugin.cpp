@@ -4,6 +4,7 @@
 #include "recursivescanner.h"
 #include "linkedplayback.h"
 #include "wallpapercatalogue.h"
+#include "configurationbackup.h"
 #include "displaydiscovery.h"
 #include "displaycontrol.h"
 #include "librarysources.h"
@@ -32,6 +33,7 @@ public:
         qmlRegisterType<RecursiveScanner>(uri, 1, 0, "RecursiveScanner");
         qmlRegisterType<LinkedPlayback>(uri, 1, 0, "LinkedPlayback");
         qmlRegisterType<WallpaperCatalogue>(uri, 1, 0, "WallpaperCatalogue");
+        qmlRegisterType<ConfigurationBackup>(uri, 1, 0, "ConfigurationBackup");
         qmlRegisterType<DisplayDiscovery>(uri, 1, 0, "DisplayDiscovery");
         qmlRegisterType<DisplayControl>(uri, 1, 0, "DisplayControl");
         qmlRegisterType<LibrarySourceScanner>(uri, 1, 0, "LibrarySourceScanner");

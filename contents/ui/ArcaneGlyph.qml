@@ -54,6 +54,12 @@ Canvas {
             c.strokeRect(2,3,10,8);c.strokeRect(14,3,8,8)
             path([7,11,7,14]);path([4,14,10,14]);path([18,11,18,14]);path([15,14,21,14])
             path([12,15,12,23]);path([8,19,16,19]);break
+        case "config-export":
+        case "config-import":
+            path([3,14,3,21,21,21,21,14]);path([12,3,12,16])
+            if(glyph==="config-export")path([7,8,12,3,17,8])
+            else path([7,11,12,16,17,11])
+            break
         case "folder-add":
             path([2,19,2,5,9,5,12,8,22,8,22,19],true);path([8,13,16,13]);path([12,9.5,12,16.5]);break
         case "shuffle":

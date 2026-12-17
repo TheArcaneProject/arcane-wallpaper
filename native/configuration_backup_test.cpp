@@ -1,0 +1,64 @@
+#include "configurationbackup.h"
+#include <QCoreApplication>
+#include <QTemporaryDir>
+#include <QDebug>
+
+using namespace ConfigurationArchive;
+int main(int argc,char **argv){
+    QCoreApplication app(argc,argv);
+    QTemporaryDir temp;
+    if(!temp.isValid())return 1;
+    const auto root=temp.path();
+    QString error,recovery;
+    const QByteArray plasma=
+        "[Containments][1]\nwallpaperplugin=org.arcane.wallpaper\nlastScreen=0\n"
+        "[Containments][1][Wallpaper][org.arcane.wallpaper][General]\nFolder=/art/original\nMinutes=5\n"
+        "[Containments][2]\nwallpaperplugin=org.kde.image\n"
+        "[Containments][2][Wallpaper][org.kde.image][General]\nImage=file:///other.png\n"
+        "[Containments][3]\nwallpaperplugin=org.arcane.wallpaper\nlastScreen=1\n"
+        "[Containments][3][Wallpaper][org.arcane.wallpaper][General]\nFolder=/art/right\n"
+        "[General]\nsomething=other\n";
+    if(!writeBytes(plasmaPath(root),plasma,error))return 2;
+    WallpaperCatalogue catalogue(cataloguePath(root));
+    const auto a=catalogue.createDisplay("Main","DP-1","main"),b=catalogue.createDisplay("Other","HDMI-1","other");
+    if(a.isEmpty()||b.isEmpty()||!catalogue.setSetupCompleted(true))return 3;
+    const auto u=QUrl::fromLocalFile("/art/original/one.png"),v=QUrl::fromLocalFile("/art/right/two.png");
+    const auto scene=catalogue.saveSet("","Pair",{{a,u},{b,v}});
+    if(scene.isEmpty())return 4;
+    const auto collection=catalogue.saveCollectionOrdered("",{},"Ordered",{u,v},{},{},{},"custom",{v,u},{});
+    if(collection.isEmpty())return 5;
+    const QJsonObject session={{"schemaVersion",1},{"groups",QJsonObject{}}};
+    if(!writeBytes(sessionPath(root),json(session),error))return 6;
+    QJsonObject archive;
+    if(!capture(root,archive,error)){qWarning()<<error;return 7;}
+    if(archive.value("wallpaperGroups").toObject().size()!=2||archive.value("activeContainments").toArray().size()!=2)return 8;
+    if(!catalogue.renameDisplay(a,"Changed")||!catalogue.setSetupCompleted(false))return 9;
+    auto modified=plasma;modified.replace("/art/original","/art/changed");modified.replace("something=other","something=new");
+    if(!writeBytes(plasmaPath(root),modified,error)||!QFile::remove(sessionPath(root)))return 10;
+    if(!applyOffline(root,archive,recovery,error)){qWarning()<<error;return 11;}
+    if(recovery.isEmpty()||!QFileInfo::exists(recovery)||!catalogue.reload()||
+       catalogue.data().value("displays").toMap().value(a).toMap().value("label")!="Main"||
+       !catalogue.data().value("setupCompleted").toBool())return 12;
+    QJsonObject restored;
+    if(!capture(root,restored,error)||restored.value("catalogue")!=archive.value("catalogue")||
+       restored.value("playback")!=archive.value("playback")||restored.value("wallpaperGroups")!=archive.value("wallpaperGroups"))return 13;
+    QByteArray actual;if(!readBytes(plasmaPath(root),actual,error)||!actual.contains("something=new")||
+       !actual.contains("Image=file:///other.png")||actual.contains("/art/changed"))return 14;
+    QJsonObject prior;if(!readObject(recovery,prior,error)||prior.value("catalogue").toObject().value("setupCompleted").toBool())return 15;
+    auto invalid=archive;invalid.insert("machine","different");QString rejected;
+    if(applyOffline(root,invalid,rejected,error)||!rejected.isEmpty())return 16;
+    invalid=archive;auto groups=invalid.value("wallpaperGroups").toObject();groups.insert("[General]","injection=true\n");invalid.insert("wallpaperGroups",groups);
+    if(applyOffline(root,invalid,rejected,error))return 17;
+    invalid=archive;groups=invalid.value("wallpaperGroups").toObject();groups.insert(groups.keys().first(),"Folder=/art\n[General]\nBad=true\n");invalid.insert("wallpaperGroups",groups);
+    if(applyOffline(root,invalid,rejected,error))return 18;
+    invalid=archive;invalid.insert("activeContainments",QJsonArray{"999"});
+    if(applyOffline(root,invalid,rejected,error))return 19;
+    invalid=archive;invalid.insert("catalogue",QJsonObject{{"schemaVersion",99}});
+    if(applyOffline(root,invalid,rejected,error))return 20;
+    QByteArray unchanged;if(!readBytes(plasmaPath(root),unchanged,error)||unchanged!=actual)return 21;
+    QJsonObject after;if(!capture(root,after,error)||after.value("catalogue")!=restored.value("catalogue"))return 22;
+    // Lock contention and validation failures never replace an existing file.
+    QLockFile lock(cataloguePath(root)+".lock");if(!lock.tryLock(0))return 23;
+    if(applyOffline(root,archive,rejected,error))return 24;
+    return 0;
+}

@@ -12,6 +12,37 @@ Item {
     signal returnToLibrary()
     signal browseSource(string path,var urls)
     property bool embedded:false
+    property bool backupAllowed:true
+    readonly property bool canBackup:!draftMode&&!dirty&&backupAllowed
+    property var backupReview:({})
+    property url selectedBackup:""
+    property bool importing:false
+    Native.ConfigurationBackup {id:backup}
+    function reviewBackup(url){
+        var result=backup.inspect(url)
+        if(!result.ok){setNotice(result.error,true);return}
+        selectedBackup=url;backupReview=result;importConfirm.open()
+    }
+    function importBackup(){
+        if(!canBackup||!backupReview.ok)return
+        importConfirm.close()
+        var result=backup.startImport(selectedBackup,backupReview.digest)
+        if(!result.ok){setNotice(result.error,true);return}
+        importing=true
+        setNotice(qsTr("Configuration restore started. Plasma will restart."),false)
+    }
+    property bool restoreNoticeShown:false
+    function showRestoreResult(){
+        if(draftMode||restoreNoticeShown)return
+        restoreNoticeShown=true
+        var result=backup.lastResult()
+        if(result.created){
+            var message=result.ok?qsTr("Configuration restored successfully."):qsTr("Configuration restore failed: %1").arg(result.error)
+            if(result.recovery)message+=" "+qsTr("Recovery backup: %1").arg(result.recovery)
+            setNotice(message,!result.ok)
+            noticeExpiry.stop()
+        }
+    }
     readonly property Item settingsHost:draftMode?null:sourceFooter
     // Wizard owns its draft and scanner; this page never persists it.
     property bool draftMode:false
@@ -107,8 +138,42 @@ Item {
         engine.rescanLibraryFolders()
     }
     property bool started:false
-    onVisibleChanged:if(visible){if(!started){started=true;reload()}else requestMetadata()}
-    Component.onCompleted:if(visible&&!started){started=true;reload()}
+    onVisibleChanged:if(visible){if(!started){started=true;reload()}else requestMetadata();showRestoreResult()}
+    Component.onCompleted:if(visible&&!started){started=true;reload();showRestoreResult()}
+    Dialogs.FileDialog {
+        id:exportDialog;objectName:"configurationExportDialog"
+        title:qsTr("Export Configuration");fileMode:Dialogs.FileDialog.SaveFile
+        nameFilters:[qsTr("Arcane configuration backup (*.arcane-backup.json)")]
+        defaultSuffix:"arcane-backup.json"
+        onAccepted:{
+            if(!win.canBackup)return
+            var result=backup.exportTo(selectedFile)
+            win.setNotice(result.ok?qsTr("Configuration exported to %1").arg(result.path):result.error,!result.ok)
+        }
+    }
+    Dialogs.FileDialog {
+        id:importDialog;objectName:"configurationImportDialog"
+        title:qsTr("Import Configuration");fileMode:Dialogs.FileDialog.OpenFile
+        nameFilters:[qsTr("Arcane configuration backup (*.arcane-backup.json)")]
+        onAccepted:if(win.canBackup)win.reviewBackup(selectedFile)
+    }
+    QQC.Dialog {
+        id:importConfirm;objectName:"configurationImportConfirm"
+        title:qsTr("Restore configuration?");modal:true;anchors.centerIn:parent
+        width:Math.min(win.width-24,520)
+        contentItem:ColumnLayout {
+            spacing:12
+            QQC.Label {Layout.fillWidth:true;wrapMode:Text.WordWrap;text:qsTr("This replaces the saved Arcane configuration, including sources, display registrations, sets, preferences and playback state. Your wallpaper files and other Plasma settings are not changed.")}
+            QQC.Label {Layout.fillWidth:true;wrapMode:Text.WordWrap;text:qsTr("Backup: %1\n%2 displays · %3 sets · %4 scenes · %5 source folders").arg(win.backupReview.created||"").arg(win.backupReview.displays||0).arg(win.backupReview.sets||0).arg(win.backupReview.scenes||0).arg(win.backupReview.folders||0)}
+            QQC.Label {Layout.fillWidth:true;wrapMode:Text.WordWrap;color:Native.Appearance.colors.warning;text:qsTr("A recovery backup will be created automatically. Plasma will briefly close and restart to restore the settings safely.")}
+            RowLayout {
+                Layout.fillWidth:true
+                Item {Layout.fillWidth:true}
+                ArcaneButton {text:qsTr("Cancel");onClicked:importConfirm.close()}
+                ArcaneButton {objectName:"confirmConfigurationImport";text:qsTr("Restore and restart Plasma");highlighted:true;enabled:win.canBackup&&!win.importing;onClicked:win.importBackup()}
+            }
+        }
+    }
     Dialogs.FolderDialog {
         id:chooser;objectName:"libraryFolderChooser";title:qsTr("Add wallpaper folder")
         onAccepted:win.add(selectedFolder)
@@ -336,6 +401,23 @@ Item {
             id:sourceFooter
             Layout.fillWidth:true
             visible:!win.draftMode
+            ArcaneToolButton {
+                objectName:"exportConfiguration";text:qsTr("Export Configuration")
+                display:QQC.AbstractButton.IconOnly;Accessible.name:text
+                enabled:win.canBackup&&!win.importing
+                contentItem:Item {ArcaneGlyph {anchors.centerIn:parent;width:22;height:22;glyph:"config-export";color:parent.parent.enabled?Native.Appearance.colors.text:Native.Appearance.colors.disabled}}
+                QQC.ToolTip.visible:hovered;QQC.ToolTip.text:text
+                onClicked:exportDialog.open()
+            }
+            ArcaneToolButton {
+                objectName:"importConfiguration";text:qsTr("Import Configuration")
+                display:QQC.AbstractButton.IconOnly;Accessible.name:text
+                enabled:win.canBackup&&!win.importing
+                contentItem:Item {ArcaneGlyph {anchors.centerIn:parent;width:22;height:22;glyph:"config-import";color:parent.parent.enabled?Native.Appearance.colors.text:Native.Appearance.colors.disabled}}
+                QQC.ToolTip.visible:hovered;QQC.ToolTip.text:text
+                onClicked:importDialog.open()
+            }
+            QQC.Label {visible:!win.canBackup;text:qsTr("Save or discard drafts to back up or restore.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight}
             Item {Layout.fillWidth:true}
             ArcaneButton {objectName:"discardFolderChanges";text:qsTr("Discard changes");visible:win.dirty;onClicked:win.reload()}
             ArcaneButton {
