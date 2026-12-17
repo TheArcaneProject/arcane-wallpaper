@@ -520,7 +520,7 @@ Item {
             objectName:"configurationResultNotice";visible:!!win.restoreResult.created;Layout.fillWidth:true
             QQC.Label {text:win.restoreResult.message||"";color:win.restoreResult.ok?Native.Appearance.colors.success:Native.Appearance.colors.danger;Layout.fillWidth:true;wrapMode:Text.WordWrap}
             ArcaneButton {visible:!!win.restoreResult.recoveryFolder;text:qsTr("Open Backup Folder");onClicked:Qt.openUrlExternally(win.restoreResult.recoveryFolder)}
-            ArcaneToolButton {objectName:"dismissConfigurationResult";text:qsTr("Dismiss");display:QQC.AbstractButton.IconOnly;contentItem:ArcaneGlyph {glyph:"cancel";color:Native.Appearance.colors.text};onClicked:win.dismissRestoreResult()}
+            ArcaneToolButton {objectName:"dismissConfigurationResult";text:qsTr("Dismiss");display:QQC.AbstractButton.IconOnly;contentItem:ArcaneGlyph {glyph:"cancel";color:Native.Appearance.colors.text} onClicked:win.dismissRestoreResult()}
         }
         QQC.Label {objectName:"folderNotice";visible:win.notice!=="";text:win.notice;color:win.problem?Native.Appearance.colors.danger:Native.Appearance.colors.success;Layout.fillWidth:true;wrapMode:Text.WordWrap}
         RowLayout {

@@ -55,7 +55,6 @@ Item {
             wait(75)
             // Scroll real controls into the viewport, rather than clicking a
             // clipped item with stale layout geometry.
-            var inside=control.mapToItem(scroll.contentItem,control.width/2,control.height/2)
             if(control!==findChild(wizard,"wizardAdvancedRotation")){
                 var flick=scroll.contentItem
                 var local=control.mapToItem(flick,control.width/2,control.height/2)

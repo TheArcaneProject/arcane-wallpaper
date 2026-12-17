@@ -12,7 +12,8 @@ assert.deepEqual(find(a,[a,b],{s:{name:"Confirmed",members:{a,other}}}).urls,[])
 const rootA="file:///wall/21x9-Test.png",rootB="file:///wall/16x9-Test.png",rootC="file:///wall/16x9-Other.png";
 assert.deepEqual(find(rootA,[rootA,rootB,rootC]).urls,[rootB]);
 assert.equal(find(rootC,[rootA,rootB,rootC]).kind,"suggested");
-assert.equal(find(rootA,[rootA,rootC,...Array.from({length:10},(_,i)=>"file:///wall/x"+i+".png")]).kind,"");
+assert.equal(find(rootA,[rootA,rootC,...Array.from({length:10},(_,i)=>"file:///wall/x"+i+".png")]).kind,"detected");
+assert.equal(find(rootA,[rootA,rootC,"file:///wall/16x9-Other2.png",...Array.from({length:10},(_,i)=>"file:///wall/x"+i+".png")]).kind,"");
 assert.deepEqual(plain(c.draftMembers([a,b,third],displays,()=>[],{},l.bestFit)),{a,b,c:third});
 assert.deepEqual(plain(c.draftMembers([a,b],displays,u=>u===a?["b"]:[],{},l.bestFit)),{});
 assert.deepEqual(plain(c.draftMembers(["unlabelled"],displays,()=>[],{unlabelled:{width:3440,height:1440}},l.bestFit)),{a:"unlabelled"});
