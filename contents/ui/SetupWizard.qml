@@ -109,6 +109,8 @@ QQC.Dialog {
     function playbackCard(index){return playbackRepeater.itemAt(index)}
     function playbackModeOption(index){return modeRepeater.itemAt(index)}
     function setSceneCard(index){return setSceneRepeater.itemAt(index)}
+    readonly property alias discoverySelectionActions:discoverySelectionMenu
+    function discoveryCard(index){return companionList.itemAtIndex(index)}
     readonly property alias sceneSelectionActions:sceneSelectionMenu
     readonly property alias setNameDialog:setNamingDialog
     readonly property alias setNameField:setNamingField
@@ -886,7 +888,7 @@ QQC.Dialog {
         if(position>0)navigateTo(stageIds[position-1])
     }
     onClosed:{
-        registrationDialog.close();manualPicker.close();folderPreview.close();setNamingDialog.close();sceneSelectionMenu.close();wizardSources.closeSourceBrowser()
+        registrationDialog.close();manualPicker.close();folderPreview.close();setNamingDialog.close();sceneSelectionMenu.close();discoverySelectionMenu.close();wizardSources.closeSourceBrowser()
         resetDemo();completionError="";applyController.cancel();pendingCataloguePlan=null;catalogueApplyResult=null;playbackHandoffPlan=null;playbackExpected=null;renewalReview=[];recoveryNotice="";catalogueApplyError="";reviewSnapshot=null;reviewIssues=[];catalogueSnapshot=({});resetPlayback();clearCompanions();resetManualScenes();scanStarted=false;savedSets=({});liveEndpoints=[];folders=({});originalFolders=({});displays=[];registered=({});displayNames=({});registrations=[];displayNotice="";step=0;visitedPages=[0];routeMonitorCount=-1;inventoryError=""
         if(completedDestinationPending){completedDestinationPending=false;destinationRequested(0)}
     }
@@ -896,19 +898,19 @@ QQC.Dialog {
         anchors.centerIn:parent
         modal:true
         width:Math.min(root.width-48,470)
-        title:qsTr("Set Up This Display")
+        title:qsTr("Name This Display")
         property var targetRow:({})
         readonly property bool serial:!!targetRow.uniqueHardware&&!!targetRow.hardwareKey
         contentItem:ColumnLayout {
             QQC.Label {text:registrationDialog.targetRow.connector||"";font.bold:true}
             ArcaneTextField {id:registrationName;Layout.fillWidth:true;placeholderText:qsTr("Display Name")}
-            QQC.Label {text:registrationDialog.serial?qsTr("Use the unique hardware identity for this display."):qsTr("This monitor cannot be uniquely recognised. You can identify it by its connection instead; another monitor plugged into that port may be treated as the same display.");Layout.fillWidth:true;wrapMode:Text.WordWrap}
-            ArcaneCheckBox {id:portConsent;visible:!registrationDialog.serial;text:qsTr("Remember This Display by Its Connection")}
+            ArcaneCheckBox {id:portConsent;visible:!registrationDialog.serial;text:qsTr("Remember by Connection")}
+            QQC.Label {visible:!registrationDialog.serial;text:qsTr("A different monitor connected to this port may use the same display settings.");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:Native.Appearance.colors.muted}
             RowLayout {
                 Item {Layout.fillWidth:true}
                 ArcaneButton {text:qsTr("Cancel");onClicked:registrationDialog.close()}
                 ArcaneButton {
-                    text:qsTr("Use This Display")
+                    text:qsTr("Use This Name")
                     enabled:!!Draft.registration(registrationDialog.targetRow,registrationName.text,portConsent.checked)
                     onClicked:{
                         if(root.stageRegistration(registrationDialog.targetRow,registrationName.text,portConsent.checked))registrationDialog.close()
@@ -938,6 +940,16 @@ QQC.Dialog {
                 ArcaneButton {objectName:"wizardConfirmSetName";text:qsTr("Create Set");highlighted:true;enabled:root.canNameSet&&!!setNamingField.text.trim();onClicked:root.confirmSetNaming()}
             }
         }
+    }
+    QQC.Menu {
+        id:discoverySelectionMenu;objectName:"wizardDiscoverySelectionMenu"
+        parent:companionList
+        QQC.MenuItem {
+            objectName:"wizardSelectAllReady";text:qsTr("Select All Ready")
+            enabled:root.proposals.some(function(p){return p.status==="ready"&&root.approved.indexOf(p.id)<0&&!root.manualScenes.some(function(s){return root.sceneSignature(s.members)===root.sceneSignature(p.members)})})
+            onTriggered:root.selectAllReadyScenes()
+        }
+        QQC.MenuItem {objectName:"wizardDeselectAll";text:qsTr("Deselect All");enabled:root.approved.length>0;onTriggered:root.approved=[]}
     }
     QQC.Menu {
         id:sceneSelectionMenu;objectName:"wizardSceneSelectionMenu"
@@ -1114,7 +1126,7 @@ QQC.Dialog {
                         RowLayout {
                             Layout.fillWidth:true
                             ArcaneButton {
-                                text:qsTr("Set Up Display…");visible:!selectedDisplayPanel.ready
+                                text:qsTr("Name Display…");visible:!selectedDisplayPanel.ready
                                 enabled:!!selectedDisplayPanel.original&&!!Draft.registration(selectedDisplayPanel.original,"preview",true)
                                 onClicked:root.requestRegistration(selectedDisplayPanel.original)
                             }
@@ -1658,21 +1670,24 @@ QQC.Dialog {
                         ArcaneButton {text:qsTr("Find Scenes");enabled:root.sourceReady&&root.companionDisplays.length>=2&&scanner.files.length>=2&&!root.inventoryError;onClicked:root.analyseCompanions()}
                     }
                     QQC.Label {visible:root.multiIntent==="together"&&root.analysed;text:qsTr("%1 selected · %2 need a closer look · %3 already saved").arg(root.discoveredScenes.length).arg(root.proposals.filter(function(p){return p.status==="review"}).length).arg(root.proposals.filter(function(p){return p.status==="existing"}).length);Layout.fillWidth:true;color:root.accent;wrapMode:Text.WordWrap}
-                    RowLayout {
-                        visible:root.multiIntent==="together"&&root.analysed;Layout.fillWidth:true
-                        ArcaneButton {objectName:"wizardSelectAllReady";text:qsTr("Select All Ready");enabled:root.proposals.some(function(p){return p.status==="ready"&&root.approved.indexOf(p.id)<0&&!root.manualScenes.some(function(s){return root.sceneSignature(s.members)===root.sceneSignature(p.members)})});onClicked:root.selectAllReadyScenes()}
-                        ArcaneButton {objectName:"wizardDeselectAll";text:qsTr("Deselect All");enabled:root.approved.length>0;onClicked:root.approved=[]}
-                        Item {Layout.fillWidth:true}
-                    }
-                    ListView {
-                        id:companionList;visible:root.multiIntent==="together";Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:8
+                    GridView {
+                        id:companionList;objectName:"wizardDiscoveryGallery";visible:root.multiIntent==="together";Layout.fillWidth:true;Layout.fillHeight:true;clip:true
+                        readonly property int columns:Math.max(1,Math.floor((width-8)/290))
+                        readonly property int previewRows:Math.max(1,root.proposals.reduce(function(n,p){return Math.max(n,Math.ceil(Math.min(6,p.urls.length)/3))},1))
+                        cellWidth:Math.max(1,Math.floor((width-8)/columns))
+                        cellHeight:76+84*previewRows+(root.proposals.some(function(p){return p.urls.length>6})?20:0)
                         model:root.analysed?root.proposals:[]
                         ScrollTooltipGuard {id:discoveryTipGuard;viewport:companionList}
                         QQC.ScrollBar.vertical:QQC.ScrollBar {}
+                        TapHandler {acceptedButtons:Qt.RightButton;enabled:root.analysed;onTapped:discoverySelectionMenu.popup()}
+                        Shortcut {sequence:StandardKey.SelectAll;enabled:root.visible&&root.step===8&&root.analysed;onActivated:root.selectAllReadyScenes()}
                         delegate:Rectangle {
                             id:proposalCard
                             required property var modelData
-                            width:Math.max(1,companionList.width-12);height:proposalDetails.implicitHeight+16;radius:6;color:root.approved.indexOf(modelData.id)>=0?Native.Appearance.colors.selection:Native.Appearance.colors.panel
+                            width:Math.max(1,companionList.cellWidth-8);height:companionList.cellHeight-8;radius:6
+                            readonly property bool selected:root.approved.indexOf(modelData.id)>=0
+                            color:selected?Native.Appearance.colors.selection:Native.Appearance.colors.panel
+                            border.width:selected?2:1;border.color:selected?root.accent:Native.Appearance.colors.border
                             TapHandler {
                                 enabled:proposalCard.modelData.status==="ready"
                                 onTapped:root.approveCompanion(proposalCard.modelData.id,root.approved.indexOf(proposalCard.modelData.id)<0)
@@ -1682,21 +1697,21 @@ QQC.Dialog {
                                 RowLayout {
                                     Layout.fillWidth:true
                                     ArcaneCheckBox {visible:proposalCard.modelData.status==="ready";enabled:!root.manualScenes.some(function(s){return root.sceneSignature(s.members)===root.sceneSignature(proposalCard.modelData.members)});checked:root.approved.indexOf(proposalCard.modelData.id)>=0;onToggled:root.approveCompanion(proposalCard.modelData.id,checked)}
-                                    QQC.Label {text:proposalCard.modelData.name;Layout.fillWidth:true;color:Native.Appearance.colors.text;font.bold:true;elide:Text.ElideRight}
+                                    QQC.Label {text:proposalCard.modelData.name;Layout.fillWidth:true;Layout.minimumWidth:0;color:Native.Appearance.colors.text;font.bold:true;elide:Text.ElideRight}
                                     QQC.Label {text:proposalCard.modelData.status==="ready"?qsTr("Ready"):proposalCard.modelData.status==="existing"?qsTr("Saved"):qsTr("Needs Review");color:proposalCard.modelData.status==="review"?Native.Appearance.colors.warning:Native.Appearance.colors.success}
                                 }
                                 QQC.Label {id:proposalFolder;text:root.displayFolderPath(proposalCard.modelData.folder);color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideMiddle;HoverHandler {id:proposalFolderHover} QQC.ToolTip.visible:proposalFolderHover.hovered&&discoveryTipGuard.allows(proposalFolder,proposalFolderHover.point.position);QQC.ToolTip.delay:600;QQC.ToolTip.text:scanner.localPath(proposalCard.modelData.folder)||proposalCard.modelData.folder}
                                 GridLayout {
-                                    Layout.fillWidth:true;columns:Math.max(1,Math.min(3,proposalCard.modelData.urls.length))
+                                    Layout.fillWidth:true;columns:Math.max(1,Math.min(3,proposalCard.modelData.urls.length));columnSpacing:4;rowSpacing:4
                                     Repeater {
                                         model:root.orderedMemberUrls(proposalCard.modelData.members,proposalCard.modelData.urls).slice(0,6)
                                         delegate:ColumnLayout {
                                             required property string modelData
-                                            Layout.fillWidth:true;Layout.preferredWidth:1
-                                            ArcanePreview {originalSource:modelData;Layout.fillWidth:true;Layout.preferredHeight:84;fillMode:Image.PreserveAspectFit;asynchronous:true;previewEdge:240}
+                                            Layout.fillWidth:true;Layout.preferredWidth:1;Layout.minimumWidth:0
+                                            ArcanePreview {originalSource:modelData;Layout.fillWidth:true;Layout.preferredHeight:64;fillMode:Image.PreserveAspectFit;asynchronous:true;previewEdge:240}
                                             QQC.Label {
                                                 readonly property var target:Object.keys(proposalCard.modelData.members).find(function(id){return proposalCard.modelData.members[id]===modelData})
-                                                text:target?root.companionLabel(target):qsTr("Unassigned");color:Native.Appearance.colors.muted;Layout.fillWidth:true;horizontalAlignment:Text.AlignHCenter;elide:Text.ElideRight
+                                                text:target?root.companionLabel(target):qsTr("Unassigned");color:Native.Appearance.colors.muted;Layout.fillWidth:true;horizontalAlignment:Text.AlignHCenter;elide:Text.ElideRight;font.pixelSize:11
                                             }
                                         }
                                     }
@@ -1705,7 +1720,7 @@ QQC.Dialog {
                             }
                         }
                     }
-                    QQC.Label {visible:root.multiIntent==="together"&&root.analysed;text:qsTr("Select the scenes you want to keep. If none are suitable, you can create your own scenes.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {visible:root.multiIntent==="together"&&root.analysed;text:qsTr("Select the scenes you want to keep. Right-click for selection actions. You can also create your own scenes.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                 }
                 StackLayout {
                     currentIndex:root.singleDisplayRoute?0:1
