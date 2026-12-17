@@ -25,6 +25,7 @@ assert.equal(rows.filter(r=>r.status==="ready").length,1);
 assert.equal(rows.filter(r=>r.status==="review").length,1);
 assert.deepEqual(rows.find(r=>r.status==="ready").members,{a,b,c:third});
 assert.equal(bulk([a,b],{saved:{name:"Existing",members:{a,b}}})[0].status,"existing");
+assert.equal(bulk([a,b],{saved:{name:"My Custom Name",members:{a,b}}})[0].name,"My Custom Name");
 assert.equal(bulk([a,b],{saved:{name:"Existing",members:{b,a}}})[0].existingId,"saved");
 assert.equal(bulk([rootA,rootB,rootC]).find(r=>r.status==="ready").evidence,"stem");
 assert.equal(bulk([rootA,rootC])[0].status,"ready");
@@ -58,3 +59,6 @@ assert.equal(bulk([forestA,forestB])[0].name,"Forest Lake")
 assert.equal(find(forestA,[forestA,forestB]).kind,"detected")
 assert.ok(bulk([forestA,forestB,"file:///wall/Forest%20Lake/16x9-Other.png"]).every(r=>r.status==="review"))
 assert.equal(bulk([moonA,moonB, "file:///wall/Nightshade/21x9-Lake.png","file:///wall/Nightshade/16x9-Forest.png"]).filter(r=>r.status==="ready").length,1)
+
+const unpaired="file:///wall/Nightshade/32x9-Unrelated.png"
+assert.equal(find(unpaired,[moonA,moonB,unpaired]).kind,"suggested")

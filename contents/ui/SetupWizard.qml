@@ -340,7 +340,7 @@ QQC.Dialog {
     function rotationSummary(row){
         var set=rotationCollections.find(function(c){return c.id===row.collectionId})
         return qsTr("%1 · %2 · every %3").arg(row.ids.map(function(id){return companionLabel(id)}).join(", "))
-            .arg(set?set.name:row.kind==="sync"?qsTr("All Compatible Scenes"):qsTr("Current wallpaper source")).arg(intervalText(row.seconds))
+            .arg(set?set.name:row.kind==="sync"?qsTr("All Compatible Scenes"):qsTr("Current Wallpaper Source")).arg(intervalText(row.seconds))
     }
     function rotationTitle(row){return row.kind==="sync"?qsTr("Multi-Monitor"):qsTr("Single Monitor")}
     function rotationReviewText(){
@@ -1225,7 +1225,7 @@ QQC.Dialog {
                             QQC.Label {text:qsTr("Display Order");font.bold:true;color:Native.Appearance.colors.text}
                             ArcaneComboBox {
                                 objectName:"wizardSingleOrder";Layout.fillWidth:true
-                                model:[qsTr("Shuffle"),qsTr("Sequential (filename)")]
+                                model:[qsTr("Shuffle"),qsTr("Sequential (Filename)")]
                                 currentIndex:root.singleOrder==="filename"?1:0
                                 onActivated:function(i){root.singleOrder=i===1?"filename":"shuffle"}
                             }
@@ -1543,7 +1543,7 @@ QQC.Dialog {
                     }
                 }
                 ColumnLayout {
-                    QQC.Label {text:root.awaitingNewDisplay?qsTr("Start your wallpaper rotation"):qsTr("Setup needs attention");font.pixelSize:25;font.bold:true;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {text:root.awaitingNewDisplay?qsTr("Start Your Wallpaper Rotation"):qsTr("Setup Needs Attention");font.pixelSize:25;font.bold:true;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {text:root.awaitingNewDisplay?qsTr("Your wallpaper folders and displays have been saved. Arcane is checking that the displays are ready for your chosen rotation."):root.playbackHandoffComplete?qsTr("Your settings have been saved, but setup completion could not be recorded. Retry completion below."):root.catalogueApplyResult&&root.catalogueApplyResult.catalogueSaved?qsTr("Your wallpaper settings have been saved. Check the remaining rotation changes."):qsTr("Your existing catalogue settings are unchanged. Check the remaining rotation changes.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {visible:!!root.playbackHandoffPlan&&!root.playbackHandoffPlan.ok;text:root.playbackResultError(root.playbackHandoffPlan?root.playbackHandoffPlan.error:"");color:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     ListView {
@@ -1768,7 +1768,7 @@ QQC.Dialog {
                     }
                     Keys.onEscapePressed:function(event){close();event.accepted=true}
                     function close(){draftImages=[];multiSelect=false;selecting=false}
-                    QQC.Label {text:manualPicker.multiSelect?qsTr("Choose Wallpapers"):qsTr("Choose wallpaper for %1").arg(root.companionLabel(manualPicker.targetId));font.pixelSize:18;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {text:manualPicker.multiSelect?qsTr("Choose Wallpapers"):qsTr("Choose Wallpaper for %1").arg(root.companionLabel(manualPicker.targetId));font.pixelSize:18;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     RowLayout {
                         Layout.fillWidth:true
                         QQC.Label {text:qsTr("%1 wallpapers from your selected sources").arg(root.reviewedUrls.length);color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}

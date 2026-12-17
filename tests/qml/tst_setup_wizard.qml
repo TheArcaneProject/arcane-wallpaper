@@ -527,7 +527,9 @@ Item {
             verify(wizard.playbackValid)
             compare(wizard.currentReviewPlan().collections[0].folders,wizard.singleSourceFolders)
             wizard.close();tryCompare(wizard,"visible",false)
+            engine.endpoints=engine.initialEndpoints()
             wizard.openDraft();tryCompare(wizard,"visible",true)
+            verify(wizard.firstRun&&wizard.hasExistingPlayback&&!wizard.freshPlaybackSetup)
             wizard.next();verify(wizard.addFolder("file://"+testFixture.folder))
             tryVerify(function(){return wizard.sourceReady&&wizard.reviewedUrls.length>0},10000)
             wizard.next();wizard.next();compare(wizard.step,3)
@@ -538,8 +540,11 @@ Item {
             verify(wizard.chosenSets.length>0)
             wizard.next();compare(wizard.step,9)
             wizard.setName="Nightshade"
-            verify(wizard.addDraftCollection())
-            verify(!wizard.setEditorExpanded)
+            var addSet=findChild(wizard,"wizardAddSet")
+            tryVerify(function(){return addSet.visible&&addSet.enabled&&addSet.width>0&&addSet.height>0})
+            wait(75);mouseClick(addSet)
+            tryCompare(wizard,"setEditorExpanded",false)
+            compare(wizard.collectionDrafts.length,1)
             wizard.next();compare(wizard.step,5)
             compare(wizard.playbackMode,"sync")
             compare(wizard.playbackIds.length,2)
@@ -558,6 +563,7 @@ Item {
             host.height=800
             wizard.next();compare(wizard.step,6)
             compare(wizard.reviewSnapshot.playback.mode,"sync")
+            compare(wizard.reviewSnapshot.playback.collectionId,wizard.collectionDrafts[0].draftKey)
             wizard.close();tryCompare(wizard,"visible",false)
             engine.endpoints=engine.initialEndpoints()
         }

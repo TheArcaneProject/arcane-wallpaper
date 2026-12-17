@@ -28,7 +28,9 @@ function discover(selected,urls,sets,displays){
     var taggedSiblings=siblings.filter(function(u){return !!tagged(u,known)})
     // Different stems are safe only when the entire tagged folder has one
     // candidate per tag. Untagged references cannot become scene members.
-    if(own&&taggedSiblings.length>1&&unique(taggedSiblings))return {kind:"detected",urls:taggedSiblings.filter(function(u){return key(u)!==chosen;}),setIds:[],name:name};
+    var stems=Object.create(null)
+    taggedSiblings.forEach(function(u){var stem=tagged(u,known).stem;stems[stem]=(stems[stem]||0)+1})
+    if(own&&taggedSiblings.length>1&&unique(taggedSiblings)&&!Object.keys(stems).some(function(stem){return stems[stem]>1}))return {kind:"detected",urls:taggedSiblings.filter(function(u){return key(u)!==chosen;}),setIds:[],name:name};
     if(siblings.length>1&&siblings.length<=8)return {kind:"suggested",urls:siblings.filter(function(u){return key(u)!==chosen;}),setIds:[],name:name};
     return {kind:"",urls:[],setIds:[],name:name};
 }
@@ -62,7 +64,7 @@ function bulkProposals(urls,displays,sets,assignments,metadata,bestFit,canonical
         var m=draftMembers(list,displays,assignments,metadata,bestFit)
         var complete=Object.keys(m).length===list.length&&list.length>=2
         var existingId=complete?existing[signature(m)]||"":""
-        rows.push({id:JSON.stringify(list.map(identity).sort()),name:name||"Wallpaper set",folder:folder,urls:list,
+        rows.push({id:JSON.stringify(list.map(identity).sort()),name:existingId?sets[existingId].name:name||"Wallpaper set",folder:folder,urls:list,
             members:m,evidence:evidence,status:existingId?"existing":complete&&!forceReview?"ready":"review",existingId:existingId})
     }
     Object.keys(byFolder).sort().forEach(function(folder){
