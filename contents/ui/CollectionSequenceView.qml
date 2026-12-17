@@ -59,7 +59,7 @@ ColumnLayout {
         DisplayOrderButtons {
             objectName:"collectionOrderMode"
             Layout.fillWidth:true;Layout.minimumWidth:0
-            mode:view.orderMode;enabled:view.editing
+            mode:view.orderMode;enabled:view.editing&&view.entries.length>=2
             onModeRequested:function(mode){view.modeRequested(mode)}
         }
         GalleryZoomBar {id:sizeSlider;sliderName:"sequenceThumbnailSize";from:180;to:500;stepSize:20;value:view.thumbnailWidth;onMoved:view.thumbnailWidthRequested(Math.round(value))}

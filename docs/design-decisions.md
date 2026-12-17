@@ -53,6 +53,13 @@ an agreed design change. Automated tests do not replace desktop acceptance.
   and Filename Order choices. Use distinct glyphs, a clear accent-highlighted
   selected state, named explanatory tooltips and accessible radio semantics.
   Preserve keyboard interaction and allow wrapping on narrow layouts.
+  Put artwork-add actions above the gallery, zoom beside the gallery toolbar,
+  and Display Order below the gallery with the save/close area. Use compact
+  illustrated add-artwork buttons with descriptive tooltips. Retain manual
+  empty-scene creation as a secondary icon for explicit display assignment.
+  Disable order selection until at least two complete scenes or wallpapers
+  can be ordered; retain the selected mode when disabled. Quick append
+  never changes the saved order mode.
   Custom and Filename are sequential; filename order is natural
   numeric/alphabetical (scene name for multi-monitor). Custom order is editable
   using drag-and-drop and accessible move controls. Saved order remains intact

@@ -1210,7 +1210,15 @@ Item {
                         QQC.TabButton {text:qsTr("Wallpapers (%1)").arg(win.effectiveImages.length)}
                         QQC.TabButton {text:qsTr("Scenes (%1)").arg(win.setIds.length)}
                     }
-                     ArcaneButton {visible:win.editing&&!win.sequenceActive;text:win.setsMode?qsTr("Add saved scenes…"):qsTr("Add wallpapers…");icon.name:"list-add";onClicked:if(win.setsMode)setPicker.open();else if(win.useSharedLibrary)win.requestSharedAdditions(false);else picker.open()}
+                    SetArtworkButton {
+                        objectName:"setAddArtwork"
+                        visible:win.editing&&!win.sequenceActive
+                        text:win.setsMode?qsTr("Add saved scenes…"):qsTr("Add wallpapers…")
+                        symbol:win.setsMode?"scene-add":"artwork-add"
+                        explanation:win.setsMode?qsTr("Choose existing scenes for this set."):qsTr("Choose wallpapers from the library.")
+                        highlighted:true
+                        onClicked:if(win.setsMode)setPicker.open();else if(win.useSharedLibrary)win.requestSharedAdditions(false);else picker.open()
+                    }
                     ArcaneButton {objectName:"toggleCollectionSequence";visible:win.editing;text:win.sequenceActive?qsTr("Back to set"):qsTr("Arrange wallpapers…");icon.name:win.sequenceActive?"go-previous":"view-list";onClicked:{win.sequenceActive=!win.sequenceActive;if(win.sequenceActive)sequenceView.selectFirst()}}
                     ArcaneButton {visible:win.editing&&!win.sequenceActive;text:(win.monitorMode==="multi"?qsTr("Single-monitor folders (%1)"):qsTr("Folders (%1)")).arg(Object.keys(win.folders).length);icon.name:"folder";onClicked:foldersDialog.open()}
                 }
@@ -1240,16 +1248,6 @@ Item {
                     visible:win.hasFolders&&win.membership.ready===false
                     text:(win.membership.unavailable||[]).length?qsTr("A collection folder is unavailable. Playback waits until all enabled folders are accessible."):qsTr("Waiting for collection folders to scan…")
                     color:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap
-                }
-                RowLayout {
-                    Layout.fillWidth:true;visible:win.showingCollection&&win.editing&&!win.sequenceActive
-                    QQC.Label {text:qsTr("Display Order");color:Native.Appearance.colors.muted}
-                    DisplayOrderButtons {
-                        objectName:"setEditorOrderMode"
-                        Layout.fillWidth:true;Layout.minimumWidth:0
-                        mode:win.orderMode
-                        onModeRequested:function(mode){win.setSequenceMode(mode)}
-                    }
                 }
                 Flow {
                     Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:5;visible:win.showingCollection&&win.editing&&!win.sequenceActive;layoutDirection:Qt.RightToLeft
@@ -1383,6 +1381,17 @@ Item {
                     onThumbnailWidthRequested:function(value){win.sequenceThumbnailWidth=value}
                 }
                 QQC.Label {visible:!!win.notice||!!catalogue.error;text:win.notice||catalogue.error;color:win.problem||catalogue.error?Native.Appearance.colors.danger:Native.Appearance.colors.success;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                RowLayout {
+                    Layout.fillWidth:true;visible:win.showingCollection&&win.editing&&!win.sequenceActive
+                    QQC.Label {text:qsTr("Display Order");color:Native.Appearance.colors.muted}
+                    DisplayOrderButtons {
+                        objectName:"setEditorOrderMode"
+                        Layout.fillWidth:true;Layout.minimumWidth:0
+                        mode:win.orderMode
+                        enabled:win.effectiveImages.length>=2||win.setIds.length>=2
+                        onModeRequested:function(mode){win.setSequenceMode(mode)}
+                    }
+                }
                 RowLayout {
                     id:collectionFooter
                     visible:win.editing||win.embeddedWorkspace

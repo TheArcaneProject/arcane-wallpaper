@@ -324,15 +324,31 @@ Item {
             }
         }
         RowLayout {
+            objectName:"matrixArtworkToolbar"
             Layout.fillWidth:true
             visible:root.phase==="review"
-            QQC.Label {text:qsTr("Display Order");color:Native.Appearance.colors.muted}
-            DisplayOrderButtons {
-                objectName:"matrixOrderMode"
-                Layout.fillWidth:true;Layout.minimumWidth:0
-                mode:root.mode;enabled:!root.quickAddMode
-                onModeRequested:function(mode){root.mode=mode}
+            SetArtworkButton {
+                objectName:"matrixAddLibraryArtwork"
+                visible:!root.quickAddMode
+                text:qsTr("Add Wallpapers from Library…")
+                symbol:"artwork-add"
+                explanation:qsTr("Choose artwork and discover matching scenes.")
+                highlighted:true
+                enabled:root.phase==="review"
+                onClicked:root.libraryRequested()
             }
+            SetArtworkButton {
+                objectName:"matrixAddManualScene"
+                text:qsTr("Create an empty scene")
+                symbol:"scene-add"
+                explanation:qsTr("Assign an image to each display yourself, or drag unmatched artwork into the new row.")
+                enabled:root.phase==="review"&&root.columns.length>=2
+                onClicked:{
+                    root.rows=root.rows.concat([{id:"",name:qsTr("Scene %1").arg(root.rows.length+1),members:{},included:true}])
+                    Qt.callLater(function(){list.positionViewAtEnd()})
+                }
+            }
+            Item {Layout.fillWidth:true}
             DurationEditor {id:interval;visible:false}
             GalleryZoomBar {sliderName:"matrixThumbnailSize";from:72;to:640;stepSize:4;value:root.thumbnail;onMoved:root.thumbnail=Math.round(value)}
         }
@@ -368,7 +384,7 @@ Item {
             Layout.maximumWidth:root.reviewMetrics.width
             Layout.fillHeight:true
         ListView {
-            id: list
+            id: list; objectName:"matrixSceneGallery"
             objectName:"matrixPreviewGallery"
             anchors.fill:parent
             clip: true
@@ -569,22 +585,17 @@ Item {
         RowLayout {
             id:matrixFooter
             Layout.fillWidth:true
-            ArcaneButton {
-                objectName: "matrixAddLibraryArtwork"
-                visible:!root.quickAddMode
-                text: qsTr("Add Wallpapers from Library…")
-                icon.name: "list-add"
-                enabled: root.phase === "review"
-                onClicked: root.libraryRequested()
+            QQC.Label {
+                visible:root.phase==="review"&&!root.quickAddMode
+                text:qsTr("Display Order");color:Native.Appearance.colors.muted
             }
-            ArcaneButton {
-                objectName:"matrixAddManualScene"
-                text: qsTr("Add Scene Manually")
-                enabled: root.phase === "review"
-                onClicked: {
-                    root.rows = root.rows.concat([{id:"",name:qsTr("Scene %1").arg(root.rows.length+1),members:{},included:true}])
-                    Qt.callLater(function() { list.positionViewAtEnd() })
-                }
+            DisplayOrderButtons {
+                objectName:"matrixOrderMode"
+                visible:root.phase==="review"&&!root.quickAddMode
+                Layout.preferredWidth:implicitWidth;Layout.minimumWidth:0
+                mode:root.mode
+                enabled:root.phase==="review"&&!root.quickAddMode&&root.playable.length>=2
+                onModeRequested:function(mode){root.mode=mode}
             }
             Item { Layout.fillWidth: true }
             ArcaneButton { text: root.dirty?qsTr("Cancel"):qsTr("Close"); onClicked: root.cancelled() }

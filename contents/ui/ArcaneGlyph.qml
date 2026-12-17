@@ -45,6 +45,15 @@ Canvas {
             c.strokeRect(2,4,20,13);path([12,17,12,21]);path([7,21,17,21]);break
         case "sources":
             path([3,19,3,5,10,5,13,8,21,8,19,19],true);path([3,10,22,10]);break
+        case "artwork-add":
+            c.lineWidth=1.7
+            path([13,3,2,3,2,19,14,19]);path([2,15,7,10,11,14,14,11]);circle(10,6.5,1.3)
+            path([19,11,19,21]);path([14,16,24-1,16]);break
+        case "scene-add":
+            c.lineWidth=1.7
+            c.strokeRect(2,3,10,8);c.strokeRect(14,3,8,8)
+            path([7,11,7,14]);path([4,14,10,14]);path([18,11,18,14]);path([15,14,21,14])
+            path([12,15,12,23]);path([8,19,16,19]);break
         case "folder-add":
             path([2,19,2,5,9,5,12,8,22,8,22,19],true);path([8,13,16,13]);path([12,9.5,12,16.5]);break
         case "shuffle":
