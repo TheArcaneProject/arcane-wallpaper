@@ -46,7 +46,7 @@ Item {
     TestCase {
         name:"SetupWizardDraft"
         when:windowShown
-        function cleanup(){wizard.close();tryCompare(wizard,"visible",false)}
+        function cleanup(){wizard.close();tryCompare(wizard,"visible",false);verify(testCatalogueIsolation.restoreCatalogue());verify(statusCatalogue.reload());engine.endpoints=engine.initialEndpoints()}
         function test_navigationAndCancel(){
             verify(statusCatalogue.setSetupCompleted(false))
             wizard.openDraft()
@@ -121,6 +121,8 @@ Item {
             var picker=findChild(wizard,"wizardManualPicker")
             var choose=wizard.manualChooseButton(0)
             verify(picker&&choose)
+            tryVerify(function(){return choose.visible&&choose.enabled&&choose.width>0&&choose.height>0})
+            wait(50)
             mouseClick(choose)
             tryCompare(picker,"visible",true)
             tryVerify(function(){return !!wizard.manualArtworkItem(0)})
@@ -429,7 +431,10 @@ Item {
             engine.endpoints=engine.initialEndpoints()
         }
         function test_freshMultiPlaybackDefaults(){
-            verify(statusCatalogue.setSetupCompleted(false))
+            verify(testCatalogueIsolation.beginFreshCatalogue())
+            verify(statusCatalogue.reload())
+            verify(!statusCatalogue.data.setupCompleted)
+            verify(!statusCatalogue.data.setupInvitationDismissed)
             engine.endpoints=engine.initialEndpoints().map(function(row){return Object.assign({},row,{ready:false,current:"",paused:false,playbackLabel:"Folder rotation"})})
             wizard.openDraft()
             tryCompare(wizard,"visible",true)
@@ -442,7 +447,7 @@ Item {
             mouseClick(wizard.playbackModeOption(0))
             wizard.next();compare(wizard.step,9)
             wizard.next();compare(wizard.step,5)
-            verify(wizard.freshPlaybackSetup)
+            verify(wizard.freshPlaybackSetup,JSON.stringify({firstRun:wizard.firstRun,existing:wizard.hasExistingPlayback,catalogue:wizard.catalogueSnapshot,endpoints:wizard.liveEndpoints}))
             compare(wizard.playbackMode,"independent")
             compare(wizard.playbackIds.length,2)
             compare(wizard.playbackCollectionId,"draft-set:all-wallpapers")

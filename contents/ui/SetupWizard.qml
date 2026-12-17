@@ -46,7 +46,7 @@ QQC.Dialog {
     anchors.centerIn:parent
     width:Math.min(parent?parent.width-32:900,940)
     height:Math.min(parent?parent.height-32:680,760)
-    closePolicy:catalogueApplying||committed?QQC.Popup.NoAutoClose:QQC.Popup.CloseOnEscape
+    closePolicy:catalogueApplying||committed||manualPicker.selecting?QQC.Popup.NoAutoClose:QQC.Popup.CloseOnEscape
     property int step:0
     property var visitedPages:[0]
     // Keep internal page IDs stable for the guarded review and recovery
@@ -105,7 +105,7 @@ QQC.Dialog {
     function playbackCard(index){return playbackRepeater.itemAt(index)}
     function playbackModeOption(index){return modeRepeater.itemAt(index)}
     function canVisit(index){
-        return visible&&!catalogueApplying&&!committed&&Number.isInteger(index)&&
+        return visible&&!manualPicker.selecting&&!catalogueApplying&&!committed&&Number.isInteger(index)&&
             stageIds.indexOf(index)>=0&&visitedPages.indexOf(index)>=0&&index!==step&&
             (index!==6||playbackValid)
     }
@@ -882,35 +882,6 @@ QQC.Dialog {
         }
     }
     QQC.Dialog {
-        id:manualPicker
-        objectName:"wizardManualPicker"
-        property string targetId:""
-        z:100
-        parent:root.parent;anchors.centerIn:parent
-        width:Math.min(650,parent.width-24);height:Math.min(470,parent.height-24)
-        title:qsTr("Choose wallpaper for %1").arg(root.companionLabel(targetId))
-        modal:true;standardButtons:QQC.Dialog.Cancel
-        background:ArcaneAmbient {radius:8;border.color:Native.Appearance.colors.border}
-        contentItem:GridView {
-            id:manualPickerGrid
-            clip:true;model:root.reviewedUrls;cellWidth:145;cellHeight:110
-            delegate:ArcaneButton {
-                id:pickerImage
-                objectName:"wizardManualPickerArtwork"
-                required property string modelData
-                width:137;height:102
-                text:modelData.split("/").pop()
-                Accessible.name:text
-                contentItem:ColumnLayout {
-                    ArcanePreview {originalSource:pickerImage.modelData;Layout.fillWidth:true;Layout.fillHeight:true;fillMode:Image.PreserveAspectFit;asynchronous:true;previewEdge:250}
-                    QQC.Label {text:pickerImage.text;Layout.fillWidth:true;elide:Text.ElideMiddle;color:Native.Appearance.colors.text;font.pixelSize:11}
-                }
-                onClicked:if(root.chooseManualWallpaper(manualPicker.targetId,modelData))manualPicker.close()
-            }
-            QQC.ScrollBar.vertical:QQC.ScrollBar {}
-        }
-    }
-    QQC.Dialog {
         id:folderPreview
         property var urls:[]
         z:100
@@ -980,7 +951,7 @@ QQC.Dialog {
             }
             QQC.Label {visible:!!root.inventoryError;text:root.inventoryError;color:Native.Appearance.colors.danger;wrapMode:Text.WordWrap;Layout.fillWidth:true}
             StackLayout {
-                currentIndex:root.step;Layout.fillWidth:true;Layout.fillHeight:true
+                currentIndex:manualPicker.selecting?10:root.step;Layout.fillWidth:true;Layout.fillHeight:true
                 ColumnLayout {
                     spacing:10
                     QQC.Label {text:root.firstRun?qsTr("Make your desktop yours."):qsTr("Review your existing setup.");font.pixelSize:20;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
@@ -1741,16 +1712,52 @@ QQC.Dialog {
                     }
                 }
                 }
+                ColumnLayout {
+                    id:manualPicker
+                    objectName:"wizardManualPicker"
+                    property string targetId:""
+                    property bool selecting:false
+                    property int tileSize:150
+                    function open(){selecting=true;manualPickerGrid.forceActiveFocus()}
+                    Keys.onEscapePressed:function(event){close();event.accepted=true}
+                    function close(){selecting=false}
+                    QQC.Label {text:qsTr("Choose wallpaper for %1").arg(root.companionLabel(manualPicker.targetId));font.pixelSize:18;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    RowLayout {
+                        Layout.fillWidth:true
+                        QQC.Label {text:qsTr("%1 wallpapers from your selected sources").arg(root.reviewedUrls.length);color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                        QQC.Label {text:qsTr("Zoom");color:Native.Appearance.colors.muted}
+                        QQC.Slider {from:100;to:260;stepSize:10;value:manualPicker.tileSize;onMoved:manualPicker.tileSize=Math.round(value)}
+                    }
+                    GridView {
+            id:manualPickerGrid
+            Layout.fillWidth:true;Layout.fillHeight:true;clip:true;model:root.reviewedUrls;cellWidth:manualPicker.tileSize;cellHeight:Math.round(manualPicker.tileSize*0.78)
+            delegate:ArcaneButton {
+                id:pickerImage
+                objectName:"wizardManualPickerArtwork"
+                required property string modelData
+                width:manualPickerGrid.cellWidth-8;height:manualPickerGrid.cellHeight-8
+                text:modelData.split("/").pop()
+                Accessible.name:text
+                contentItem:ColumnLayout {
+                    ArcanePreview {originalSource:pickerImage.modelData;Layout.fillWidth:true;Layout.fillHeight:true;fillMode:Image.PreserveAspectFit;asynchronous:true;previewEdge:250}
+                    QQC.Label {text:pickerImage.text;Layout.fillWidth:true;elide:Text.ElideMiddle;color:Native.Appearance.colors.text;font.pixelSize:11}
+                }
+                onClicked:if(root.chooseManualWallpaper(manualPicker.targetId,modelData))manualPicker.close()
+            }
+            QQC.ScrollBar.vertical:QQC.ScrollBar {}
+        }
+                }
             }
             QQC.Label {visible:!!root.completionError;text:root.completionError;color:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap}
             RowLayout {
                 Layout.fillWidth:true
-                ArcaneButton {objectName:"wizardCancel";visible:!root.committed;text:qsTr("Cancel");onClicked:root.close()}
+                ArcaneButton {objectName:"wizardCancel";visible:!root.committed;text:qsTr("Cancel");onClicked:manualPicker.selecting?manualPicker.close():root.close()}
                 ArcaneButton {objectName:"wizardSkip";visible:root.step===0&&root.firstRun;text:qsTr("Skip setup");onClicked:root.skipSetup()}
                 Item {Layout.fillWidth:true}
-                ArcaneButton {objectName:"wizardBack";visible:!root.committed;text:qsTr("Back");enabled:root.step>0&&!root.catalogueApplying;onClicked:root.back()}
+                ArcaneButton {objectName:"wizardBack";visible:!root.committed;text:qsTr("Back");enabled:root.step>0&&!root.catalogueApplying;onClicked:manualPicker.selecting?manualPicker.close():root.back()}
                 ArcaneButton {
                     objectName:"wizardNext"
+                    visible:!manualPicker.selecting
                     highlighted:true
                     text:root.step===7?(root.awaitingNewDisplay&&root.renewalReview.length?qsTr("Start rotation"):root.playbackHandoffComplete?qsTr("Retry completion"):qsTr("Close and finish later")):root.step===6?qsTr("Finish"):qsTr("Next")
                     enabled:root.step===6?root.canApply:!root.catalogueApplying&&(root.step!==5||root.playbackValid)

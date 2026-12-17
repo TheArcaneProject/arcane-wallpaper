@@ -9,12 +9,30 @@
 #include <QVariant>
 #include <QDebug>
 #include <QStandardPaths>
+#include <QFile>
+#include <QSaveFile>
 
 class Setup : public QObject {
     Q_OBJECT
 public:
     QString root;
+    QByteArray savedCatalogue;
+    bool freshCatalogueActive=false, catalogueExisted=false;
+    QString cataloguePath() const {return QDir(root).filePath("config/arcane/wallpaper-library.json");}
 public slots:
+    bool beginFreshCatalogue(){
+        if(freshCatalogueActive)return false;
+        QFile file(cataloguePath());catalogueExisted=file.exists();savedCatalogue.clear();
+        if(catalogueExisted){if(!file.open(QIODevice::ReadOnly))return false;savedCatalogue=file.readAll();file.close();if(!file.remove())return false;}
+        freshCatalogueActive=true;return true;
+    }
+    bool restoreCatalogue(){
+        if(!freshCatalogueActive)return true;
+        if(catalogueExisted){
+            QSaveFile file(cataloguePath());if(!file.open(QIODevice::WriteOnly)||file.write(savedCatalogue)!=savedCatalogue.size()||!file.commit())return false;
+        }else if(QFile::exists(cataloguePath())&&!QFile::remove(cataloguePath()))return false;
+        freshCatalogueActive=false;savedCatalogue.clear();return true;
+    }
     void qmlEngineAvailable(QQmlEngine *engine) {
         const QString config = QDir(root).filePath("config");
         if (QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) != config)
@@ -39,6 +57,7 @@ public slots:
         // More than eight candidates exercises the bounded preview.
         for (int i=0; i<7; ++i)
             fixture(QString("extra%1").arg(i), QString("Ambiguous/untagged-%1.png").arg(i), 160, 90, qRgb(i,80,20));
+        engine->rootContext()->setContextProperty("testCatalogueIsolation",this);
         engine->rootContext()->setContextProperty("testFixture",
             QVariantMap{{"folder",duo},{"config",config},{"urls",urls}});
     }
