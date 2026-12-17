@@ -41,7 +41,7 @@ Item {
         return parts.length===2&&parts[0].trim()===parts[1].trim()?parts[0].trim():label
     }
     function displayPlaybackLabel(row){
-        if(row.syncActive&&!expertControls)return row.playbackCollectionName||qsTr("All compatible scenes")
+        if(row.syncActive&&!expertControls)return row.playbackCollectionName||qsTr("All Compatible Scenes")
         return playbackSourceLabel(row.playbackLabel)
     }
     component DisplayFact: ColumnLayout {
@@ -384,18 +384,18 @@ Item {
             objectName:"displayWorkspaceScroll"
             Layout.fillWidth:true;Layout.fillHeight:true
             contentWidth:availableWidth
-            contentHeight:displayContent.implicitHeight+12
+            contentHeight:displayContent.implicitHeight+4
             QQC.ScrollBar.horizontal.policy:QQC.ScrollBar.AlwaysOff
             QQC.ScrollBar.vertical.policy:QQC.ScrollBar.AsNeeded
             Item {
                 width:displayScroll.availableWidth
-                height:displayContent.implicitHeight+12
+                height:displayContent.implicitHeight+4
             ColumnLayout {
                 id:displayContent
                 objectName:"displayContent"
                 width:Math.min(Math.max(920,Math.min(parent.width*0.72,displayScroll.availableHeight*2.65)),Math.max(1,parent.width-16))
                 anchors.horizontalCenter:parent.horizontalCenter
-                y:4;height:implicitHeight;spacing:6
+                y:2;height:implicitHeight;spacing:6
                 DesktopLayoutPreview {
                     id:desktopPreview
                     objectName:"displaysDesktopArrangement"
@@ -465,7 +465,7 @@ Item {
                                 DisplayFact {label:qsTr("Aspect Ratio");value:win.aspect(modelData.width,modelData.height)}
                                 DisplayFact {
                                     label:qsTr("Playing")
-                                    value:win.displayPlaybackLabel(displayCard.playback)||qsTr("No active playback source")
+                                    value:win.displayPlaybackLabel(displayCard.playback)||qsTr("No Active Playback Source")
                                     valueColor:Native.Appearance.colors.accentText
                                 }
                                 DisplayFact {
@@ -474,11 +474,11 @@ Item {
                                 }
                                 DisplayFact {
                                     label:displayCard.playback.syncActive&&displayCard.playback.playbackSceneName&&!win.expertControls?qsTr("Current Scene"):qsTr("Current Wallpaper")
-                                    value:displayCard.playback.syncActive&&displayCard.playback.playbackSceneName&&!win.expertControls?displayCard.playback.playbackSceneName:displayCard.playback.current?win.imageName(displayCard.playback.current):qsTr("No current wallpaper")
+                                    value:displayCard.playback.syncActive&&displayCard.playback.playbackSceneName&&!win.expertControls?displayCard.playback.playbackSceneName:displayCard.playback.current?win.imageName(displayCard.playback.current):qsTr("No Current Wallpaper")
                                 }
                                 DisplayFact {
                                     label:qsTr("Playback Mode")
-                                    value:!displayCard.endpoint.available?qsTr("Unavailable"):displayCard.playback.syncActive?qsTr("Multi-Monitor"):displayCard.endpoint.linked?qsTr("Legacy duo"):qsTr("Single Monitor")
+                                    value:!displayCard.endpoint.available?qsTr("Unavailable"):displayCard.playback.syncActive?qsTr("Multi-Monitor"):displayCard.endpoint.linked?qsTr("Legacy Duo"):qsTr("Single Monitor")
                                 }
                             }
                             Rectangle {Layout.fillWidth:true;Layout.preferredHeight:1;color:Native.Appearance.colors.border}
@@ -495,7 +495,7 @@ Item {
                                 columns:width>=560?2:1;columnSpacing:20;rowSpacing:5
                                 DisplayFact {label:qsTr("Connector");value:modelData.connector||qsTr("Unknown")}
                                 DisplayFact {label:qsTr("KDE Priority");value:modelData.priorityKnown?String(modelData.priority):qsTr("Unknown")}
-                                DisplayFact {label:qsTr("Hardware");value:[modelData.manufacturer,modelData.model].filter(function(v){return v}).join(" ")||qsTr("Unknown hardware")}
+                                DisplayFact {label:qsTr("Hardware");value:[modelData.manufacturer,modelData.model].filter(function(v){return v}).join(" ")||qsTr("Unknown Hardware")}
                                 DisplayFact {label:qsTr("Serial Number");value:modelData.serial||qsTr("Unavailable")}
                                 DisplayFact {label:qsTr("Position");value:"("+modelData.x+", "+modelData.y+")"}
                                 DisplayFact {label:qsTr("Scale");value:String(modelData.scale)}

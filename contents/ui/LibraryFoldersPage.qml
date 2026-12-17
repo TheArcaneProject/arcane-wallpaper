@@ -12,6 +12,7 @@ Item {
     required property var engine
     signal returnToLibrary()
     signal browseSource(string path,var urls)
+    signal rescanRequested()
     property bool embedded:false
     property bool backupAllowed:true
     property bool expertControls:false
@@ -41,16 +42,21 @@ Item {
         importing=true
         setNotice(qsTr("Configuration reset started. Plasma will restart."),false)
     }
-    property bool restoreNoticeShown:false
+    property var restoreResult:({})
+    function dismissRestoreResult(){
+        restoreExpiry.stop()
+        if(restoreResult.created)backup.acknowledgeResult(restoreResult.created,restoreResult.recovery||"")
+        restoreResult=({})
+    }
+    Timer {id:restoreExpiry;interval:15000;repeat:false;onTriggered:win.dismissRestoreResult()}
     function showRestoreResult(){
-        if(draftMode||restoreNoticeShown)return
-        restoreNoticeShown=true
+        if(draftMode||restoreResult.created)return
         var result=backup.lastResult()
         if(result.created){
             var message=result.reset?(result.ok?qsTr("Configuration reset successfully."):qsTr("Configuration reset failed: %1").arg(result.error)):(result.ok?qsTr("Configuration restored successfully."):qsTr("Configuration restore failed: %1").arg(result.error))
             if(result.recovery)message+=" "+qsTr("Recovery backup: %1").arg(result.recovery)
-            setNotice(message,!result.ok)
-            noticeExpiry.stop()
+            restoreResult=Object.assign({},result,{message:message})
+            if(result.ok)restoreExpiry.restart()
         }
     }
     readonly property Item settingsHost:draftMode?null:sourceFooter
@@ -89,7 +95,7 @@ Item {
         if(bytes>=1024)return (bytes/1024).toFixed(1)+" KiB"
         return bytes+" B"
     }
-    function scanTime(ms){return ms?Qt.formatDateTime(new Date(Number(ms)),"dd MMM yyyy · HH:mm"):qsTr("Not scanned")}
+    function scanTime(ms){return ms?Qt.formatDateTime(new Date(Number(ms)),"dd MMM yyyy · HH:mm"):qsTr("Not Scanned")}
     function unchanged(path){return !!committed[path]&&JSON.stringify(committed[path])===JSON.stringify(folders[path])}
     function ratioCounts(row){
         var counts=Object.create(null)
@@ -148,7 +154,7 @@ Item {
         engine.rescanLibraryFolders()
     }
     property bool started:false
-    onVisibleChanged:if(visible){if(!started){started=true;reload()}else requestMetadata();showRestoreResult()}
+    onVisibleChanged:if(visible){if(!started){started=true;reload()}else requestMetadata();showRestoreResult()}else if(restoreResult.created&&restoreResult.ok)dismissRestoreResult()
     Component.onCompleted:if(visible&&!started){started=true;reload();showRestoreResult()}
     Dialogs.FileDialog {
         id:exportDialog;objectName:"configurationExportDialog"
@@ -314,7 +320,7 @@ Item {
             ArcaneToolButton {
                 id:rescanButton
                 objectName:"rescanLibraryFolders"
-                text:win.draftMode?qsTr("Rescan folders"):qsTr("Rescan saved folders");display:QQC.AbstractButton.IconOnly;enabled:!!win.scanner
+                text:win.draftMode?qsTr("Rescan Folders"):qsTr("Rescan Saved Folders");display:QQC.AbstractButton.IconOnly;enabled:!!win.scanner
                 Layout.preferredWidth:36;Layout.preferredHeight:36;Accessible.name:text
                 contentItem:ArcaneGlyph {glyph:"refresh";color:rescanButton.enabled?Native.Appearance.colors.accentText:Native.Appearance.colors.disabled}
                 // An existing scan already satisfies a refresh request. Do not disable
@@ -323,7 +329,7 @@ Item {
                     if(win.scanning)return
                     if(!win.draftMode&&!win.dirty)win.reload()
                     if(win.scanner)win.scanner.rescan()
-                    if(win.draftMode&&win.draftIndex)win.draftIndex.refresh();else metadata.refresh()
+                    if(win.draftMode&&win.draftIndex)win.draftIndex.refresh();else {metadata.refresh();win.rescanRequested()}
                 }
                 QQC.ToolTip {parent:rescanButton;z:10000;visible:rescanButton.hovered;delay:500;text:rescanButton.text}
             }
@@ -453,7 +459,7 @@ Item {
                     }
                     QQC.Label {
                         Layout.fillWidth:true;color:Native.Appearance.colors.muted;font.pixelSize:Math.round(13*win.sourceScale)
-                        text:folderRow.info.count!==undefined?qsTr("%1 wallpapers · %2 subfolders · %3").arg(folderRow.info.count).arg(folderRow.info.subfolders||0).arg(win.sizeText(folderRow.info.bytes||0)):qsTr("Not scanned")
+                        text:folderRow.info.count!==undefined?qsTr("%1 · %2 · %3").arg((folderRow.info.count===1?qsTr("%1 wallpaper"):qsTr("%1 wallpapers")).arg(folderRow.info.count)).arg((folderRow.info.subfolders===1?qsTr("%1 subfolder"):qsTr("%1 subfolders")).arg(folderRow.info.subfolders||0)).arg(win.sizeText(folderRow.info.bytes||0)):qsTr("Not Scanned")
                         elide:Text.ElideRight
                     }
                     Rectangle {
@@ -509,6 +515,12 @@ Item {
                     }
                 }
             }
+        }
+        RowLayout {
+            objectName:"configurationResultNotice";visible:!!win.restoreResult.created;Layout.fillWidth:true
+            QQC.Label {text:win.restoreResult.message||"";color:win.restoreResult.ok?Native.Appearance.colors.success:Native.Appearance.colors.danger;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+            ArcaneButton {visible:!!win.restoreResult.recoveryFolder;text:qsTr("Open Backup Folder");onClicked:Qt.openUrlExternally(win.restoreResult.recoveryFolder)}
+            ArcaneToolButton {objectName:"dismissConfigurationResult";text:qsTr("Dismiss");display:QQC.AbstractButton.IconOnly;contentItem:ArcaneGlyph {glyph:"cancel";color:Native.Appearance.colors.text};onClicked:win.dismissRestoreResult()}
         }
         QQC.Label {objectName:"folderNotice";visible:win.notice!=="";text:win.notice;color:win.problem?Native.Appearance.colors.danger:Native.Appearance.colors.success;Layout.fillWidth:true;wrapMode:Text.WordWrap}
         RowLayout {

@@ -210,6 +210,16 @@ inline bool applyOffline(const QString &root,const QJsonObject &archive,QString 
         QObject::tr("Restore failed and rollback was incomplete: %1. Recovery backup: %2").arg(failures.join("; "),recovery);
     return false;
 }
+// Acknowledge only the report the user actually saw. Recovery archives
+// are never removed here, and a newer report must not be dismissed.
+inline bool acknowledgeResult(const QString &root,const QString &created,const QString &recovery){
+    QJsonObject result;QString error;
+    const auto path=resultPath(root);
+    if(!QFileInfo::exists(path))return true;
+    if(!readObject(path,result,error)||result.value("created").toString()!=created||
+       result.value("recovery").toString()!=recovery)return false;
+    return QFile::remove(path);
+}
 inline QString digest(const QByteArray &bytes){return QString::fromLatin1(QCryptographicHash::hash(bytes,QCryptographicHash::Sha256).toHex());}
 }
 
@@ -236,8 +246,12 @@ public:
     Q_INVOKABLE QVariantMap lastResult(){
         QJsonObject result;QString error;
         if(!ConfigurationArchive::readObject(ConfigurationArchive::resultPath(root()),result,error))return {};
-        return result.toVariantMap();
+        auto row=result.toVariantMap();
+        const auto recovery=result.value("recovery").toString();
+        if(!recovery.isEmpty())row.insert("recoveryFolder",QUrl::fromLocalFile(QFileInfo(recovery).absolutePath()));
+        return row;
     }
+    Q_INVOKABLE bool acknowledgeResult(const QString &created,const QString &recovery){return ConfigurationArchive::acknowledgeResult(root(),created,recovery);}
     Q_INVOKABLE QVariantMap startImport(const QUrl &url,const QString &reviewedDigest){
         QByteArray bytes;QJsonObject archive;QString error;
         if(!readReview(url,bytes,archive,error))return failure(error);

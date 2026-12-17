@@ -83,5 +83,11 @@ int main(int argc,char **argv){
     QString undoRecovery;
     if(!applyOffline(root,recoveryArchive,undoRecovery,error)||!capture(root,fresh,error)||
        fresh.value("catalogue")!=archive.value("catalogue")||fresh.value("playback")!=archive.value("playback"))return 31;
+    // Acknowledgement removes the transient report, never the recovery archive.
+    const QJsonObject report{{"created","fixture-result"},{"recovery",resetRecovery},{"ok",true}};
+    if(!writeBytes(resultPath(root),json(report),error)||
+       acknowledgeResult(root,"old-result",resetRecovery)||!QFileInfo::exists(resultPath(root))||
+       !acknowledgeResult(root,"fixture-result",resetRecovery)||QFileInfo::exists(resultPath(root))||
+       !QFileInfo::exists(resetRecovery))return 32;
     return 0;
 }

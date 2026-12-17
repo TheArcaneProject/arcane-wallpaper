@@ -983,7 +983,7 @@ Item {
             QQC.MenuItem {objectName:"blankSingleSetAction";text:qsTr("Blank Set");onTriggered:win.startCreation("single","blank")}
         }
         QQC.Menu {
-            title:qsTr("Multi-monitor")
+            title:qsTr("Multi-Monitor")
             QQC.MenuItem {visible:win.expertControls;text:qsTr("Link External Folder…");onTriggered:win.startCreation("multi","folder")}
             QQC.MenuItem {text:qsTr("Choose from Library…");onTriggered:win.startCreation("multi","images")}
             QQC.MenuItem {objectName:"blankSetAction";visible:win.expertControls;text:qsTr("Blank Set (Advanced)");onTriggered:win.startCreation("multi","blank")}
@@ -1159,7 +1159,7 @@ Item {
                                 id:categoryLabel
                                 visible:sidebarEntry.firstInCategory
                                 width:parent.width;height:30;padding:4
-                                text:sidebarEntry.modelData.category==="single"?qsTr("Single Monitor"):sidebarEntry.modelData.category==="multi"?qsTr("Multi-monitor"):qsTr("Mixed / unclassified")
+                                text:sidebarEntry.modelData.category==="single"?qsTr("Single Monitor"):sidebarEntry.modelData.category==="multi"?qsTr("Multi-Monitor"):qsTr("Mixed / Unclassified")
                                 onClicked:win.toggleCategory(sidebarEntry.modelData.category)
                                 TapHandler {
                                     acceptedButtons:Qt.RightButton

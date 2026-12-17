@@ -62,6 +62,10 @@ Item {
             verify(findChild(page,"advancedDetails_DP-1#1").visible)
             clickControl(toggle)
             verify(!page.detailsExpanded)
+            var scroll=findChild(page,"displayWorkspaceScroll")
+            verify(scroll)
+            // No phantom bottom padding beyond the actual content.
+            tryVerify(function(){return Math.abs(scroll.contentHeight-content.implicitHeight-4)<1})
             var normalFont=title.font.pixelSize
             host.width=2600;host.height=1200
             tryVerify(function(){return content.width>1500&&wide.width+normal.width>1200},3000,"Display arrangement expands on an ultrawide window")

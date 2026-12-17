@@ -242,7 +242,7 @@ Item {
     readonly property bool hasLegacy:targets.some(function(t){return t.kind==="display"&&t.legacy})
     function sessionLabel(row,disambiguate){
         if(row.kind!=="group")return row.label
-        var name=row.collectionName||qsTr("All compatible scenes")
+        var name=row.collectionName||qsTr("All Compatible Scenes")
         if(expertControls)return row.collectionName&&row.collectionName!==row.label?name+" — "+row.label:row.label
         var duplicates=sessionTargets.filter(function(t){return (t.collectionName||"")===(row.collectionName||"")}).length>1
         return disambiguate&&duplicates?name+" — "+groupMembers(row):name
@@ -477,7 +477,7 @@ Item {
                             Layout.fillWidth:true
                             QQC.Label {text:page.sessionLabel(arrangementRow.modelData,false);Layout.fillWidth:true;font.bold:true;color:Native.Appearance.colors.text;elide:Text.ElideRight}
                             QQC.Label {text:page.groupMembers(arrangementRow.modelData);Layout.fillWidth:true;wrapMode:Text.WordWrap;color:Native.Appearance.colors.muted}
-                            QQC.Label {visible:page.expertControls;text:arrangementRow.modelData.collectionName||qsTr("All compatible scenes");Layout.fillWidth:true;elide:Text.ElideRight;color:Native.Appearance.colors.muted}
+                            QQC.Label {visible:page.expertControls;text:arrangementRow.modelData.collectionName||qsTr("All Compatible Scenes");Layout.fillWidth:true;elide:Text.ElideRight;color:Native.Appearance.colors.muted}
                         }
                         ArcaneButton {
                             text:arrangementPicker.action==="stop"?qsTr("Return to independent"):arrangementPicker.action==="rename"?qsTr("Rename…"):qsTr("Change…")
@@ -620,14 +620,10 @@ Item {
         QQC.Label {
             visible:page.hasLegacy;text:qsTr("Legacy duo is active. Open Displays to return legacy peers to independent playback, then start a synchronised arrangement here.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap
         }
-        Flow {
-            Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:6
-            ArcaneCheckBox {text:qsTr("Follow Window’s Display");checked:page.followDisplay;onToggled:page.setFollow(checked)}
-            QQC.Label {
-                visible:page.grouped&&!!page.selected.id
-                text:page.expertControls?page.groupMembers(page.selected):qsTr("Synchronised across %1 displays").arg((page.selected.members||[]).length)+" · "+page.groupMembers(page.selected);color:Native.Appearance.colors.accentText
-                height:Math.max(24,implicitHeight);verticalAlignment:Text.AlignVCenter
-            }
+        QQC.Label {
+            objectName:"synchronisedDisplaySummary";visible:page.grouped&&!!page.selected.id
+            text:qsTr("Synchronised Across %1").arg(page.groupMembers(page.selected));color:Native.Appearance.colors.accentText
+            Layout.fillWidth:true;Layout.preferredHeight:Math.max(24,implicitHeight);verticalAlignment:Text.AlignVCenter;wrapMode:Text.WordWrap
         }
         QQC.Label {
             visible:!page.selected.id
@@ -648,7 +644,7 @@ Item {
                         text:(page.grouped?page.selected.setName:engine.filenameFor(page.selected.current||""))||(page.grouped?qsTr("Current Scene"):qsTr("Current Wallpaper"))
                         font.pixelSize:17;font.bold:true;color:Native.Appearance.colors.text;Layout.fillWidth:true;elide:Text.ElideMiddle
                     }
-                    QQC.Label {text:page.grouped?(page.selected.collectionName||qsTr("All compatible scenes")):(page.selected.source||qsTr("Unavailable"));color:Native.Appearance.colors.muted;Layout.maximumWidth:artworkColumn.width*0.43;elide:Text.ElideRight}
+                    QQC.Label {text:page.grouped?(page.selected.collectionName||qsTr("All Compatible Scenes")):(page.selected.source||qsTr("Unavailable"));color:Native.Appearance.colors.muted;Layout.maximumWidth:artworkColumn.width*0.43;elide:Text.ElideRight}
                 }
                 Rectangle {
                     id:artworkArea;objectName:"currentArtworkArea"
@@ -794,7 +790,7 @@ Item {
                             }
                         }
                     }
-                    QQC.Label {anchors.centerIn:parent;objectName:"emptyArtworkMessage";visible:!page.previewMonitorIds.length;text:page.emptyPlayback?page.emptyPlaybackMessage:qsTr("No current wallpaper available");width:Math.max(0,parent.width-32);horizontalAlignment:Text.AlignHCenter;wrapMode:Text.WordWrap;color:Native.Appearance.colors.muted}
+                    QQC.Label {anchors.centerIn:parent;objectName:"emptyArtworkMessage";visible:!page.previewMonitorIds.length;text:page.emptyPlayback?page.emptyPlaybackMessage:qsTr("No Current Wallpaper Available");width:Math.max(0,parent.width-32);horizontalAlignment:Text.AlignHCenter;wrapMode:Text.WordWrap;color:Native.Appearance.colors.muted}
                     QQC.Label {
                         objectName:"previewLoading"
                         readonly property bool holding:page.presentedTarget===page.targetKey&&Object.keys(page.presentedImages).length>0
@@ -820,7 +816,7 @@ Item {
                         }
                         QQC.Label {
                             objectName:"rotationStatus"
-                            text:!page.selected.available?qsTr("Offline"):page.emptyPlayback?(page.grouped?qsTr("No Available Scenes"):qsTr("No Available Wallpapers")):page.selected.waiting?(page.selected.unavailableFolders||[]).length?qsTr("Waiting for unavailable folder"):qsTr("Waiting for folder scan"):page.selected.paused?qsTr("Paused"):page.selected.timerRunning?"":qsTr("Not advancing automatically")
+                            text:!page.selected.available?qsTr("Offline"):page.emptyPlayback?(page.grouped?qsTr("No Available Scenes"):qsTr("No Available Wallpapers")):page.selected.waiting?(page.selected.unavailableFolders||[]).length?qsTr("Waiting for Unavailable Folder"):qsTr("Waiting for Folder Scan"):page.selected.paused?qsTr("Paused"):page.selected.timerRunning?"":qsTr("Not Advancing Automatically")
                             visible:!!text
                             color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight
                         }

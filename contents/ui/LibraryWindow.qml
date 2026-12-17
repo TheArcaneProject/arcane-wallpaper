@@ -132,13 +132,16 @@ Window {
         readonly property bool expertControls:!!setupStatus.data.expertControls
         QQC.Dialog {
             id:advancedPreferences;objectName:"advancedPreferences";parent:library.contentItem;anchors.centerIn:parent;modal:true
-            title:qsTr("Advanced Settings");width:Math.min(library.width-32,480)
+            title:qsTr("Settings");width:Math.min(library.width-32,480)
             property string problem:""
             onOpened:{setupStatus.reload();problem=""}
             contentItem:ColumnLayout {
                 spacing:10
                 ArcaneCheckBox {objectName:"expertControlsPreference";text:qsTr("Enable Expert Controls");checked:library.expertControls;onToggled:{if(!setupStatus.saveExpertControls(checked)){advancedPreferences.problem=setupStatus.error;checked=library.expertControls}else if(!checked&&library.pageIndex===2)library.navigate(1)}}
                 QQC.Label {text:qsTr("Expose standalone scene administration and additional playback controls. Your wallpaper configuration is unchanged.");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:library.muted}
+                ArcaneCheckBox {objectName:"followDisplayPreference";visible:engine.sourceMode===0;text:qsTr("Follow Window’s Display");checked:setupStatus.data.followWindowDisplay!==false;onToggled:{if(!setupStatus.saveFollowWindowDisplay(checked)){advancedPreferences.problem=setupStatus.error;checked=setupStatus.data.followWindowDisplay!==false}else if(playbackLoader.item){playbackLoader.item.followDisplay=checked;if(checked)playbackLoader.item.followWindow()}}}
+                QQC.Label {visible:engine.sourceMode===0;text:qsTr("Automatically show the playback session for the monitor containing this window. This does not change your wallpapers.");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:library.muted}
+                ArcaneButton {objectName:"settingsSetupWizard";visible:engine.sourceMode===0;text:qsTr("Setup Wizard");Layout.fillWidth:true;onClicked:{advancedPreferences.close();library.openSetupWizard()}}
                 QQC.Label {text:qsTr("Persistent Preview Cache");font.bold:true;color:Native.Appearance.colors.text}
                 RowLayout {
                     Layout.fillWidth:true
@@ -1056,13 +1059,7 @@ Window {
                     Layout.preferredWidth:40;Layout.preferredHeight:40
                     Accessible.name:text;QQC.ToolTip.visible:hovered;QQC.ToolTip.text:text
                 }
-                ArcaneToolButton {
-                    objectName:"workspaceRefresh";text:qsTr("Refresh");icon.name:"view-refresh";display:QQC.AbstractButton.IconOnly
-                    Layout.preferredWidth:40;Layout.preferredHeight:40
-                    Accessible.name:text;QQC.ToolTip.visible:hovered;QQC.ToolTip.text:text
-                    onClicked:{engine.reloadAssignments();engine.rescanLibraryFolders();engine.refreshLibraryImageIndex();Native.PreviewCache.refresh();library.refresh();if(displaysLoader.item)displaysLoader.item.refresh()}
-                }
-                ArcaneWizardButton {accent:library.accent;enabled:engine.sourceMode===0;onClicked:library.openSetupWizard()}
+                ArcaneWizardButton {accent:library.accent;visible:engine.sourceMode===0&&!setupStatus.data.setupCompleted;enabled:visible;onClicked:library.openSetupWizard()}
             }
             RowLayout {
                 objectName:"setupInvitation"
@@ -1487,7 +1484,8 @@ Window {
                         })
                     }
                     Connections {target:foldersLoader.item;function onReturnToLibrary(){library.navigate(0)}
-                        function onBrowseSource(path,urls){library.browseSource(path,urls)}}
+                        function onBrowseSource(path,urls){library.browseSource(path,urls)}
+                        function onRescanRequested(){engine.reloadAssignments();engine.refreshLibraryImageIndex();Native.PreviewCache.refresh();library.refresh();if(displaysLoader.item)displaysLoader.item.refresh()}}
                 }
             }
             RowLayout {

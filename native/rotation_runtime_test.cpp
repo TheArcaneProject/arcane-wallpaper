@@ -222,7 +222,7 @@ int main(int argc,char **argv){
         const QVariantMap extraFolderRule{{"path",extraDir},{"tags",QVariantMap{{left,"21x9"},{right,"16x9"}}}};
         QStringList candidates{QUrl::fromLocalFile(wa).toString(),QUrl::fromLocalFile(wb).toString(),QUrl::fromLocalFile(extra).toString()};
         const auto matches=WallpaperCatalogue::monitorFolderRows(extraFolderRule,candidates);
-        if(matches.size()!=1||matches.first().toMap().value("members").toMap().value(left).toString()!=candidates.first())return failed(104);
+        if(matches.size()!=1||matches.first().toMap().value("members").toMap().value(left).toString()!=QUrl( candidates.first()).toString(QUrl::FullyEncoded))return failed(104);
         const auto duplicate=extraDir+"/16x9-Other.png";
         if(!write(duplicate))return failed(105);
         candidates.append(QUrl::fromLocalFile(duplicate).toString());
