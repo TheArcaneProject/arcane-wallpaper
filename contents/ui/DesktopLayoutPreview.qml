@@ -27,7 +27,7 @@ Rectangle {
     readonly property var unknown: displays.filter(function(d){return !d.positioned})
     readonly property var bounds: Matrix.desktopBounds(displays)
     HoverHandler {id:cropHover}
-    QQC.ToolTip.visible:!root.showCropHint&&cropHover.hovered
+    QQC.ToolTip.visible:!root.interactive&&!root.showCropHint&&cropHover.hovered
     QQC.ToolTip.delay:800
     QQC.ToolTip.text:qsTr("Preview follows the detected desktop layout; actual crop depends on display settings.")
     color: flat?"transparent":Native.Appearance.colors.panel
@@ -74,7 +74,7 @@ Rectangle {
                     clip: true
                     ArcanePreview {
                         anchors.fill: parent
-                        anchors.margins: 2
+                        anchors.margins: screenCard.border.width
                         originalSource: root.members[screenCard.modelData.id] || ""
                         fillMode: Image.PreserveAspectCrop
                         previewEdge:Math.max(root.previewImageWidth,root.previewImageHeight)
@@ -84,7 +84,11 @@ Rectangle {
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom
-                        height: Math.min(parent.height, title.implicitHeight+4)
+                        anchors.leftMargin: screenCard.border.width
+                        anchors.rightMargin: screenCard.border.width
+                        anchors.bottomMargin: screenCard.border.width
+                        objectName: "desktopScreenLabel_"+screenCard.modelData.id
+                        height: Math.min(Math.max(0,parent.height-2*screenCard.border.width), title.implicitHeight+4)
                         color: "#d919151f"
                         QQC.Label {
                             id: title

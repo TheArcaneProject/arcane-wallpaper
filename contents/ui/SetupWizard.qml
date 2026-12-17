@@ -57,7 +57,7 @@ QQC.Dialog {
     readonly property bool skipMatchingEditor:multiIntent==="independent"&&!matchingDraftsExist
     readonly property var stageIds:singleDisplayRoute?[0,1,2,5,6]:skipMatchingEditor?[0,1,2,3,5,6]:[0,1,2,3,4,5,6]
     readonly property int stagePosition:stageIds.indexOf(step)
-    readonly property var stageTitles:[qsTr("Welcome"),qsTr("Displays"),qsTr("Sources"),qsTr("Wallpaper style"),qsTr("Scenes & Sets"),singleDisplayRoute?qsTr("Wallpaper & Rotation"):qsTr("Rotation"),qsTr("Review"),qsTr("Finish")]
+    readonly property var stageTitles:[qsTr("Welcome"),qsTr("Displays"),qsTr("Sources"),qsTr("Playback Mode"),qsTr("Scenes & Sets"),singleDisplayRoute?qsTr("Wallpaper & Rotation"):qsTr("Rotation"),qsTr("Review"),qsTr("Finish")]
     property string singleChoice:"keep"
     property string singleOrder:"shuffle"
     property string singleSetName:""
@@ -534,7 +534,8 @@ QQC.Dialog {
         registrationDialog.open()
     }
     function identifyDisplay(row){
-        if(!row.uniqueConnector||!discovery.identify(row.connector,displayNames[row.displayId]||row.label||row.connector))displayNotice=qsTr("This display could not be identified safely.")
+        var staged=registrations.find(function(r){return r.connector===row.connector&&Draft.current(r,displays)})
+        if(!row.uniqueConnector||!discovery.identify(row.connector,staged?staged.label:displayNames[row.displayId]||row.label||row.connector))displayNotice=qsTr("This display could not be identified safely.")
         else displayNotice=""
     }
     function clearCompanions(){analysedSignature="";proposals=[];approved=[]}
@@ -552,6 +553,15 @@ QQC.Dialog {
         var row=proposals.find(function(p){return p.id===id})
         if(checked&&row&&manualScenes.some(function(s){return sceneSignature(s.members)===sceneSignature(row.members)}))return
         approved=Draft.approval(proposals,approved,id,checked)
+    }
+    function selectAllReadyScenes(){
+        if(!analysed)return
+        var next=[]
+        proposals.forEach(function(row){
+            if(row.status==="ready"&&!manualScenes.some(function(s){return sceneSignature(s.members)===sceneSignature(row.members)}))
+                next=Draft.approval(proposals,next,row.id,true)
+        })
+        approved=next
     }
     function companionLabel(id){var row=companionDisplays.find(function(d){return d.id===id});return row?row.label:id}
     function setPlaybackMode(mode){
@@ -934,16 +944,15 @@ QQC.Dialog {
                 ColumnLayout {
                     spacing:10
                     QQC.Label {text:root.firstRun?qsTr("Make your desktop yours."):qsTr("Review your existing setup.");font.pixelSize:20;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                    QQC.Label {text:root.singleDisplayRoute?qsTr("Choose your wallpaper folders and how often your wallpaper changes."):qsTr("Choose your wallpaper folders and how your displays change wallpapers.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                    QQC.Label {text:qsTr("Your existing settings will be preserved unless you explicitly choose to change them.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {text:root.singleDisplayRoute?qsTr("Choose your wallpaper source folders, then decide how you wish to display your wallpapers."):qsTr("Choose your wallpaper source folders, then decide how you wish to display your wallpapers across your monitors.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     Rectangle {
                         Layout.fillWidth:true;implicitHeight:welcomeFeatures.implicitHeight+24;radius:8;color:Native.Appearance.colors.panel
                         ColumnLayout {
                             id:welcomeFeatures;anchors.fill:parent;anchors.margins:12;spacing:12
                             Repeater {
-                                model:[{glyph:"displays",title:qsTr("Make it fit"),detail:qsTr("Recognise and name your displays.")},
-                                    {glyph:"sources",title:qsTr("Bring your artwork"),detail:qsTr("Choose folders for your wallpaper library.")},
-                                    {glyph:"sets",title:qsTr("Bring your displays together"),detail:qsTr("Find matching wallpapers for your displays.")},
+                                model:[{glyph:"sources",title:qsTr("Bring your artwork"),detail:qsTr("Choose folders for your wallpaper library.")},
+                                    {glyph:"displays",title:qsTr("Make it fit"),detail:qsTr("Recognise and name your displays.")},
+                                    {glyph:"sets",title:qsTr("Bring your displays together"),detail:qsTr("Group wallpapers into scenes that change together.")},
                                     {glyph:"playing",title:qsTr("Make it move"),detail:qsTr("Choose how often your wallpapers change.")}].filter(function(row){return !root.singleDisplayRoute||row.glyph!=="sets"})
                                 delegate:RowLayout {
                                     required property var modelData
@@ -959,7 +968,7 @@ QQC.Dialog {
                         }
                     }
                     QQC.Label {text:root.existingManaged?qsTr("Your existing wallpaper library has been found. You can keep your current folders."):qsTr("Any folders already used by your displays will be available to review.");color:Native.Appearance.colors.success;Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                    QQC.Label {text:qsTr("No wallpaper settings will be saved until you select Apply settings.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {text:qsTr("No wallpaper settings will be saved until you select Finish.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     ArcaneButton {visible:!root.firstRun;text:qsTr("Review current settings");enabled:!root.inventoryError;onClicked:root.navigateTo(5)}
                     Item {Layout.fillHeight:true}
                 }
@@ -1064,11 +1073,11 @@ QQC.Dialog {
                     QQC.Label {text:qsTr("Would you like your monitors to change wallpapers together?");font.pixelSize:18;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     RowLayout {
                         Layout.fillWidth:true
-                        ArcaneButton {text:qsTr("Change independently");checkable:true;checked:root.multiIntent==="independent";Layout.fillWidth:true;onClicked:root.multiIntent="independent"}
-                        ArcaneButton {text:qsTr("Use matching wallpapers");checkable:true;checked:root.multiIntent==="together";Layout.fillWidth:true;onClicked:root.multiIntent="together"}
+                        ArcaneButton {text:qsTr("Single Monitor");checkable:true;checked:root.multiIntent==="independent";Layout.fillWidth:true;onClicked:root.multiIntent="independent"}
+                        ArcaneButton {text:qsTr("Multi-Monitor");checkable:true;checked:root.multiIntent==="together";Layout.fillWidth:true;onClicked:root.multiIntent="together"}
                     }
-                    QQC.Label {visible:root.multiIntent!=="together";text:qsTr("Each monitor can have its own wallpapers. Choose matching wallpapers only if you want them to change together.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                    QQC.Label {visible:root.multiIntent==="together";text:qsTr("A scene is one matching wallpaper per monitor. A set is a collection of scenes. Arcane can find matching files, or you can choose them yourself.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {visible:root.multiIntent!=="together";text:qsTr("Each monitor plays its own selection of wallpapers, with independent rotation intervals and playback controls.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {visible:root.multiIntent==="together";text:qsTr("Group wallpapers into scenes that display across multiple monitors and change together. They do not have to match visually.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     ArcaneButton {
                         id:namingHelp
                         visible:root.multiIntent==="together"
@@ -1109,6 +1118,12 @@ QQC.Dialog {
                         ArcaneButton {text:qsTr("Find scenes");enabled:root.sourceReady&&root.companionDisplays.length>=2&&scanner.files.length>=2&&!root.inventoryError;onClicked:root.analyseCompanions()}
                     }
                     QQC.Label {visible:root.multiIntent==="together"&&root.analysed;text:qsTr("%1 selected · %2 need a closer look · %3 already saved").arg(root.discoveredScenes.length).arg(root.proposals.filter(function(p){return p.status==="review"}).length).arg(root.proposals.filter(function(p){return p.status==="existing"}).length);Layout.fillWidth:true;color:root.accent;wrapMode:Text.WordWrap}
+                    RowLayout {
+                        visible:root.multiIntent==="together"&&root.analysed;Layout.fillWidth:true
+                        ArcaneButton {objectName:"wizardSelectAllReady";text:qsTr("Select All Ready");enabled:root.proposals.some(function(p){return p.status==="ready"&&root.approved.indexOf(p.id)<0&&!root.manualScenes.some(function(s){return root.sceneSignature(s.members)===root.sceneSignature(p.members)})});onClicked:root.selectAllReadyScenes()}
+                        ArcaneButton {objectName:"wizardDeselectAll";text:qsTr("Deselect All");enabled:root.approved.length>0;onClicked:root.approved=[]}
+                        Item {Layout.fillWidth:true}
+                    }
                     ListView {
                         id:companionList;visible:root.multiIntent==="together";Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:8
                         model:root.analysed?root.proposals:[]
@@ -1116,7 +1131,11 @@ QQC.Dialog {
                         delegate:Rectangle {
                             id:proposalCard
                             required property var modelData
-                            width:Math.max(1,companionList.width-12);height:proposalDetails.implicitHeight+16;radius:6;color:Native.Appearance.colors.panel
+                            width:Math.max(1,companionList.width-12);height:proposalDetails.implicitHeight+16;radius:6;color:root.approved.indexOf(modelData.id)>=0?Native.Appearance.colors.selection:Native.Appearance.colors.panel
+                            TapHandler {
+                                enabled:proposalCard.modelData.status==="ready"
+                                onTapped:root.approveCompanion(proposalCard.modelData.id,root.approved.indexOf(proposalCard.modelData.id)<0)
+                            }
                             ColumnLayout {
                                 id:proposalDetails;anchors.fill:parent;anchors.margins:8;spacing:5
                                 RowLayout {
@@ -1152,7 +1171,7 @@ QQC.Dialog {
                 ColumnLayout {
                     spacing:8
                     QQC.Label {text:qsTr("Organise your wallpapers your way");font.pixelSize:18;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                    QQC.Label {text:qsTr("Create a scene by choosing a wallpaper for each participating display. Your filenames and folder structure do not matter. A set can group multiple scenes for rotation.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {text:qsTr("Arcane can discover companion wallpapers using filenames and folder organisation. For manual scenes, choose any wallpaper for each participating display. A set groups scenes for playback.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.ScrollView {
                         id:manualScroll
                         Layout.fillWidth:true;Layout.fillHeight:true;clip:true
@@ -1376,8 +1395,9 @@ QQC.Dialog {
                         }
                     }
                     QQC.Label {visible:root.playbackMode!=="keep";text:qsTr("Choose available displays for this rotation. Add another rotation to configure remaining displays separately.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    ArcaneButton {objectName:"wizardSelectAllDisplays";visible:root.playbackMode!=="keep"&&root.availablePlaybackTargets.length>1;text:qsTr("Select All");enabled:root.playbackIds.length<root.availablePlaybackTargets.length;onClicked:root.playbackIds=root.availablePlaybackTargets.map(function(row){return row.id})}
                     ListView {
-                        id:playbackList;visible:root.playbackMode!=="keep";Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:4
+                        id:playbackList;visible:root.playbackMode!=="keep";Layout.fillWidth:true;Layout.preferredHeight:Math.min(contentHeight,Math.max(90,root.height*0.25));Layout.minimumHeight:Math.min(contentHeight,90);clip:true;spacing:4
                         model:root.availablePlaybackTargets
                         QQC.ScrollBar.vertical:QQC.ScrollBar {}
                         delegate:ArcaneCheckBox {
@@ -1571,7 +1591,6 @@ QQC.Dialog {
                     QQC.Label {text:qsTr("This demonstration uses a separate clock and sample rotation order. Nothing on your real desktop changes until Apply. Artwork not available to the preview is left blank.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap;font.pixelSize:11}
                     QQC.Label {visible:!root.demoTracks.length;text:qsTr("No active display rotation is available to demonstrate.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     }
-                    QQC.Label {visible:root.canApply;text:root.dirty?qsTr("Your choices are ready to save."):qsTr("Everything is ready. No wallpaper settings need to change.");color:Native.Appearance.colors.success;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {visible:!root.reviewCurrent;text:qsTr("Something has changed. Check the updated choices before applying.");color:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     Repeater {
                         model:root.reviewIssues
@@ -1582,7 +1601,7 @@ QQC.Dialog {
                     }
                     ArcaneButton {objectName:"wizardRefreshReview";visible:!root.reviewCurrent||root.reviewIssues.length>0||!!root.catalogueApplyError;text:qsTr("Check again");enabled:!root.catalogueApplying;onClicked:root.refreshReview()}
                     QQC.Label {visible:!!root.catalogueApplyError;text:root.catalogueApplyError;color:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                    QQC.Label {text:root.catalogueApplying?qsTr("Checking your choices…"):qsTr("Select Apply settings to save your choices. If rotation cannot start, we will show you what needs attention.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {visible:root.catalogueApplying;text:qsTr("Checking your choices…");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     }
                 }
                 ColumnLayout {
@@ -1637,7 +1656,7 @@ QQC.Dialog {
                 ArcaneButton {
                     objectName:"wizardNext"
                     highlighted:true
-                    text:root.step===7?(root.awaitingNewSingleDisplay&&root.renewalReview.length?qsTr("Start rotation"):root.playbackHandoffComplete?qsTr("Retry completion"):qsTr("Close and finish later")):root.step===6?qsTr("Apply settings"):qsTr("Next")
+                    text:root.step===7?(root.awaitingNewSingleDisplay&&root.renewalReview.length?qsTr("Start rotation"):root.playbackHandoffComplete?qsTr("Retry completion"):qsTr("Close and finish later")):root.step===6?qsTr("Finish"):qsTr("Next")
                     enabled:root.step===6?root.canApply:!root.catalogueApplying&&(root.step!==5||root.playbackValid)
                     onClicked:if(root.step===7){if(root.awaitingNewSingleDisplay&&root.renewalReview.length)root.confirmRenewal();else if(root.playbackHandoffComplete)root.finishSetup();else root.close()}else if(root.step===6)root.beginReviewedCatalogue();else root.next()
                 }

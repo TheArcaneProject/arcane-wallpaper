@@ -154,3 +154,21 @@ an agreed design change. Automated tests do not replace desktop acceptance.
   on update and restart. Test disconnected displays and unavailable sources.
 - Both automated workflows must pass, followed by relevant Berzerker and
   Site B desktop acceptance. Do not mark an untested interaction as passed.
+
+## First-run wizard overhaul — agreed 17 December 2026
+
+This specification supersedes the earlier seven-step presentation. Implementation and desktop acceptance are separate gates; do not mark an item complete just because it is documented.
+
+- Welcome: “Choose your wallpaper source folders, then decide how you wish to display your wallpapers across your monitors.” Adapt singular-monitor wording. Remove redundant preservation sentence; Sources precedes Displays in the route and welcome feature list; nothing is saved until Finish.
+- Sources: shared picker must let users inspect supported artwork and thumbnails while selecting only folders, remember the browsed location. Preserve native integration where possible.
+- Displays: shared monitor outlines remain fully visible, labels inside borders; consistent identification name plus connector including staged names; use Ready. Test wizard and Displays workspace at multiple sizes.
+- Playback Mode: equally prominent illustrated Single Monitor and Multi-Monitor choices; independent timing versus coordinated scenes, not a requirement for visually matching artwork. Introduce mode before configuration. Physical single-monitor routes omit irrelevant multi-monitor concepts.
+- Discover Scenes: separate focused optional stage; explain filename/folder conventions and optional manual alternatives; Find Scenes, Select All Ready (exclude ambiguous, existing or duplicate proposals), Deselect All and card selection. Keep thumbnails and discovered draft choices.
+- Create Scenes: optional separate stage acknowledging discovered scenes, working wallpaper selection using Library-style thumbnails/zoom and configured sources, correct target/replace/cancel behavior and valid-only Add Scene. No persisted changes before Finish.
+- Create Sets: dedicated step for both modes; thumbnails and bulk selection, optional linked sources with clear explanation, preserve draft scenes and offer created sets in Rotation. Avoid excessive scrolling through unrelated sections.
+- Rotation: shared interval controls, sensible monitor list height, select all, physical order, explicit assignments and unassigned displays. On genuinely fresh installs default to working playback when usable sources/scenes exist (create a suitable source set if necessary); preserve established playback by default. Explicit Configure Later with warning if no wallpaper will display. Retain intentional pause state and guarded application/recovery; no silent assignment of unavailable outputs.
+- Review: source/display order, actual mode, assignments, source and interval summary; remove redundant success/explanation text and interactive review preview in favour of mode illustrations. Genuine warnings and recovery remain. Finish applies reviewed draft, starts configured playback, returns to Library without lingering modal dimming.
+- Shared UI: tooltips dismiss when scrolling starts, stay within visible viewport, no overlapping tips; whitespace context menu Edit Set when viewing a set, Add Empty Scene while editing multi-monitor; preserve artwork actions. Standardise user-facing mode names.
+- Pre-release: eliminate orphaned deleted-set playback sessions safely, verify existing backup contents and restoration, recovery backup, clean-install/upgrade on Site B, real Berzerker first-run and reconfiguration, performance and functional regression, documentation/packaging. Do not merge/release without explicit approval.
+
+Observed on Berzerker: after fresh multi-display setup with four discovered scenes and no rotation choice, both desktops remained black; the library retained eight images. Wizard completion left the main window visibly dimmed, closing/reopening did not help, Plasma restart restored brightness. Investigate the cause rather than assume a modal overlay.

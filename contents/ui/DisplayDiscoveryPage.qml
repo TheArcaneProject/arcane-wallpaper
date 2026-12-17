@@ -30,7 +30,7 @@ Item {
     property var selectedIds: []
     property string inspectedScreen:""
     property bool detailsExpanded:false
-    readonly property string displayCount:qsTr("%1 connected · %2 registered").arg(desktopScreens.length).arg(resolved.registered.length)
+    readonly property string displayCount:qsTr("%1 connected · %2 ready").arg(desktopScreens.length).arg(desktopScreens.filter(function(row){return row.status==="matched"&&!!row.displayId}).length)
     readonly property real typographyScale:Math.max(1,Math.min(1.35,1+(displayContent.width-920)/2400))
     function playbackSourceLabel(value){
         var label=String(value||"")
@@ -473,7 +473,7 @@ Item {
                                 }
                                 DisplayFact {
                                     label:qsTr("Playback Mode")
-                                    value:!displayCard.endpoint.available?qsTr("Unavailable"):displayCard.playback.syncActive?qsTr("Synchronised"):displayCard.endpoint.linked?qsTr("Legacy duo"):qsTr("Independent")
+                                    value:!displayCard.endpoint.available?qsTr("Unavailable"):displayCard.playback.syncActive?qsTr("Multi-Monitor"):displayCard.endpoint.linked?qsTr("Legacy duo"):qsTr("Single Monitor")
                                 }
                             }
                             Rectangle {Layout.fillWidth:true;Layout.preferredHeight:1;color:Native.Appearance.colors.border}
