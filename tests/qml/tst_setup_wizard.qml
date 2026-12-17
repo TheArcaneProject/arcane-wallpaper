@@ -64,6 +64,46 @@ Item {
             }
             mouseClick(control)
         }
+        function test_displayNamingAutomaticallyChoosesIdentity(){
+            wizard.openDraft();tryCompare(wizard,"visible",true)
+            wizard.next();wizard.next();compare(wizard.step,1)
+            var hardware={connector:"DP-9",status:"new",uniqueConnector:true,uniqueHardware:true,hardwareKey:"fixture-hardware",portKey:"fixture-port",candidateIds:[],manufacturer:"Fixture",model:"Wide",width:3440,height:1440}
+            var port={connector:"HDMI-A-9",status:"unverified",uniqueConnector:true,uniqueHardware:false,hardwareKey:"",portKey:"fixture-hdmi",candidateIds:[],manufacturer:"Fixture",model:"Normal",width:2560,height:1440}
+            wizard.displays=[hardware,port]
+            var dialog=wizard.displayNameDialog
+            verify(dialog)
+            var field=findChild(dialog.contentItem,"wizardDisplayNameField"),save=findChild(dialog.contentItem,"wizardSaveDisplayName")
+            verify(field&&save)
+            wizard.requestRegistration(hardware)
+            tryCompare(dialog,"visible",true)
+            field.text=" "
+            verify(!save.enabled)
+            field.text="Wide fixture"
+            tryVerify(function(){return save.enabled&&save.visible&&save.width>0})
+            wait(75);mouseClick(save)
+            tryCompare(dialog,"visible",false)
+            compare(wizard.registrations.length,1)
+            compare(wizard.registrations[0].hardwareKey,"fixture-hardware")
+            compare(wizard.registrations[0].bindToPort,false)
+            wizard.requestRegistration(port)
+            tryCompare(dialog,"visible",true)
+            field.text="Normal fixture"
+            tryVerify(function(){return save.enabled&&save.visible&&save.width>0})
+            wait(75);mouseClick(save)
+            tryCompare(dialog,"visible",false)
+            compare(wizard.registrations.length,2)
+            compare(wizard.registrations[1].portKey,"fixture-hdmi")
+            compare(wizard.registrations[1].bindToPort,true)
+            // Ambiguous identities must not become automatic registrations.
+            var ambiguous=Object.assign({},port,{status:"ambiguous",candidateIds:["saved"]})
+            wizard.displays=[hardware,ambiguous]
+            wizard.requestRegistration(ambiguous)
+            tryCompare(dialog,"visible",true)
+            verify(!save.enabled)
+            dialog.close()
+            tryCompare(dialog,"visible",false)
+            compare(wizard.registrations.length,2)
+        }
         function test_navigationAndCancel(){
             verify(statusCatalogue.setSetupCompleted(false))
             wizard.openDraft()

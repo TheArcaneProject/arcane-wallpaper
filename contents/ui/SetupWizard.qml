@@ -111,6 +111,7 @@ QQC.Dialog {
     function setSceneCard(index){return setSceneRepeater.itemAt(index)}
     readonly property alias discoverySelectionActions:discoverySelectionMenu
     function discoveryCard(index){return companionList.itemAtIndex(index)}
+    readonly property alias displayNameDialog:registrationDialog
     readonly property alias sceneSelectionActions:sceneSelectionMenu
     readonly property alias setNameDialog:setNamingDialog
     readonly property alias setNameField:setNamingField
@@ -595,7 +596,6 @@ QQC.Dialog {
         registrationDialog.targetRow=copy(row)
         var prior=registrations.find(function(r){return r.connector===row.connector})
         registrationName.text=prior?prior.label:(row.model||row.connector)
-        portConsent.checked=!!prior&&prior.bindToPort
         registrationDialog.open()
     }
     function identifyDisplay(row){
@@ -894,28 +894,35 @@ QQC.Dialog {
     }
     QQC.Dialog {
         id:registrationDialog
+        objectName:"wizardNameDisplayDialog"
         parent:root.contentItem
         anchors.centerIn:parent
         modal:true
         width:Math.min(root.width-48,470)
         title:qsTr("Name This Display")
         property var targetRow:({})
-        readonly property bool serial:!!targetRow.uniqueHardware&&!!targetRow.hardwareKey
+        // Hardware identity remains preferred; a unique connector is the
+        // automatic fallback. Ambiguous or stale rows still fail validation.
+        readonly property bool canSave:!!Draft.registration(targetRow,registrationName.text,true)
+        function saveName(){
+            if(!canSave)return
+            if(root.stageRegistration(targetRow,registrationName.text,true))close()
+            else {root.displayNotice=qsTr("The display changed. Refresh and review its identity.");close()}
+        }
+        background:ArcaneAmbient {radius:8;border.color:Native.Appearance.colors.border}
+        onOpened:{registrationName.forceActiveFocus();registrationName.selectAll()}
         contentItem:ColumnLayout {
-            QQC.Label {text:registrationDialog.targetRow.connector||"";font.bold:true}
-            ArcaneTextField {id:registrationName;Layout.fillWidth:true;placeholderText:qsTr("Display Name")}
-            ArcaneCheckBox {id:portConsent;visible:!registrationDialog.serial;text:qsTr("Remember by Connection")}
-            QQC.Label {visible:!registrationDialog.serial;text:qsTr("A different monitor connected to this port may use the same display settings.");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:Native.Appearance.colors.muted}
+            spacing:10
+            QQC.Label {text:registrationDialog.targetRow.connector||"";font.bold:true;color:Native.Appearance.colors.muted}
+            ArcaneTextField {id:registrationName;objectName:"wizardDisplayNameField";Layout.fillWidth:true;placeholderText:qsTr("Display Name");onAccepted:registrationDialog.saveName()}
             RowLayout {
+                Layout.fillWidth:true
                 Item {Layout.fillWidth:true}
-                ArcaneButton {text:qsTr("Cancel");onClicked:registrationDialog.close()}
+                ArcaneButton {objectName:"wizardCancelDisplayName";text:qsTr("Cancel");onClicked:registrationDialog.close()}
                 ArcaneButton {
-                    text:qsTr("Use This Name")
-                    enabled:!!Draft.registration(registrationDialog.targetRow,registrationName.text,portConsent.checked)
-                    onClicked:{
-                        if(root.stageRegistration(registrationDialog.targetRow,registrationName.text,portConsent.checked))registrationDialog.close()
-                        else {root.displayNotice=qsTr("The display changed. Refresh and review its identity.");registrationDialog.close()}
-                    }
+                    objectName:"wizardSaveDisplayName";text:qsTr("Save Name");highlighted:true
+                    enabled:registrationDialog.canSave
+                    onClicked:registrationDialog.saveName()
                 }
             }
         }
