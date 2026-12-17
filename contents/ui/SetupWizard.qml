@@ -1760,9 +1760,10 @@ QQC.Dialog {
                                         Layout.fillWidth:true;Layout.preferredWidth:1;Layout.minimumWidth:0
                                         Layout.preferredHeight:108
                                         text:modelData.name
+                                        checkable:true
                                         checked:root.setSceneRefs.indexOf(modelData.key)>=0
                                         Accessible.name:text;Accessible.description:checked?qsTr("Selected"):qsTr("Not selected")
-                                        onClicked:root.toggleSetScene(modelData.key,!checked)
+                                        onToggled:root.toggleSetScene(modelData.key,checked)
                                         background:Rectangle {
                                             radius:6;color:sceneChoice.down?Native.Appearance.colors.pressed:sceneChoice.checked?Native.Appearance.colors.selection:sceneChoice.hovered?Native.Appearance.colors.hover:Native.Appearance.colors.panel
                                             border.width:sceneChoice.checked||sceneChoice.activeFocus?2:1
