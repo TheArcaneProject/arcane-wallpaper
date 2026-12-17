@@ -341,8 +341,11 @@ Item {
             compare(matrixAdd.display,QQC.AbstractButton.IconOnly)
             checkEditorGeometry(review,matrixAdd,matrixGallery,order)
             var initialRows=review.rows.slice()
+            var contextArea=findChild(review,"matrixSceneContextArea")
+            tryVerify(function(){return contextArea.visible&&contextArea.enabled&&contextArea.width>0&&contextArea.height>0})
+            // Hit the actual visible viewport, including its right-button overlay.
             mouseClick(matrixGallery,Math.round(matrixGallery.width/2),Math.round(matrixGallery.height/2),Qt.RightButton)
-            tryCompare(sceneMenu,"visible",true)
+            tryCompare(sceneMenu,"opened",true)
             mouseClick(manualAdd)
             tryCompare(sceneMenu,"visible",false)
             compare(review.rows.length,initialRows.length+1)

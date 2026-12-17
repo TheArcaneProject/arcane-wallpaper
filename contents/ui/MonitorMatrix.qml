@@ -230,11 +230,11 @@ Item {
             onTriggered:root.addEmptyScene()
         }
     }
-    function openSceneMenu(){
-        if(phase==="review"){
-            list.forceActiveFocus()
-            sceneMenu.popup()
-        }
+    function openSceneMenu(source,x,y){
+        if(phase!=="review")return
+        list.forceActiveFocus()
+        var pos=source?source.mapToItem(root,x,y):list.mapToItem(root,12,12)
+        sceneMenu.popup(root,pos.x,pos.y)
     }
     function assign(i, column, url) {
         if (!rows[i] || rows[i].id) return
@@ -533,10 +533,7 @@ Item {
                 text: qsTr("No complete automatic matches. Right-click here and choose Add Empty Scene, then assign images to the displays.")
             }
         }
-        TapHandler {
-            acceptedButtons:Qt.RightButton
-            onTapped:root.openSceneMenu()
-        }
+        SceneContextArea {objectName:"matrixSceneContextArea";anchors.fill:parent}
         GalleryZoomWheel {
             anchors.fill:parent
             onZoomRequested:function(steps){root.thumbnail=Math.max(72,Math.min(640,Math.round(root.thumbnail+16*steps)))}
@@ -558,9 +555,10 @@ Item {
             spacing: 6
             model: root.remaining
             QQC.ScrollBar.horizontal: QQC.ScrollBar {}
-            TapHandler {
-                acceptedButtons:Qt.RightButton
-                onTapped:root.openSceneMenu()
+            SceneContextArea {
+                objectName:"matrixUnmatchedContextArea"
+                parent:tray
+                anchors.fill:parent
             }
             delegate: Item {
                 id: candidate
@@ -636,6 +634,17 @@ Item {
                 QQC.ToolTip.text: qsTr("Save this set and start synchronised playback")
             }
         }
+    }
+    // A viewport overlay, not a delegate gesture handler. Right clicks work
+    // on artwork and empty space alike; left-button drags and wheel events pass.
+    component SceneContextArea: MouseArea {
+        id:area
+        z:2
+        enabled:root.phase==="review"
+        acceptedButtons:Qt.RightButton
+        scrollGestureEnabled:false
+        onWheel:function(event){event.accepted=false}
+        onClicked:function(mouse){root.openSceneMenu(area,mouse.x,mouse.y)}
     }
     component MatrixDrag: MouseArea {
         id: handle
