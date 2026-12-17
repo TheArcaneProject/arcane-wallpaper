@@ -215,6 +215,27 @@ Item {
         next[i] = Object.assign({}, next[i], changes)
         rows = next
     }
+    function addEmptyScene() {
+        if(phase!=="review"||columns.length<2)return
+        rows=rows.concat([{id:"",name:qsTr("Scene %1").arg(rows.length+1),members:{},included:true}])
+        Qt.callLater(function(){list.positionViewAtEnd()})
+    }
+    QQC.Menu {
+        id:sceneMenu
+        objectName:"matrixSceneContextMenu"
+        QQC.MenuItem {
+            objectName:"matrixAddManualScene"
+            text:qsTr("Add Empty Scene")
+            enabled:root.phase==="review"&&root.columns.length>=2
+            onTriggered:root.addEmptyScene()
+        }
+    }
+    function openSceneMenu(){
+        if(phase==="review"){
+            list.forceActiveFocus()
+            sceneMenu.popup()
+        }
+    }
     function assign(i, column, url) {
         if (!rows[i] || rows[i].id) return
         var map = Object.assign({}, rows[i].members)
@@ -337,17 +358,6 @@ Item {
                 enabled:root.phase==="review"
                 onClicked:root.libraryRequested()
             }
-            SetArtworkButton {
-                objectName:"matrixAddManualScene"
-                text:qsTr("Create an empty scene")
-                symbol:"scene-add"
-                explanation:qsTr("Assign an image to each display yourself, or drag unmatched artwork into the new row.")
-                enabled:root.phase==="review"&&root.columns.length>=2
-                onClicked:{
-                    root.rows=root.rows.concat([{id:"",name:qsTr("Scene %1").arg(root.rows.length+1),members:{},included:true}])
-                    Qt.callLater(function(){list.positionViewAtEnd()})
-                }
-            }
             Item {Layout.fillWidth:true}
             DurationEditor {id:interval;visible:false}
             GalleryZoomBar {sliderName:"matrixThumbnailSize";from:72;to:640;stepSize:4;value:root.thumbnail;onMoved:root.thumbnail=Math.round(value)}
@@ -384,8 +394,13 @@ Item {
             Layout.maximumWidth:root.reviewMetrics.width
             Layout.fillHeight:true
         ListView {
-            id: list; objectName:"matrixSceneGallery"
+            id: list
             objectName:"matrixPreviewGallery"
+            Keys.onPressed:function(event){
+                if(event.key===Qt.Key_Menu||(event.key===Qt.Key_F10&&(event.modifiers&Qt.ShiftModifier))){
+                    root.openSceneMenu();event.accepted=true
+                }
+            }
             anchors.fill:parent
             clip: true
             spacing: 6
@@ -515,8 +530,12 @@ Item {
                 width:Math.max(1,parent.width-24)
                 horizontalAlignment:Text.AlignHCenter;wrapMode:Text.WordWrap
                 visible: !list.count && root.phase === "review"
-                text: qsTr("No complete automatic matches. Add a scene manually, then drag unmatched wallpapers into the monitor columns below.")
+                text: qsTr("No complete automatic matches. Right-click here and choose Add Empty Scene, then assign images to the displays.")
             }
+        }
+        TapHandler {
+            acceptedButtons:Qt.RightButton
+            onTapped:root.openSceneMenu()
         }
         GalleryZoomWheel {
             anchors.fill:parent
@@ -526,7 +545,7 @@ Item {
         QQC.Label {
             visible:root.showUnmatched&&root.remaining.length>0
             Layout.fillWidth:true;wrapMode:Text.WordWrap
-            text:qsTr("Unmatched wallpapers — drag into an editable scene. Nothing is paired without sufficient evidence.")
+            text:qsTr("Unmatched wallpapers — drag into an editable scene, or right-click to add an empty scene. Nothing is paired without sufficient evidence.")
             color:Native.Appearance.colors.muted
         }
         ListView {
@@ -539,6 +558,10 @@ Item {
             spacing: 6
             model: root.remaining
             QQC.ScrollBar.horizontal: QQC.ScrollBar {}
+            TapHandler {
+                acceptedButtons:Qt.RightButton
+                onTapped:root.openSceneMenu()
+            }
             delegate: Item {
                 id: candidate
                 required property string modelData

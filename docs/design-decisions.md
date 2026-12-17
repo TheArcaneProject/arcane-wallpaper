@@ -55,8 +55,10 @@ an agreed design change. Automated tests do not replace desktop acceptance.
   Preserve keyboard interaction and allow wrapping on narrow layouts.
   Put artwork-add actions above the gallery, zoom beside the gallery toolbar,
   and Display Order below the gallery with the save/close area. Use compact
-  illustrated add-artwork buttons with descriptive tooltips. Retain manual
-  empty-scene creation as a secondary icon for explicit display assignment.
+  illustrated add-artwork buttons with descriptive tooltips. Keep manual
+  empty-scene creation in the scene gallery/unmatched artwork context menu
+  (Add Empty Scene), not as a permanent toolbar button. Provide keyboard
+  context-menu access and explain it when automatic matching finds no scenes.
   Disable order selection until at least two complete scenes or wallpapers
   can be ordered; retain the selected mode when disabled. Quick append
   never changes the saved order mode.
