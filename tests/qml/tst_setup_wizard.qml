@@ -41,12 +41,20 @@ Item {
         function saveLibraryFolders(){writes++;return "unexpected write"}
     }
     Native.WallpaperCatalogue {id:statusCatalogue}
+    QtObject {
+        id:namingDiscovery
+        property var screens:[]
+        signal changed()
+        function refresh(){}
+        function resolve(registered){return {screens:screens}}
+    }
     UI.SetupWizard {id:wizard;engine:engine;parent:host;anchors.centerIn:parent}
     SignalSpy {id:destinationSpy;target:wizard;signalName:"destinationRequested"}
     TestCase {
         name:"SetupWizardDraft"
         when:windowShown
-        function cleanup(){wizard.close();tryCompare(wizard,"visible",false);verify(testCatalogueIsolation.restoreCatalogue());verify(statusCatalogue.reload());engine.endpoints=engine.initialEndpoints()}
+        property var originalDiscovery:null
+        function cleanup(){wizard.close();tryCompare(wizard,"visible",false);if(originalDiscovery){wizard.displayDiscoveryProvider=originalDiscovery;originalDiscovery=null};verify(testCatalogueIsolation.restoreCatalogue());verify(statusCatalogue.reload());engine.endpoints=engine.initialEndpoints()}
         function clickRotationControl(control){
             verify(control)
             var scroll=findChild(wizard,"wizardRotationScroll")
@@ -65,11 +73,14 @@ Item {
             mouseClick(control)
         }
         function test_displayNamingAutomaticallyChoosesIdentity(){
-            wizard.openDraft();tryCompare(wizard,"visible",true)
-            wizard.next();wizard.next();compare(wizard.step,1)
             var hardware={connector:"DP-9",status:"new",uniqueConnector:true,uniqueHardware:true,hardwareKey:"fixture-hardware",portKey:"fixture-port",candidateIds:[],manufacturer:"Fixture",model:"Wide",width:3440,height:1440}
             var port={connector:"HDMI-A-9",status:"unverified",uniqueConnector:true,uniqueHardware:false,hardwareKey:"",portKey:"fixture-hdmi",candidateIds:[],manufacturer:"Fixture",model:"Normal",width:2560,height:1440}
-            wizard.displays=[hardware,port]
+            originalDiscovery=wizard.displayDiscoveryProvider
+            namingDiscovery.screens=[hardware,port]
+            wizard.displayDiscoveryProvider=namingDiscovery
+            wizard.openDraft();tryCompare(wizard,"visible",true)
+            wizard.next();wizard.next();compare(wizard.step,1)
+            compare(wizard.displays.length,2)
             var dialog=wizard.displayNameDialog
             verify(dialog)
             var field=findChild(dialog.contentItem,"wizardDisplayNameField"),save=findChild(dialog.contentItem,"wizardSaveDisplayName")
@@ -96,13 +107,24 @@ Item {
             compare(wizard.registrations[1].bindToPort,true)
             // Ambiguous identities must not become automatic registrations.
             var ambiguous=Object.assign({},port,{status:"ambiguous",candidateIds:["saved"]})
-            wizard.displays=[hardware,ambiguous]
+            namingDiscovery.screens=[hardware,ambiguous];namingDiscovery.changed()
             wizard.requestRegistration(ambiguous)
             tryCompare(dialog,"visible",true)
             verify(!save.enabled)
             dialog.close()
             tryCompare(dialog,"visible",false)
             compare(wizard.registrations.length,2)
+            // A previously valid row must still fail when the live identity changes.
+            namingDiscovery.screens=[hardware,port];namingDiscovery.changed()
+            wizard.requestRegistration(port)
+            tryCompare(dialog,"visible",true)
+            field.text="Do not save"
+            namingDiscovery.screens=[hardware,Object.assign({},port,{portKey:"changed"})];namingDiscovery.changed()
+            wait(75);mouseClick(save)
+            tryCompare(dialog,"visible",false)
+            verify(wizard.displayNotice.length>0)
+            compare(wizard.registrations.length,2)
+            compare(wizard.registrations[1].label,"Normal fixture")
         }
         function test_navigationAndCancel(){
             verify(statusCatalogue.setSetupCompleted(false))

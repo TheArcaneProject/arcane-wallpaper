@@ -571,7 +571,11 @@ QQC.Dialog {
             // Success closes the wizard automatically; step 7 is recovery only.
         }
     }
-    Native.DisplayDiscovery {id:discovery}
+    // Keep the discovery provider injectable so the wizard can be exercised
+    // against a stable display inventory without depending on the host GPU.
+    property var displayDiscoveryProvider:nativeDiscovery
+    readonly property var discovery:displayDiscoveryProvider
+    Native.DisplayDiscovery {id:nativeDiscovery}
     Native.LibrarySourceScanner {id:scanner;folders:root.visible&&root.scanStarted?root.folders:({})}
     Native.LibraryImageIndex {id:index}
     Connections {target:scanner;function onChanged(){if(root.visible&&root.scanStarted)index.request(scanner.files)}}
