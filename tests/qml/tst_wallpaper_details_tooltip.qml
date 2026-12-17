@@ -24,6 +24,15 @@ Item {
         artworkUrl:"file:///tmp/Fancy%20Folder/First%20Image.png"
         detailsFor:function(url,extra){return Details.describe(null,url,{width:3440,height:1440,bytes:3145728,format:"PNG"},{displays:[]})}
     }
+    Flickable {
+        id:scroll; x:300;y:30;width:220;height:170;contentWidth:width;contentHeight:600;clip:true
+        UI.ScrollTooltipGuard {id:guard;viewport:scroll}
+        UI.ArtworkHoverDetails {
+            id:scrollArtwork;x:10;y:10;width:150;height:100;scrollGuard:guard
+            artworkUrl:"file:///tmp/Scrolling.png"
+            detailsFor:function(url,extra){return Details.describe(null,url,{width:3440,height:1440},{displays:[]})}
+        }
+    }
     TestCase {
         name:"WallpaperDetailsToolTip"
         when:windowShown
@@ -50,6 +59,27 @@ Item {
             tryVerify(function(){return !hoverDetails.popupActive})
             mouseMove(host,450,350)
             hoverDetails.suspended=false
+        }
+        function test_scrollClosesArtworkTooltip(){
+            scroll.contentY=0
+            tryCompare(guard,"suspended",false)
+            mouseMove(host,750,550)
+            mouseMove(scrollArtwork,50,40)
+            tryVerify(function(){return scrollArtwork.popupActive})
+            scroll.contentY=220
+            tryCompare(guard,"suspended",true)
+            tryCompare(scrollArtwork,"popupActive",false)
+            tryCompare(guard,"suspended",false,2000)
+            verify(!guard.allows(scrollArtwork,Qt.point(50,40)))
+            wait(750)
+            verify(!scrollArtwork.popupActive)
+            scroll.contentY=0
+            tryCompare(guard,"suspended",false,2000)
+            mouseMove(host,750,550)
+            mouseMove(scrollArtwork,50,40)
+            tryVerify(function(){return scrollArtwork.popupActive})
+            mouseMove(host,750,550)
+            tryCompare(scrollArtwork,"popupActive",false)
         }
         function test_plainTextAndRows(){
             tip.open()

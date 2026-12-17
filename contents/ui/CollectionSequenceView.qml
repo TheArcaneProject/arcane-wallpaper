@@ -79,6 +79,7 @@ ColumnLayout {
         cellWidth:Math.min(Math.max(1,width-12),view.thumbnailWidth)
         cellHeight:Math.max(150,Math.ceil(cellWidth*0.57)+54)
         model:view.entries
+        ScrollTooltipGuard {id:sequenceTipGuard;viewport:grid}
         QQC.ScrollBar.vertical:QQC.ScrollBar {}
         Keys.onPressed:function(event){
             var next=view.position
@@ -107,7 +108,7 @@ ColumnLayout {
                         delegate:ArcanePreview {
                             required property string modelData
                             originalSource:tile.members[modelData]||""
-                            ArtworkHoverDetails {anchors.fill:parent;artworkUrl:String(parent.originalSource);engine:view.artworkEngine;detailsFor:view.artworkDetailsFor;suspended:grid.moving||tileMouse.pressed}
+                            ArtworkHoverDetails {anchors.fill:parent;artworkUrl:String(parent.originalSource);engine:view.artworkEngine;detailsFor:view.artworkDetailsFor;scrollGuard:sequenceTipGuard;suspended:grid.moving||tileMouse.pressed}
                             Layout.fillWidth:true;Layout.fillHeight:true
                             fillMode:Image.PreserveAspectFit;previewEdge:1024
                             asynchronous:true
@@ -182,8 +183,8 @@ ColumnLayout {
                     x:dropTarget.insertAfter?parent.width-width:0
                 }
             }
-            QQC.ToolTip.visible:tileMouse.containsMouse&&!tileMouse.pressed
-            QQC.ToolTip.text:view.labelFor(tile.modelData)+(view.forSets?"":"\n"+view.folderFor(tile.modelData))
+            // ArtworkHoverDetails provides the filename and folder; do not
+            // show a second, overlapping tooltip over the same artwork.
         }
         QQC.Label {anchors.centerIn:parent;visible:!grid.count;text:view.forSets?qsTr("No scenes in this set"):qsTr("No wallpapers in this collection");color:Native.Appearance.colors.muted}
     }

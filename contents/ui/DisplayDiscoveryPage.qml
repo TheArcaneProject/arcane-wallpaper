@@ -30,19 +30,9 @@ Item {
     property var selectedIds: []
     property string inspectedScreen:""
     property bool detailsExpanded:false
-    readonly property bool scrollingTooltips:tooltipScrollGuard.running||(displayScroll.contentItem&&!!displayScroll.contentItem.moving)
-    Timer {id:tooltipScrollGuard;interval:250;repeat:false}
-    Connections {
-        target:displayScroll.contentItem
-        ignoreUnknownSignals:true
-        function onContentYChanged(){tooltipScrollGuard.restart()}
-        function onContentXChanged(){tooltipScrollGuard.restart()}
-    }
-    function tooltipAllowed(item,point){
-        if(scrollingTooltips||!item.visible||!displayScroll.contentItem)return false
-        var viewport=displayScroll.contentItem,pos=item.mapToItem(viewport,point.x,point.y)
-        return pos.x>=0&&pos.y>=0&&pos.x<viewport.width&&pos.y<viewport.height
-    }
+    readonly property bool scrollingTooltips:tooltipScrollGuard.suspended
+    ScrollTooltipGuard {id:tooltipScrollGuard;viewport:displayScroll.contentItem}
+    function tooltipAllowed(item,point){return tooltipScrollGuard.allows(item,point)}
     readonly property string displayCount:qsTr("%1 connected · %2 ready").arg(desktopScreens.length).arg(desktopScreens.filter(function(row){return row.status==="matched"&&!!row.displayId}).length)
     readonly property real typographyScale:Math.max(1,Math.min(1.35,1+(displayContent.width-920)/2400))
     function playbackSourceLabel(value){

@@ -954,6 +954,7 @@ Item {
                     id:queueList;objectName:"playbackQueue";Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:5
                     cacheBuffer:150
                     model:queueModel
+                    ScrollTooltipGuard {id:queueTipGuard;viewport:queueList}
                     QQC.ScrollBar.vertical:QQC.ScrollBar {}
                     delegate:Rectangle {
                         id:queueRow;required property string queueId;required property string queueName;required property string queueImagesJson;required property int index
@@ -1015,11 +1016,11 @@ Item {
                                 delegate:ArcanePreview {
                                     required property string modelData
                                     objectName:"queuePreview";originalSource:page.queuePreviewsStarted?queueRow.modelData.images[modelData]:"";Layout.minimumWidth:0;Layout.preferredWidth:queueRow.previewWidth;Layout.maximumWidth:queueRow.previewWidth;Layout.fillHeight:true;fillMode:Image.PreserveAspectFit;previewEdge:256;retainWhileLoading:false;asynchronous:true
-                                    ArtworkHoverDetails {anchors.fill:parent;artworkUrl:String(parent.originalSource);engine:page.engine;detailsFor:page.artworkDetailsFor;suspended:queueList.moving||page.queueDragging||queueMenu.visible}
+                                    ArtworkHoverDetails {anchors.fill:parent;artworkUrl:String(parent.originalSource);engine:page.engine;detailsFor:page.artworkDetailsFor;scrollGuard:queueTipGuard;suspended:queueList.moving||page.queueDragging||queueMenu.visible}
                                 }
                             }
-                            QQC.Label {objectName:"queueSceneName";text:queueRow.modelData.name||"";color:Native.Appearance.colors.text;Layout.fillWidth:true;Layout.minimumWidth:queueRow.nameMinimum;wrapMode:Text.Wrap;maximumLineCount:2;elide:Text.ElideRight
-                                QQC.ToolTip.visible:nameHover.hovered&&truncated;QQC.ToolTip.text:text
+                            QQC.Label {id:queueSceneLabel;objectName:"queueSceneName";text:queueRow.modelData.name||"";color:Native.Appearance.colors.text;Layout.fillWidth:true;Layout.minimumWidth:queueRow.nameMinimum;wrapMode:Text.Wrap;maximumLineCount:2;elide:Text.ElideRight
+                                QQC.ToolTip.visible:nameHover.hovered&&truncated&&!queueMenu.visible&&queueTipGuard.allows(queueSceneLabel,nameHover.point.position);QQC.ToolTip.delay:600;QQC.ToolTip.text:text
                                 HoverHandler {id:nameHover}
                             }
                         }

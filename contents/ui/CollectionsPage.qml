@@ -773,6 +773,7 @@ Item {
                 id:pickerGrid;Layout.fillWidth:true;Layout.fillHeight:true;clip:true
                 cellWidth:width/Math.max(1,Math.floor(width/145));cellHeight:116
                 model:picker.candidates
+                    ScrollTooltipGuard {id:pickerGridTipGuard;viewport:pickerGrid}
                 QQC.ScrollBar.vertical:QQC.ScrollBar {}
                 delegate:Item {
                     id:tile;required property string modelData
@@ -783,7 +784,7 @@ Item {
                         anchors.fill:parent;anchors.margins:7;spacing:3
                         ArcanePreview {
                             originalSource:tile.modelData;Layout.fillWidth:true;Layout.fillHeight:true;fillMode:Image.PreserveAspectFit;previewEdge:256;asynchronous:true
-                            ArtworkHoverDetails {anchors.fill:parent;artworkUrl:tile.modelData;engine:win.engine;detailsFor:win.artworkDetailsFor;suspended:pickerGrid.moving}
+                            ArtworkHoverDetails {anchors.fill:parent;artworkUrl:tile.modelData;engine:win.engine;detailsFor:win.artworkDetailsFor;scrollGuard:pickerGridTipGuard;suspended:pickerGrid.moving}
                         }
                         QQC.Label {text:engine.filenameFor(tile.modelData);Layout.fillWidth:true;elide:Text.ElideMiddle;font.pixelSize:11;color:Native.Appearance.colors.text}
                         QQC.Label {visible:tile.context.kind!=="other";text:tile.context.kind==="included"?qsTr("✓ Included"):tile.context.scene?qsTr("Missing: %1").arg(tile.context.scene):qsTr("Suggested");Layout.fillWidth:true;elide:Text.ElideRight;font.pixelSize:10;color:tile.context.kind==="included"?Native.Appearance.colors.muted:Native.Appearance.colors.success}
@@ -818,6 +819,7 @@ Item {
             ListView {
                 id:setChoices;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:5
                 model:setPicker.candidates
+                    ScrollTooltipGuard {id:setChoicesTipGuard;viewport:setChoices}
                 QQC.ScrollBar.vertical:QQC.ScrollBar {}
                 delegate:Rectangle {
                     id:setChoice;required property var modelData
@@ -829,7 +831,7 @@ Item {
                             delegate:ArcanePreview {
                                 required property string modelData
                                 originalSource:(win.sets[setChoice.modelData.id]||{}).members[modelData]||""
-                                ArtworkHoverDetails {anchors.fill:parent;artworkUrl:String(parent.originalSource);engine:win.engine;detailsFor:win.artworkDetailsFor;suspended:setChoices.moving}
+                                ArtworkHoverDetails {anchors.fill:parent;artworkUrl:String(parent.originalSource);engine:win.engine;detailsFor:win.artworkDetailsFor;scrollGuard:setChoicesTipGuard;suspended:setChoices.moving}
                                 Layout.preferredWidth:95;Layout.fillHeight:true
                                 fillMode:Image.PreserveAspectFit;previewEdge:256;asynchronous:true
                             }
@@ -879,6 +881,7 @@ Item {
             ListView {
                 id:folderList;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:5
                 model:Object.keys(win.folders).sort()
+                    ScrollTooltipGuard {id:folderListTipGuard;viewport:folderList}
                 QQC.ScrollBar.vertical:QQC.ScrollBar {}
                 delegate:Rectangle {
                     id:folderRow;required property string modelData
@@ -888,7 +891,7 @@ Item {
                     radius:5;color:Native.Appearance.colors.panel
                     ColumnLayout {
                         id:folderInfo;anchors.left:parent.left;anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter;anchors.margins:7;spacing:3
-                        QQC.Label {text:folderRow.modelData;Layout.fillWidth:true;elide:Text.ElideMiddle;color:Native.Appearance.colors.text;QQC.ToolTip.visible:folderPathHover.hovered;QQC.ToolTip.text:folderRow.modelData;HoverHandler{id:folderPathHover}}
+                        QQC.Label {id:folderPathText;text:folderRow.modelData;Layout.fillWidth:true;elide:Text.ElideMiddle;color:Native.Appearance.colors.text;QQC.ToolTip.visible:folderPathHover.hovered&&folderListTipGuard.allows(folderPathText,folderPathHover.point.position);QQC.ToolTip.delay:600;QQC.ToolTip.text:folderRow.modelData;HoverHandler{id:folderPathHover}}
                         RowLayout {
                             Layout.fillWidth:true
                             ArcaneCheckBox {text:qsTr("Enabled");checked:!!folderRow.rule.enabled;onToggled:win.setFolder(folderRow.modelData,checked,!!folderRow.rule.recursive)}
@@ -898,7 +901,7 @@ Item {
                                 text:!folderRow.rule.enabled?qsTr("Disabled"):folderRow.status==="ready"?qsTr("%1 images").arg((folderScanner.details[folderRow.modelData]||{}).count||0):folderRow.status==="unavailable"?qsTr("Unavailable"):qsTr("Waiting")
                                 color:folderRow.status==="unavailable"?Native.Appearance.colors.warning:Native.Appearance.colors.muted
                             }
-                            ArcaneToolButton {icon.name:"list-remove";onClicked:win.removeFolder(folderRow.modelData);QQC.ToolTip.visible:hovered;QQC.ToolTip.text:qsTr("Remove folder rule")}
+                            ArcaneToolButton {id:removeFolderRule;icon.name:"list-remove";onClicked:win.removeFolder(folderRow.modelData);QQC.ToolTip.visible:hovered&&folderListTipGuard.allows(removeFolderRule);QQC.ToolTip.delay:600;QQC.ToolTip.text:qsTr("Remove folder rule")}
                         }
                     }
                 }
@@ -1142,6 +1145,7 @@ Item {
                     ListView {
                         id:sideList;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:2
                         model:win.visibleSidebarSets
+                    ScrollTooltipGuard {id:sideListTipGuard;viewport:sideList}
                         QQC.ScrollBar.vertical:QQC.ScrollBar {}
                         delegate:Item {
                             id:sidebarEntry
@@ -1212,7 +1216,8 @@ Item {
                                     else {if(win.editId!==collectionRow.modelData.id)win.requestLoad(collectionRow.modelData.id);gallery.forceActiveFocus()}
                                 }
                             }
-                            QQC.ToolTip.visible:hover.containsMouse
+                            QQC.ToolTip.visible:hover.containsMouse&&!setContext.visible&&sideListTipGuard.allows(collectionRow,Qt.point(hover.mouseX,hover.mouseY))
+                            QQC.ToolTip.delay:600
                             QQC.ToolTip.text:collectionRow.modelData.label+(collectionRow.active.length?"\n"+collectionRow.active.join(", "):"")
                         }
                         }
@@ -1380,6 +1385,7 @@ Item {
                     onCandidateItemsChanged:updateItems()
                     Component.onCompleted:updateItems()
                     model:stableItems
+                    ScrollTooltipGuard {id:galleryTipGuard;viewport:gallery}
                     TapHandler {
                         acceptedButtons:Qt.RightButton
                         enabled:win.showingCollection&&!win.editing&&!win.dirty&&!!win.editId
@@ -1425,7 +1431,7 @@ Item {
                                                 anchors.fill:parent;artworkUrl:String(parent.originalSource);engine:win.engine;detailsFor:win.artworkDetailsFor
                                                 hoverSource:tileMouse;hoverSourceActive:tileMouse.containsMouse
                                                 hoverPosition:Qt.point(tileMouse.mouseX,tileMouse.mouseY);hoverRevision:gallery.contentY
-                                                suspended:gallery.moving||tileMouse.pressed||itemMenu.visible
+                                                scrollGuard:galleryTipGuard;suspended:gallery.moving||tileMouse.pressed||itemMenu.visible||setWhitespaceMenu.visible
                                             }
                                             width:Matrix.columnWidth(modelData,tile.monitorRows,Math.max(1,artwork.width-3*(tile.monitorRows.length-1)))
                                             height:artwork.height
@@ -1441,7 +1447,7 @@ Item {
                                         anchors.fill:parent;artworkUrl:tile.modelData;engine:win.engine;detailsFor:win.artworkDetailsFor
                                         hoverSource:tileMouse;hoverSourceActive:tileMouse.containsMouse
                                         hoverPosition:Qt.point(tileMouse.mouseX,tileMouse.mouseY);hoverRevision:gallery.contentY
-                                        suspended:gallery.moving||tileMouse.pressed||itemMenu.visible
+                                        scrollGuard:galleryTipGuard;suspended:gallery.moving||tileMouse.pressed||itemMenu.visible||setWhitespaceMenu.visible
                                     }
                                 }
                             }

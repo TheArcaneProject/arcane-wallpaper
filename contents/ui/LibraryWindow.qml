@@ -1205,6 +1205,7 @@ Window {
                         ListView {
                             id:nav;objectName:"libraryFolderList";Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:0
                             model:library.sidebarGroups
+                            ScrollTooltipGuard {id:navTipGuard;viewport:nav}
                             QQC.ScrollBar.vertical:QQC.ScrollBar {id:navScroll}
                             delegate:QQC.ItemDelegate {
                                 id:navItem
@@ -1237,7 +1238,8 @@ Window {
                                         library.openFolderMenu(navItem.modelData.key,navItem.mapToItem(library.contentItem,point.position.x,point.position.y))
                                     }
                                 }
-                                QQC.ToolTip.visible:hovered
+                                QQC.ToolTip.visible:hovered&&navTipGuard.allows(navItem)
+                                QQC.ToolTip.delay:600
                                 QQC.ToolTip.text:library.navigationMode===1?modelData.key:library.groupLabel(modelData.key)
                             }
                         }
@@ -1275,6 +1277,7 @@ Window {
             LibraryGalleryViewport {
                 id:grid;objectName:"libraryPreviewGallery";anchors.fill:parent;clip:true
                 rows:library.layoutRows;tileWidth:library.tileWidth;tileHeight:library.tileHeight
+                ScrollTooltipGuard {id:libraryTipGuard;viewport:grid}
                 focus:true
                 // Mouse drags select tiles; wheel/touch scrolling remains available.
                 acceptedButtons:Qt.NoButton
@@ -1301,7 +1304,7 @@ Window {
                         QQC.Label {text:String(line.groupCount);color:library.muted}
                         Rectangle {visible:!line.packedHeader;Layout.fillWidth:true;height:1;color:library.panel}
                     }
-                    MouseArea {anchors.fill:parent;hoverEnabled:true;onClicked:library.toggleGroup(line.groupKey);QQC.ToolTip.visible:line.packedHeader&&containsMouse&&!grid.moving;QQC.ToolTip.delay:500;QQC.ToolTip.text:library.groupLabel(line.groupKey)}
+                    MouseArea {anchors.fill:parent;hoverEnabled:true;onClicked:library.toggleGroup(line.groupKey);QQC.ToolTip.visible:line.packedHeader&&containsMouse&&libraryTipGuard.allows(line);QQC.ToolTip.delay:500;QQC.ToolTip.text:library.groupLabel(line.groupKey)}
                 }
                 tileDelegate:Item {
                     id:tile
@@ -1377,6 +1380,7 @@ Window {
                         engine:library.engine
                         detailsFor:function(url,extra){return library.imageTooltip(url,extra)}
                         accent:library.accent
+                        scrollGuard:libraryTipGuard
                         suspended:grid.moving||rubberBand.pressed||imageMenu.visible||pickerMenu.visible||!library.galleryShortcutAvailable
                     }
                     ArcaneCheckBox {

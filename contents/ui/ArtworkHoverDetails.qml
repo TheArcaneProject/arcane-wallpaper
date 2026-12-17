@@ -11,6 +11,7 @@ Item {
     property var detailsFor:null
     property var extraMetadata:({})
     property bool suspended:false
+    property var scrollGuard:null
     property color accent:Native.Appearance.colors.accent
     // Some previews sit below click/drag overlays. Use the actual top-level
     // input surface's hover coordinates instead of competing for hover events.
@@ -25,7 +26,8 @@ Item {
         var p=mapFromItem(hoverSource,hoverPosition.x,hoverPosition.y)
         return p.x>=0&&p.y>=0&&p.x<width&&p.y<height
     }
-    readonly property bool wantsDetails:visible&&pointerInside&&!suspended&&!!artworkUrl
+    readonly property bool wantsDetails:visible&&pointerInside&&!suspended&&!!artworkUrl&&
+        (!scrollGuard||scrollGuard.allows(root,hoverSource?mapFromItem(hoverSource,hoverPosition.x,hoverPosition.y):hover.point.position))
     readonly property bool popupActive:popup.active
     function restart(){
         delayTimer.stop()

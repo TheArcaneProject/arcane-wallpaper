@@ -407,6 +407,7 @@ Item {
             spacing: 6
             // Keep delegates and the scroll position when a checkbox or cell changes.
             model: root.rows.length
+            ScrollTooltipGuard {id:matrixTipGuard;viewport:list}
             QQC.ScrollBar.vertical: QQC.ScrollBar {}
             delegate: Rectangle {
                 id: line
@@ -426,9 +427,11 @@ Item {
                         Layout.minimumWidth: root.rowControlsWidth
                         Layout.maximumWidth: root.rowControlsWidth
                         ArcaneCheckBox {
+                            id:sceneCheck
                             text: line.modelData.name
                             Layout.fillWidth:true
-                            QQC.ToolTip.visible:hovered
+                            QQC.ToolTip.visible:hovered&&matrixTipGuard.allows(sceneCheck)&&!sceneMenu.visible
+                            QQC.ToolTip.delay:600
                             QQC.ToolTip.text:line.modelData.name
                             checked: line.modelData.included
                             enabled:!root.retainedRow(line.modelData)
@@ -440,9 +443,11 @@ Item {
                         }
                         RowLayout {
                             ArcaneToolButton {
+                                id:scenePreviewButton
                                 icon.name:"view-preview"
                                 Accessible.name:qsTr("Preview scene")
-                                QQC.ToolTip.visible:hovered
+                                QQC.ToolTip.visible:hovered&&matrixTipGuard.allows(scenePreviewButton)&&!sceneMenu.visible
+                                QQC.ToolTip.delay:600
                                 QQC.ToolTip.text:qsTr("Preview scene")
                                 checkable: true
                                 checked: root.showDesktopPreview && root.previewRow === line.index
@@ -454,12 +459,14 @@ Item {
                                 MatrixDrag { rowNumber: line.index }
                             }
                             ArcaneToolButton {
+                                id:sceneEditButton
                                 visible: !!line.modelData.id&&!root.quickAddMode
                                 icon.name:"document-edit"
                                 Accessible.name:qsTr("Edit images")
                                 enabled: line.complete
                                 onClicked: root.update(line.index, {id:"",included:true})
-                                QQC.ToolTip.visible: hovered
+                                QQC.ToolTip.visible:hovered&&matrixTipGuard.allows(sceneEditButton)&&!sceneMenu.visible
+                                QQC.ToolTip.delay:600
                                 QQC.ToolTip.text: qsTr("Edit images — makes a separate copy so other sets keep the original.")
                             }
                         }
@@ -487,7 +494,7 @@ Item {
                                     hoverPosition:sceneContextArea.hoverPosition;hoverRevision:list.contentY
                                     detailsFor:root.artworkDetailsFor
                                     extraMetadata:metadata.details[cell.url]||{}
-                                    suspended:list.moving||cellDrag.pressed||drop.containsDrag||sceneMenu.visible
+                                    scrollGuard:matrixTipGuard;suspended:list.moving||cellDrag.pressed||drop.containsDrag||sceneMenu.visible
                                 }
                                 // Keep the existing decode bound at small zoom; increase it only for large review.
                                 previewEdge:root.thumbnail<=280?1024:2048
@@ -570,6 +577,7 @@ Item {
             clip: true
             spacing: 6
             model: root.remaining
+            ScrollTooltipGuard {id:trayTipGuard;viewport:tray}
             QQC.ScrollBar.horizontal: QQC.ScrollBar {}
             SceneContextArea {
                 objectName:"matrixUnmatchedContextArea"
@@ -593,7 +601,7 @@ Item {
                         anchors.fill:parent;artworkUrl:candidate.modelData;engine:root.engine
                         detailsFor:root.artworkDetailsFor
                         extraMetadata:metadata.details[candidate.modelData]||{}
-                        suspended:tray.moving||candidateDrag.pressed||sceneMenu.visible
+                        scrollGuard:trayTipGuard;suspended:tray.moving||candidateDrag.pressed||sceneMenu.visible
                     }
                 }
                 QQC.Label {

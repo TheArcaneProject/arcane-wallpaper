@@ -178,7 +178,7 @@ Item {
     property bool browsing:false
     function openSourceBrowser(){
         var remembered=legacyScanner.sourceBrowserFolder()
-        sourceBrowser.navigate(remembered)
+        if(!sourceBrowser.navigate(remembered))sourceBrowser.navigate(legacyScanner.sourceBrowserHome())
         browsing=true
     }
     function closeSourceBrowser(){browsing=false}
@@ -335,6 +335,7 @@ Item {
         ListView {
             id:list;objectName:"libraryFolderList";Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:4
             model:Object.keys(win.folders).sort()
+            ScrollTooltipGuard {id:sourceTipGuard;viewport:list}
             QQC.ScrollBar.vertical:QQC.ScrollBar {}
             ColumnLayout {
                 objectName:"emptySources"
@@ -397,7 +398,7 @@ Item {
                         ColumnLayout {
                             Layout.fillWidth:true;spacing:2
                             QQC.Label {text:folderRow.modelData.split("/").filter(function(v){return !!v}).pop()||"/";color:Native.Appearance.colors.text;font.pixelSize:Math.round(14*win.sourceScale);font.bold:true;Layout.fillWidth:true;elide:Text.ElideRight}
-                            QQC.Label {id:folderPathLabel;text:folderRow.modelData;font.pixelSize:Math.round(13*win.sourceScale);color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideMiddle;QQC.ToolTip {parent:folderPathLabel;z:10000;visible:sourceHover.hovered;delay:600;text:folderRow.modelData} HoverHandler{id:sourceHover}}
+                            QQC.Label {id:folderPathLabel;text:folderRow.modelData;font.pixelSize:Math.round(13*win.sourceScale);color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideMiddle;QQC.ToolTip {parent:folderPathLabel;z:10000;visible:sourceHover.hovered&&sourceTipGuard.allows(folderPathLabel,sourceHover.point.position);delay:600;text:folderRow.modelData} HoverHandler{id:sourceHover}}
                         }
                         Rectangle {Layout.preferredWidth:7;Layout.preferredHeight:7;radius:4;color:folderRow.statusColour}
                         QQC.Label {
@@ -405,14 +406,14 @@ Item {
                             objectName:"folderStatus_"+folderRow.modelData;text:folderRow.statusLabel;font.pixelSize:Math.round(13*win.sourceScale);color:folderRow.statusColour
                             readonly property string scanTooltip:folderRow.info.scannedAt?qsTr("Last scanned: %1").arg(win.scanTime(folderRow.info.scannedAt)):""
                             HoverHandler {id:statusHover}
-                            QQC.ToolTip {parent:folderStatusText;z:10000;visible:statusHover.hovered&&!!folderStatusText.scanTooltip;delay:500;text:folderStatusText.scanTooltip}
+                            QQC.ToolTip {parent:folderStatusText;z:10000;visible:statusHover.hovered&&!!folderStatusText.scanTooltip&&sourceTipGuard.allows(folderStatusText,statusHover.point.position);delay:500;text:folderStatusText.scanTooltip}
                         }
                         ArcaneToolButton {
                             id:folderActions
                             objectName:"folderActions_"+folderRow.modelData
                             text:qsTr("Folder actions");display:QQC.AbstractButton.IconOnly;Accessible.name:text
                             contentItem:ArcaneGlyph {glyph:"more";color:Native.Appearance.colors.accentText}
-                            QQC.ToolTip {parent:folderActions;z:10000;visible:folderActions.hovered;delay:500;text:folderActions.text}
+                            QQC.ToolTip {parent:folderActions;z:10000;visible:folderActions.hovered&&!sourceMenu.visible&&sourceTipGuard.allows(folderActions);delay:500;text:folderActions.text}
                             onClicked:sourceMenu.open()
                             QQC.Menu {
                                 id:sourceMenu
