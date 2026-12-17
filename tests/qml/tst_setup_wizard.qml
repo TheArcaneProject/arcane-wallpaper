@@ -114,6 +114,10 @@ Item {
             compare(wizard.chosenSets.length,0)
             wizard.approveCompanion(ready.id,true)
             compare(wizard.chosenSets.length,1)
+            wizard.next();compare(wizard.step,9)
+            verify(wizard.setSceneRefs.length>0)
+            wizard.back();compare(wizard.step,8)
+            wizard.approveCompanion(ready.id,false)
             wizard.next()
             compare(wizard.step,4)
             // A manual scene is independent of naming conventions, and remains
@@ -134,6 +138,7 @@ Item {
             var members=ready.members
             var ids=Object.keys(members)
             verify(ids.length>=2)
+            wizard.approveCompanion(ready.id,true)
             wizard.manualName="Duplicate scene"
             ids.forEach(function(id){verify(wizard.chooseManualWallpaper(id,members[id]))})
             verify(!wizard.addManualScene())
@@ -198,6 +203,8 @@ Item {
             wizard.toggleSetScene(key,true)
             verify(wizard.addDraftCollection())
             compare(wizard.collectionDrafts.length,1)
+            verify(!wizard.setEditorExpanded)
+            verify(findChild(wizard,"wizardCreateAnotherSet").visible)
             compare(wizard.currentReviewPlan().collections[0].sceneRefs[0],key)
             compare(engine.writes,0)
             wizard.removeManualScene(0)
@@ -210,6 +217,8 @@ Item {
             compare(wizard.step,5)
             compare(wizard.playbackMode,"keep")
             verify(wizard.playbackValid)
+            mouseClick(findChild(wizard,"wizardAdvancedRotation"))
+            tryCompare(wizard,"advancedRotation",true)
             // All three indicators must be to the left of the text, even
             // under a native Qt style that uses leftPadding for indicators.
             for(var i=0;i<3;i++){
@@ -356,7 +365,7 @@ Item {
             mouseClick(wizard.sectionButton(6))
             compare(wizard.step,6)
             verify(wizard.reviewCurrent)
-            compare(wizard.stages.length,9)
+            compare(wizard.stages.length,wizard.manualStageNeeded?9:8)
             verify(!wizard.sectionButton(7))
             compare(wizard.reviewSnapshot.playback.mode,"keep")
             compare(engine.writes,0)
@@ -510,16 +519,22 @@ Item {
             wizard.next();compare(wizard.step,8)
             verify(wizard.analyseCompanions());wizard.selectAllReadyScenes()
             verify(wizard.chosenSets.length>0)
-            wizard.next();compare(wizard.step,4)
             wizard.next();compare(wizard.step,9)
+            wizard.setName="Nightshade"
+            verify(wizard.addDraftCollection())
+            verify(!wizard.setEditorExpanded)
             wizard.next();compare(wizard.step,5)
             compare(wizard.playbackMode,"sync")
             compare(wizard.playbackIds.length,2)
+            compare(wizard.playbackCollectionId,wizard.collectionDrafts[0].draftKey)
+            verify(!wizard.advancedRotation)
             verify(wizard.playbackValid)
             var rotationScroll=findChild(wizard,"wizardRotationScroll"),next=findChild(wizard,"wizardNext")
             verify(rotationScroll&&next)
             tryVerify(function(){return next.mapToItem(wizard.contentItem,0,next.height).y<=wizard.contentItem.height+1})
             verify(rotationScroll.contentHeight>=0)
+            mouseClick(findChild(wizard,"wizardAdvancedRotation"))
+            tryCompare(wizard,"advancedRotation",true)
             host.height=590
             tryVerify(function(){return next.mapToItem(wizard.contentItem,0,next.height).y<=wizard.contentItem.height+1})
             tryVerify(function(){return rotationScroll.contentHeight>rotationScroll.availableHeight})

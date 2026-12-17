@@ -55,7 +55,11 @@ QQC.Dialog {
     readonly property int availableMonitorCount:Math.max(displays.length,companionDisplays.length)
     readonly property bool singleDisplayRoute:(routeMonitorCount<0?availableMonitorCount:routeMonitorCount)<=1
     readonly property bool matchingDraftsExist:chosenSets.length>0||collectionDrafts.length>0
-    readonly property var stageIds:singleDisplayRoute?[0,2,1,9,5,6]:multiIntent==="independent"?[0,2,1,3,9,5,6]:[0,2,1,3,8,4,9,5,6]
+    // Skip manual creation when complete scenes are already available. Keep
+    // the page reachable if the user entered it to create a manual draft.
+    readonly property bool hasUsableScenes:Draft.compatibleSets(companionDisplays.map(function(d){return d.id}),savedSets,chosenSets).length>0
+    readonly property bool manualStageNeeded:!hasUsableScenes||step===4||manualScenes.length>0
+    readonly property var stageIds:singleDisplayRoute?[0,2,1,9,5,6]:multiIntent==="independent"?[0,2,1,3,9,5,6]:manualStageNeeded?[0,2,1,3,8,4,9,5,6]:[0,2,1,3,8,9,5,6]
     readonly property int stagePosition:stageIds.indexOf(step)
     readonly property var stageTitles:[qsTr("Welcome"),qsTr("Displays"),qsTr("Sources"),qsTr("Playback Mode"),qsTr("Create Scenes (Optional)"),qsTr("Rotation"),qsTr("Review"),qsTr("Finish"),qsTr("Discover Scenes"),qsTr("Create Sets")]
     property string singleChoice:"keep"
@@ -76,14 +80,14 @@ QQC.Dialog {
         return selected
     }
     readonly property var singleDraft:singleSetNeeded?{
-        draftKey:"draft-set:single",name:singleChoice==="choose"?singleSetName.trim():qsTr("All wallpapers"),
+        draftKey:"draft-set:single",name:singleChoice==="choose"?singleSetName.trim():qsTr("All Wallpapers"),
         sceneRefs:[],images:singleChoice==="choose"?setImages.slice():[],folder:"",tags:{},seen:[],
         folders:singleChoice==="all"?singleSourceFolders:{},orderMode:singleOrder
     }:null
     readonly property bool hasExistingPlayback:liveEndpoints.some(function(row){return row.ready||!!row.current||!!row.group})||Object.keys(catalogueSnapshot.displayCollections||{}).length>0||Object.keys(catalogueSnapshot.rotationGroups||{}).length>0
     readonly property bool freshPlaybackSetup:firstRun&&!catalogueSnapshot.setupInvitationDismissed&&!hasExistingPlayback
     readonly property var allWallpapersDraft:enabledSourceCount>0&&reviewedUrls.length>0?{
-        draftKey:"draft-set:all-wallpapers",name:qsTr("All wallpapers"),sceneRefs:[],images:[],folder:"",tags:{},seen:[],folders:singleSourceFolders,orderMode:"shuffle"
+        draftKey:"draft-set:all-wallpapers",name:qsTr("All Wallpapers"),sceneRefs:[],images:[],folder:"",tags:{},seen:[],folders:singleSourceFolders,orderMode:"shuffle"
     }:null
     readonly property bool allWallpapersSelected:!!allWallpapersDraft&&Draft.rotationOperations(rotationDraft()).some(function(op){return op.collectionId===allWallpapersDraft.draftKey})
     readonly property var effectiveCollectionDrafts:singleDisplayRoute?(singleDraft?[singleDraft]:[]):collectionDrafts.concat(allWallpapersSelected?[allWallpapersDraft]:[])
@@ -285,6 +289,7 @@ QQC.Dialog {
     property string analysedSignature:""
     property bool scanStarted:false
     property bool multiRotationInitialised:false
+    property bool advancedRotation:false
     property string playbackMode:"keep"
     property var playbackIds:[]
     property int playbackSeconds:300
@@ -365,6 +370,8 @@ QQC.Dialog {
     property var collectionDrafts:[]
     property int collectionSerial:0
     property string setName:""
+    property bool setEditorExpanded:true
+    property bool manualSceneListExpanded:false
     property var setSceneRefs:[]
     property var offeredDraftScenes:[]
     function carryForwardScenes(){
@@ -434,11 +441,11 @@ QQC.Dialog {
         setNotice=collectionProblem(row)
         if(setNotice)return false
         collectionSerial++;collectionDrafts=collectionDrafts.concat([row])
-        resetSetEditor();return true
+        resetSetEditor();setEditorExpanded=false;return true
     }
-    function removeDraftCollection(key){collectionDrafts=collectionDrafts.filter(function(row){return row.draftKey!==key})}
+    function removeDraftCollection(key){collectionDrafts=collectionDrafts.filter(function(row){return row.draftKey!==key});if(!collectionDrafts.length)setEditorExpanded=true}
     function resetSetEditor(){setName="";setSceneRefs=[];setImages=[];setFolder="";setTags=({});setNotice=""}
-    function resetCollections(){collectionDrafts=[];collectionSerial=0;offeredDraftScenes=[];resetSetEditor()}
+    function resetCollections(){collectionDrafts=[];collectionSerial=0;offeredDraftScenes=[];setEditorExpanded=true;resetSetEditor()}
     function collectionIssues(){return collectionDrafts.some(function(row){return !!collectionProblem(row)})?["draft-collection"]:[]}
     function reviewedScenes(){return chosenSets.map(function(row){return Object.assign({},row,{draftKey:"draft-scene:"+sceneSignature(row.members)})})}
     function sceneSignature(members){
@@ -489,7 +496,7 @@ QQC.Dialog {
         }))return ["manual-scene"]
         return []
     }
-    function resetManualScenes(){manualScenes=[];manualName="";manualMembers=({});manualNotice="";resetCollections()}
+    function resetManualScenes(){manualScenes=[];manualName="";manualMembers=({});manualNotice="";manualSceneListExpanded=false;resetCollections()}
     onCompanionSignatureChanged:if(analysedSignature&&analysedSignature!==companionSignature)clearCompanions()
     onSourceReadyChanged:{
         if(!sourceReady&&sourceIssues.length)clearCompanions()
@@ -598,7 +605,10 @@ QQC.Dialog {
     function initializeMultiRotation(){
         if(multiRotationInitialised||!sourceReady)return
         multiRotationInitialised=true
-        if(!freshPlaybackSetup||!availablePlaybackTargets.length||!reviewedUrls.length)return
+        // A first-run desktop may already have a legacy/local image. A newly
+        // created named set is still an explicit setup choice, not existing
+        // playback to preserve. Existing configured installations keep defaults.
+        if((!freshPlaybackSetup&&!(firstRun&&collectionDrafts.length))||!availablePlaybackTargets.length||!reviewedUrls.length)return
         var ids=availablePlaybackTargets.map(function(row){return row.id})
         // The previous page is the user’s mode choice. Do not silently fall
         // back to independent playback when a synchronised scene is missing.
@@ -619,12 +629,19 @@ QQC.Dialog {
         playbackMode=mode
         if(mode==="keep"){playbackIds=[];playbackCollectionId=""}
     }
+    function configureSimpleRotation(){
+        var ids=availablePlaybackTargets.map(function(row){return row.id})
+        setPlaybackMode(multiIntent==="together"&&ids.length>=2?"sync":"independent")
+        playbackIds=ids
+        var preferred=selectableRotationCollections.find(function(row){return collectionDrafts.some(function(d){return d.draftKey===row.id})})||selectableRotationCollections[0]
+        playbackCollectionId=preferred?preferred.id:""
+    }
     function togglePlaybackTarget(id,checked){
         if(!availablePlaybackTargets.some(function(row){return row.id===id}))return
         if(checked&&playbackIds.indexOf(id)<0)playbackIds=playbackIds.concat([id])
         else if(!checked)playbackIds=playbackIds.filter(function(k){return k!==id})
     }
-    function resetPlayback(){multiRotationInitialised=false;plannedRotations=[];playbackMode="keep";playbackIds=[];playbackCollectionId="";playbackSeconds=300;duration.load(300);singleDuration.load(300);singleChoice="keep";singleOrder="shuffle";singleSetName="";singleChoiceInitialised=false;showReviewDemo=false;multiIntent=""}
+    function resetPlayback(){multiRotationInitialised=false;advancedRotation=false;plannedRotations=[];playbackMode="keep";playbackIds=[];playbackCollectionId="";playbackSeconds=300;duration.load(300);singleDuration.load(300);singleChoice="keep";singleOrder="shuffle";singleSetName="";singleChoiceInitialised=false;showReviewDemo=false;multiIntent=""}
     function openDraft(){
         if(catalogueApplying||visible)return
         completionError=""
@@ -949,7 +966,7 @@ QQC.Dialog {
                 currentIndex:manualPicker.selecting?10:root.step;Layout.fillWidth:true;Layout.fillHeight:true;Layout.minimumHeight:0;Layout.minimumWidth:0;clip:true
                 ColumnLayout {
                     spacing:10
-                    QQC.Label {text:root.firstRun?qsTr("Make your desktop yours."):qsTr("Review your existing setup.");font.pixelSize:20;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {text:root.firstRun?qsTr("Make Your Desktop Yours"):qsTr("Review Your Existing Setup");font.pixelSize:20;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {text:root.singleDisplayRoute?qsTr("Choose your wallpaper source folders, then decide how you wish to display your wallpapers."):qsTr("Choose your wallpaper source folders, then decide how you wish to display your wallpapers across your monitors.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     Rectangle {
                         Layout.fillWidth:true;implicitHeight:welcomeFeatures.implicitHeight+24;radius:8;color:Native.Appearance.colors.panel
@@ -1076,7 +1093,7 @@ QQC.Dialog {
                 }
                 ColumnLayout {
                     spacing:12
-                    QQC.Label {text:qsTr("How would you like your wallpapers to change?");font.pixelSize:18;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {text:qsTr("How Would You Like Your Wallpapers to Change?");font.pixelSize:18;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     RowLayout {
                         Layout.fillWidth:true;spacing:10
                         Repeater {
@@ -1131,9 +1148,12 @@ QQC.Dialog {
                 }
                 ColumnLayout {
                     spacing:8
-                    QQC.Label {text:qsTr("Create Additional Scenes");font.pixelSize:18;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                    QQC.Label {text:qsTr("Create scenes manually using any wallpapers you choose; filenames and folders do not need to follow a convention.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                    QQC.Label {text:qsTr("%1 scenes already selected. You can skip this step if you do not need more.").arg(root.chosenSets.length);color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {text:qsTr("What Is a Scene?");font.pixelSize:18;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    RowLayout {
+                        Layout.fillWidth:true;spacing:12
+                        ArcaneGlyph {glyph:"sets";color:root.accent;Layout.preferredWidth:48;Layout.preferredHeight:48}
+                        QQC.Label {text:qsTr("A scene groups wallpapers across monitors so they change together. Each monitor has its own wallpaper, and the images do not need to match. Choose a wallpaper for each monitor and give the scene a name.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    }
                     QQC.ScrollView {
                         id:manualScroll
                         Layout.fillWidth:true;Layout.fillHeight:true;clip:true
@@ -1170,9 +1190,9 @@ QQC.Dialog {
                             }
                             QQC.Label {visible:!!root.manualNotice;text:root.manualNotice;Layout.fillWidth:true;wrapMode:Text.WordWrap;color:Native.Appearance.colors.warning}
                             ArcaneButton {objectName:"wizardAddManualScene";text:qsTr("Add Scene");highlighted:true;enabled:!root.manualSceneProblem(root.manualName,root.manualMembers);onClicked:root.addManualScene()}
-                            QQC.Label {text:qsTr("Scenes to Save · %1").arg(root.chosenSets.length);font.bold:true;color:Native.Appearance.colors.text;Layout.fillWidth:true}
+                            ArcaneButton {visible:root.chosenSets.length>0;text:(root.manualSceneListExpanded?"▾ ":"▸ ")+qsTr("Scenes to Save (%1)").arg(root.chosenSets.length);Layout.fillWidth:true;onClicked:root.manualSceneListExpanded=!root.manualSceneListExpanded}
                             Repeater {
-                                model:root.chosenSets
+                                model:root.manualSceneListExpanded?root.chosenSets:[]
                                 delegate:RowLayout {
                                     required property var modelData
                                     required property int index
@@ -1195,7 +1215,7 @@ QQC.Dialog {
                     ColumnLayout {
                         objectName:"wizardSingleRotation"
                         spacing:10
-                        QQC.Label {visible:root.singleChoice!=="keep";text:qsTr("How often should your wallpaper change?");font.pixelSize:18;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                        QQC.Label {visible:root.singleChoice!=="keep";text:qsTr("How Often Should Your Wallpaper Change?");font.pixelSize:18;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                         Item {
                             visible:root.singleChoice!=="keep";Layout.fillWidth:true;Layout.preferredHeight:width>=470?90:132
                             ClockDurationEditor {id:singleDuration;objectName:"wizardSingleInterval";anchors.fill:parent;onEdited:function(value){root.playbackSeconds=value}}
@@ -1222,7 +1242,31 @@ QQC.Dialog {
                     rightPadding:QQC.ScrollBar.vertical.visible?QQC.ScrollBar.vertical.implicitWidth+4:0
                     ColumnLayout {
                     width:rotationScroll.availableWidth
-                    QQC.Label {text:qsTr("How would you like your wallpapers to change?");font.pixelSize:18;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {text:qsTr("Wallpaper Rotation");font.pixelSize:18;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    Rectangle {
+                        visible:!root.advancedRotation&&root.playbackMode!=="keep"
+                        Layout.fillWidth:true;implicitHeight:simpleSummary.implicitHeight+24;radius:6;color:Native.Appearance.colors.panel
+                        ColumnLayout {
+                            id:simpleSummary;anchors.fill:parent;anchors.margins:12
+                            QQC.Label {text:root.playbackMode==="sync"?qsTr("Synchronised Rotation"):qsTr("Independent Rotation");font.bold:true;color:Native.Appearance.colors.text;Layout.fillWidth:true}
+                            RowLayout {
+                                Layout.fillWidth:true
+                                Repeater {
+                                    model:root.playbackTargets.filter(function(row){return root.playbackIds.indexOf(row.id)>=0})
+                                    delegate:ColumnLayout {
+                                        required property var modelData
+                                        Layout.fillWidth:true;Layout.preferredWidth:1
+                                        ArcaneGlyph {glyph:"displays";color:root.accent;Layout.alignment:Qt.AlignHCenter;Layout.preferredWidth:56;Layout.preferredHeight:42}
+                                        QQC.Label {text:modelData.label;Layout.fillWidth:true;horizontalAlignment:Text.AlignHCenter;elide:Text.ElideRight;color:Native.Appearance.colors.text}
+                                    }
+                                }
+                            }
+                            QQC.Label {text:root.playbackMode==="sync"?qsTr("These displays will change together."):qsTr("These displays will change independently.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                        }
+                    }
+                    QQC.Label {visible:!root.advancedRotation&&root.playbackMode==="keep"&&!root.plannedRotations.length;text:root.freshPlaybackSetup?qsTr("Automatic wallpaper changes will not start until you configure rotation."):qsTr("Your existing playback settings will be kept.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    ArcaneButton {objectName:"wizardConfigureSimpleRotation";visible:!root.advancedRotation&&root.playbackMode==="keep"&&!root.plannedRotations.length;text:qsTr("Configure Rotation");enabled:root.availablePlaybackTargets.length>0;onClicked:root.configureSimpleRotation()}
+                    ArcaneButton {objectName:"wizardAdvancedRotation";text:(root.advancedRotation?"▾ ":"▸ ")+qsTr("Advanced Rotation Options");onClicked:root.advancedRotation=!root.advancedRotation}
                     QQC.ButtonGroup {id:playbackChoice}
                     Repeater {
                         id:playbackRepeater
@@ -1233,6 +1277,7 @@ QQC.Dialog {
                             id:modeCard
                             required property var modelData
                             objectName:"wizardPlayback_"+modelData.key
+                            visible:root.advancedRotation
                             Layout.fillWidth:true;leftPadding:40;rightPadding:12;topPadding:8;bottomPadding:8
                             text:modelData.key==="keep"&&root.plannedRotations.length?qsTr("No More Rotation Changes"):modelData.key==="keep"&&root.freshPlaybackSetup?qsTr("Configure Rotation Later"):modelData.title;checked:root.playbackMode===modelData.key
                             QQC.ButtonGroup.group:playbackChoice
@@ -1280,10 +1325,10 @@ QQC.Dialog {
                             }
                         }
                     }
-                    QQC.Label {visible:root.playbackMode!=="keep";text:qsTr("Choose available displays for this rotation. Add another rotation to configure remaining displays separately.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                    ArcaneButton {objectName:"wizardSelectAllDisplays";visible:root.playbackMode!=="keep"&&root.availablePlaybackTargets.length>1;text:qsTr("Select All");enabled:root.playbackIds.length<root.availablePlaybackTargets.length;onClicked:root.playbackIds=root.availablePlaybackTargets.map(function(row){return row.id})}
+                    QQC.Label {visible:root.advancedRotation&&root.playbackMode!=="keep";text:qsTr("Choose available displays for this rotation. Add another rotation to configure remaining displays separately.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    ArcaneButton {objectName:"wizardSelectAllDisplays";visible:root.advancedRotation&&root.playbackMode!=="keep"&&root.availablePlaybackTargets.length>1;text:qsTr("Select All");enabled:root.playbackIds.length<root.availablePlaybackTargets.length;onClicked:root.playbackIds=root.availablePlaybackTargets.map(function(row){return row.id})}
                     ListView {
-                        id:playbackList;visible:root.playbackMode!=="keep";Layout.fillWidth:true;Layout.preferredHeight:Math.min(contentHeight,Math.max(90,root.height*0.25));Layout.minimumHeight:Math.min(contentHeight,90);clip:true;spacing:4
+                        id:playbackList;visible:root.advancedRotation&&root.playbackMode!=="keep";Layout.fillWidth:true;Layout.preferredHeight:Math.min(contentHeight,Math.max(90,root.height*0.25));Layout.minimumHeight:Math.min(contentHeight,90);clip:true;spacing:4
                         model:root.availablePlaybackTargets
                         QQC.ScrollBar.vertical:QQC.ScrollBar {}
                         delegate:ArcaneCheckBox {
@@ -1318,12 +1363,12 @@ QQC.Dialog {
                         }
                         Item {Layout.fillWidth:true}
                     }
-                    QQC.Label {visible:root.playbackMode==="independent";text:qsTr("Selected displays use this interval independently. Add a separate rotation for a different interval. Paused displays stay paused.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                    QQC.Label {visible:root.playbackMode==="sync"&&root.matchingSets.length===0;text:qsTr("No compatible scenes are available for this arrangement.");color:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                    QQC.Label {visible:!root.playbackValid;text:qsTr("Check selected displays, sets and intervals. A display can appear in only one rotation; synchronised rotation needs at least two displays with a compatible scene.");color:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {visible:root.advancedRotation&&root.playbackMode==="independent";text:qsTr("Selected displays use this interval independently. Add a separate rotation for a different interval. Paused displays stay paused.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {visible:root.playbackMode==="sync"&&root.playbackIds.length>=2&&root.matchingSets.length===0;text:qsTr("No compatible scenes are available for this arrangement.");color:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {visible:!root.playbackValid;text:root.playbackMode==="sync"&&root.playbackIds.length<2?qsTr("Choose at least two displays for synchronised rotation."):qsTr("Choose a compatible set, displays and interval. Use Advanced Rotation Options to adjust the arrangement.");color:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {visible:root.freshPlaybackSetup&&root.rotationDraft().mode==="keep";text:qsTr("No wallpaper will start automatically. Choose a rotation above, or continue to configure it later.");color:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     RowLayout {
-                        visible:root.playbackMode!=="keep";Layout.fillWidth:true
+                        visible:root.advancedRotation&&root.playbackMode!=="keep";Layout.fillWidth:true
                         Item {Layout.fillWidth:true}
                         ArcaneButton {
                         objectName:"wizardAddRotation"
@@ -1371,13 +1416,13 @@ QQC.Dialog {
                     rightPadding:QQC.ScrollBar.vertical.visible?QQC.ScrollBar.vertical.implicitWidth+4:0
                     ColumnLayout {
                     width:Math.max(0,reviewScroll.availableWidth)
-                    QQC.Label {text:qsTr("You're almost ready!");font.pixelSize:20;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {text:qsTr("You're Almost Ready!");font.pixelSize:20;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {text:qsTr("Here’s how your desktop will be configured. Check your choices before applying.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     Repeater {
                         model:[
                             {glyph:"sources",name:qsTr("Wallpaper Sources"),value:qsTr("%1 from %2").arg(root.countText(scanner.files.length,qsTr("%1 wallpaper"),qsTr("%1 wallpapers"))).arg(root.countText(root.enabledSourceCount,qsTr("%1 folder"),qsTr("%1 folders"))),detail:"",good:root.sourceReady},
-                            {glyph:"displays",name:qsTr("Displays"),value:root.plannedDisplayCount?root.readyDisplayText(root.plannedDisplayCount):qsTr("No displays ready"),detail:root.displaySummary()+(root.registrations.length?" · "+qsTr("%1 to add").arg(root.registrations.length):"")+(root.displayDirty?" · "+qsTr("Names updated"):""),good:root.plannedDisplayCount===root.displays.length&&root.plannedDisplayCount>0},
-                            {glyph:"sets",name:root.singleDisplayRoute?qsTr("Wallpapers"):qsTr("Scenes and Sets"),value:root.singleDisplayRoute?(root.singleChoice==="choose"?qsTr("%1 selected · %2").arg(root.setImages.length).arg(root.singleSetName):root.singleChoice==="all"?qsTr("All wallpapers"):qsTr("Keep Current Selection")):qsTr("%1 · %2").arg(root.countText(root.savedSetCount+root.chosenSets.length,qsTr("%1 scene"),qsTr("%1 scenes"))).arg(root.countText(root.effectiveCollectionDrafts.length,qsTr("%1 new set"),qsTr("%1 new sets"))),detail:"",good:true},
+                            {glyph:"displays",name:qsTr("Displays"),value:root.plannedDisplayCount?root.readyDisplayText(root.plannedDisplayCount):qsTr("No displays ready"),detail:root.displaySummary(),good:root.plannedDisplayCount===root.displays.length&&root.plannedDisplayCount>0},
+                            {glyph:"sets",name:root.singleDisplayRoute?qsTr("Wallpapers"):qsTr("Scenes and Sets"),value:root.singleDisplayRoute?(root.singleChoice==="choose"?qsTr("%1 selected · %2").arg(root.setImages.length).arg(root.singleSetName):root.singleChoice==="all"?qsTr("All Wallpapers"):qsTr("Keep Current Selection")):qsTr("%1 · %2").arg(root.countText(root.savedSetCount+root.chosenSets.length,qsTr("%1 scene"),qsTr("%1 scenes"))).arg(root.countText(root.effectiveCollectionDrafts.length,qsTr("%1 new set"),qsTr("%1 new sets"))),detail:"",good:true},
                             {glyph:"playing",name:qsTr("Wallpaper Rotation"),value:root.singleDisplayRoute?root.rotationReviewText():Draft.rotationOperations(root.rotationDraft()).length?root.countText(Draft.rotationOperations(root.rotationDraft()).length,qsTr("%1 rotation configured"),qsTr("%1 rotations configured")):(root.freshPlaybackSetup?qsTr("Configure Rotation Later"):qsTr("Keep Current Settings")),detail:root.singleDisplayRoute?"":root.rotationReviewText(),good:root.playbackValid}
                         ]
                         delegate:Rectangle {
@@ -1536,7 +1581,7 @@ QQC.Dialog {
                     }
                 }
                 ColumnLayout {
-                    QQC.Label {text:qsTr("Find companion wallpapers automatically");font.pixelSize:18;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {text:qsTr("Find Companion Wallpapers Automatically");font.pixelSize:18;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.Label {text:qsTr("Filename tags and folder organisation help Arcane discover scenes. Review the results or create your own scenes manually on the next page. Discovery is optional.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     ArcaneButton {
                         id:namingHelp
@@ -1547,8 +1592,8 @@ QQC.Dialog {
                         visible:root.multiIntent==="together"&&namingHelp.checked;Layout.fillWidth:true;spacing:4
                         QQC.Label {text:qsTr("Matching Filenames in the Same Folder");font.bold:true;color:Native.Appearance.colors.text;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                         QQC.Label {text:"21x9-Mountain-Sunset.jpg\n16x9-Mountain-Sunset.jpg";color:Native.Appearance.colors.muted;font.family:"monospace";Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                        QQC.Label {text:qsTr("Alternatively, put uniquely tagged wallpapers together in a subfolder of Duo, Set or Sets.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                        QQC.Label {text:"Duo/Forest Lake/\n  21x9-Lake.jpg\n  16x9-Forest.jpg";font.family:"monospace";color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                        QQC.Label {text:qsTr("Alternatively, put uniquely tagged wallpapers together in a subfolder.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                        QQC.Label {text:"Forest Lake/\n  21x9-Lake.jpg\n  16x9-Forest.jpg";font.family:"monospace";color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     }
                     RowLayout {
                         visible:root.multiIntent==="together";Layout.fillWidth:true
@@ -1603,7 +1648,7 @@ QQC.Dialog {
                             }
                         }
                     }
-                    QQC.Label {visible:root.multiIntent==="together"&&root.analysed;text:qsTr("Select the scenes you want to keep. You can create your own scenes on the next page.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {visible:root.multiIntent==="together"&&root.analysed;text:qsTr("Select the scenes you want to keep. If none are suitable, you can create your own scenes.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                 }
                 StackLayout {
                     currentIndex:root.singleDisplayRoute?0:1
@@ -1625,13 +1670,16 @@ QQC.Dialog {
                         Item {Layout.fillHeight:true}
                     }
                 ColumnLayout {
-                    QQC.Label {text:qsTr("Organise your artwork into sets");font.pixelSize:18;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    QQC.Label {text:qsTr("Organise Your Artwork into Sets");font.pixelSize:18;color:root.accent;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     QQC.ScrollView {
                         id:setScroll;objectName:"wizardSetScroll";Layout.fillWidth:true;Layout.fillHeight:true;clip:true
+                        Connections {target:root;function onSetEditorExpandedChanged(){if(setScroll.contentItem)setScroll.contentItem.contentY=0}}
                         contentWidth:availableWidth;QQC.ScrollBar.horizontal.policy:QQC.ScrollBar.AlwaysOff
                         ColumnLayout {
                             width:setScroll.availableWidth;spacing:8
                             QQC.Label {text:qsTr("A scene groups wallpapers across displays. A set groups scenes or individual wallpapers for rotation. Scenes selected earlier are preselected for your first set.");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:Native.Appearance.colors.muted}
+                            ColumnLayout {
+                                visible:root.setEditorExpanded;Layout.fillWidth:true;spacing:8
                             ArcaneTextField {objectName:"wizardSetName";Layout.fillWidth:true;placeholderText:qsTr("Set Name");text:root.setName;onTextEdited:root.setName=text}
                             RowLayout {
                                 visible:root.sceneOptions.length>0;Layout.fillWidth:true
@@ -1654,7 +1702,7 @@ QQC.Dialog {
                                         QQC.Label {text:sceneChoice.text;Layout.fillWidth:true;color:Native.Appearance.colors.text;elide:Text.ElideRight}
                                         Repeater {
                                             model:root.orderedMemberUrls(sceneChoice.modelData.members)
-                                            delegate:ArcanePreview {required property string modelData;originalSource:modelData;Layout.preferredWidth:90;Layout.preferredHeight:52;previewEdge:240;fillMode:Image.PreserveAspectFit;asynchronous:true}
+                                            delegate:ArcanePreview {required property string modelData;originalSource:modelData;Layout.preferredWidth:Math.min(140,Math.max(64,(setScroll.availableWidth-180)/Math.max(2,Object.keys(sceneChoice.modelData.members).length)));Layout.preferredHeight:80;previewEdge:320;fillMode:Image.PreserveAspectFit;asynchronous:true}
                                         }
                                     }
                                 }
@@ -1665,29 +1713,9 @@ QQC.Dialog {
                                 ArcaneButton {objectName:"wizardChooseSetImages";text:qsTr("Choose Wallpapers…");enabled:root.sourceReady&&root.reviewedUrls.length>0&&!root.setFolder;onClicked:manualPicker.openSet()}
                                 ArcaneButton {text:qsTr("Clear");visible:root.setImages.length>0;onClicked:root.setImages=[]}
                             }
-                            QQC.Label {text:qsTr("Link a Folder for Future Scenes");font.bold:true;color:Native.Appearance.colors.text}
-                            QQC.ComboBox {
-                                id:linkFolderChoice
-                                objectName:"wizardLinkedFolder"
-                                Layout.fillWidth:true
-                                model:[qsTr("No Linked Folder")].concat(root.linkedSourceOptions)
-                                currentIndex:Math.max(0,root.linkedSourceOptions.indexOf(root.setFolder)+1)
-                                onActivated:function(i){root.chooseSetFolder(i>0?root.linkedSourceOptions[i-1]:"")}
-                            }
-                            QQC.Label {visible:!!root.setFolder;text:qsTr("Choose distinct filename tags for the participating displays. Leave a tag empty to exclude that display. Existing files are not imported automatically; select their scenes above. New files will be discovered after Finish.");Layout.fillWidth:true;wrapMode:Text.WordWrap;color:Native.Appearance.colors.muted}
-                            Repeater {
-                                model:root.setFolder?root.companionDisplays:[]
-                                delegate:RowLayout {
-                                    id:tagRow
-                                    required property var modelData
-                                    Layout.fillWidth:true
-                                    QQC.Label {text:tagRow.modelData.label;Layout.fillWidth:true;elide:Text.ElideRight;color:Native.Appearance.colors.text}
-                                    ArcaneTextField {Layout.preferredWidth:145;placeholderText:qsTr("e.g. 21x9");text:root.setTags[tagRow.modelData.id]||"";onTextEdited:root.setFolderTag(tagRow.modelData.id,text)}
-                                }
-                            }
                             QQC.Label {visible:!!root.setNotice;text:root.setNotice;Layout.fillWidth:true;wrapMode:Text.WordWrap;color:Native.Appearance.colors.warning}
-
-                            QQC.Label {text:qsTr("Sets to Save · %1").arg(root.collectionDrafts.length);font.bold:true;color:Native.Appearance.colors.text}
+                            }
+                            QQC.Label {visible:root.collectionDrafts.length>0;text:qsTr("Sets to Save · %1").arg(root.collectionDrafts.length);font.bold:true;color:Native.Appearance.colors.text}
                             Repeater {
                                 model:root.collectionDrafts
                                 delegate:RowLayout {
@@ -1697,7 +1725,7 @@ QQC.Dialog {
                                     ColumnLayout {
                                         Layout.fillWidth:true
                                         QQC.Label {text:draftSetRow.modelData.name;font.bold:true;color:Native.Appearance.colors.text;Layout.fillWidth:true;elide:Text.ElideRight}
-                                        QQC.Label {text:qsTr("%1 scenes · %2 wallpapers").arg(draftSetRow.modelData.sceneRefs.length).arg(draftSetRow.modelData.images.length)+(draftSetRow.modelData.folder?qsTr(" · Linked folder"):"");color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight}
+                                        QQC.Label {text:[draftSetRow.modelData.sceneRefs.length?root.countText(draftSetRow.modelData.sceneRefs.length,qsTr("%1 scene"),qsTr("%1 scenes")):"",draftSetRow.modelData.images.length?root.countText(draftSetRow.modelData.images.length,qsTr("%1 wallpaper"),qsTr("%1 wallpapers")):""].filter(Boolean).join(" · ");color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight}
                                         QQC.Label {visible:text!=="";text:root.collectionProblem(draftSetRow.modelData);color:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                                     }
                                     ArcaneToolButton {text:qsTr("Remove Draft Set");display:QQC.AbstractButton.IconOnly
@@ -1705,22 +1733,13 @@ QQC.Dialog {
                                         onClicked:root.removeDraftCollection(draftSetRow.modelData.draftKey)}
                                 }
                             }
-                            QQC.Label {text:qsTr("Existing Sets · %1").arg(Object.keys(root.catalogueSnapshot.collections||{}).length);font.bold:true;color:Native.Appearance.colors.text}
-                            Repeater {
-                                model:Object.keys(root.catalogueSnapshot.collections||{}).sort()
-                                delegate:QQC.Label {required property string modelData;text:root.catalogueSnapshot.collections[modelData].name;Layout.fillWidth:true;color:Native.Appearance.colors.muted;elide:Text.ElideRight}
-                            }
-                            QQC.Label {text:qsTr("Existing Scenes · %1").arg(root.savedSetCount);font.bold:true;color:Native.Appearance.colors.text;Layout.fillWidth:true}
-                            Repeater {
-                                model:Object.keys(root.savedSets).sort()
-                                delegate:QQC.Label {required property string modelData;text:root.savedSets[modelData].name||modelData;color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight}
-                            }
+                            ArcaneButton {objectName:"wizardCreateAnotherSet";visible:!root.setEditorExpanded;text:qsTr("Create Another Set");onClicked:root.setEditorExpanded=true}
                         }
                     }
                     RowLayout {
                         Layout.fillWidth:true
                         Item {Layout.fillWidth:true}
-                        ArcaneButton {objectName:"wizardAddSet";text:qsTr("Add Set");highlighted:true;enabled:root.sourceReady&&!!root.setName.trim()&&(root.setSceneRefs.length>0||root.setImages.length>0||!!root.setFolder);onClicked:root.addDraftCollection()}
+                        ArcaneButton {objectName:"wizardAddSet";visible:root.setEditorExpanded;text:qsTr("Add Set");highlighted:true;enabled:root.sourceReady&&!!root.setName.trim()&&(root.setSceneRefs.length>0||root.setImages.length>0||!!root.setFolder);onClicked:root.addDraftCollection()}
                     }
                 }
                 }
