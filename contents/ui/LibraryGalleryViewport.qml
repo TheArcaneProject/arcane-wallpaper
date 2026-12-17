@@ -38,6 +38,15 @@ Flickable {
     function artworkAt(x,y){
         return Layout.artworkAt(galleryGeometry.tiles,x+contentX,y+contentY)
     }
+    function headerAt(x,y){
+        var px=x+contentX,py=y+contentY
+        var candidates=Layout.viewportEntries(galleryGeometry.headers,py,py+0.001)
+        for(var i=0;i<candidates.length;i++){
+            var h=candidates[i]
+            if(px>=h.itemX&&px<h.itemX+h.itemWidth&&py>=h.itemY&&py<h.itemY+h.itemHeight)return h.groupKey
+        }
+        return null
+    }
     function cachedTileForUrl(url){
         for(var i=0;i<tiles.count;i++)if(tiles.get(i).entryKey===url)return artwork.itemAt(i)
         return null

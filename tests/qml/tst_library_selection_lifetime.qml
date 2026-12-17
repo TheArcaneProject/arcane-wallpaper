@@ -89,6 +89,10 @@ Item {
             compare(editor.folders[path].recursive,true)
             compare(editor.folders[path].enabled,true)
             verify(!editor.requestFolderSet("single",window.folderUrlForPath(path)))
+            var handover=findChild(editor,"newSetHandover")
+            tryCompare(handover,"opened",true)
+            mouseClick(findChild(editor,"cancelNewSet"))
+            tryCompare(handover,"visible",false)
             compare(Object.keys(editor.folders),[path])
             editor.load("")
             window.close()
@@ -125,6 +129,31 @@ Item {
             compare(window.marked.length,2)
             window.close()
             verify(quickCatalogue.removeCollection(id,quickCatalogue.data.collections[id]),quickCatalogue.error)
+        }
+        function test_realGalleryDrag(){
+            var window=createTemporaryObject(workspace,host)
+            verify(window);window.show();tryCompare(window,"visible",true)
+            tryVerify(function(){return window.entries.length===2})
+            var gallery=findChild(window,"libraryPreviewGallery")
+            var input=findChild(window,"librarySelectionInput")
+            tryVerify(function(){return input.enabled&&input.width>300&&input.height>150&&gallery.visibleArtwork().length===2})
+            var a=gallery.visibleArtwork()[0],b=gallery.visibleArtwork()[1]
+            var x0=Math.round(a.itemX-gallery.contentX+10),y0=Math.round(a.itemY-gallery.contentY+10)
+            var x1=Math.round(b.itemX-gallery.contentX+b.itemWidth-10),y1=Math.round(b.itemY-gallery.contentY+b.itemHeight-10)
+            mouseClick(gallery,x0,y0);tryCompare(window,"selected",a.artworkUrl)
+            mouseDrag(gallery,x0,y0,x1-x0,y1-y0,Qt.LeftButton,Qt.NoModifier)
+            tryVerify(function(){return window.marked.length===2&&window.marked.indexOf(a.artworkUrl)>=0&&window.marked.indexOf(b.artworkUrl)>=0})
+            // Start in empty gallery space, not on a tile delegate.
+            var bottom=Math.min(gallery.height-5,Math.max(y0,y1)+40)
+            if(bottom>Math.max(a.itemY+a.itemHeight,b.itemY+b.itemHeight)-gallery.contentY){
+                window.setSelection([],"")
+                mouseDrag(gallery,Math.round(gallery.width-5),bottom,x0-Math.round(gallery.width-5),y0-bottom,Qt.LeftButton,Qt.NoModifier)
+                tryVerify(function(){return window.marked.length===2})
+            }
+            mouseClick(gallery,x0,y0);tryVerify(function(){return window.marked.length===1})
+            mouseClick(gallery,Math.round(b.itemX-gallery.contentX+10),Math.round(b.itemY-gallery.contentY+10),Qt.LeftButton,Qt.ControlModifier)
+            tryVerify(function(){return window.marked.length===2})
+            window.close()
         }
         function test_closeAndNavigation(){
             var window=createTemporaryObject(workspace,host)

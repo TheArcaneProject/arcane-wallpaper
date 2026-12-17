@@ -31,7 +31,13 @@ an agreed design change. Automated tests do not replace desktop acceptance.
 - Keep search/filter controls consistent, previews responsive at every zoom
   level, full-size artwork preview and Ctrl+scroll zoom.
 - Support single, Ctrl/Shift and drag-box selection, Ctrl+A and Escape to clear.
+  Drag-box selection starts anywhere in the gallery viewport, including on
+  artwork or empty space; ordinary clicks, wheel/zoom and right clicks remain
+  distinct. The gallery owns the mouse grab and must never move the window.
   Right-click on a selected image retains the current multi-selection.
+- Creating a new set from Library closes a clean existing editor automatically.
+  Snapshot the requested artwork/folder and offer Save, Discard or Cancel for
+  genuine unsaved changes. Never silently return to an unrelated old set.
 - Right-click **Add to Set** lists existing Single Monitor and Multi-Monitor
   sets. Single-monitor additions save directly; stay in Library and preserve
   selection, scroll and zoom. Deduplicate canonical image membership, restore

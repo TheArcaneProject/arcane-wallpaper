@@ -36,29 +36,66 @@ Item {
     function completeSharedLibrarySelection(mode,urls,folder){
         if(mode==="matrix-add"){if(matrix.active&&matrix.item)matrix.item.addLibraryArtwork(urls);return}
         if(mode==="single-add"){if(editing&&!matrix.active)addManual(urls);return}
-        if(editing||dirty||matrix.active)return
-        chooseMonitorMode(mode)
-        if(folder)createFromFolder(folder,true)
-        else createFromImages(urls)
+        requestCreation(mode,urls,folder)
     }
     property bool embeddedWorkspace:false
     readonly property Item settingsHost:matrix.active&&matrix.item?matrix.item.settingsHost:collectionFooter
     property bool expertControls:!embeddedWorkspace
-    // Folder context actions reuse the existing linked-folder draft flow.
-    // Never replace an editor that already holds unsaved changes.
-    function requestFolderSet(mode,url){
+    // A Library creation request is an intent, not just navigation.
+    // Snapshot its selection before asking about the previous editor.
+    property var pendingCreation:null
+    property bool savingForCreation:false
+    readonly property bool creationDraftDirty:matrix.active&&matrix.item
+        ? matrix.item.dirty||matrix.item.phase!=="review" : dirty
+    readonly property bool creationCanSave:matrix.active&&matrix.item
+        ? matrix.item.ready : editing&&dirty&&!!nameField.text.trim()
+    function requestCreation(mode,urls,folder){
+        if((mode!=="single"&&mode!=="multi")||engine.assignmentError)return false
+        var selection=Array.prototype.slice.call(urls||[])
+        if(folder){
+            if(!folderScanner.localPath(folder))return false
+        }else if(!selection.length||selection.some(function(u){return !catalogue.canonicalImage(u)})){
+            announce(qsTr("Choose local wallpaper files."),true);return false
+        }
         reload()
-        if(editing||dirty||matrix.active){announce(qsTr("Finish or cancel the current set edit first."),true);return false}
-        if((mode!=="single"&&mode!=="multi")||!folderScanner.localPath(url)||engine.assignmentError)return false
-        chooseMonitorMode(mode)
-        createFromFolder(url,true)
+        var request={mode:mode,urls:selection,folder:folder||""}
+        if(creationDraftDirty){
+            pendingCreation=request
+            creationHandover.open()
+            return false
+        }
+        return runCreation(request)
+    }
+    function runCreation(request){
+        if(!request)return false
+        if(matrix.active)matrix.active=false
+        load("")
+        chooseMonitorMode(request.mode)
+        if(request.folder)createFromFolder(request.folder,true)
+        else createFromImages(request.urls)
         return editing||matrix.active
     }
-    function requestMultiSet(urls){
-        reload()
-        if(editing||dirty||matrix.active){announce(qsTr("Finish or cancel the current set edit first."),true);return}
-        chooseMonitorMode("multi");createFromImages(urls)
+    function resolveCreation(choice){
+        var request=pendingCreation
+        if(!request)return
+        if(choice==="cancel"){pendingCreation=null;creationHandover.close();return}
+        if(choice==="discard"){
+            pendingCreation=null;creationHandover.close();runCreation(request);return
+        }
+        if(choice!=="save"||!creationCanSave)return
+        creationHandover.close()
+        if(matrix.active&&matrix.item){
+            savingForCreation=true
+            matrix.item.commit(false)
+            // A failed transaction keeps its editor and error intact.
+            if(matrix.active){savingForCreation=false;pendingCreation=null}
+        }else{
+            pendingCreation=null
+            if(save(false))runCreation(request)
+        }
     }
+    function requestFolderSet(mode,url){return requestCreation(mode,[],url)}
+    function requestMultiSet(urls){return requestCreation("multi",urls,"")}
     Native.WallpaperCatalogue {id:catalogue}
     Native.DisplayControl {id:control}
     Native.DisplayDiscovery {id:playDiscovery}
@@ -415,10 +452,7 @@ Item {
         if(folder && urls.every(function(u){return Companions.directory(u)===folder}))nameField.text=folder.slice(folder.lastIndexOf("/")+1)
     }
     function requestDraft(urls){
-        reload()
-        if(!started){started=true;browseFallback()}
-        if(dirty){discard.pendingId="";discard.pendingImages=urls.slice();discard.createDraft=true;discard.open();return}
-        draft(urls)
+        return requestCreation("single",urls,"")
     }
     function requestLoad(id,create){
         if(dirty){discard.pendingId=id;discard.pendingImages=[];discard.createDraft=!!create;discard.open();return}
@@ -427,15 +461,16 @@ Item {
     Timer {id:successNoticeTimer;interval:5000;repeat:false;onTriggered:if(!win.problem)win.notice=""}
     function announce(message,error){successNoticeTimer.stop();notice=message;problem=error;if(message&&!error)successNoticeTimer.restart()}
     function save(play){
-        if(!editing)return
+        if(!editing)return false
         var creating=!editId
         var id=catalogue.saveCollectionOrdered(editId,original,nameField.text,images,setIds,folders,excludedImages,orderMode,imageOrder,setOrder)
-        if(!id){announce(catalogue.error,true);return}
+        if(!id){announce(catalogue.error,true);return false}
         reload()
         if(!Workspace.matches(collections[id]||{},monitorMode))monitorMode=monitorMode==="single"?"multi":"single"
         load(id);announce(qsTr("Set saved."),false)
         if(creating)setCreated(id)
         if(play)playSaved(id)
+        return true
     }
     function requestDelete(id){
         if(editing||dirty||!collections[id])return
@@ -483,6 +518,29 @@ Item {
     onVisibleChanged:if(visible){reload();if(!sidebarPreferencesLoaded)restoreSidebarPreferences();if(!started||(!collections[editId]&&!editing&&!matrix.active)){started=true;browseFallback()}}
     Component.onCompleted:if(visible&&!started){reload();restoreSidebarPreferences();started=true;browseFallback()}
     Timer {interval:2000;repeat:true;running:win.visible;onTriggered:win.reload()}
+    QQC.Dialog {
+        id:creationHandover
+        objectName:"newSetHandover"
+        title:qsTr("Unsaved changes")
+        modal:true;anchors.centerIn:parent
+        width:Math.min(win.width-24,460)
+        closePolicy:QQC.Popup.CloseOnEscape
+        onRejected:win.pendingCreation=null
+        contentItem:ColumnLayout {
+            spacing:12
+            QQC.Label {
+                Layout.fillWidth:true;wrapMode:Text.WordWrap
+                text:qsTr("Save the current set before creating a new one, discard its unsaved changes, or keep editing it.")
+            }
+            RowLayout {
+                Layout.fillWidth:true
+                Item {Layout.fillWidth:true}
+                ArcaneButton {objectName:"cancelNewSet";text:qsTr("Cancel");onClicked:win.resolveCreation("cancel")}
+                ArcaneButton {objectName:"discardForNewSet";text:qsTr("Discard");onClicked:win.resolveCreation("discard")}
+                ArcaneButton {objectName:"saveForNewSet";text:qsTr("Save");enabled:win.creationCanSave;highlighted:true;onClicked:win.resolveCreation("save")}
+            }
+        }
+    }
     QQC.Dialog {
         id:discard;title:qsTr("Discard unsaved changes?");modal:true;anchors.centerIn:parent
         property string pendingId:""
@@ -1011,6 +1069,8 @@ Item {
             onLibraryRequested: picker.openForMatrix()
             onCancelled: matrix.active = false
             onSaved: function(key, play, error) {
+                var continuation=win.savingForCreation?win.pendingCreation:null
+                win.savingForCreation=false;win.pendingCreation=null
                 var created=!matrix.existingSetId
                 matrix.active = false
                 if(created)win.setCreated(key)
@@ -1026,6 +1086,7 @@ Item {
                 win.load(key)
                 win.announce(error ? qsTr("Set saved. Playback could not start. %1").arg(error)
                                    : play ? qsTr("Synchronised set applied.") : qsTr("Set saved."), !!error)
+                if(continuation)Qt.callLater(function(){win.runCreation(continuation)})
             }
         }
     }

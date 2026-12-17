@@ -1209,19 +1209,6 @@ Window {
                 focus:true
                 // Mouse drags select tiles; wheel/touch scrolling remains available.
                 acceptedButtons:Qt.NoButton
-                GalleryRubberBand {
-                    id:rubberBand;parent:grid
-                    enabled:library.galleryShortcutAvailable&&engine.sourceMode===0
-                    onSelectionStarted:function(add){library.dragBase=add?library.markedImages():[];grid.forceActiveFocus()}
-                    onSelectionChanged:function(rect,add){library.selectRectangle(rect,add)}
-                }
-                GalleryRubberBand {
-                    id:additiveBand;parent:grid
-                    enabled:rubberBand.enabled
-                    acceptedModifiers:Qt.ControlModifier
-                    onSelectionStarted:function(add){library.dragBase=library.markedImages();grid.forceActiveFocus()}
-                    onSelectionChanged:function(rect,add){library.selectRectangle(rect,add)}
-                }
                 Keys.onPressed:function(event){
                     if(event.key===Qt.Key_Space && library.selected && !library.assignmentMode){library.openImagePreview(library.selected);event.accepted=true}
                 }
@@ -1306,7 +1293,7 @@ Window {
                         // Do not allocate a popup or query saved scenes and
                         // metadata for every thumbnail. Restart when a slot
                         // changes identity, even under a stationary pointer.
-                        readonly property bool wantsDetails:containsMouse&&!grid.moving&&tile.visible
+                        readonly property bool wantsDetails:containsMouse&&!grid.moving&&!rubberBand.pressed&&tile.visible
                         onWantsDetailsChanged:{
                             detailDelay.stop();detailPopup.active=false
                             if(wantsDetails)detailDelay.restart()
@@ -1354,9 +1341,31 @@ Window {
 
                 }
             }
+                    GallerySelectionInput {
+                        id:rubberBand;objectName:"librarySelectionInput"
+                        anchors.fill:grid;z:2
+                        enabled:library.galleryShortcutAvailable&&engine.sourceMode===0
+                        onSelectionStarted:function(add){library.dragBase=add?library.markedImages():[];grid.forceActiveFocus()}
+                        onSelectionChanged:function(rect,add){library.selectRectangle(rect,add)}
+                        onArtworkClicked:function(x,y,modifiers){
+                            var url=grid.artworkAt(x,y)
+                            if(url){
+                                grid.forceActiveFocus()
+                                if(modifiers&Qt.ShiftModifier)library.selectRange(url,!!library.libraryPickMode||!!(modifiers&Qt.ControlModifier))
+                                else library.selectTile(url,(library.libraryPickMode||(modifiers&Qt.ControlModifier))?"toggle":"single")
+                                return
+                            }
+                            var header=grid.headerAt(x,y)
+                            if(header!==null)library.toggleGroup(header)
+                        }
+                        onArtworkDoubleClicked:function(x,y,modifiers){
+                            var url=grid.artworkAt(x,y)
+                            if(url&&!library.assignmentMode&&!library.multiSelected&&!(modifiers&(Qt.ControlModifier|Qt.ShiftModifier)))library.openImagePreview(url)
+                        }
+                    }
                     GalleryContextClick {
-                        id:contextClick;anchors.fill:grid;z:3
-                        gallery:grid;bands:[rubberBand,additiveBand]
+                        id:contextClick;anchors.fill:grid;z:4
+                        gallery:grid;bands:[rubberBand]
                         enabled:library.galleryShortcutAvailable
                         onClearRequested:{library.dragBase=[];library.setSelection([],"");grid.forceActiveFocus()}
                         onArtworkRequested:function(url){
@@ -1370,8 +1379,8 @@ Window {
                         }
                     }
                     Rectangle {
-                        readonly property rect activeRect:additiveBand.selecting?additiveBand.selectionRect:rubberBand.selectionRect
-                        visible:rubberBand.selecting||additiveBand.selecting;z:2
+                        readonly property rect activeRect:rubberBand.selectionRect
+                        visible:rubberBand.selecting;z:3
                         x:activeRect.x;y:activeRect.y
                         width:activeRect.width;height:activeRect.height
                         color:Qt.rgba(Native.Appearance.colors.accent.r,Native.Appearance.colors.accent.g,Native.Appearance.colors.accent.b,0.20)
