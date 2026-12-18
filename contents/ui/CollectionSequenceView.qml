@@ -119,6 +119,7 @@ ColumnLayout {
                 }
                 QQC.Label {text:view.labelFor(tile.modelData);textFormat:Text.PlainText;Layout.fillWidth:true;elide:Text.ElideMiddle;color:Native.Appearance.colors.text}
                 QQC.Label {
+                    objectName:"sequenceMembershipLabel"
                     text:view.forSets?qsTr("%1 displays").arg(Object.keys(tile.members).length):view.readableImages.indexOf(tile.modelData)>=0?view.folderFor(tile.modelData):qsTr("Unavailable or outside current folder membership")
                     textFormat:Text.PlainText;Layout.fillWidth:true;elide:Text.ElideMiddle;color:Native.Appearance.colors.muted;font.pixelSize:11
                 }

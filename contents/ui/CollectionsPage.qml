@@ -1490,7 +1490,9 @@ Item {
                     orderMode:win.orderMode
                     entries:visible?win.sequenceItems(forSets):[]
                     setRecords:win.sets
-                    readableImages:Array.prototype.slice.call(win.membership.urls||[])
+                    // Compare the same canonical identities used by sequenceItems, not
+                    // the pretty-decoded playback URL spelling.
+                    readableImages:Array.prototype.map.call(win.membership.urls||[],function(u){return catalogue.canonicalImage(u)})
                     thumbnailWidth:win.sequenceThumbnailWidth
                     labelFor:function(id){return win.sequenceLabel(id,win.setsMode)}
                     folderFor:function(id){return Companions.directory(id)}

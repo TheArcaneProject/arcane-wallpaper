@@ -77,6 +77,8 @@ public slots:
         // More than eight candidates exercises the bounded preview.
         for (int i=0; i<7; ++i)
             fixture(QString("extra%1").arg(i), QString("Ambiguous/untagged-%1.png").arg(i), 160, 90, qRgb(i,80,20));
+        // Keep the spaced filename outside the Duo source-count fixtures.
+        fixture("spaced", "../Sequence/With Spaces.png", 160, 90, qRgb(55,30,80));
         engine->rootContext()->setContextProperty("testCatalogueIsolation",this);
         engine->rootContext()->setContextProperty("testFixture",
             QVariantMap{{"folder",duo},{"config",config},{"urls",urls}});

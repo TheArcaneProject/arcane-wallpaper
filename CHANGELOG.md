@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased — next release candidate
+
+- Persistent, bounded local preview caching and responsive, virtualised gallery scrolling/zooming.
+- Retained playback previews, batched playback updates and persistent catalogue/session recovery.
+- Adaptive first-run setup and simplified Plasma wallpaper settings gateway.
+- Refined Library, Sets, Now Displaying, Displays and Sources, with physical monitor ordering for synchronised previews.
+- Graceful source availability handling and automatic recovery when local or SMB artwork returns.
+- Configuration export, validated same-machine restore with recovery archive, and Expert Mode reset.
+- Updated branding, workspace controls, accessibility and regression coverage.
+
+A native rebuild is required when upgrading from v1.7.0. See the [candidate notes](docs/release-1.7.1.md). No public release has been published from this branch yet.
+
 ## 1.7.0
 
 - Permanent custom and filename sequences for wallpaper sets, with independent and synchronised sequential playback.
