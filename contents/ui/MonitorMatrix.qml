@@ -428,6 +428,7 @@ Item {
                         Layout.maximumWidth: root.rowControlsWidth
                         ArcaneCheckBox {
                             id:sceneCheck
+                            objectName:"matrixSceneCheck"
                             text: line.modelData.name
                             Layout.fillWidth:true
                             QQC.ToolTip.visible:hovered&&matrixTipGuard.allows(sceneCheck)&&!sceneMenu.visible
@@ -508,6 +509,17 @@ Item {
                                 horizontalAlignment: Text.AlignHCenter
                                 elide: Text.ElideMiddle
                                 text: cell.url ? root.engine.filenameFor(cell.url) : line.modelData.id ? "—" : qsTr("Choose image…")
+                            }
+                            // Saved artwork selects the entire scene. Editable cells
+                            // retain their existing image picker and drag behaviour.
+                            MouseArea {
+                                anchors.fill:parent
+                                enabled:!!line.modelData.id&&!root.retainedRow(line.modelData)
+                                acceptedButtons:Qt.LeftButton
+                                onClicked:function(mouse){
+                                    if(mouse.button===Qt.LeftButton)
+                                        root.update(line.index,{included:!line.modelData.included})
+                                }
                             }
                             MatrixDrag {
                                 id:cellDrag
@@ -665,16 +677,20 @@ Item {
             }
         }
     }
-    // A viewport overlay, not a delegate gesture handler. Right clicks work
-    // on artwork and empty space alike; left-button drags and wheel events pass.
-    component SceneContextArea: MouseArea {
+    // Passive right-button handler: never compete with checkbox clicks,
+    // saved artwork selection, editable-cell drags or gallery scrolling.
+    component SceneContextArea: Item {
         id:area
         z:2
         enabled:root.phase==="review"
-        acceptedButtons:Qt.RightButton
-        scrollGestureEnabled:false
-        onWheel:function(event){event.accepted=false}
-        onClicked:function(mouse){root.openSceneMenu(area,mouse.x,mouse.y)}
+        TapHandler {
+            acceptedButtons:Qt.RightButton
+            gesturePolicy:TapHandler.DragThreshold
+            onTapped:function(point,button){
+                if(button===Qt.RightButton)
+                    root.openSceneMenu(area,point.position.x,point.position.y)
+            }
+        }
     }
     component MatrixDrag: MouseArea {
         id: handle

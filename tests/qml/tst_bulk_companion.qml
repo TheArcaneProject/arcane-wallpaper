@@ -278,6 +278,37 @@ Item {
             var edit = createTemporaryObject(reviewComponent, host)
             edit.begin("", matrix.result)
             compare(edit.playable.length, 1)
+            // Real mouse events through the gallery overlay on a saved scene.
+            var editGallery=findChild(edit,"matrixPreviewGallery")
+            var editMenu=findChild(edit,"matrixSceneContextMenu")
+            var checkbox,artwork
+            tryVerify(function(){
+                var row=editGallery.itemAtIndex(0)
+                checkbox=row?findChild(row,"matrixSceneCheck"):null
+                artwork=row?findChild(row,"assignedArtworkHover"):null
+                return checkbox&&checkbox.visible&&checkbox.width>0&&
+                    artwork&&artwork.visible&&artwork.width>20&&artwork.height>20
+            })
+            mouseClick(checkbox,Math.round(checkbox.width/2),Math.round(checkbox.height/2),Qt.LeftButton)
+            tryCompare(checkbox,"checked",false)
+            compare(edit.selected.length,0)
+            verify(!editMenu.visible)
+            mouseClick(artwork,Math.round(artwork.width/2),Math.round(artwork.height/2),Qt.LeftButton)
+            tryCompare(checkbox,"checked",true)
+            compare(edit.selected.length,1)
+            verify(!editMenu.visible)
+            mouseClick(artwork,Math.round(artwork.width/2),Math.round(artwork.height/2),Qt.LeftButton)
+            tryCompare(checkbox,"checked",false)
+            compare(edit.selected.length,0)
+            verify(!editMenu.visible)
+            mouseClick(checkbox,Math.round(checkbox.width/2),Math.round(checkbox.height/2),Qt.LeftButton)
+            tryCompare(checkbox,"checked",true)
+            compare(edit.selected.length,1)
+            mouseClick(artwork,Math.round(artwork.width/2),Math.round(artwork.height/2),Qt.RightButton)
+            tryCompare(editMenu,"opened",true)
+            compare(edit.selected.length,1)
+            editMenu.close()
+            tryCompare(editMenu,"visible",false)
             edit.update(0, {id:""})
             edit.assign(0, a, "")
             compare(edit.ready, false)
