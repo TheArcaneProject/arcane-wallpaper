@@ -4,7 +4,7 @@
     "Name": "Arcane Wallpaper Engine",
     "Icon": "org.arcane.wallpaper",
     "Description": "Persistent non-repeating local and Wallhaven wallpaper rotation",
-    "Version": "1.7.0",
+    "Version": "1.8.0",
     "License": "MIT",
     "Authors": [
       {

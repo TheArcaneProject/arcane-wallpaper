@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — next release candidate
+## 1.8.0 — 2026-12-18
 
 - Persistent, bounded local preview caching and responsive, virtualised gallery scrolling/zooming.
 - Retained playback previews, batched playback updates and persistent catalogue/session recovery.
@@ -10,7 +10,7 @@
 - Configuration export, validated same-machine restore with recovery archive, and Expert Mode reset.
 - Updated branding, workspace controls, accessibility and regression coverage.
 
-A native rebuild is required when upgrading from v1.7.0. See the [candidate notes](docs/release-1.7.1.md). No public release has been published from this branch yet.
+A native rebuild is required when upgrading from v1.7.0. See the [release notes](docs/release-1.8.0.md).
 
 ## 1.7.0
 

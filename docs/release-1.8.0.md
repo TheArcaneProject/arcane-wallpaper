@@ -1,6 +1,6 @@
-# Arcane Wallpaper Engine — next release (v1.7.1 draft)
+# Arcane Wallpaper Engine — v1.8.0
 
-A substantial performance, reliability and usability update to v1.7.0 for KDE Plasma 6. This is a candidate document, not a published release. The final version number and promotion are reserved for the maintainer's approval.
+A substantial performance, reliability and usability update to v1.7.0 for KDE Plasma 6.
 
 ![Nightshade Aurora across two displays](screenshots/desktop-aurora.webp)
 
@@ -38,11 +38,11 @@ See [configuration backup and restore](configuration-backup.md), [persistent pre
 
 A native rebuild is required when updating from v1.7.0. Back up the existing Arcane and Plasma configuration before upgrading. The tested target is Arch / EndeavourOS with KDE Plasma 6 and a systemd-managed Plasma user session; other distributions may require different dependencies and Qt paths.
 
-The [README](../README.md) currently documents the development branch installation. Once the maintainer approves promotion, the stable installation and version metadata will be updated for the published release. No stable branch, tag or release is changed by this candidate preparation.
+Follow the [README installation and upgrade instructions](../README.md) for the stable branch. The new configuration export is available from Sources; preserve a separate backup of your existing configuration and artwork.
 
 ## Validation
 
-The candidate code at `ee7240e` passed [main CI #324](https://github.com/TheArcaneProject/arcane-wallpaper/actions/runs/50242768669) (all 19 native/QML test targets and JavaScript tests) and [playback performance comparison #99](https://github.com/TheArcaneProject/arcane-wallpaper/actions/runs/50242768486).
+The release implementation at `c18d266` passed [main CI #326](https://github.com/TheArcaneProject/arcane-wallpaper/actions/runs/50245435046) (all 19 native/QML test targets and JavaScript tests) and [playback performance comparison #101](https://github.com/TheArcaneProject/arcane-wallpaper/actions/runs/50245435053).
 
 Maintainer-confirmed desktop acceptance during this development cycle:
 
@@ -55,14 +55,6 @@ Maintainer-confirmed desktop acceptance during this development cycle:
 | Site C clean installation | 10/10 passed |
 | Plasma gateway | 4/4 passed |
 | Physical monitor preview ordering | Confirmed on the real desktop; captured in the gallery |
+| Custom display order | 4/4 passed; all eight wallpapers visible, no false availability warning, reordering and saved order verified |
 
 These checks reflect the reported scenarios, not exhaustive validation of all hardware, network conditions, distribution packages, or crash-recovery paths. Performance workflow success is not a measured guarantee of physical display frame pacing.
-
-## Remaining release gate
-
-- Confirm the sequence editor shows readable wallpapers with spaces in filenames without the false availability warning. Its earlier capture has been excluded from the gallery pending this targeted check.
-- Verify candidate CI and performance results after the final changes; do not repeat unrelated desktop acceptance unnecessarily.
-- Confirm version number, final metadata, installation instructions and release approval.
-- Promote to main, verify main CI and publish the tagged release only after the maintainer explicitly authorises those actions.
-
-No release or version bump has been made in this draft.

@@ -1,6 +1,6 @@
 # Arcane Wallpaper Engine — screenshot gallery
 
-These captures show the development build of Arcane Wallpaper Engine on KDE Plasma 6, using the Nightshade wallpaper collections and the Arcane interface. They are not screenshots of the last published v1.7.0 release.
+These captures show the v1.8.0 release implementation of Arcane Wallpaper Engine on KDE Plasma 6, using the Nightshade wallpaper collections and the Arcane interface.
 
 ## Your desktop
 

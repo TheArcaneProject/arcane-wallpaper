@@ -51,10 +51,13 @@ The physical monitor preview-order correction at `ee7240e` passed main CI #324 a
 performance #99, and the maintainer confirmed the desktop order with a screenshot.
 
 The photoshoot is complete. See [screenshots](screenshots.md) and the
-[next-release draft](release-1.7.1.md). The original Sources screenshots containing
-a personal path and the incorrect preview-order capture are excluded. The sequence
-editor capture also showed a false availability warning on spaced filenames; the
-readable URL comparison is being corrected and requires targeted desktop verification.
+[v1.8.0 release notes](release-1.8.0.md). The original Sources screenshots containing
+a personal path and the incorrect preview-order capture are excluded. The sequence editor capture also showed a false availability warning on spaced filenames; the readable URL comparison was corrected in `c18d266`.
 These are scoped acceptance records, not a claim that all older outstanding
-checklists were independently rerun. No merge, tag, version bump or publication
-is authorised by documentation preparation.
+checklists were independently rerun. The maintainer subsequently confirmed the final four display-order checks passed,
+including saved order after reopening. The corrected screenshot is withheld from
+public documentation because it contains partial personal paths. Main CI #326 and
+performance #101 passed on `c18d266`. On 18 December 2026 the maintainer explicitly
+authorised v1.8.0 promotion and publication. Release metadata and documentation
+are finalised ahead of promotion; no additional desktop retest is needed for these
+non-runtime edits.
