@@ -5,7 +5,15 @@ Native.DisplayControl {
     id: bridge
     required property Item engine
     property QtObject workspaceLauncher: Native.WorkspaceLauncher {
+        setupSupported: !!bridge.engine && bridge.engine.initialized && bridge.engine.sourceMode===0
         onOpenRequested:if(bridge.engine)bridge.engine.openLibrary()
+        onSetupRequested: {
+            var engine=bridge.engine
+            if(!engine||engine.sourceMode!==0)return
+            engine.openLibrary()
+            if(engine.library&&!(engine.library.setupWizard&&engine.library.setupWizard.visible))
+                engine.library.openSetupWizard()
+        }
     }
     property string snapshotKey: ""
     independentInterval: engine.rotationSeconds*1000

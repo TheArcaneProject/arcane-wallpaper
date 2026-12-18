@@ -41,6 +41,7 @@ public:
         qmlRegisterSingletonType<PreviewCache>(uri,1,0,"PreviewCache",[](QQmlEngine*,QJSEngine*)->QObject*{return new PreviewCache;});
         qmlRegisterType<SetupApplyController>(uri, 1, 0, "SetupApplyController");
         qmlRegisterType<WindowIdentity>(uri, 1, 0, "WindowIdentity");
+        qmlRegisterType<WorkspaceLaunchClient>(uri, 1, 0, "WorkspaceLaunchClient");
         qmlRegisterType<WorkspaceLauncher>(uri, 1, 0, "WorkspaceLauncher");
         qmlRegisterSingletonType<Appearance>(uri,1,0,"Appearance",[](QQmlEngine*,QJSEngine*)->QObject*{return new Appearance;});
     }

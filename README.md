@@ -73,7 +73,7 @@ systemctl --user restart plasma-plasmashell.service
 
 Restarting Plasma Shell briefly interrupts the desktop. The Wayland identity build is required here so the taskbar icon fix can be tested without silently falling back to the previous window-icon implementation.
 
-Right-click the desktop, open Plasma's wallpaper configuration and select **Arcane Wallpaper Engine** as the wallpaper type. Choose an image source. Open **Wallpaper Library** from the Arcane desktop context menu; the optional setup wizard is available in the Library. Your existing settings are not silently replaced by the wizard.
+Right-click the desktop, open Plasma's wallpaper configuration and select **Arcane Wallpaper Engine** as the wallpaper type. Click **Apply** to activate Arcane, then use **Open Setup Wizard** or **Open Library** in Plasma’s wallpaper settings. You can also open **Wallpaper Library** from the desktop context menu. The original settings, including Wallhaven and crossfade, remain available under **Advanced wallpaper settings**. Your existing settings are not silently replaced by the wizard.
 
 ## Tests
 

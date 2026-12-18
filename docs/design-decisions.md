@@ -191,3 +191,13 @@ Discovery retains original filename case and punctuation separately from case-in
 ### Temporary source loss — 18 December 2026
 
 The controlled SMB unmount/reconnect test on Berzerker demonstrated automatic recovery of saved sets, but both desktops became black while the share was disconnected. Supersede the earlier desktop-clearing rule for temporary loss of eligible artwork: suspend logical playback and retain only the last successfully decoded desktop image in memory, for the same playback context. An intentionally empty set or a different unavailable set must not inherit retained artwork. Missing files remain in saved membership but are never eligible for rotation. Returning artwork is decoded again from its original file. Now Displaying distinguishes suspended playback from a deliberate pause or genuinely empty set; Sources and Library explain unavailable folders. No persistent full-resolution fallback is created, so restarting Plasma during an outage may still show the unavailable-source message instead of artwork. Test live SMB loss separately from a controlled unmount.
+
+### Plasma wallpaper configuration gateway
+
+Keep Plasma's wallpaper selector as an entry point, not a second management workspace.
+Once Arcane is applied, the gateway opens the existing Library or the Setup Wizard
+through the live workspace launcher. It never creates an additional rendering endpoint.
+The wizard is routed to a local-folder wallpaper and an already-open wizard retains
+its draft. If no suitable wallpaper is active, the gateway explains how to apply
+Arcane (or select the local source). All legacy configuration bindings and controls,
+including Wallhaven and crossfade, remain available in a collapsed advanced form.

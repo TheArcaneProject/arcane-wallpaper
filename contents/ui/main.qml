@@ -1158,7 +1158,7 @@ WallpaperItem {
             }
             Text {
                 width: parent.width
-                text: qsTr("Right-click the desktop, open Desktop and Wallpaper, and choose a wallpaper folder.")
+                text: qsTr("Right-click the desktop, open Wallpaper Library and select Setup Wizard to choose your wallpaper folders.")
                 color: "#cfc4d5"
                 font.pixelSize: 14
                 horizontalAlignment: Text.AlignHCenter
