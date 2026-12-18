@@ -677,19 +677,19 @@ Item {
             }
         }
     }
-    // Passive right-button handler: never compete with checkbox clicks,
-    // saved artwork selection, editable-cell drags or gallery scrolling.
-    component SceneContextArea: Item {
+    // Context menu overlay: restrict both the press and the completed click
+    // to the right button. Other inputs pass to the controls and artwork below.
+    component SceneContextArea: MouseArea {
         id:area
         z:2
         enabled:root.phase==="review"
-        TapHandler {
-            acceptedButtons:Qt.RightButton
-            gesturePolicy:TapHandler.DragThreshold
-            onTapped:function(point,button){
-                if(button===Qt.RightButton)
-                    root.openSceneMenu(area,point.position.x,point.position.y)
-            }
+        acceptedButtons:Qt.RightButton
+        scrollGestureEnabled:false
+        onPressed:function(mouse){if(mouse.button!==Qt.RightButton)mouse.accepted=false}
+        onWheel:function(event){event.accepted=false}
+        onClicked:function(mouse){
+            if(mouse.button===Qt.RightButton)
+                root.openSceneMenu(area,mouse.x,mouse.y)
         }
     }
     component MatrixDrag: MouseArea {
