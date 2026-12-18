@@ -34,6 +34,8 @@ Item {
             tryCompare(missing,"status",Image.Error,4000)
             tryCompare(missing,"artworkUnavailable",true)
             verify(findChild(missing,"unavailableArtworkPlaceholder").active)
+            tryVerify(function(){return !!findChild(missing,"unavailableArtworkLabel")})
+            compare(findChild(missing,"unavailableArtworkLabel").text,"Artwork Unavailable")
             tryCompare(available,"status",Image.Ready,4000)
             verify(!available.artworkUnavailable)
             verify(!empty.artworkUnavailable)

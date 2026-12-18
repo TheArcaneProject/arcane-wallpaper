@@ -59,7 +59,8 @@ int main(int argc,char **argv){
     const auto updated=restored.data().value("collections").toMap().value(collection).toMap();
     if(restored.saveCollection(collection,updated,"Selected sets",{url},{})!=collection)return failed(22);
     runtime.refresh();
-    if(runtime.state(group).value("count").toInt()!=0||runtime.state(group).value("timerRunning").toBool())return failed(23);
+    if(runtime.state(group).value("count").toInt()!=0||runtime.state(group).value("timerRunning").toBool()||
+       runtime.state(group).value("suspended").toBool())return failed(23);
     if(catalogue.saveRotationGroupCollection(group,record(),"Group",{a,b},5,"missing")!="")return failed(24);
     if(catalogue.saveRotationGroupCollection(group,record(),"Group",{a,b},5,"")!=group)return failed(25);
     runtime.refresh();
@@ -78,7 +79,8 @@ int main(int argc,char **argv){
     if(runtime.startSynchronised({a,c},"",5).isEmpty()||runtime.groupFor(a)!=group)return failed(33);
     if(runtime.startSynchronised({a,b},"missing",5).isEmpty()||runtime.state(group).value("interval").toInt()!=7000)return failed(34);
     if(!QFile::remove(file))return failed(11);runtime.refresh();
-    if(runtime.state(group).value("count").toInt()!=0||runtime.state(group).value("timerRunning").toBool())return failed(12);
+    if(runtime.state(group).value("count").toInt()!=0||runtime.state(group).value("timerRunning").toBool()||
+       !runtime.state(group).value("suspended").toBool())return failed(12);
     if(!runtime.setEnabled(group,record(),false).isEmpty()||!runtime.groupFor(a).isEmpty())return failed(13);
     if(runtime.setEnabled(group,record(),true).isEmpty())return failed(14);
     // Exercise actual disk restoration across runtime lifetimes.
@@ -387,11 +389,12 @@ int main(int argc,char **argv){
         if(!QDir(root).removeRecursively()||!QDir().mkpath(root)||!write(root+"/new-left.png")||!write(root+"/new-right.png"))return failed(115);
         manual.refresh();
         if(manual.state(group).value("count").toInt()!=0||manual.state(group).value("linkedSource").toBool()||
+           !manual.state(group).value("suspended").toBool()||
            !manual.state(group).value("current").toString().isEmpty()||
            manual.state(group).value("timerRunning").toBool())return failed(116);
         if(!write(x)||!write(y))return failed(117);
         manual.refresh();
-        if(manual.state(group).value("current").toString()!=scene||
+        if(manual.state(group).value("suspended").toBool()||manual.state(group).value("current").toString()!=scene||
            manual.state(group,a).value("url").toString()!=QUrl::fromLocalFile(x).toString()||
            manual.state(group).value("interval").toInt()!=90000||manual.state(group).value("count").toInt()!=1||
            !cat.reload()||cat.data().value("collections").toMap().value(pool).toMap().value("sets").toStringList()!=QStringList{scene})return failed(118);

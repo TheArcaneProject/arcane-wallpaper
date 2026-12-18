@@ -72,7 +72,7 @@ WallpaperItem {
         var sequence=sequentialCollection?sequenceOrder(available):[]
         var next={sequencePosition:sequence.indexOf(currentImage)+1,sequenceCount:sequence.length,current:currentImage,source:collectionActive?collectionState.name:linkedRequested?qsTr("Legacy duo"):sourceMode===1?qsTr("Wallhaven"):qsTr("Folder rotation"),
             paused:effectivePaused,interval:rotationSeconds*1000,timerRunning:rotationRunning,count:available.length,
-            waiting:collectionWaiting,unavailableFolders:collectionWaiting?(collectionState.unavailable||[]):[],
+            waiting:collectionWaiting,suspended:collectionSourceUnavailable,unavailableFolders:collectionWaiting?(collectionState.unavailable||[]):[],
             upcoming:queue,history:history,legacy:linkedRequested,local:sourceMode===0,
             canNext:!linkedRequested&&playbackReady&&available.length>1,canPrevious:!linkedRequested&&playbackReady&&history.length>0,
             orderMode:collectionOrderMode,canShuffle:!linkedRequested&&!sequentialCollection&&playbackReady&&state.queue.length>1,canUndoQueue:playbackReady&&canUndoIndependentQueue(available)}
@@ -180,6 +180,12 @@ WallpaperItem {
     property var collectionState: ({})
     readonly property bool collectionActive: sourceMode===0 && !linkedRequested && !groupActive && !!collectionState.id
     readonly property bool collectionWaiting:collectionActive&&collectionState.ready===false
+    readonly property bool collectionSourceUnavailable:collectionActive&&(
+        (collectionState.unavailable||[]).length>0||
+        (!collectionWaiting&&Number(collectionState.total||0)>0&&(collectionState.urls||[]).length===0))
+    readonly property bool sourceSuspended:groupActive?!!groupState.suspended:collectionSourceUnavailable
+    readonly property string artworkContext:groupActive?"group:"+groupState.id+":"+String(groupState.collectionId||"")+":"+JSON.stringify(groupState.members||[]):
+        String(sourceMode)+":"+playbackKey
     readonly property string collectionOrderMode:collectionActive?(collectionState.orderMode||"shuffle"):"shuffle"
     readonly property bool sequentialCollection:collectionOrderMode==="custom"||collectionOrderMode==="filename"
     function sequenceOrder(available){
@@ -222,8 +228,8 @@ WallpaperItem {
         if(groupActive) {
             manualOverride=""
             wasPaused=effectivePaused
-            // Do not keep a deleted scene painted after all readable members disappear.
-            // Keep the arrangement and resume when an eligible scene returns.
+            // Keep logical playback empty while the source is unavailable.
+            // DesktopArtwork can retain the last decoded texture independently.
             if(next.url)display(next.url,false)
             else if(next.count===0)display("",false)
             refreshLibrary()
@@ -951,7 +957,14 @@ WallpaperItem {
             updateLinked();
             return;
         }
-        if(!playbackReady || !playbackKey) {if(!groupActive&&!collectionActive&&missingLocalFolder)display("",false);return;}
+        if(!playbackReady || !playbackKey) {
+            if(collectionSourceUnavailable){
+                manualOverride=""
+                suspendIndependent()
+                display("",false)
+            }else if(!groupActive&&!collectionActive&&missingLocalFolder)display("",false);
+            return;
+        }
         var a=eligible()
         // Do not replace a saved session with an empty transient scan or pool.
         if(sourceMode===0&&!a.length){
@@ -1100,12 +1113,14 @@ WallpaperItem {
         width:Math.min(440,Math.max(0,root.width-48))
         height:emptyCollectionText.implicitHeight+32
         radius:10;color:root.nightshade?"#210e15":"#19151f";z:3
-        visible:root.initialized&&root.collectionActive&&root.libraryEligibleSnapshot.length===0
+        visible:root.initialized&&(root.sourceSuspended?!desktopArtwork.hasArtwork:
+            root.collectionActive&&root.libraryEligibleSnapshot.length===0)
         Text {
             id:emptyCollectionText
             anchors.left:parent.left;anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter;anchors.margins:16
             wrapMode:Text.WordWrap;horizontalAlignment:Text.AlignHCenter;color:"#f5e8ef"
-            text:qsTr("No eligible wallpapers in %1. Check collection membership, file availability and solo exclusions.").arg(root.collectionState.name||"")
+            text:root.sourceSuspended?qsTr("Wallpaper source unavailable. Playback will resume when artwork is accessible."):
+                qsTr("No eligible wallpapers in %1. Check collection membership, file availability and solo exclusions.").arg(root.collectionState.name||"")
         }
     }
     Rectangle {
@@ -1151,33 +1166,18 @@ WallpaperItem {
             }
         }
     }
-    property int front: 0
-    property int pending: -1
     property double desktopDecodeStarted:0
-    function loadWallpaper() {
-        desktopDecodeStarted=playbackDiagnosticsEnabled()?Date.now():0
-        fade.stop();
-        var visibleImage=front===0?layerA:layerB;
-        var incoming=front===0?layerB:layerA;
-        visibleImage.opacity=1; incoming.opacity=0;
-        visibleImage.z=1; incoming.z=2;
-        pending=1-front;
-        incoming.source=currentImage;
-        if(incoming.status===Image.Ready) readyWallpaper(pending);
-        if(!currentImage){visibleImage.source="";incoming.source="";pending=-1;}
+    onCurrentImageChanged:desktopDecodeStarted=currentImage&&playbackDiagnosticsEnabled()?Date.now():0
+    DesktopArtwork {
+        id:desktopArtwork
+        anchors.fill:parent
+        source:root.currentImage
+        contextKey:root.artworkContext
+        suspended:root.sourceSuspended
+        transitionMs:wallpaper.configuration.TransitionMs
+        onImageReady:{
+            root.traceDesktop("desktop-image-ready",root.desktopDecodeStarted)
+            root.desktopDecodeStarted=0
+        }
     }
-    function readyWallpaper(index) {
-        if(index!==pending)return;
-        var incoming=index===0?layerA:layerB;
-        if(incoming.source.toString()!==currentImage)return;
-        pending=-1;
-        traceDesktop("desktop-image-ready",desktopDecodeStarted)
-        desktopDecodeStarted=0
-        fade.target=incoming; fade.duration=Math.max(0,wallpaper.configuration.TransitionMs);
-        front=index; fade.start();
-    }
-    onCurrentImageChanged: loadWallpaper()
-    Image { id: layerA; anchors.fill: parent; fillMode: Image.PreserveAspectCrop; asynchronous: true; cache: false; opacity: 1; onStatusChanged: { if(status===Image.Ready)root.readyWallpaper(0); else if(status===Image.Error && root.pending===0) { root.pending=-1; console.warn("Arcane image failed: "+source); } } }
-    Image { id: layerB; anchors.fill: parent; fillMode: Image.PreserveAspectCrop; asynchronous: true; cache: false; opacity: 0; onStatusChanged: { if(status===Image.Ready)root.readyWallpaper(1); else if(status===Image.Error && root.pending===1) { root.pending=-1; console.warn("Arcane image failed: "+source); } } }
-    NumberAnimation { id: fade; property: "opacity"; from: 0; to: 1; easing.type: Easing.InOutQuad; onFinished: { var old=root.front===0?layerB:layerA; old.opacity=0; old.source=""; } }
 }

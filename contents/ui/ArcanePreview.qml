@@ -30,8 +30,9 @@ Image {
             color:Native.Appearance.colors.panel
             border.color:Native.Appearance.colors.border
             QQC.Label {
+                objectName:"unavailableArtworkLabel"
                 anchors.fill:parent;anchors.margins:4
-                text:qsTr("Artwork unavailable")
+                text:qsTr("Artwork Unavailable")
                 color:Native.Appearance.colors.warning
                 horizontalAlignment:Text.AlignHCenter
                 verticalAlignment:Text.AlignVCenter
@@ -43,3 +44,4 @@ Image {
         }
     }
 }
+

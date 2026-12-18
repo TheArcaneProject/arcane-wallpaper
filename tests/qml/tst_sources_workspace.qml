@@ -196,6 +196,16 @@ Item {
             compare(list.mapToItem(page,0,0).y,listY)
             compare(status.text,"Ready")
         }
+        function test_unavailableSourceDistinguishedFromUnscanned(){
+            var details=fakeScanner.details,statuses=fakeScanner.status
+            var offline={};offline[host.folder]="unavailable"
+            fakeScanner.status=offline;fakeScanner.details=({});fakeScanner.changed()
+            tryCompare(folderItem("folderStatus"),"text","Unavailable")
+            tryCompare(folderItem("folderSummary"),"text","Reconnect this folder to restore its wallpapers.")
+            fakeScanner.status=statuses;fakeScanner.details=details;fakeScanner.changed()
+            tryCompare(folderItem("folderStatus"),"text","Ready")
+            verify(folderItem("folderSummary").text.indexOf("2 wallpapers")>=0)
+        }
         function test_scanTimeTooltipUsesMinutes(){
             var original=fakeScanner.details
             var status=folderItem("folderStatus")

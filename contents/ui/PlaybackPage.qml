@@ -111,7 +111,7 @@ Item {
     ListModel {id:queueModel}
     // Update rows in place, preserving the thumbnails of surviving queue entries.
     property bool queueDragging:false
-    readonly property bool queueEditable:!!selected.id&&!!selected.available&&!selected.waiting&&!selected.legacy&&(grouped||!!selected.local)
+    readonly property bool queueEditable:!!selected.id&&!!selected.available&&!selected.waiting&&!selected.suspended&&!selected.legacy&&(grouped||!!selected.local)
     function syncQueueRows(){
         if(!queueModel||queueDragging||(queueMenu&&queueMenu.visible))return
         var rows=(showHistory?previous:upcoming)||[]
@@ -293,7 +293,8 @@ Item {
     readonly property var selected:targets.find(function(t){return t.kind+":"+t.id===targetKey})||({})
     readonly property bool grouped:selected.kind==="group"
     readonly property bool emptyPlayback:!!selected.id&&!!selected.available&&!selected.legacy&&!selected.waiting&&selected.count===0
-    readonly property string emptyPlaybackMessage:grouped?(selected.linkedSource?qsTr("Waiting for compatible scenes in the linked folder. Playback will recover automatically."):qsTr("No readable scenes in this set. Restore its files or edit the set to add available scenes.")):qsTr("No readable wallpapers in this source. Restore the files or choose a different set.")
+    readonly property bool sourceSuspended:!!selected.available&&!!selected.suspended
+    readonly property string emptyPlaybackMessage:sourceSuspended?qsTr("Artwork is temporarily unavailable. Playback will resume automatically when files return."):grouped?(selected.linkedSource?qsTr("Waiting for compatible scenes in the linked folder. Playback will recover automatically."):qsTr("No readable scenes in this set. Restore its files or edit the set to add available scenes.")):qsTr("No readable wallpapers in this source. Restore the files or choose a different set.")
     readonly property bool sequentialPlayback:selected.orderMode==="custom"||selected.orderMode==="filename"
     readonly property string orderStatusText:{
         if(!sequentialPlayback)return qsTr("Shuffled Playback")
@@ -790,7 +791,7 @@ Item {
                             }
                         }
                     }
-                    QQC.Label {anchors.centerIn:parent;objectName:"emptyArtworkMessage";visible:!page.previewMonitorIds.length;text:page.emptyPlayback?page.emptyPlaybackMessage:qsTr("No Current Wallpaper Available");width:Math.max(0,parent.width-32);horizontalAlignment:Text.AlignHCenter;wrapMode:Text.WordWrap;color:Native.Appearance.colors.muted}
+                    QQC.Label {anchors.centerIn:parent;objectName:"emptyArtworkMessage";visible:!page.previewMonitorIds.length;text:page.emptyPlayback||page.sourceSuspended?page.emptyPlaybackMessage:qsTr("No Current Wallpaper Available");width:Math.max(0,parent.width-32);horizontalAlignment:Text.AlignHCenter;wrapMode:Text.WordWrap;color:Native.Appearance.colors.muted}
                     QQC.Label {
                         objectName:"previewLoading"
                         readonly property bool holding:page.presentedTarget===page.targetKey&&Object.keys(page.presentedImages).length>0
@@ -816,7 +817,7 @@ Item {
                         }
                         QQC.Label {
                             objectName:"rotationStatus"
-                            text:!page.selected.available?qsTr("Offline"):page.emptyPlayback?(page.grouped?qsTr("No Available Scenes"):qsTr("No Available Wallpapers")):page.selected.waiting?(page.selected.unavailableFolders||[]).length?qsTr("Waiting for Unavailable Folder"):qsTr("Waiting for Folder Scan"):page.selected.paused?qsTr("Paused"):page.selected.timerRunning?"":qsTr("Not Advancing Automatically")
+                            text:!page.selected.available?qsTr("Offline"):page.sourceSuspended?qsTr("Playback Suspended"):page.emptyPlayback?(page.grouped?qsTr("No Available Scenes"):qsTr("No Available Wallpapers")):page.selected.waiting?(page.selected.unavailableFolders||[]).length?qsTr("Waiting for Unavailable Folder"):qsTr("Waiting for Folder Scan"):page.selected.paused?qsTr("Paused"):page.selected.timerRunning?"":qsTr("Not Advancing Automatically")
                             visible:!!text
                             color:Native.Appearance.colors.muted;Layout.fillWidth:true;elide:Text.ElideRight
                         }
@@ -888,7 +889,7 @@ Item {
                         y:rotationControls.singleRow?(rotationControls.height-height)/2:0
                         paused:!!page.selected.paused
                         canPrevious:!!page.selected.available&&!!page.selected.canPrevious
-                        canPause:!!page.selected.available&&!page.emptyPlayback&&(page.grouped?page.selected.count>0:!!page.selected.local&&!page.selected.legacy)
+                        canPause:!!page.selected.available&&!page.emptyPlayback&&!page.sourceSuspended&&(page.grouped?page.selected.count>0:!!page.selected.local&&!page.selected.legacy)
                         canNext:!!page.selected.available&&!!page.selected.canNext
                         onCommand:function(action){page.command(action)}
                     }
@@ -1059,7 +1060,7 @@ Item {
                 }
                 QQC.Label {
                     objectName:"emptyQueueMessage";visible:queueList.count===0;Layout.fillWidth:true;wrapMode:Text.WordWrap;color:Native.Appearance.colors.muted
-                    text:page.emptyPlayback?(page.grouped?qsTr("No available scenes to queue."):qsTr("No available wallpapers to queue.")):page.selected.legacy?qsTr("Legacy duo queue is not exposed. Use the desktop controls."):page.showHistory?qsTr("No recorded history yet."):((page.selected.orderMode==="custom"||page.selected.orderMode==="filename")?qsTr("End of sequence. The next cycle starts at the first eligible saved entry."):qsTr("No remaining items in this cycle. A new shuffled queue is generated when the next cycle starts."))
+                    text:page.sourceSuspended?qsTr("Waiting for artwork to become available."):page.emptyPlayback?(page.grouped?qsTr("No available scenes to queue."):qsTr("No available wallpapers to queue.")):page.selected.legacy?qsTr("Legacy duo queue is not exposed. Use the desktop controls."):page.showHistory?qsTr("No recorded history yet."):((page.selected.orderMode==="custom"||page.selected.orderMode==="filename")?qsTr("End of sequence. The next cycle starts at the first eligible saved entry."):qsTr("No remaining items in this cycle. A new shuffled queue is generated when the next cycle starts."))
                 }
             }
         }

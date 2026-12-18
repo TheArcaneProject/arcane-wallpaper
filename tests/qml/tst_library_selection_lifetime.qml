@@ -49,6 +49,21 @@ Item {
     Component {id:workspace;UI.LibraryWindow {engine:fake}}
     TestCase {
         name:"LibrarySelectionLifetime";when:windowShown
+        function test_unavailableLibrarySources(){
+            var window=createTemporaryObject(workspace,host)
+            verify(window);window.show();tryCompare(window,"visible",true)
+            var notice=findChild(window,"libraryUnavailableSources")
+            verify(notice)
+            compare(notice.visible,false)
+            fake.displayEndpoint={managedLibrary:true,sourceScanner:{status:{"/offline":"unavailable","/local":"ready"}}}
+            tryCompare(window,"unavailableSourceCount",1)
+            tryCompare(notice,"visible",true)
+            verify(notice.text.indexOf("One source")>=0)
+            fake.displayEndpoint={managedLibrary:true,sourceScanner:{status:{"/offline":"ready","/local":"ready"}}}
+            tryCompare(notice,"visible",false)
+            fake.displayEndpoint=null
+            window.close()
+        }
         function test_folderContextCreation(){
             var window=createTemporaryObject(workspace,host)
             verify(window)

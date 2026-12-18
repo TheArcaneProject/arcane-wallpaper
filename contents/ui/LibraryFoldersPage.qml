@@ -462,7 +462,7 @@ Item {
                         QQC.Label {
                             id:folderStatusText
                             objectName:"folderStatus_"+folderRow.modelData;text:folderRow.statusLabel;font.pixelSize:Math.round(13*win.sourceScale);color:folderRow.statusColour
-                            readonly property string scanTooltip:folderRow.info.scannedAt?qsTr("Last scanned: %1").arg(win.scanTime(folderRow.info.scannedAt)):""
+                            readonly property string scanTooltip:folderRow.folderStatus==="unavailable"?qsTr("This folder is inaccessible. Scanning will retry automatically."):folderRow.info.scannedAt?qsTr("Last scanned: %1").arg(win.scanTime(folderRow.info.scannedAt)):""
                             HoverHandler {id:statusHover}
                             QQC.ToolTip {parent:folderStatusText;z:10000;visible:statusHover.hovered&&!!folderStatusText.scanTooltip&&sourceTipGuard.allows(folderStatusText,statusHover.point.position);delay:500;text:folderStatusText.scanTooltip}
                         }
@@ -486,7 +486,8 @@ Item {
                     }
                     QQC.Label {
                         Layout.fillWidth:true;color:Native.Appearance.colors.muted;font.pixelSize:Math.round(13*win.sourceScale)
-                        text:folderRow.info.count!==undefined?qsTr("%1 · %2 · %3").arg((folderRow.info.count===1?qsTr("%1 wallpaper"):qsTr("%1 wallpapers")).arg(folderRow.info.count)).arg((folderRow.info.subfolders===1?qsTr("%1 subfolder"):qsTr("%1 subfolders")).arg(folderRow.info.subfolders||0)).arg(win.sizeText(folderRow.info.bytes||0)):qsTr("Not Scanned")
+                        objectName:"folderSummary_"+folderRow.modelData
+                        text:folderRow.folderStatus==="unavailable"?qsTr("Reconnect this folder to restore its wallpapers."):folderRow.info.count!==undefined?qsTr("%1 · %2 · %3").arg((folderRow.info.count===1?qsTr("%1 wallpaper"):qsTr("%1 wallpapers")).arg(folderRow.info.count)).arg((folderRow.info.subfolders===1?qsTr("%1 subfolder"):qsTr("%1 subfolders")).arg(folderRow.info.subfolders||0)).arg(win.sizeText(folderRow.info.bytes||0)):qsTr("Not Scanned")
                         elide:Text.ElideRight
                     }
                     Rectangle {

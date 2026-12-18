@@ -191,9 +191,16 @@ Item {
             fake.rows=[fake.rows[0],fake.rows[1],Object.assign({},fake.rows[2],{linkedSource:true})]
             page.refresh()
             verify(findChild(page,"emptyArtworkMessage").text.indexOf("linked folder")>=0)
+            fake.rows=[fake.rows[0],fake.rows[1],Object.assign({},fake.rows[2],{suspended:true})]
+            page.refresh()
+            tryCompare(page,"sourceSuspended",true)
+            compare(findChild(page,"rotationStatus").text,"Playback Suspended")
+            verify(findChild(page,"emptyArtworkMessage").text.indexOf("resume automatically")>=0)
+            verify(!findChild(page,"togglePlayback").enabled)
             fake.rows=[fake.rows[0],fake.rows[1],original]
             page.refresh()
             tryCompare(page,"emptyPlayback",false)
+            compare(page.sourceSuspended,false)
             tryCompare(findChild(page,"playbackTargetLabel"),"text","Playing")
             tryCompare(findChild(page,"togglePlayback"),"enabled",true)
             compare(fake.commands,0)

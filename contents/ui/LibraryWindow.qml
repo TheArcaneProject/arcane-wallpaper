@@ -317,6 +317,11 @@ Window {
         function toggleFolderBranch(key){closedFolderBranches=closedFolderBranches.indexOf(key)>=0?closedFolderBranches.filter(function(k){return k!==key}):closedFolderBranches.concat([key])}
         property var navigationKey: null
         readonly property var imageMetadata: engine ? engine.libraryImageMetadata : ({})
+        readonly property int unavailableSourceCount:{
+            var endpoint=engine&&engine.sourceMode===0?engine.displayEndpoint:null
+            var statuses=endpoint&&endpoint.managedLibrary&&endpoint.sourceScanner?endpoint.sourceScanner.status||{}:{}
+            return Object.keys(statuses).filter(function(path){return statuses[path]==="unavailable"}).length
+        }
         onImageMetadataChanged: if(visible)requestBackgroundRefresh()
         function ratioFor(url) {
             var m=imageMetadata[url] || {}
@@ -1171,6 +1176,13 @@ Window {
                 text:engine.assignmentError || (relevantLegacyError?engine.recursiveError:qsTr("Go to the Displays tab to register your monitors."))
                 color:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap
             }
+            QQC.Label {
+                objectName:"libraryUnavailableSources"
+                visible:library.unavailableSourceCount>0
+                text:library.unavailableSourceCount===1?qsTr("One source is unavailable. Wallpapers will return when it reconnects."):
+                    qsTr("%1 sources are unavailable. Wallpapers will return when they reconnect.").arg(library.unavailableSourceCount)
+                color:Native.Appearance.colors.warning;Layout.fillWidth:true;wrapMode:Text.WordWrap
+            }
             RowLayout {
                 Layout.fillWidth:true;Layout.fillHeight:true;spacing:librarySidebar.available?6+6*librarySidebar.reveal:0
                 ArcaneSidebarPanel {
@@ -1436,7 +1448,7 @@ Window {
                     }
                     GalleryZoomWheel {anchors.fill:parent;onZoomRequested:function(steps){thumbnail.value=Math.max(thumbnail.from,Math.min(thumbnail.to,thumbnail.value+20*steps));thumbnailSave.restart()}}
                     }
-                    QQC.Label {visible:library.entries.length===0;text:qsTr("No wallpapers match this view.");color:library.muted;Layout.alignment:Qt.AlignHCenter}
+                    QQC.Label {visible:library.entries.length===0;text:library.unavailableSourceCount>0&&library.baseEntries.length===0?qsTr("No available wallpapers."):qsTr("No wallpapers match this view.");color:library.muted;Layout.alignment:Qt.AlignHCenter}
                 }
             }
             QQC.Label {visible:library.actionNotice!=="";text:library.actionNotice;color:library.actionError?Native.Appearance.colors.danger:library.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}

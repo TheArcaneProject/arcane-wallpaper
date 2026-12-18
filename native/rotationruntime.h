@@ -168,6 +168,19 @@ public:
         const auto collection=catalogue_.data().value("collections").toMap().value(collectionId).toMap();
         result.insert("collectionName",collection.value("name"));
         result.insert("linkedSource",!collection.value("monitorFolder").toMap().value("path").toString().isEmpty());
+        // An empty configured set is different from a non-empty set whose
+        // compatible scenes are all temporarily unreadable.
+        bool suspended=false;
+        if(engine&&result.value("count").toInt()==0){
+            const auto allowed=collection.value("sets").toStringList();
+            auto members=record.value("members").toStringList();members.sort();
+            const auto sets=catalogue_.data().value("sets").toMap();
+            for(auto it=sets.cbegin();it!=sets.cend();++it){
+                if(!collectionId.isEmpty()&&!allowed.contains(it.key()))continue;
+                if(it.value().toMap().value("members").toMap().keys()==members){suspended=true;break;}
+            }
+        }
+        result.insert("suspended",suspended);
         if(engine){
             const auto set= catalogue_.data().value("sets").toMap().value(result.value("current").toString()).toMap();
             result.insert("setName",set.value("name"));
