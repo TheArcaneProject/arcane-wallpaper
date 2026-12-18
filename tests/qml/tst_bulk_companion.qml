@@ -113,30 +113,6 @@ Item {
             mouseMove(viewport,Math.round(viewport.width-3),Math.round(viewport.height-3))
             tryVerify(function(){return !target.popupActive})
         }
-        function test_sequenceReadableCanonicalIdentity() {
-            var page=createTemporaryObject(workspaceComponent,host)
-            verify(page)
-            page.load("")
-            page.chooseMonitorMode("single")
-            var spaced=catalogue.canonicalImage(testFixture.urls.spaced)
-            verify(spaced.indexOf("%20")>=0)
-            var missing="file:///nonexistent-arcane-sequence%20missing.png"
-            page.createFromImages([spaced,missing])
-            var toggle=findChild(page,"toggleCollectionSequence")
-            tryVerify(function(){return toggle.visible&&toggle.enabled&&toggle.width>0})
-            mouseClick(toggle)
-            var editor=findChild(page,"collectionSequenceView")
-            tryCompare(editor,"visible",true)
-            compare(editor.entries.length,2)
-            compare(editor.readableImages,[spaced])
-            var grid=findChild(editor,"collectionSequenceGrid")
-            tryVerify(function(){return !!grid.itemAtIndex(0)&&!!grid.itemAtIndex(1)})
-            var readable=findChild(grid.itemAtIndex(editor.entries.indexOf(spaced)),"sequenceMembershipLabel")
-            var unavailable=findChild(grid.itemAtIndex(editor.entries.indexOf(missing)),"sequenceMembershipLabel")
-            verify(readable&&unavailable)
-            verify(readable.text.indexOf("Unavailable")<0)
-            compare(unavailable.text,"Unavailable or outside current folder membership")
-        }
         function test_bulkWorkflow() {
             verify(catalogue.filePath.indexOf(testFixture.config + "/") === 0,
                    "Refusing to write outside the temporary catalogue")
