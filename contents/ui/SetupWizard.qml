@@ -1671,9 +1671,9 @@ QQC.Dialog {
                     ColumnLayout {
                         visible:root.multiIntent==="together"&&namingHelp.checked;Layout.fillWidth:true;spacing:4
                         QQC.Label {text:qsTr("Matching Filenames in the Same Folder");font.bold:true;color:Native.Appearance.colors.text;Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                        QQC.Label {text:"21x9-Mountain-Sunset.jpg\n16x9-Mountain-Sunset.jpg";color:Native.Appearance.colors.muted;font.family:"monospace";Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                        QQC.Label {text:qsTr("Alternatively, put uniquely tagged wallpapers together in a subfolder.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
-                        QQC.Label {text:"Forest Lake/\n  21x9-Lake.jpg\n  16x9-Forest.jpg";font.family:"monospace";color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                        QQC.Label {text:"01 - Mountain Sunset - 16x9.jpg\n01 - Mountain Sunset - 21x9.jpg";color:Native.Appearance.colors.muted;font.family:"monospace";Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                        QQC.Label {text:qsTr("Tags can also appear at the beginning of existing filenames. Alternatively, put uniquely tagged wallpapers together in a subfolder.");color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                        QQC.Label {text:"Forest Lake/\n  Forest - 16x9.jpg\n  Lake - 21x9.jpg";font.family:"monospace";color:Native.Appearance.colors.muted;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                     }
                     RowLayout {
                         visible:root.multiIntent==="together";Layout.fillWidth:true

@@ -62,3 +62,22 @@ assert.equal(bulk([moonA,moonB, "file:///wall/Nightshade/21x9-Lake.png","file://
 
 const unpaired="file:///wall/Nightshade/32x9-Unrelated.png"
 assert.equal(find(unpaired,[moonA,moonB,unpaired]).kind,"suggested")
+
+const chapters=["01 - The Eve of the War","02-03 - Horsell Common and The Heat Ray","04 - An Evening Like Any Other"]
+const chapterUrls=chapters.flatMap(title=>["16x9","21x9"].map(tag=>"file:///wall/WotW/"+encodeURIComponent(title+" - "+tag+".png")))
+const chapterRows=bulk(chapterUrls)
+assert.equal(chapterRows.length,3)
+assert.ok(chapterRows.every(r=>r.status==="ready"))
+assert.deepEqual(chapterRows.map(r=>r.name),chapters)
+for(let i=0;i<chapters.length;i++){
+    const regular=chapterUrls[2*i],wide=chapterUrls[2*i+1]
+    assert.deepEqual(find(wide,chapterUrls).urls,[regular])
+    assert.deepEqual(chapterRows[i].members,{a:wide,b:regular})
+    assert.deepEqual(plain(c.galleryCaption(wide,displays)),{title:chapters[i],tag:"21:9"})
+}
+assert.deepEqual(plain(c.galleryCaption(rootA,displays)),{title:"Test",tag:"21:9"})
+assert.deepEqual(plain(c.galleryCaption("file:///wall/Untitled.png",displays)),{title:"Untitled.png",tag:""})
+assert.deepEqual(plain(c.galleryCaption("file:///wall/16x9-21x9-Test.png",displays)),{title:"16x9-21x9-Test.png",tag:""})
+assert.deepEqual(plain(c.galleryCaption("file:///wall/21x9.png",displays)),{title:"21x9.png",tag:""})
+assert.deepEqual(plain(c.galleryCaption("file:///wall/Main-Sky.png",[{monitorTag:"main"}])),{title:"Main-Sky.png",tag:""})
+assert.deepEqual(plain(c.galleryCaption("file:///wall/32x9-Sky.png",displays)),{title:"Sky",tag:"32:9"})

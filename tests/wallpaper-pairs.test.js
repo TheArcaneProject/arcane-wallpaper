@@ -38,3 +38,9 @@ assert.equal(ctx.relativeDirectory(urls[4],root), "Test/nested");
 assert.equal(ctx.relativeDirectory(root+"/21x9-Root.png",root), ".");
 assert.equal(ctx.relativeDirectory(root+"/Space%20Folder/21x9-A.png",root), "Space Folder");
 console.log("Wallpaper pair detection tests passed");
+
+const chapterNames=["01 - The Eve of the War","02-03 - Horsell Common and The Heat Ray","04 - An Evening Like Any Other"]
+const chapterUrls=chapterNames.flatMap(title=>["21x9","16x9"].map(tag=>root+"/WotW/"+encodeURIComponent(title+" - "+tag+".png")))
+const chapterPairs=ctx.detect(chapterUrls,"21x9","16x9")
+assert.equal(chapterPairs.pairs.length,3)
+for(let i=0;i<chapterUrls.length;i+=2)assert.equal(chapterPairs.byUrl[chapterUrls[i]],chapterUrls[i+1])

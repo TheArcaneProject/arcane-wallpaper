@@ -1356,7 +1356,29 @@ Window {
                                 accent:library.accent
                             }
                         }
-                        QQC.Label { text: engine.filenameFor(tile.modelData); font.pixelSize:library.compactTiles?10:12; Layout.fillWidth: true; elide: Text.ElideMiddle; color: library.selected===tile.modelData ? "#ffffff" : (engine && engine.nightshade ? Native.Appearance.colors.text : Native.Appearance.colors.text) }
+                        RowLayout {
+                            id:captionRow
+                            Layout.fillWidth:true
+                            spacing:4
+                            readonly property var caption:Companions.galleryCaption(tile.modelData,library.displayRows,engine.filenameFor(tile.modelData))
+                            QQC.Label {
+                                objectName:"libraryArtworkTitle"
+                                text:formatTag.visible?captionRow.caption.title:engine.filenameFor(tile.modelData)
+                                font.pixelSize:library.compactTiles?10:12
+                                Layout.fillWidth:true;Layout.minimumWidth:0
+                                elide:Text.ElideRight
+                                color:library.selected===tile.modelData?"#ffffff":Native.Appearance.colors.text
+                            }
+                            QQC.Label {
+                                id:formatTag
+                                objectName:"libraryArtworkFormatTag"
+                                visible:!!captionRow.caption.tag&&captionRow.width>=70
+                                text:captionRow.caption.tag
+                                font.pixelSize:library.compactTiles?9:10
+                                color:Native.Appearance.colors.muted
+                                Accessible.name:qsTr("Filename format tag: %1").arg(text)
+                            }
+                        }
                         QQC.Label { visible:library.showTileDetails &&  engine.sourceMode === 0 && !library.compactTiles && !library.mediumTiles && library.navigationKey===null; text: visible?library.folderLabel(LibraryLayout.folder(tile.modelData)):""; Layout.fillWidth: true; elide: Text.ElideMiddle; color: Native.Appearance.colors.muted; font.pixelSize: 11 }
                         QQC.Label { visible:library.detailedTileCaptions && engine.companionFor(tile.modelData)!==""; text: visible?qsTr("Companion: %1").arg(engine.filenameFor(engine.companionFor(tile.modelData))):""; Layout.fillWidth: true; elide: Text.ElideMiddle; color: engine.nightshade ? Native.Appearance.colors.accentText : Native.Appearance.colors.accentText; font.pixelSize: 11 }
                         QQC.Label {

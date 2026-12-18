@@ -179,6 +179,16 @@ Item {
             var gallery=findChild(window,"libraryPreviewGallery")
             var input=findChild(window,"librarySelectionInput")
             tryVerify(function(){return input.enabled&&input.width>300&&input.height>150&&gallery.visibleArtwork().length===2})
+            // Captions are rendered in actual gallery delegates; the full URL
+            // and filename remain the identity for selection and dragging.
+            var titleLabel,formatLabel
+            tryVerify(function(){
+                titleLabel=findChild(window,"libraryArtworkTitle")
+                formatLabel=titleLabel?findChild(titleLabel.parent,"libraryArtworkFormatTag"):null
+                return titleLabel&&titleLabel.visible&&formatLabel&&formatLabel.visible&&
+                    ((titleLabel.text==="Blossom"&&formatLabel.text==="21:9")||
+                     (titleLabel.text==="Bella"&&formatLabel.text==="16:9"))
+            })
             var a=gallery.visibleArtwork()[0],b=gallery.visibleArtwork()[1]
             var x0=Math.round(a.itemX-gallery.contentX+10),y0=Math.round(a.itemY-gallery.contentY+10)
             var x1=Math.round(b.itemX-gallery.contentX+b.itemWidth-10),y1=Math.round(b.itemY-gallery.contentY+b.itemHeight-10)

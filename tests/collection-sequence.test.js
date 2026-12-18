@@ -34,3 +34,6 @@ assert.deepEqual(plain(c.moveRelative(["a","b","c","d"],"a","c",true)),["b","c",
 assert.deepEqual(plain(c.moveRelative(["a","b","c","d"],"d","b",false)),["a","d","b","c"]);
 assert.deepEqual(plain(c.moveRelative(["a","b"],"a","b",false)),["a","b"]);
 assert.deepEqual(plain(c.moveRelative(["a","b"],"a","missing",true)),["a","b"]);
+
+const chapterFiles=["01 - The Eve of the War - 21x9.png","02-03 - Horsell Common - 21x9.png","04 - Evening - 21x9.png","10 - Dead London - 21x9.png"].map(n=>"file:///wall/"+encodeURIComponent(n))
+assert.deepEqual(order(chapterFiles.slice().reverse(),[],chapterFiles,"filename"),chapterFiles)

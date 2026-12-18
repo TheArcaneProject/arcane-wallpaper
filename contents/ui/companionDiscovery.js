@@ -14,6 +14,14 @@ function tagged(u,known){
     var name=(left+(left&&right?" ":"")+right).trim()
     return {tag:t,stem:name.toLowerCase().replace(/\s+/g," "),name:name}
 }
+// Compact gallery captions are presentation only. Keep URL identity, actual
+// filenames, assignment rules and filename sorting unchanged.
+function galleryCaption(url,displays,originalName){
+    var t=tagged(url,knownTags(displays||[]))
+    if(!t||!t.name||!/^\d+x\d+$/.test(t.tag))
+        return {title:originalName||filename(url),tag:""}
+    return {title:t.name,tag:t.tag.replace("x",":")}
+}
 function discover(selected,urls,sets,displays){
     if(!selected)return {kind:"",urls:[],setIds:[],name:""};
     var chosen=key(selected),byKey=Object.create(null);
