@@ -98,6 +98,33 @@ Item {
     }
     function toggleQueue(){queueOpen=!queueOpen;saveQueuePreferences()}
     property var liveMonitorGeometry:({})
+    // Use the same uniquely matched screen geometry as Displays. The maps
+    // carrying scene artwork are keyed by ID, not by physical position.
+    Native.DisplayDiscovery {id:playbackDiscovery}
+    readonly property var detectedMonitorPositions:{
+        var screens=playbackDiscovery.screens
+        var resolved=playbackDiscovery.resolve(engine.assignmentDisplays||{})
+        var positions={}
+        Array.prototype.forEach.call(resolved.screens||[],function(screen){
+            if(screen.displayId&&Number.isFinite(screen.x)&&Number.isFinite(screen.y)&&screen.width>0&&screen.height>0)
+                positions[screen.displayId]={x:screen.x,y:screen.y}
+        })
+        return positions
+    }
+    property var monitorPositions:detectedMonitorPositions
+    function orderedMonitorIds(ids){
+        // Unknown or disconnected displays remain visible after positioned
+        // ones, with a stable ID order; never infer their physical location.
+        return Array.prototype.slice.call(ids||[]).sort(function(a,b){
+            var left=monitorPositions[a],right=monitorPositions[b]
+            if(!!left!==!!right)return left?-1:1
+            if(left&&right){
+                var position=left.x-right.x||left.y-right.y
+                if(position)return position
+            }
+            return a<b?-1:a>b?1:0
+        })
+    }
     function monitorAspect(id){
         var d=liveMonitorGeometry[id]||(engine.assignmentDisplays||{})[id]||{}
         return d.width>0&&d.height>0?d.width/d.height:16/9
@@ -248,7 +275,7 @@ Item {
         return disambiguate&&duplicates?name+" — "+groupMembers(row):name
     }
     function groupMembers(row){
-        return Array.prototype.map.call(row.members||[],function(id){
+        return orderedMonitorIds(row.members||[]).map(function(id){
             var display=engine.assignmentDisplays[id]
             return display?display.label:id
         }).join(" + ")
@@ -306,7 +333,7 @@ Item {
     readonly property var previous:grouped?(selected.historyRows||[]):(selected.history||[]).map(function(u){return {id:u,name:engine.filenameFor(u),images:{"display":u}}})
     readonly property var currentImages:grouped?(selected.images||{}):(selected.current?{"display":selected.current}:({}))
     // Keep one preview column per monitor, even when a new scene is selected.
-    readonly property var candidateMonitorIds:Object.keys(currentImages)
+    readonly property var candidateMonitorIds:orderedMonitorIds(Object.keys(currentImages))
     property var previewMonitorIds:[]
     function syncPreviewMonitors(){
         if(JSON.stringify(previewMonitorIds)!==JSON.stringify(candidateMonitorIds))previewMonitorIds=candidateMonitorIds.slice()
@@ -1011,7 +1038,8 @@ Item {
                             }
                             QQC.Label {text:(queueRow.index<9?"0":"")+String(queueRow.index+1);color:Native.Appearance.colors.muted;Layout.preferredWidth:24;horizontalAlignment:Text.AlignHCenter}
                             Repeater {
-                                model:Object.keys(queueRow.modelData.images||{})
+                                objectName:"queueMonitorPreviews"
+                                model:page.orderedMonitorIds(Object.keys(queueRow.modelData.images||{}))
                                 delegate:ArcanePreview {
                                     required property string modelData
                                     objectName:"queuePreview";originalSource:page.queuePreviewsStarted?queueRow.modelData.images[modelData]:"";Layout.minimumWidth:0;Layout.preferredWidth:queueRow.previewWidth;Layout.maximumWidth:queueRow.previewWidth;Layout.fillHeight:true;fillMode:Image.PreserveAspectFit;previewEdge:256;retainWhileLoading:false;asynchronous:true

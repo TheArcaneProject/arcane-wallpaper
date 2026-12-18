@@ -298,6 +298,46 @@ Item {
             viewport.contentY=viewport.contentHeight-viewport.height
             tryVerify(function(){return preset.mapToItem(page,0,preset.height).y<=page.height+1},2000,"Controls remain accessible in a shorter window")
         }
+        function test_physicalMonitorOrder(){
+            // IDs and insertion order intentionally disagree with desktop
+            // positions. Both the current scene and queue must agree.
+            page.monitorPositions={normal:{x:1920,y:0},third:{x:-2560,y:0}}
+            try {
+                page.inspectSession("group")
+                tryCompare(page,"previewMonitorIds",["third","normal"])
+                var left=findChild(page,"previewMonitor_third")
+                var right=findChild(page,"previewMonitor_normal")
+                verify(left&&right)
+                tryVerify(function(){return left.width>0&&right.width>0&&left.x<right.x})
+                compare(left.currentSource,testFixture.urls.starWide)
+                compare(right.currentSource,testFixture.urls.starRegular)
+                compare(page.groupMembers(page.selected),"Third display + Other display")
+                var queue=findChild(page,"playbackQueue")
+                tryVerify(function(){return !!queue.itemAtIndex(0)})
+                var previews=findChild(queue.itemAtIndex(0),"queueMonitorPreviews")
+                verify(previews)
+                tryCompare(previews,"count",2)
+                compare(previews.itemAt(0).modelData,"third")
+                compare(previews.itemAt(1).modelData,"normal")
+                // Change map insertion order: no monitor delegate recreation.
+                fake.rows=fake.rows.map(function(row){return row.kind==="group"?Object.assign({},row,{images:{third:testFixture.urls.parkWide,normal:testFixture.urls.parkRegular}}):row})
+                page.refresh()
+                compare(page.previewMonitorIds,["third","normal"])
+                verify(findChild(page,"previewMonitor_third")===left)
+                verify(findChild(page,"previewMonitor_normal")===right)
+                // A geometry change updates the display order, not assignment.
+                page.monitorPositions={normal:{x:0,y:-1080},third:{x:0,y:0}}
+                tryCompare(page,"previewMonitorIds",["normal","third"])
+                tryVerify(function(){return previews.itemAt(0)&&previews.itemAt(0).modelData==="normal"})
+                compare(page.groupMembers(page.selected),"Other display + Third display")
+                page.monitorPositions={third:{x:0,y:0}}
+                compare(page.orderedMonitorIds(["normal","third"]),["third","normal"])
+                page.monitorPositions={}
+                compare(page.orderedMonitorIds(["third","normal"]),["normal","third"])
+            } finally {
+                page.monitorPositions=Qt.binding(function(){return page.detectedMonitorPositions})
+            }
+        }
         function test_preloadAndPromoteScenes(){
             var first={normal:testFixture.urls.starRegular,third:testFixture.urls.starWide}
             var second={normal:testFixture.urls.parkRegular,third:testFixture.urls.parkWide}
