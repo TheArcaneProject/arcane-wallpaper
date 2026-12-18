@@ -29,9 +29,11 @@ Item {
             compare(last.opacity,1)
             compare(artwork.pendingIndex,-1)
             artwork.suspended=false
-            load(testFixture.urls.starWide)
+            artwork.source=String(testFixture.urls.starWide)
             // Same URL must get a fresh decode, not reuse a stale source.
-            verify(artwork.front!==last)
+            // The retained frame already has this URL, so wait for promotion.
+            tryVerify(function(){return artwork.front!==last&&artwork.hasArtwork},4000)
+            compare(artwork.displayedSource,String(testFixture.urls.starWide))
             tryVerify(function(){return String(last.source)===""})
         }
         function test_differentSetDoesNotInheritSuspendedArtwork(){
