@@ -48,6 +48,17 @@ function draftMembers(urls,displays,assignments,metadata,bestFit){
         var assigned=Array.prototype.slice.call(assignments(u)||[]),t=tagged(u,known),m=metadata[u]||{},matches=[];
         if(assigned.length)matches=assigned.length===1?displays.filter(function(d){return d.id===assigned[0];}):[];
         else if(t)matches=displays.filter(function(d){return t.tag===String(d.monitorTag||"").trim().toLowerCase();});
+        if(!assigned.length&&!matches.length&&t){
+            // Numeric filename tags express the intended display format even
+            // when the monitor has no matching custom tag. Use the existing
+            // close, unique aspect-fit rule on the nominal ratio first.
+            var ratio=/^(\d+)x(\d+)$/.exec(t.tag)
+            if(ratio){
+                var nominal=bestFit(Number(ratio[1]),Number(ratio[2]),displays)
+                if(nominal.close&&nominal.ids.length===1)
+                    matches=displays.filter(function(d){return d.id===nominal.ids[0];})
+            }
+        }
         if(!assigned.length&&!matches.length){var fit=bestFit(m.width,m.height,displays);matches=fit.close&&fit.ids.length===1?displays.filter(function(d){return d.id===fit.ids[0];}):[];}
         if(matches.length!==1)return;
         var id=matches[0].id;(proposals[id]||(proposals[id]=[])).push(u);

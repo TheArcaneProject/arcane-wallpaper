@@ -81,3 +81,15 @@ assert.deepEqual(plain(c.galleryCaption("file:///wall/16x9-21x9-Test.png",displa
 assert.deepEqual(plain(c.galleryCaption("file:///wall/21x9.png",displays)),{title:"21x9.png",tag:""})
 assert.deepEqual(plain(c.galleryCaption("file:///wall/Main-Sky.png",[{monitorTag:"main"}])),{title:"Main-Sky.png",tag:""})
 assert.deepEqual(plain(c.galleryCaption("file:///wall/32x9-Sky.png",displays)),{title:"Sky",tag:"32:9"})
+
+// Numeric format tags can identify a display without configured tags, even
+// when the actual image ratio differs from the intended display format.
+const noTags=displays.slice(0,2).map(d=>({...d,monitorTag:""}))
+const offRatio={[a]:{width:1536,height:1024},[b]:{width:3360,height:1440}}
+assert.deepEqual(plain(c.draftMembers([a,b],noTags,()=>[],offRatio,l.bestFit)),{a,b})
+assert.deepEqual(plain(c.draftMembers([a,b],noTags,()=>[],{},l.bestFit)),{a,b})
+assert.deepEqual(plain(c.draftMembers([a,b],noTags,u=>u===a?["b"]:["a"],offRatio,l.bestFit)),{a:b,b:a})
+assert.deepEqual(plain(c.draftMembers([a,b],noTags.map((d,i)=>({...d,monitorTag:i===0?"16x9":"21x9"})),()=>[],offRatio,l.bestFit)),{a:b,b:a})
+assert.deepEqual(plain(c.draftMembers([a,b],noTags.concat({...noTags[0],id:"duplicate"}),()=>[],{},l.bestFit)),{b})
+assert.deepEqual(plain(c.draftMembers([a,b],noTags.map(d=>({...d,available:false})),()=>[],{},l.bestFit)),{})
+assert.deepEqual(plain(c.draftMembers([a,b],noTags.map(d=>({...d,local:false})),()=>[],{},l.bestFit)),{})

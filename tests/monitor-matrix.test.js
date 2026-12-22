@@ -70,3 +70,57 @@ assert.deepEqual(Array.from(m.initialColumns(layouts,three,[])),["a","b"]);
 assert.deepEqual(Array.from(m.initialColumns(layouts.slice(0,2),three,["a","c"])),["a","c"]);
 assert.deepEqual(Array.from(m.initialColumns([],three.map(d=>({...d,available:d.id!=="c"})),[])),["a","b"]);
 assert.deepEqual(Array.from(m.initialColumns([{members:{a:"a",missing:"x"}}],three,[])),["a","b","c"]);
+
+// Dedicated folders with different numbered titles are valid scenes even
+// when the displays have not been given custom filename tags.
+const library = [
+    ["01 - The Professors", "01-Professor Blossom - Potions Classroom", "02-Professor Belladonna - Defence Against the Dark Arts"],
+    ["02 - Hogwarts After Dark", "03-Moonlit Broomstick Race", "04-Hogwarts by Moonlight"],
+    ["03 - Scene", "05-Wide", "06-Regular"],
+    ["04 - Scene", "07-Wide", "08-Regular"],
+    ["05 - Scene", "09-Wide", "10-Regular"],
+    ["06 - Polyjuice Problems", "11-Experimental Brewing", "12-I Drank It"],
+    ["07 - Scene", "13-Wide", "14-Regular"],
+    ["08 - Scene", "15-Wide", "16-Regular"],
+    ["09 - Christmas Shopping", "17-Christmas in Diagon Alley", "18-Christmas in Knockturn Alley"],
+    ["10 - Scene", "19-Wide", "20-Regular"]
+].map(([folder,wide,regular])=>({
+    folder, a:"file:///wall/Hogwarts/"+encodeURIComponent(folder)+"/"+encodeURIComponent(wide+"-21x9.png"),
+    b:"file:///wall/Hogwarts/"+encodeURIComponent(folder)+"/"+encodeURIComponent(regular+"-16x9.png")
+}))
+const layoutContext=vm.createContext({})
+vm.runInContext(fs.readFileSync(__dirname+"/../contents/ui/libraryLayout.js","utf8").replace(/^\.pragma library/m,""),layoutContext)
+const untaggedScreens=[
+    {id:"a",width:3440,height:1440,available:true,local:true},
+    {id:"b",width:2560,height:1440,available:true,local:true}
+]
+const hogwarts=library.flatMap(row=>[row.a,row.b])
+const imageDetails={}
+library.forEach((row,i)=>{
+    imageDetails[row.a]={width:3360,height:1440}
+    // Synthetic off-ratio dimensions exercise the no-custom-tag failure.
+    imageDetails[row.b]=i===5||i===8?{width:1536,height:1024}:{width:2560,height:1440}
+})
+function hogwartsRows(files=hogwarts, displays=untaggedScreens, assigned=()=>[], existing={}){
+    return m.folderRows(files,existing,u=>u,urls=>m.bulkProposals(urls,displays,existing,assigned,imageDetails,layoutContext.bestFit,u=>u))
+}
+const hogwartsResult=hogwartsRows()
+assert.equal(hogwartsResult.rows.length,10)
+assert.equal(hogwartsResult.unmatched.length,0)
+for(const row of library){
+    const scene=hogwartsResult.rows.find(r=>r.name===row.folder)
+    assert.ok(scene, row.folder)
+    assert.equal(scene.members.a,row.a)
+    assert.equal(scene.members.b,row.b)
+}
+const polyjuice=library[5],christmas=library[8]
+const taggedScreens=untaggedScreens.map((d,i)=>({...d,monitorTag:i===0?"21x9":"16x9"}))
+assert.equal(hogwartsRows(hogwarts,taggedScreens).rows.length,10)
+assert.equal(hogwartsRows([polyjuice.a,christmas.b]).rows.length,0)
+assert.equal(hogwartsRows([polyjuice.a,polyjuice.b,polyjuice.b.replace("I%20Drank%20It","Duplicate")]).rows.length,0)
+assert.equal(hogwartsRows([polyjuice.a,polyjuice.b],untaggedScreens,u=>u===polyjuice.a?["b"]:[]).rows.length,0)
+assert.equal(hogwartsRows([polyjuice.a,polyjuice.b],untaggedScreens,u=>u===polyjuice.a?["a","b"]:[]).rows.length,0)
+assert.equal(hogwartsRows([polyjuice.a,polyjuice.b],untaggedScreens.concat({...untaggedScreens[0],id:"c"})).rows.length,0)
+const stored={saved:{name:"My saved scene",members:{a:polyjuice.b,b:polyjuice.a}}}
+assert.equal(hogwartsRows([polyjuice.a,polyjuice.b],untaggedScreens,()=>[],stored).rows[0].id,"saved")
+console.log("Hogwarts dedicated-folder and ambiguous-assignment regressions passed")
