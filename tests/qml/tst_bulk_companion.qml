@@ -170,6 +170,43 @@ Item {
             var collection = catalogue.saveCollection("",{},"Test collection",[],[])
             verify(collection !== "",catalogue.error)
 
+            // Real legacy catalogue recovery: do not rename or claim an
+            // unreferenced scene until the explicit confirmation is accepted.
+            var legacyMembers={}
+            legacyMembers[a]=testFixture.urls.starWide
+            legacyMembers[b]=testFixture.urls.starRegular
+            var legacy=catalogue.saveSet("","Scene 9",legacyMembers)
+            verify(legacy,catalogue.error)
+            var recovery=createTemporaryObject(reviewComponent,host)
+            recovery.begin(testFixture.folder,"")
+            tryCompare(recovery,"phase","review",10000)
+            var candidate=recovery.rows.find(function(row){return row.recoveryId===legacy})
+            verify(candidate)
+            compare(candidate.name,"StarWars")
+            compare(candidate.id,"")
+            recovery.rows.forEach(function(row,index){if(row!==candidate)recovery.update(index,{included:false})})
+            recovery.commit(false)
+            var confirmation=findChild(recovery,"matrixRecoverScenes")
+            tryCompare(confirmation,"opened",true)
+            compare(recovery.result,"")
+            verify(catalogue.reload())
+            compare(catalogue.data.sets[legacy].name,"Scene 9")
+            mouseClick(findChild(recovery,"matrixCancelRecovery"))
+            tryCompare(confirmation,"visible",false)
+            compare(recovery.result,"")
+            recovery.commit(false)
+            tryCompare(confirmation,"opened",true)
+            mouseClick(findChild(recovery,"matrixAdoptScenes"))
+            tryVerify(function(){return recovery.result!==""},5000,recovery.error)
+            verify(catalogue.reload())
+            compare(countSets(),1)
+            compare(catalogue.data.sets[legacy].name,"StarWars")
+            compare(catalogue.data.sets[legacy].collectionOwned,true)
+            compare(Array.prototype.slice.call(catalogue.data.collections[recovery.result].sets),[legacy])
+            verify(catalogue.removeCollection(recovery.result,catalogue.data.collections[recovery.result]),catalogue.error)
+            recovery.destroy()
+            compare(countSets(),0)
+
             // A fresh folder should need no manual discovery or catalogue writes.
             var fresh = createTemporaryObject(reviewComponent, host)
             verify(fresh)

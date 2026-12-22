@@ -201,3 +201,24 @@ The wizard is routed to a local-folder wallpaper and an already-open wizard reta
 its draft. If no suitable wallpaper is active, the gateway explains how to apply
 Arcane (or select the local source). All legacy configuration bindings and controls,
 including Wallhaven and crossfade, remain available in a collapsed advanced form.
+
+### Scene ownership and legacy catalogue recovery
+
+Scenes created directly inside a set (matrix, companion batch destination,
+linked folder or wizard set) are collection-owned. Removing their last set
+reference removes the scene record, never the artwork. Shared and standalone
+scenes remain available; old catalogues are not bulk-cleaned because they do
+not record the scene's original intent. Existing rotations still fall back
+to All Compatible Scenes when their named set is removed, but removed scene
+IDs are no longer eligible for playback or session history.
+
+When a new matrix review finds a unique unreferenced legacy scene whose
+display-to-image mapping exactly matches an unambiguous folder proposal, it
+uses the folder's name in the draft and offers explicit adoption on save.
+The confirmation lists old and proposed names and explains future ownership;
+cancelling changes nothing. Keeping old scenes preserves their identities
+and names, while adopting reuses the existing IDs, with concurrent-reference
+and membership checks under the catalogue lock. No automatic renaming of
+referenced scenes, and no guessing between competing saved mappings.
+Natural numeric ordering is used for the initial matrix review; existing
+custom orders and deliberately named shared scenes are preserved.

@@ -399,5 +399,40 @@ int main(int argc,char **argv){
            manual.state(group).value("interval").toInt()!=90000||manual.state(group).value("count").toInt()!=1||
            !cat.reload()||cat.data().value("collections").toMap().value(pool).toMap().value("sets").toStringList()!=QStringList{scene})return failed(118);
     }
+    {
+        // Deleting an active collection removes only its owned scenes. The
+        // fallback All Compatible Scenes pool and restored session must not
+        // resurrect their current, upcoming, or history IDs.
+        const auto cleanupPath=dir.filePath("owned-scenes.json");
+        WallpaperCatalogue cat(cleanupPath);
+        const auto left=cat.createDisplay("Left","DP-1","left"),right=cat.createDisplay("Right","DP-2","right");
+        const auto x=QUrl::fromLocalFile(dir.filePath("owned-x.png")),y=QUrl::fromLocalFile(dir.filePath("owned-y.png"));
+        for(const auto &image:{x,y}){QFile f(image.toLocalFile());if(!f.open(QIODevice::WriteOnly)||f.write("fixture")!=7)return failed(122);}
+        const QVariantMap members{{left,x},{right,y}},reverse{{left,y},{right,x}};
+        const auto standalone=cat.saveSet("","Standalone",members);
+        const auto pool=cat.saveMonitorMatrix("",{},{},"Owned",{left,right},
+            {QVariantMap{{"name","01 - First"},{"members",members}},QVariantMap{{"name","02 - Second"},{"members",reverse}}},"filename");
+        if(standalone.isEmpty()||pool.isEmpty())return failed(123);
+        const auto collection=cat.data().value("collections").toMap().value(pool).toMap();
+        const auto refs=collection.value("sets").toStringList();
+        if(refs.size()!=2)return failed(124);
+        QString group;
+        {
+            RotationRuntime writer(cleanupPath);
+            if(!writer.startSynchronised({left,right},pool,60).isEmpty())return failed(125);
+            group=writer.groupFor(left);
+            if(group.isEmpty()||!writer.command(group,"next").isEmpty()||!cat.reload())return failed(126);
+            const auto reviewed=cat.data().value("rotationGroups").toMap().value(group).toMap();
+            if(!cat.removeReviewedCollection(pool,collection,{{group,reviewed}},{}))return failed(127);
+            writer.refresh();
+            const auto state=writer.state(group);
+            if(state.value("count").toInt()!=1||state.value("current").toString()!=standalone||
+               !state.value("history").toStringList().isEmpty()||!state.value("upcoming").toStringList().isEmpty())return failed(128);
+        }
+        RotationRuntime reader(cleanupPath);
+        const auto state=reader.state(group);
+        if(state.value("count").toInt()!=1||state.value("current").toString()!=standalone||
+           !state.value("history").toStringList().isEmpty()||!state.value("upcoming").toStringList().isEmpty())return failed(129);
+    }
     qInfo()<<"Rotation runtime checks passed";return 0;
 }

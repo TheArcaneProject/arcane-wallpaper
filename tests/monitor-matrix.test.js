@@ -101,8 +101,8 @@ library.forEach((row,i)=>{
     // Synthetic off-ratio dimensions exercise the no-custom-tag failure.
     imageDetails[row.b]=i===5||i===8?{width:1536,height:1024}:{width:2560,height:1440}
 })
-function hogwartsRows(files=hogwarts, displays=untaggedScreens, assigned=()=>[], existing={}){
-    return m.folderRows(files,existing,u=>u,urls=>m.bulkProposals(urls,displays,existing,assigned,imageDetails,layoutContext.bestFit,u=>u))
+function hogwartsRows(files=hogwarts, displays=untaggedScreens, assigned=()=>[], existing={},collections={}){
+    return m.folderRows(files,existing,u=>u,urls=>m.bulkProposals(urls,displays,existing,assigned,imageDetails,layoutContext.bestFit,u=>u),collections)
 }
 const hogwartsResult=hogwartsRows(hogwarts.slice().reverse())
 assert.equal(hogwartsResult.rows.length,10)
@@ -125,3 +125,29 @@ assert.equal(hogwartsRows([polyjuice.a,polyjuice.b],untaggedScreens.concat({...u
 const stored={saved:{name:"My saved scene",members:{a:polyjuice.b,b:polyjuice.a}}}
 assert.equal(hogwartsRows([polyjuice.a,polyjuice.b],untaggedScreens,()=>[],stored).rows[0].id,"saved")
 console.log("Hogwarts dedicated-folder and ambiguous-assignment regressions passed")
+
+
+// Recreate the exported catalogue shape: all ten scenes still exist after
+// deleting the parent set; two were manually named during earlier repair.
+const legacy=Object.fromEntries(library.map((row,i)=>["old"+i,{
+    name:i===5?"Scene 9":i===8?"Scene 10":row.folder,
+    members:{a:row.a,b:row.b}
+}]))
+const before=JSON.stringify(legacy)
+const rebuilt=hogwartsRows(hogwarts.slice().reverse(),untaggedScreens,()=>[],legacy)
+assert.deepEqual(Array.from(rebuilt.rows,r=>r.name),library.map(r=>r.folder))
+assert.equal(rebuilt.unmatched.length,0)
+assert.deepEqual(Array.from(rebuilt.rows,r=>r.recoveryId),library.map((_,i)=>"old"+i))
+assert.equal(rebuilt.rows[5].id,"")
+assert.equal(rebuilt.rows[8].id,"")
+assert.equal(rebuilt.rows[0].id,"old0")
+assert.equal(JSON.stringify(legacy),before)
+const sharedLegacy=hogwartsRows(hogwarts,untaggedScreens,()=>[],legacy,{other:{sets:["old5","old8"]}})
+assert.equal(sharedLegacy.rows.find(r=>r.id==="old5").recoveryId,undefined)
+assert.equal(sharedLegacy.rows.find(r=>r.id==="old8").recoveryId,undefined)
+assert.equal(sharedLegacy.rows.find(r=>r.id==="old5").name,"Scene 9")
+const ambiguousLegacy={...legacy,duplicate:{name:"Another name",members:legacy.old5.members}}
+assert.ok(!hogwartsRows(hogwarts,untaggedScreens,()=>[],ambiguousLegacy).rows.some(r=>r.recoveryId==="old5"||r.recoveryId==="duplicate"))
+assert.ok(m.compareSceneNames("2 - Second","10 - Tenth")<0)
+assert.ok(m.compareSceneNames("Chapter 09","Chapter 10")<0)
+console.log("Legacy catalogue recovery and natural scene ordering regressions passed")

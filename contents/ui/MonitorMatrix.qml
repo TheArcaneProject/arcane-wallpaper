@@ -18,6 +18,7 @@ Item {
     property string setId: ""
     property var original: ({})
     property var snapshots: ({})
+    property var collectionSnapshots: ({})
     property var groups: ({})
     property var displays: []
     property var columns: []
@@ -127,6 +128,7 @@ Item {
             return
         }
         snapshots = JSON.parse(JSON.stringify(catalogue.data.sets || {}))
+        collectionSnapshots = JSON.parse(JSON.stringify(catalogue.data.collections || {}))
         groups = JSON.parse(JSON.stringify(catalogue.data.rotationGroups || {}))
         if (id) {
             var record = (catalogue.data.collections || {})[id]
@@ -174,7 +176,7 @@ Item {
                 return Companions.bulkProposals(urls, displays, snapshots,
                     function(u) { return catalogue.assignmentIds(u) }, metadata.details,
                     LibraryLayout.bestFit, function(u) { return catalogue.canonicalImage(u) })
-            })
+            }, collectionSnapshots)
         if (addingArtwork) {
             if(quickAddMode){
                 // A saved mapping for a different monitor layout is not a
@@ -255,11 +257,37 @@ Item {
         mode = "custom"
         rows = next
     }
-    function commit(play) {
+    function recoveryRows() {
+        return selected.filter(function(r){
+            var prior=snapshots[r.recoveryId]
+            if(!prior)return false
+            var keys=Object.keys(prior.members).sort()
+            return JSON.stringify(keys)===JSON.stringify(Object.keys(r.members).sort())&&keys.every(function(k){
+                return catalogue.canonicalImage(prior.members[k])===catalogue.canonicalImage(r.members[k])
+            })
+        })
+    }
+    function commit(play, recoveryChoice) {
         if (!ready || (quickAddMode&&selected.length<=(original.sets||[]).length) || (play && !playable.length)) return
+        var recoverable=recoveryRows()
+        if(recoverable.length&&recoveryChoice===undefined){
+            recoverScenes.playAfter=play
+            recoverScenes.candidates=recoverable
+            recoverScenes.open()
+            return
+        }
+        var drafts=selected.map(function(row){
+            var draft=Object.assign({},row)
+            if(recoveryChoice==="adopt"&&recoverable.indexOf(row)>=0){
+                draft.id=row.recoveryId
+                draft.adopt=true
+            }
+            delete draft.recoveryId
+            return draft
+        })
         var expected = {}
         ;(original.sets || []).forEach(function(id) { expected[id] = snapshots[id] })
-        selected.forEach(function(r) { if (r.id) expected[r.id] = snapshots[r.id] })
+        drafts.forEach(function(r) { if (r.id) expected[r.id] = snapshots[r.id] })
         var tags = {}
         columns.forEach(function(id){var row=displays.find(function(d){return d.id===id});tags[id]=row?String(row.monitorTag||"").trim():""})
         var tagValues=Object.keys(tags).map(function(id){return tags[id].toLowerCase()})
@@ -268,11 +296,43 @@ Item {
         rows.filter(function(r){return !r.included&&Matrix.complete(r,columns)}).forEach(function(r){
             Object.keys(r.members).forEach(function(id){ignored.push(r.members[id])})
         })
-        var key = live ? catalogue.saveMonitorMatrixFromFolder(setId, original, expected, titleField.text, columns, selected, mode, folder, tags, ignored)
-                       : catalogue.saveMonitorMatrix(setId, original, expected, titleField.text, columns, selected, mode)
+        var key = live ? catalogue.saveMonitorMatrixFromFolder(setId, original, expected, titleField.text, columns, drafts, mode, folder, tags, ignored)
+                       : catalogue.saveMonitorMatrix(setId, original, expected, titleField.text, columns, drafts, mode)
         if (!key) { error = catalogue.error; return }
         var problem = play ? Matrix.playSet(playback, groups, columns, key, interval.seconds) : ""
         saved(key, play, problem)
+    }
+    QQC.Dialog {
+        id:recoverScenes
+        objectName:"matrixRecoverScenes"
+        title:qsTr("Reuse Existing Scenes?")
+        modal:true
+        anchors.centerIn:parent
+        width:Math.min(root.width-24,560)
+        height:Math.min(root.height-24,460)
+        property bool playAfter:false
+        property var candidates:[]
+        contentItem:QQC.ScrollView {
+            id:recoveryScroll
+            contentWidth:availableWidth
+            clip:true
+            QQC.Label {
+                width:recoveryScroll.availableWidth
+                wrapMode:Text.WordWrap
+                textFormat:Text.PlainText
+                text:qsTr("These scenes already exist but do not belong to a saved set. Reuse them with the names shown in your draft and manage them as part of this set. They will be removed if their last set is deleted; original wallpapers will always be kept. Alternatively, keep the old scenes separate.")+"\n\n"+
+                     recoverScenes.candidates.map(function(row){
+                         var old=root.snapshots[row.recoveryId].name
+                         return old===row.name?old:old+" → "+row.name
+                     }).join("\n")
+            }
+        }
+        onAccepted:root.commit(playAfter,"adopt")
+        footer:QQC.DialogButtonBox {
+            ArcaneButton {objectName:"matrixCancelRecovery";text:qsTr("Cancel");QQC.DialogButtonBox.buttonRole:QQC.DialogButtonBox.RejectRole}
+            ArcaneButton {objectName:"matrixKeepOldScenes";text:qsTr("Keep Old Scenes");QQC.DialogButtonBox.buttonRole:QQC.DialogButtonBox.ActionRole;onClicked:{recoverScenes.close();root.commit(recoverScenes.playAfter,"keep")}}
+            ArcaneButton {objectName:"matrixAdoptScenes";text:qsTr("Reuse Scenes");highlighted:true;QQC.DialogButtonBox.buttonRole:QQC.DialogButtonBox.AcceptRole}
+        }
     }
     Dialogs.FileDialog {
         id: picker

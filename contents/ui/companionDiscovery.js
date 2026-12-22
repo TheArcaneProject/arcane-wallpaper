@@ -84,7 +84,7 @@ function bulkProposals(urls,displays,sets,assignments,metadata,bestFit,canonical
         var complete=Object.keys(m).length===list.length&&list.length>=2
         var existingId=complete?existing[signature(m)]||"":""
         rows.push({id:JSON.stringify(list.map(identity).sort()),name:existingId?sets[existingId].name:name||"Wallpaper set",folder:folder,urls:list,
-            members:m,evidence:evidence,status:existingId?"existing":complete&&!forceReview?"ready":"review",existingId:existingId})
+            members:m,evidence:evidence,suggestedName:name||"Wallpaper set",unambiguous:complete&&!forceReview,status:existingId?"existing":complete&&!forceReview?"ready":"review",existingId:existingId})
     }
     Object.keys(byFolder).sort().forEach(function(folder){
         var list=byFolder[folder].sort(),groups=Object.create(null),used=Object.create(null)

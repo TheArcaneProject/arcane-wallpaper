@@ -505,7 +505,7 @@ Item {
         })
         if(names.length)lines.push(qsTr("These arrangements will use All compatible sets. Active arrangements will keep playing and inactive ones will stay off.")+"\n• "+names.join("\n• "))
         if(links.displays.length)lines.push(qsTr("Independent playback will return to folder rotation on %1.").arg(links.displays.map(function(key){return win.displayLabel(key)}).join(", ")))
-        lines.push(qsTr("Original images and saved scenes will be kept."))
+        lines.push(qsTr("Original wallpapers, standalone scenes and scenes shared with other sets will be kept. Scenes managed only by this set will be removed."))
         confirmDelete.prompt=lines.join("\n\n")
         confirmDelete.open()
     }
@@ -514,7 +514,7 @@ Item {
         engine.reloadAssignments()
         reload()
         if(editId===id)browseFallback()
-        announce(qsTr("Set deleted. Original wallpapers and saved scenes are unchanged."),false)
+        announce(qsTr("Set deleted. Original wallpapers are unchanged."),false)
     }
     function setDisplay(id,collection){
         var expected=bindings[id]||""

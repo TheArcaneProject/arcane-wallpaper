@@ -35,28 +35,74 @@ function savedRow(id, record) {
     return {id:id, name:record.name, members:Object.assign({}, record.members), included:true}
 }
 
-// A saved mapping is stronger evidence than filenames, even for untagged files.
-// Only reuse whole mappings inside the chosen scope. Never pull in outside files.
-function folderRows(files, sets, canonical, propose) {
+// Natural scene names preserve numbered folders and filename stems.
+function compareSceneNames(a,b) {
+    var x=a.toLowerCase().match(/\d+|\D+/g)||[],y=b.toLowerCase().match(/\d+|\D+/g)||[]
+    for(var i=0;i<Math.min(x.length,y.length);i++){
+        var p=x[i],q=y[i]
+        if(/^\d+$/.test(p)&&/^\d+$/.test(q)){
+            p=p.replace(/^0+(?=\d)/,"");q=q.replace(/^0+(?=\d)/,"")
+            if(p.length!==q.length)return p.length-q.length
+        }
+        if(p!==q)return p<q?-1:1
+    }
+    return x.length-y.length||a.localeCompare(b)
+}
+
+// Existing mappings remain authoritative for ambiguous or manually mapped
+// artwork. For an exact unambiguous folder match, the new draft gets the
+// folder name, without silently renaming a saved scene in another set.
+function folderRows(files, sets, canonical, propose, collections) {
     var scope = Object.create(null), used = Object.create(null), seen = Object.create(null)
-    var rows = [], unmatched = []
+    var rows = [], unmatched = [], referenced = Object.create(null)
+    Object.keys(collections||{}).forEach(function(id){
+        (collections[id].sets||[]).forEach(function(ref){referenced[ref]=true})
+    })
+    function signature(m){
+        return JSON.stringify(Object.keys(m).sort().map(function(k){return [k,canonical(m[k])] }))
+    }
     files.forEach(function(url) { scope[canonical(url)] = url })
-    Object.keys(sets).sort().forEach(function(id) {
-        var m = sets[id].members
-        var keys = Object.keys(m).sort()
-        var urls = keys.map(function(k) { return canonical(m[k]) })
-        var signature = JSON.stringify([keys, urls])
-        if (keys.length < 2 || seen[signature] || !urls.every(function(u) { return !!scope[u] })) return
-        seen[signature] = true
-        urls.forEach(function(u) { used[u] = true })
-        rows.push(savedRow(id, sets[id]))
+    var saved=Object.keys(sets).sort().filter(function(id){
+        var m=sets[id].members,keys=Object.keys(m)
+        return keys.length>=2&&keys.every(function(k){return !!scope[canonical(m[k])]})
+    })
+    // Work from the entire selected scope, not just the leftovers of saved
+    // records. Do not override a different, explicitly saved mapping.
+    propose(files).forEach(function(p){
+        if(p.evidence!=="folder"||!p.unambiguous)return
+        var sig=signature(p.members), matches=saved.filter(function(id){
+            return signature(sets[id].members)===sig
+        })
+        // A referenced scene may have an intentional name. Never replace
+        // such a scene, or guess between multiple saved identities.
+        if(matches.length!==1||referenced[matches[0]]||sets[matches[0]].collectionOwned)return
+        var urls=p.urls.map(canonical)
+        if(saved.some(function(id){
+            return signature(sets[id].members)!==sig&&Object.keys(sets[id].members).some(function(k){
+                return urls.indexOf(canonical(sets[id].members[k]))>=0
+            })
+        }))return
+        var same=matches.find(function(id){return sets[id].name===p.suggestedName})
+        var row=same?savedRow(same,sets[same]):{id:"",name:p.suggestedName,members:p.members,included:true}
+        // Legacy provenance cannot be inferred. Offer explicit adoption only
+        // for a unique unreferenced exact match; native save rechecks it.
+        row.recoveryId=matches[0]
+        rows.push(row);seen[sig]=true
+        urls.forEach(function(u){used[u]=true})
+    })
+    saved.forEach(function(id) {
+        var m=sets[id].members,sig=signature(m)
+        if(seen[sig])return
+        seen[sig]=true
+        Object.keys(m).forEach(function(k){used[canonical(m[k])]=true})
+        rows.push(savedRow(id,sets[id]))
     })
     propose(files.filter(function(u) { return !used[canonical(u)] })).forEach(function(p) {
         if (p.status === "review") unmatched = unmatched.concat(p.urls)
         else if (p.existingId) rows.push(savedRow(p.existingId, sets[p.existingId]))
         else rows.push({id:"", name:p.name, members:p.members, included:true})
     })
-    rows.sort(function(a,b) { return a.name.localeCompare(b.name) })
+    rows.sort(function(a,b) { return compareSceneNames(a.name,b.name) })
     return {rows:rows, unmatched:unmatched}
 }
 

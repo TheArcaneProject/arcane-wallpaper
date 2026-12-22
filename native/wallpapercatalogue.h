@@ -273,7 +273,7 @@ public:
                 doc.insert("sets",sets);
             }
             if(!collectionDrafts.isEmpty()){
-                const auto sets=doc.value("sets").toObject();
+                auto sets=doc.value("sets").toObject();
                 auto collections=doc.value("collections").toObject();
                 for(const auto &value:collectionDrafts){
                     const auto draft=value.toMap();
@@ -288,6 +288,10 @@ public:
                             message=tr("A selected scene is missing or duplicated.");return false;
                         }
                         refs.append(id);
+                        if(created.contains(id)){
+                            auto scene=sets.value(id).toObject();
+                            scene.insert("collectionOwned",true);sets.insert(id,scene);
+                        }
                     }
                     for(const auto &value:draft.value("images").toList()){
                         const auto url=imageKey(value.toUrl());
@@ -352,7 +356,7 @@ public:
                     const auto id=QUuid::createUuid().toString(QUuid::WithoutBraces);
                     collections.insert(id,record);collectionIds.insert(key,id);
                 }
-                doc.insert("collections",collections);
+                doc.insert("collections",collections);doc.insert("sets",sets);
             }
             return true;
         });
@@ -467,7 +471,9 @@ public:
                 }
                 map.insert(it.key(),image);
             }
-            sets.insert(key,QJsonObject{{"name",name.trimmed()},{"members",map}});
+            auto record=sets.value(key).toObject();
+            record.insert("name",name.trimmed());record.insert("members",map);
+            sets.insert(key,record);
             doc.insert("sets",sets); return true;
         });
         return ok ? key : QString();
@@ -493,7 +499,11 @@ public:
             if(!collectionId.isEmpty()){
                 auto record=collections.value(collectionId).toObject();
                 auto refs=record.value("sets").toArray();
-                for(const auto &id:created)refs.append(id);
+                for(const auto &id:created){
+                    refs.append(id);
+                    auto scene=sets.value(id).toObject();
+                    scene.insert("collectionOwned",true);sets.insert(id,scene);
+                }
                 record.insert("sets",refs);collections.insert(collectionId,record);
                 doc.insert("collections",collections);
             }
@@ -557,7 +567,8 @@ public:
                 if(url.isEmpty()){message=tr("Collection images must be absolute local image paths.");return false;}
                 if(!urls.contains(url))urls.append(url);
             }
-            const auto sets=doc.value("sets").toObject();
+            auto sets=doc.value("sets").toObject();
+            const auto oldRefs=collections.value(key).toObject().value("sets").toArray();
             for(const auto &set:setIds){
                 if(!sets.contains(set)){message=tr("A selected wallpaper set no longer exists.");return false;}
                 if(!refs.contains(set))refs.append(set);
@@ -594,12 +605,13 @@ public:
             if(!orderedImages.isEmpty())record.insert("imageOrder",orderedImages);
             if(!orderedSets.isEmpty())record.insert("setOrder",orderedSets);
             collections.insert(key,record);
-            doc.insert("collections",collections);return true;
+            pruneCollectionScenes(sets,collections,oldRefs);
+            doc.insert("collections",collections);doc.insert("sets",sets);return true;
         });
         return ok?key:QString();
     }
     // Matrix save: one locked transaction for row records, collection membership and order.
-    // Existing rows retain their IDs; detaching a row never deletes its global record.
+    // Existing rows retain their IDs; only explicitly collection-owned, unreferenced rows are pruned.
     // Unchanged legacy rows can have different membership or unavailable files.
     Q_INVOKABLE QString saveMonitorMatrix(const QString &id,const QVariantMap &expected,
             const QVariantMap &expectedRows,const QString &name,QStringList columns,
@@ -657,9 +669,20 @@ public:
                     map.insert(it.key(),url);
                 }
                 const auto previous=sets.value(rowId).toObject();
+                const bool adopt=row.value("adopt").toBool();
+                if(adopt){
+                    if(rowId.isEmpty()||previous.value("collectionOwned").toBool()||
+                       previous.value("members").toObject()!=map){
+                        message=tr("The scene to reuse has changed. Review the set again.");return false;
+                    }
+                    for(const auto &value:collections)
+                        if(value.toObject().value("sets").toArray().contains(rowId)){
+                            message=tr("The scene now belongs to another set. Review the set again.");return false;
+                        }
+                }
                 const bool unchanged=!rowId.isEmpty()&&previous.value("name").toString()==label&&
                     previous.value("members").toObject()==map;
-                if(!unchanged){
+                if(!unchanged||adopt){
                     if(label.isEmpty()||map.keys()!=columns){
                         message=tr("Complete every display cell before saving a new or edited row.");return false;
                     }
@@ -672,6 +695,7 @@ public:
                         }
                         used.insert(url);
                     }
+                    const bool newlyCreated=rowId.isEmpty();
                     if(!rowId.isEmpty()){
                         for(auto it=collections.begin();it!=collections.end();++it)
                             if(it.key()!=key&&it.value().toObject().value("sets").toArray().contains(rowId)){
@@ -680,6 +704,7 @@ public:
                     }else rowId=QUuid::createUuid().toString(QUuid::WithoutBraces);
                     auto updated=previous;
                     updated.insert("name",label);updated.insert("members",map);
+                    if(newlyCreated||adopt)updated.insert("collectionOwned",true);
                     sets.insert(rowId,updated);
                 }
                 refs.append(rowId);
@@ -724,6 +749,7 @@ public:
                 rememberMonitorImages(rule,refs,sets);record.insert("monitorFolder",rule);
             }
             collections.insert(key,record);
+            pruneCollectionScenes(sets,collections,oldRefs);
             doc.insert("sets",sets);doc.insert("collections",collections);return true;
         });
         return ok?key:QString();
@@ -838,12 +864,15 @@ public:
             rememberMonitorImages(rule,refs,sets);
             auto order=record.value("setOrder").toArray();
             for(const auto &entry:monitorFolderRows(rule.toVariantMap(),files)){
-                const auto row=QJsonObject::fromVariantMap(entry.toMap());
+                auto row=QJsonObject::fromVariantMap(entry.toMap());
                 const auto members=row.value("members").toObject();
                 QString key;
                 for(auto it=sets.constBegin();it!=sets.constEnd();++it)
                     if(it.value().toObject().value("members").toObject()==members){key=it.key();break;}
-                if(key.isEmpty()){key=QUuid::createUuid().toString(QUuid::WithoutBraces);sets.insert(key,row);}
+                if(key.isEmpty()){
+                    key=QUuid::createUuid().toString(QUuid::WithoutBraces);
+                    row.insert("collectionOwned",true);sets.insert(key,row);
+                }
                 if(!refs.contains(key)){refs.append(key);if(record.contains("setOrder"))order.append(key);added=true;}
             }
             rememberMonitorImages(rule,refs,sets);
@@ -894,7 +923,11 @@ private:
             if(!affected.isEmpty())doc.insert("rotationGroups",groups);
             for(const auto &key:displays)bindings.remove(key);
             if(!displays.isEmpty())doc.insert("displayCollections",bindings);
-            collections.remove(id);doc.insert("collections",collections);
+            const auto removedRefs=collections.value(id).toObject().value("sets").toArray();
+            collections.remove(id);
+            auto sets=doc.value("sets").toObject();
+            pruneCollectionScenes(sets,collections,removedRefs);
+            doc.insert("collections",collections);doc.insert("sets",sets);
             return true;
         });
     }
@@ -1236,6 +1269,19 @@ private:
             || !QDir::isAbsolutePath(url.toLocalFile())) return {};
         return QUrl::fromLocalFile(QDir::cleanPath(url.toLocalFile())).toString(QUrl::FullyEncoded);
     }
+    // Never infer legacy ownership from a name or missing file. Only scenes
+    // created for a collection or explicitly adopted may be removed when
+    // the last reference disappears.
+    static void pruneCollectionScenes(QJsonObject &sets,const QJsonObject &collections,const QJsonArray &candidates){
+        QSet<QString> referenced;
+        for(const auto &record:collections)
+            for(const auto &ref:record.toObject().value("sets").toArray())referenced.insert(ref.toString());
+        for(const auto &ref:candidates){
+            const auto id=ref.toString();
+            if(!referenced.contains(id)&&sets.value(id).toObject().value("collectionOwned").toBool())
+                sets.remove(id);
+        }
+    }
     // Shared with the library's explicit companion batch save.
     static bool appendCompanionSet(QJsonObject &sets,const QJsonObject &displays,const QString &label,
             const QVariantMap &members,QStringList &created,QString &message) {
@@ -1385,6 +1431,7 @@ private:
             if (!validId(it.key()) || !it.value().isObject() || !v.value("name").isString()
                 || v.value("name").toString().trimmed().isEmpty() || !v.value("members").isObject()
                 || members.size()<2) return false;
+            if(v.contains("collectionOwned")&&!v.value("collectionOwned").isBool())return false;
             for (auto m=members.begin(); m!=members.end(); ++m) {
                 const QString url=m.value().toString();
                 if (!displays.contains(m.key()) || !m.value().isString() || url.isEmpty() || imageKey(QUrl(url))!=url) return false;

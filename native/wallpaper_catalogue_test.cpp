@@ -422,14 +422,14 @@ int main(int argc,char **argv) {
         {matrixRow(ids[1],"Updated",pairB),matrixRow(ids[0],"Opening",pairA)},"custom")!=matrixId||
         matrixRows().value(ids[1]).toMap().value("name").toString()!="Updated")return 125;
     if(!matrixRejected(matrixRecord(),firstRows,reversed,{m1,m2}))return 126;
-    // Keep detached rows globally, and protect a running group from an empty pool.
+    // Remove unshared collection-owned rows, and protect a running group from an empty pool.
     if(!matrix.setDisplayCollection(m1,"",matrixId)||!matrix.setDisplayCollection(m2,"",matrixId))return 129;
     const auto group=matrix.startSynchronisedPlayback({m1,m2},matrixId,5);
     if(group.isEmpty()||!matrixRejected(matrixRecord(),matrixRows(),{},{m1,m2}))return 127;
     const auto beforeDetach=matrix.data();
     if(matrix.saveMonitorMatrix(matrixId,matrixRecord(),matrixRows(),"Matrix",{m1,m2},
         {matrixRow(ids[0],"Opening",pairA)},"custom")!=matrixId||!matrixPeer.reload()||
-        matrixRows().size()!=2||matrix.data().value("rotationGroups")!=beforeDetach.value("rotationGroups")||
+        matrixRows().size()!=1||matrixRows().contains(ids[1])||matrix.data().value("rotationGroups")!=beforeDetach.value("rotationGroups")||
         matrixPeer.data()!=matrix.data())return 128;
     // Renaming an active arrangement must preserve every other catalogue field.
     const auto beforeRename=matrix.data();
@@ -505,7 +505,37 @@ int main(int argc,char **argv) {
     auto activeSnapshot=matrix.data().value("rotationGroups").toMap().value(group).toMap();
     if(activeGroup!=group||!matrix.removeReviewedCollection(shared,activeSource,{{group,activeSnapshot}},{}))return 141;
     activeSnapshot.remove("collectionId");
-    if(matrix.data().value("rotationGroups").toMap().value(group).toMap()!=activeSnapshot)return 142;
+    if(matrix.data().value("rotationGroups").toMap().value(group).toMap()!=activeSnapshot||
+       !matrixRows().isEmpty())return 142;
+
+    // Legacy records have no ownership evidence. Adopt only an explicitly
+    // reviewed, unchanged and unreferenced scene, without creating duplicates.
+    const auto legacyScene=matrix.saveSet("","Scene 9",pairA);
+    const auto standaloneScene=matrix.saveSet("","Standalone",pairB);
+    const auto legacySnapshot=matrixRows();
+    auto adoption=matrixRow(legacyScene,"06 - Polyjuice Problems",pairA);
+    adoption.insert("adopt",true);
+    auto staleAdoption=matrixRow(legacyScene,"Wrong members",pairB);
+    staleAdoption.insert("adopt",true);
+    if(!matrix.saveMonitorMatrix("",{},legacySnapshot,"Invalid",{m1,m2},{staleAdoption},"filename").isEmpty()||
+       matrixRows()!=legacySnapshot)return 151;
+    const auto legacyOwner=matrix.saveCollection("",{},"Legacy owner",{}, {legacyScene});
+    if(legacyOwner.isEmpty()||
+       !matrix.saveMonitorMatrix("",{},legacySnapshot,"Invalid",{m1,m2},{adoption},"filename").isEmpty()||
+       matrixRows()!=legacySnapshot)return 152;
+    const auto legacyRecord=matrix.data().value("collections").toMap().value(legacyOwner).toMap();
+    if(!matrix.removeCollection(legacyOwner,legacyRecord)||matrixRows()!=legacySnapshot)return 153;
+    const auto recovered=matrix.saveMonitorMatrix("",{},legacySnapshot,"Recovered",{m1,m2},
+        {adoption,matrixRow(standaloneScene,"Standalone",pairB)},"filename");
+    const auto recoveryRecord=matrix.data().value("collections").toMap().value(recovered).toMap();
+    if(recovered.isEmpty()||matrixRows().size()!=2||
+       recoveryRecord.value("sets").toStringList()!=QStringList{legacyScene,standaloneScene}||
+       matrixRows().value(legacyScene).toMap().value("name").toString()!="06 - Polyjuice Problems"||
+       !matrixRows().value(legacyScene).toMap().value("collectionOwned").toBool()||
+       matrixRows().value(standaloneScene)!=legacySnapshot.value(standaloneScene))return 154;
+    if(!matrix.removeCollection(recovered,recoveryRecord)||!matrixPeer.reload()||
+       matrixRows().contains(legacyScene)||matrixRows().value(standaloneScene)!=legacySnapshot.value(standaloneScene)||
+       matrixPeer.data()!=matrix.data()||!QFileInfo::exists(ma.toLocalFile())||!QFileInfo::exists(mb.toLocalFile()))return 155;
     QLockFile lock(path+".lock");
     if (!lock.tryLock() || a.setSetupCompleted(false) ||
         a.saveSetupEdits(a.data(),{{d1,"Locked"}},false,{})) return 18;
