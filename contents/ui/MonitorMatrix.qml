@@ -320,7 +320,7 @@ Item {
                 width:recoveryScroll.availableWidth
                 wrapMode:Text.WordWrap
                 textFormat:Text.PlainText
-                text:qsTr("These scenes already exist but do not belong to a saved set. Reuse them with the names shown in your draft and manage them as part of this set. They will be removed if their last set is deleted; original wallpapers will always be kept. Alternatively, keep the old scenes separate.")+"\n\n"+
+                text:qsTr("These scenes already exist but do not belong to a saved set. Reuse them with the names shown in your draft and manage them as part of this set. They will be removed if their last set is deleted; original wallpapers will always be kept. Alternatively, keep the old records unchanged; a renamed draft will become a separate scene.")+"\n\n"+
                      recoverScenes.candidates.map(function(row){
                          var old=root.snapshots[row.recoveryId].name
                          return old===row.name?old:old+" → "+row.name

@@ -68,7 +68,10 @@ function folderRows(files, sets, canonical, propose, collections) {
     })
     // Work from the entire selected scope, not just the leftovers of saved
     // records. Do not override a different, explicitly saved mapping.
-    propose(files).forEach(function(p){
+    // Normal new imports and sets with only referenced scenes do not need
+    // the recovery pass. Avoid a second discovery over the full library.
+    var hasLegacy=saved.some(function(id){return !referenced[id]&&!sets[id].collectionOwned})
+    ;(hasLegacy?propose(files):[]).forEach(function(p){
         if(p.evidence!=="folder"||!p.unambiguous)return
         var sig=signature(p.members), matches=saved.filter(function(id){
             return signature(sets[id].members)===sig

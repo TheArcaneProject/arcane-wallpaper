@@ -503,7 +503,7 @@ Item {
             var g=links.groups[key]
             return g.name+(g.enabled?qsTr(" (active)"):qsTr(" (inactive)"))
         })
-        if(names.length)lines.push(qsTr("These arrangements will use All compatible sets. Active arrangements will keep playing and inactive ones will stay off.")+"\n• "+names.join("\n• "))
+        if(names.length)lines.push(qsTr("These arrangements will use All Compatible Scenes. Active arrangements will keep playing if compatible scenes remain; inactive ones will stay off.")+"\n• "+names.join("\n• "))
         if(links.displays.length)lines.push(qsTr("Independent playback will return to folder rotation on %1.").arg(links.displays.map(function(key){return win.displayLabel(key)}).join(", ")))
         lines.push(qsTr("Original wallpapers, standalone scenes and scenes shared with other sets will be kept. Scenes managed only by this set will be removed."))
         confirmDelete.prompt=lines.join("\n\n")

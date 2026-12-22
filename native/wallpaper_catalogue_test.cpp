@@ -512,29 +512,29 @@ int main(int argc,char **argv) {
     // reviewed, unchanged and unreferenced scene, without creating duplicates.
     const auto legacyScene=matrix.saveSet("","Scene 9",pairA);
     const auto standaloneScene=matrix.saveSet("","Standalone",pairB);
-    const auto legacySnapshot=matrixRows();
+    const auto recoverySnapshot=matrixRows();
     auto adoption=matrixRow(legacyScene,"06 - Polyjuice Problems",pairA);
     adoption.insert("adopt",true);
     auto staleAdoption=matrixRow(legacyScene,"Wrong members",pairB);
     staleAdoption.insert("adopt",true);
-    if(!matrix.saveMonitorMatrix("",{},legacySnapshot,"Invalid",{m1,m2},{staleAdoption},"filename").isEmpty()||
-       matrixRows()!=legacySnapshot)return 151;
+    if(!matrix.saveMonitorMatrix("",{},recoverySnapshot,"Invalid",{m1,m2},{staleAdoption},"filename").isEmpty()||
+       matrixRows()!=recoverySnapshot)return 151;
     const auto legacyOwner=matrix.saveCollection("",{},"Legacy owner",{}, {legacyScene});
     if(legacyOwner.isEmpty()||
-       !matrix.saveMonitorMatrix("",{},legacySnapshot,"Invalid",{m1,m2},{adoption},"filename").isEmpty()||
-       matrixRows()!=legacySnapshot)return 152;
+       !matrix.saveMonitorMatrix("",{},recoverySnapshot,"Invalid",{m1,m2},{adoption},"filename").isEmpty()||
+       matrixRows()!=recoverySnapshot)return 152;
     const auto legacyRecord=matrix.data().value("collections").toMap().value(legacyOwner).toMap();
-    if(!matrix.removeCollection(legacyOwner,legacyRecord)||matrixRows()!=legacySnapshot)return 153;
-    const auto recovered=matrix.saveMonitorMatrix("",{},legacySnapshot,"Recovered",{m1,m2},
+    if(!matrix.removeCollection(legacyOwner,legacyRecord)||matrixRows()!=recoverySnapshot)return 153;
+    const auto recovered=matrix.saveMonitorMatrix("",{},recoverySnapshot,"Recovered",{m1,m2},
         {adoption,matrixRow(standaloneScene,"Standalone",pairB)},"filename");
     const auto recoveryRecord=matrix.data().value("collections").toMap().value(recovered).toMap();
     if(recovered.isEmpty()||matrixRows().size()!=2||
        recoveryRecord.value("sets").toStringList()!=QStringList{legacyScene,standaloneScene}||
        matrixRows().value(legacyScene).toMap().value("name").toString()!="06 - Polyjuice Problems"||
        !matrixRows().value(legacyScene).toMap().value("collectionOwned").toBool()||
-       matrixRows().value(standaloneScene)!=legacySnapshot.value(standaloneScene))return 154;
+       matrixRows().value(standaloneScene)!=recoverySnapshot.value(standaloneScene))return 154;
     if(!matrix.removeCollection(recovered,recoveryRecord)||!matrixPeer.reload()||
-       matrixRows().contains(legacyScene)||matrixRows().value(standaloneScene)!=legacySnapshot.value(standaloneScene)||
+       matrixRows().contains(legacyScene)||matrixRows().value(standaloneScene)!=recoverySnapshot.value(standaloneScene)||
        matrixPeer.data()!=matrix.data()||!QFileInfo::exists(ma.toLocalFile())||!QFileInfo::exists(mb.toLocalFile()))return 155;
     QLockFile lock(path+".lock");
     if (!lock.tryLock() || a.setSetupCompleted(false) ||
