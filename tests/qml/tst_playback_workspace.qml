@@ -361,7 +361,15 @@ Item {
             var warmedNormal=normal.cachedItemFor(second.normal),warmedThird=third.cachedItemFor(second.third)
             var oldNormal=normal.currentItem
             var oldThird=third.currentItem
-            tryVerify(function(){return !!queue.itemAtIndex(1)})
+            // Capture the actual surviving scene after the ListView has
+            // applied the new queue, not a delegate from the previous test.
+            tryCompare(queue,"count",2)
+            queue.positionViewAtBeginning()
+            queue.forceLayout()
+            tryVerify(function(){
+                var firstRow=queue.itemAtIndex(0),secondRow=queue.itemAtIndex(1)
+                return firstRow&&firstRow.queueId==="scene2"&&secondRow&&secondRow.queueId==="scene3"
+            })
             var survivingQueueRow=queue.itemAtIndex(1)
             group=Object.assign({},group,{images:second,current:"scene2",setName:"Second",
                 upcomingRows:[{id:"scene3",name:"Third",images:first}],

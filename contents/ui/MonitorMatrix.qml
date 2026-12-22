@@ -24,7 +24,7 @@ Item {
     property var rows: []
     property var unmatched: []
     property bool showUnmatched: false
-    onRemainingChanged: if(tray)tray.replaceCandidates(remaining)
+    onRemainingChanged: if(tray&&tray.readyForCandidates)tray.replaceCandidates(remaining)
     readonly property var remaining: {
         var placed = Object.create(null)
         rows.forEach(function(r) {
@@ -583,73 +583,82 @@ Item {
             text:qsTr("Unmatched wallpapers — drag into an editable scene, or right-click to add an empty scene. Nothing is paired without sufficient evidence.")
             color:Native.Appearance.colors.muted
         }
-        ListView {
-            id: tray
-            objectName:"matrixUnmatchedTray"
-            visible: root.showUnmatched && count > 0
-            Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(180,Math.max(112,root.height*0.18))
-            orientation: ListView.Horizontal
-            clip: true
-            spacing: 6
-            model: []
-            // The array model is rebuilt as candidates are assigned. Preserve
-            // the relative scroll offset, clamping it to the new content.
-            property int revision:0
-            function clampOffset(offset){
-                contentX=originX+Math.max(0,Math.min(offset,contentWidth-width))
-            }
-            function replaceCandidates(urls){
-                var offset=count>0?contentX-originX:0
-                var token=++revision
-                model=urls
-                Qt.callLater(function(){
-                    if(token!==revision)return
-                    forceLayout()
-                    clampOffset(offset)
-                })
-            }
-            Component.onCompleted:replaceCandidates(root.remaining)
-            ScrollTooltipGuard {id:trayTipGuard;viewport:tray}
-            QQC.ScrollBar.horizontal: QQC.ScrollBar {objectName:"matrixUnmatchedScrollbar";policy:QQC.ScrollBar.AsNeeded}
-            SceneContextArea {
-                objectName:"matrixUnmatchedContextArea"
-                parent:tray
+        Item {
+            visible:root.showUnmatched&&tray.count>0
+            Layout.fillWidth:true
+            Layout.preferredHeight:Math.min(180,Math.max(112,root.height*0.18))
+            ListView {
+                id: tray
+                objectName:"matrixUnmatchedTray"
                 anchors.fill:parent
-                wheelTarget:tray
-            }
-            delegate: Item {
-                id: candidate
-                required property string modelData
-                required property int index
-                width: Math.max(160,tray.height*1.65)
-                height: Math.max(98,tray.height-14)
-                ArcanePreview {
-                    width: parent.width
-                    height: parent.height-24
-                    originalSource: candidate.modelData
-                    previewEdge:256
-                    asynchronous: true
-                    fillMode: Image.PreserveAspectFit
-                    ArtworkHoverDetails {
-                        anchors.fill:parent;artworkUrl:candidate.modelData;engine:root.engine
-                        detailsFor:root.artworkDetailsFor
-                        extraMetadata:metadata.details[candidate.modelData]||{}
-                        scrollGuard:trayTipGuard;suspended:tray.moving||candidateDrag.pressed||sceneMenu.visible
+                orientation: ListView.Horizontal
+                clip: true
+                spacing: 6
+                model: []
+                // The array model is rebuilt as candidates are assigned. Preserve
+                // the relative scroll offset, clamping it to the new content.
+                property bool readyForCandidates:false
+                property real pendingOffset:0
+                function clampOffset(offset){
+                    contentX=originX+Math.max(0,Math.min(offset,contentWidth-width))
+                }
+                function scrollByWheel(delta){
+                    restoreTrayOffset.stop()
+                    cancelFlick()
+                    clampOffset(contentX-originX-delta)
+                }
+                function replaceCandidates(urls){
+                    if(!restoreTrayOffset.running)pendingOffset=count>0?contentX-originX:0
+                    model=urls
+                    restoreTrayOffset.restart()
+                }
+                // The timer belongs to the editor and is cancelled on destruction.
+                Timer {
+                    id:restoreTrayOffset
+                    interval:0
+                    onTriggered:{tray.forceLayout();tray.clampOffset(tray.pendingOffset)}
+                }
+                Component.onCompleted:{readyForCandidates=true;replaceCandidates(root.remaining)}
+                ScrollTooltipGuard {id:trayTipGuard;viewport:tray}
+                QQC.ScrollBar.horizontal: QQC.ScrollBar {objectName:"matrixUnmatchedScrollbar";policy:QQC.ScrollBar.AsNeeded}
+                delegate: Item {
+                    id: candidate
+                    required property string modelData
+                    required property int index
+                    width: Math.max(160,tray.height*1.65)
+                    height: Math.max(98,tray.height-14)
+                    ArcanePreview {
+                        width: parent.width
+                        height: parent.height-24
+                        originalSource: candidate.modelData
+                        previewEdge:256
+                        asynchronous: true
+                        fillMode: Image.PreserveAspectFit
+                        ArtworkHoverDetails {
+                            anchors.fill:parent;artworkUrl:candidate.modelData;engine:root.engine
+                            detailsFor:root.artworkDetailsFor
+                            extraMetadata:metadata.details[candidate.modelData]||{}
+                            scrollGuard:trayTipGuard;suspended:tray.moving||candidateDrag.pressed||sceneMenu.visible
+                        }
+                    }
+                    QQC.Label {
+                        anchors.bottom: parent.bottom
+                        width: parent.width
+                        elide: Text.ElideMiddle
+                        text: root.engine.filenameFor(candidate.modelData)
+                    }
+                    MatrixDrag {
+                        id:candidateDrag
+                        rowNumber: candidate.index
+                        imageUrl: candidate.modelData
+                        hoverEnabled: true
                     }
                 }
-                QQC.Label {
-                    anchors.bottom: parent.bottom
-                    width: parent.width
-                    elide: Text.ElideMiddle
-                    text: root.engine.filenameFor(candidate.modelData)
-                }
-                MatrixDrag {
-                    id:candidateDrag
-                    rowNumber: candidate.index
-                    imageUrl: candidate.modelData
-                    hoverEnabled: true
-                }
+            }
+            SceneContextArea {
+                objectName:"matrixUnmatchedContextArea"
+                anchors.fill:parent
+                wheelTarget:tray
             }
         }
         QQC.Label {
@@ -714,8 +723,7 @@ Item {
             var angle=event.angleDelta.x||event.angleDelta.y
             var delta=pixels||angle/120*80
             if(!delta){event.accepted=false;return}
-            wheelTarget.cancelFlick()
-            wheelTarget.clampOffset(wheelTarget.contentX-wheelTarget.originX-delta)
+            wheelTarget.scrollByWheel(delta)
             event.accepted=true
         }
         onClicked:function(mouse){

@@ -125,8 +125,11 @@ Item {
             review.unmatched=candidates
             review.showUnmatched=true
             var tray=findChild(review,"matrixUnmatchedTray")
-            verify(tray)
-            tryVerify(function(){return tray.visible&&tray.count===20&&tray.contentWidth>tray.width*2})
+            var overlay=findChild(review,"matrixUnmatchedContextArea")
+            verify(tray&&overlay)
+            tryVerify(function(){return tray.visible&&overlay.visible&&overlay.enabled&&tray.width>0&&
+                overlay.width===tray.width&&overlay.height===tray.height&&tray.count===20&&tray.contentWidth>tray.width*2})
+            wait(50) // Let the model's initial layout and offset restoration settle.
             var before=tray.contentX
             mouseWheel(tray,tray.width/2,tray.height/2,0,-480)
             tryVerify(function(){return tray.contentX>before+100},5000,"Vertical wheel should scroll unmatched artwork horizontally")
@@ -139,9 +142,12 @@ Item {
             verify(findChild(tray,"matrixUnmatchedScrollbar"))
             mouseWheel(tray,tray.width/2,tray.height/2,0,-480)
             tryVerify(function(){return tray.contentX-tray.originX>100})
-            var candidate=tray.itemAt(tray.contentX+tray.width/2,tray.contentY+40)
-            var cell=findChild(review,"matrixCell_0_b")
-            verify(candidate&&cell&&cell.visible)
+            var candidate,cell
+            tryVerify(function(){
+                candidate=tray.itemAt(tray.contentX+tray.width/2,tray.contentY+40)
+                cell=findChild(review,"matrixCell_0_b")
+                return candidate&&cell&&cell.visible&&cell.width>0&&cell.height>0
+            })
             var source=tray.mapToItem(candidate,tray.width/2,40)
             var target=cell.mapToItem(candidate,cell.width/2,cell.height/2)
             var url=candidate.modelData
