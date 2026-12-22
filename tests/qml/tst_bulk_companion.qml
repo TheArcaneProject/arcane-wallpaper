@@ -113,6 +113,43 @@ Item {
             mouseMove(viewport,Math.round(viewport.width-3),Math.round(viewport.height-3))
             tryVerify(function(){return !target.popupActive})
         }
+        function test_unmatchedTrayWheel() {
+            var review=createTemporaryObject(reviewComponent,host,{width:760,height:700})
+            verify(review)
+            review.displays=[{id:"a",width:3440,height:1440},{id:"b",width:2560,height:1440}]
+            review.columns=["a","b"]
+            review.phase="review"
+            review.rows=[{id:"",name:"Manual",members:{},included:true}]
+            var candidates=[]
+            for(var i=0;i<20;i++)candidates.push("file:///unmatched/Wallpaper-"+i+".png")
+            review.unmatched=candidates
+            review.showUnmatched=true
+            var tray=findChild(review,"matrixUnmatchedTray")
+            verify(tray)
+            tryVerify(function(){return tray.visible&&tray.count===20&&tray.contentWidth>tray.width*2})
+            var before=tray.contentX
+            mouseWheel(tray,tray.width/2,tray.height/2,0,-480)
+            tryVerify(function(){return tray.contentX>before+100},5000,"Vertical wheel should scroll unmatched artwork horizontally")
+            var scrolled=tray.contentX-tray.originX
+            review.assign(0,"a",candidates[0])
+            tryCompare(tray,"count",19)
+            tryVerify(function(){return Math.abs(tray.contentX-tray.originX-scrolled)<2})
+            mouseWheel(tray,tray.width/2,tray.height/2,480,0)
+            tryVerify(function(){return tray.contentX-tray.originX<scrolled})
+            verify(findChild(tray,"matrixUnmatchedScrollbar"))
+            mouseWheel(tray,tray.width/2,tray.height/2,0,-480)
+            tryVerify(function(){return tray.contentX-tray.originX>100})
+            var candidate=tray.itemAt(tray.contentX+tray.width/2,tray.contentY+40)
+            var cell=findChild(review,"matrixCell_0_b")
+            verify(candidate&&cell&&cell.visible)
+            var source=tray.mapToItem(candidate,tray.width/2,40)
+            var target=cell.mapToItem(candidate,cell.width/2,cell.height/2)
+            var url=candidate.modelData
+            mouseDrag(candidate,Math.round(source.x),Math.round(source.y),
+                      Math.round(target.x-source.x),Math.round(target.y-source.y),Qt.LeftButton)
+            tryCompare(tray,"count",18)
+            compare(review.rows[0].members.b,url)
+        }
         function test_bulkWorkflow() {
             verify(catalogue.filePath.indexOf(testFixture.config + "/") === 0,
                    "Refusing to write outside the temporary catalogue")

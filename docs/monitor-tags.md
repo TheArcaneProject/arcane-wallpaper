@@ -1,10 +1,10 @@
 # Monitor tagging
 
-Set a monitor tag in Desktop and Wallpaper → Arcane Wallpaper settings on each desktop. Use `21x9` on the ultrawide display and `16x9` on the other. Both may point at the same local folder.
+Open Displays, select a registered display and choose **Monitor Tags…** from its actions menu. Use `21x9` on the ultrawide display and `16x9` on the other, or leave tags blank for automatic aspect-ratio matching in scene discovery. No fallback folder is required and the rotation interval and saved sets are not changed. Legacy Duo playback must be disabled before changing its linked tags.
 
 Matching is case-insensitive, literal, and restricted to filename tokens (not folder names or extensions). Blank tags preserve unrestricted rotation. Tagged desktops exclude untagged files and files that only match another tag. Wallhaven is unchanged. The library, manual selection, slideshow and navigation use the same filtered catalogue. If no files match, the wallpaper is blank rather than falling back to an incorrect tag.
 
-Tags are saved in Plasma's per-desktop wallpaper configuration. This is not a persistent physical-monitor identity registry, and changes to monitor layout or activities may require reconfiguration. Recursive folders and synchronised pairs are not implemented here.
+Tags are saved in Plasma's per-desktop wallpaper configuration. This is not a persistent physical-monitor identity registry, and changes to monitor layout or activities may require reconfiguration. Tags can also identify artwork during multi-monitor scene discovery. Changes do not rewrite existing saved scene mappings or folder-link rules.
 
 ## Tests
 

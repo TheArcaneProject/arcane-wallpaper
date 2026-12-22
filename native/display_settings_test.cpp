@@ -48,6 +48,21 @@ int main(int argc,char **argv) {
     patch.insert("seconds",4);if(DisplaySettings::validateEdit(a,patch).isEmpty())return 21;
     patch.insert("seconds",86400);if(!DisplaySettings::validateEdit(a,patch).isEmpty())return 22;
     patch.insert("seconds",86401);if(DisplaySettings::validateEdit(a,patch).isEmpty())return 23;
+    const QVariantMap tags{{"monitorTag","21x9"},{"companionTag","16x9"}};
+    auto noFolder=a;noFolder.insert("folder",QString());
+    if(!DisplaySettings::validateEdit(noFolder,tags).isEmpty())return 24;
+    noFolder.insert("folder",dir.filePath("offline"));
+    if(!DisplaySettings::validateEdit(noFolder,tags).isEmpty())return 25;
+    if(!DisplaySettings::validateEdit(noFolder,{{"monitorTag",""},{"companionTag",""}}).isEmpty())return 26;
+    noFolder.insert("sourceMode",1);
+    if(!DisplaySettings::validateEdit(noFolder,tags).isEmpty())return 27;
+    noFolder.insert("linked",true);
+    if(DisplaySettings::validateEdit(noFolder,tags).isEmpty())return 28;
+    if(DisplaySettings::validateEdit({},tags).isEmpty())return 29;
+    noFolder.insert("linked",false);noFolder.insert("sourceMode",0);
+    auto invalid=tags;invalid.insert("seconds",5);
+    if(DisplaySettings::validateEdit(noFolder,invalid).isEmpty())return 30;
+    if(DisplaySettings::validateEdit(noFolder,{{"monitorTag","21x9"}}).isEmpty())return 31;
     qInfo()<<"Display settings checks passed";
     return 0;
 }

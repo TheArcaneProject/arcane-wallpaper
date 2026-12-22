@@ -76,14 +76,14 @@ assert.deepEqual(Array.from(m.initialColumns([{members:{a:"a",missing:"x"}}],thr
 const library = [
     ["01 - The Professors", "01-Professor Blossom - Potions Classroom", "02-Professor Belladonna - Defence Against the Dark Arts"],
     ["02 - Hogwarts After Dark", "03-Moonlit Broomstick Race", "04-Hogwarts by Moonlight"],
-    ["03 - Scene", "05-Wide", "06-Regular"],
-    ["04 - Scene", "07-Wide", "08-Regular"],
-    ["05 - Scene", "09-Wide", "10-Regular"],
+    ["03 - The Moonbound Twins", "05-The Moonlit Transformation", "06-The Nightshade Transformation"],
+    ["04 - Children of the Moon", "07-The Children of the Moon", "08-The Forest Never Sleeps"],
+    ["05 - The Whomping Willow", "09-A Lesson in Applied Herbology", "10-Defence Against the Dark Tree"],
     ["06 - Polyjuice Problems", "11-Experimental Brewing", "12-I Drank It"],
-    ["07 - Scene", "13-Wide", "14-Regular"],
-    ["08 - Scene", "15-Wide", "16-Regular"],
+    ["07 - The Restricted Section", "13-Secrets Between the Pages", "14-Forbidden Knowledge"],
+    ["08 - Gringotts", "15-A Sensible Investment", "16-A Matter of Persuasion"],
     ["09 - Christmas Shopping", "17-Christmas in Diagon Alley", "18-Christmas in Knockturn Alley"],
-    ["10 - Scene", "19-Wide", "20-Regular"]
+    ["10 - The Dark Wizard Incursion", "19-The Unwelcome Visitors", "20-Defence Against the Dark Arts"]
 ].map(([folder,wide,regular])=>({
     folder, a:"file:///wall/Hogwarts/"+encodeURIComponent(folder)+"/"+encodeURIComponent(wide+"-21x9.png"),
     b:"file:///wall/Hogwarts/"+encodeURIComponent(folder)+"/"+encodeURIComponent(regular+"-16x9.png")
@@ -104,9 +104,10 @@ library.forEach((row,i)=>{
 function hogwartsRows(files=hogwarts, displays=untaggedScreens, assigned=()=>[], existing={}){
     return m.folderRows(files,existing,u=>u,urls=>m.bulkProposals(urls,displays,existing,assigned,imageDetails,layoutContext.bestFit,u=>u))
 }
-const hogwartsResult=hogwartsRows()
+const hogwartsResult=hogwartsRows(hogwarts.slice().reverse())
 assert.equal(hogwartsResult.rows.length,10)
 assert.equal(hogwartsResult.unmatched.length,0)
+assert.deepEqual(Array.from(hogwartsResult.rows,r=>r.name),library.map(r=>r.folder))
 for(const row of library){
     const scene=hogwartsResult.rows.find(r=>r.name===row.folder)
     assert.ok(scene, row.folder)

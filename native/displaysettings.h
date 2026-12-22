@@ -49,8 +49,12 @@ inline QString validateSetMember(const QVariantMap &settings,bool ready,const QU
     return {};
 }
 inline QString validateEdit(const QVariantMap &old,const QVariantMap &patch) {
-    if (old.value("sourceMode").toInt()!=0) return QObject::tr("Only local folder settings can be edited here.");
+    if (old.isEmpty()) return QObject::tr("Display settings are unavailable.");
     if (old.value("linked").toBool()) return QObject::tr("Disable linked playback before changing individual settings.");
+    // Tags describe a display independently of its fallback folder or interval.
+    if (patch.size()==2 && patch.contains("monitorTag") && patch.contains("companionTag"))
+        return {};
+    if (old.value("sourceMode").toInt()!=0) return QObject::tr("Only local folder settings can be edited here.");
     if (patch.size()!=5 || !patch.contains("folder") || !patch.contains("monitorTag") ||
         !patch.contains("companionTag") || !patch.contains("recursive") ||
         (!patch.contains("minutes")&&!patch.contains("seconds")))

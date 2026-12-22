@@ -380,6 +380,16 @@ WallpaperItem {
         if (!initialized) return
         if (patch.linked!==undefined) {
             wallpaper.configuration.LinkedPlayback=patch.linked
+        } else if(patch.monitorTag!==undefined&&patch.companionTag!==undefined&&patch.folder===undefined){
+            // Save tags alone; do not change the fallback source, timer or set.
+            if(linkedRequested)return
+            runPlaybackBatch(function(){
+                wallpaper.configuration.MonitorTag=patch.monitorTag
+                wallpaper.configuration.CompanionTag=patch.companionTag
+                requestConfigurationWrite()
+                refreshLibrary()
+            })
+            return
         } else if(patch.seconds!==undefined&&patch.folder===undefined){
             if(sourceMode!==0||linkedRequested||groupActive)return
             setRotationSeconds(patch.seconds)

@@ -24,6 +24,7 @@ Item {
     property var rows: []
     property var unmatched: []
     property bool showUnmatched: false
+    onRemainingChanged: if(tray)tray.replaceCandidates(remaining)
     readonly property var remaining: {
         var placed = Object.create(null)
         rows.forEach(function(r) {
@@ -476,6 +477,7 @@ Item {
                         model: root.monitors
                         delegate: Rectangle {
                             id: cell
+                            objectName:"matrixCell_"+line.index+"_"+modelData.id
                             required property var modelData
                             readonly property string url: line.modelData.members[modelData.id] || ""
                             Layout.preferredWidth: root.columnWidth(modelData)
@@ -583,19 +585,38 @@ Item {
         }
         ListView {
             id: tray
+            objectName:"matrixUnmatchedTray"
             visible: root.showUnmatched && count > 0
             Layout.fillWidth: true
             Layout.preferredHeight: Math.min(180,Math.max(112,root.height*0.18))
             orientation: ListView.Horizontal
             clip: true
             spacing: 6
-            model: root.remaining
+            model: []
+            // The array model is rebuilt as candidates are assigned. Preserve
+            // the relative scroll offset, clamping it to the new content.
+            property int revision:0
+            function clampOffset(offset){
+                contentX=originX+Math.max(0,Math.min(offset,contentWidth-width))
+            }
+            function replaceCandidates(urls){
+                var offset=count>0?contentX-originX:0
+                var token=++revision
+                model=urls
+                Qt.callLater(function(){
+                    if(token!==revision)return
+                    forceLayout()
+                    clampOffset(offset)
+                })
+            }
+            Component.onCompleted:replaceCandidates(root.remaining)
             ScrollTooltipGuard {id:trayTipGuard;viewport:tray}
-            QQC.ScrollBar.horizontal: QQC.ScrollBar {}
+            QQC.ScrollBar.horizontal: QQC.ScrollBar {objectName:"matrixUnmatchedScrollbar";policy:QQC.ScrollBar.AsNeeded}
             SceneContextArea {
                 objectName:"matrixUnmatchedContextArea"
                 parent:tray
                 anchors.fill:parent
+                wheelTarget:tray
             }
             delegate: Item {
                 id: candidate
@@ -684,9 +705,19 @@ Item {
         z:2
         enabled:root.phase==="review"
         acceptedButtons:Qt.RightButton
-        scrollGestureEnabled:false
+        property var wheelTarget:null
+        scrollGestureEnabled:!!wheelTarget
         onPressed:function(mouse){if(mouse.button!==Qt.RightButton)mouse.accepted=false}
-        onWheel:function(event){event.accepted=false}
+        onWheel:function(event){
+            if(!wheelTarget||wheelTarget.contentWidth<=wheelTarget.width){event.accepted=false;return}
+            var pixels=event.pixelDelta.x||event.pixelDelta.y
+            var angle=event.angleDelta.x||event.angleDelta.y
+            var delta=pixels||angle/120*80
+            if(!delta){event.accepted=false;return}
+            wheelTarget.cancelFlick()
+            wheelTarget.clampOffset(wheelTarget.contentX-wheelTarget.originX-delta)
+            event.accepted=true
+        }
         onClicked:function(mouse){
             if(mouse.button===Qt.RightButton)
                 root.openSceneMenu(area,mouse.x,mouse.y)

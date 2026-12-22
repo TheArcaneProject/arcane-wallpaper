@@ -103,6 +103,12 @@ Item {
             enabled:displayActions.valid&&!!displayActions.row.uniqueConnector&&(displayActions.row.status==="matched"||!!displayActions.row.uniqueHardware||!!displayActions.row.portKey)
             onTriggered:if(displayActions.valid)win.openRegistration(displayActions.row)
         }
+        QQC.MenuItem {
+            objectName:"monitorTagsAction"
+            text:qsTr("Monitor Tags…");icon.name:"tag"
+            enabled:displayActions.valid&&win.canEditTags(displayActions.row)
+            onTriggered:if(displayActions.valid)win.openMonitorTags(displayActions.row)
+        }
         QQC.MenuSeparator {}
         QQC.MenuItem {
             objectName:"advancedDisplayAction"
@@ -181,6 +187,58 @@ Item {
         playbackRequest={enabled:false,ids:rows.map(function(r){return r.displayId})}
         selectedIds=[]
     }
+    function canEditTags(row) {
+        var endpoint=row&&(endpoints[row.connector]||{})
+        return !!(row&&row.status==="matched"&&endpoint.available&&!endpoint.linked)
+    }
+    function openMonitorTags(row) {
+        catalogue.reload();discovery.refresh()
+        var matches=resolved.screens.filter(function(s){return s.displayId===row.displayId&&canEditTags(s)})
+        if(catalogue.error||matches.length!==1){setNotice(catalogue.error||qsTr("Display is unavailable or using legacy Duo playback."),true);return}
+        var live=matches[0],current=endpoints[live.connector]
+        tagsDialog.displayId=live.displayId
+        tagsDialog.label=live.label
+        tagsDialog.original=JSON.stringify([current.monitorTag||"",current.companionTag||""])
+        tagMonitorField.text=current.monitorTag||""
+        tagCompanionField.text=current.companionTag||""
+        tagsDialog.problem=""
+        tagsDialog.open()
+    }
+    QQC.Dialog {
+        id:tagsDialog
+        objectName:"monitorTagsDialog"
+        title:qsTr("Monitor Tags — %1").arg(label)
+        modal:true;anchors.centerIn:parent;width:Math.min(win.width-32,460)
+        property string displayId:""
+        property string label:""
+        property string original:""
+        property string problem:""
+        function save(){
+            catalogue.reload();discovery.refresh()
+            var rows=win.resolved.screens.filter(function(s){return s.displayId===displayId&&win.canEditTags(s)})
+            if(catalogue.error||rows.length!==1){problem=catalogue.error||qsTr("Display is unavailable or using legacy Duo playback.");return}
+            var current=win.endpoints[rows[0].connector]
+            if(JSON.stringify([current.monitorTag||"",current.companionTag||""])!==original){
+                problem=qsTr("Tags changed while this dialog was open. Reopen it before editing.");return
+            }
+            problem=control.edit(rows[0],{monitorTag:tagMonitorField.text.trim(),companionTag:tagCompanionField.text.trim()})
+            if(!problem){win.setNotice(qsTr("Monitor tags saved for %1.").arg(label),false);close()}
+        }
+        contentItem:ColumnLayout {
+            spacing:8
+            QQC.Label {text:qsTr("Monitor Tag (Optional)")}
+            ArcaneTextField {id:tagMonitorField;objectName:"monitorTagField";Layout.fillWidth:true;placeholderText:qsTr("e.g. 21x9")}
+            QQC.Label {text:qsTr("Companion Tag (Optional)")}
+            ArcaneTextField {id:tagCompanionField;objectName:"companionTagField";Layout.fillWidth:true;placeholderText:qsTr("Automatic for 21x9 / 16x9")}
+            QQC.Label {text:qsTr("Tags identify artwork intended for this display. Leave blank for automatic aspect-ratio matching in scene discovery.");wrapMode:Text.WordWrap;Layout.fillWidth:true;color:Native.Appearance.colors.muted}
+            QQC.Label {visible:tagsDialog.problem!=="";text:tagsDialog.problem;color:Native.Appearance.colors.danger;wrapMode:Text.WordWrap;Layout.fillWidth:true}
+            RowLayout {
+                Item {Layout.fillWidth:true}
+                ArcaneButton {text:qsTr("Cancel");onClicked:tagsDialog.close()}
+                ArcaneButton {objectName:"applyMonitorTags";text:qsTr("Apply");onClicked:tagsDialog.save()}
+            }
+        }
+    }
     function openSettings(row) {
         catalogue.reload();discovery.refresh()
         var matches=resolved.screens.filter(function(s){return s.displayId===row.displayId && selectable(s)})
@@ -191,8 +249,6 @@ Item {
         settingsDialog.label=live.label
         settingsDialog.original=JSON.stringify(current)
         folderField.text=current.folder || ""
-        monitorField.text=current.monitorTag || ""
-        companionField.text=current.companionTag || ""
         scanField.checked=current.recursive
         durationField.load(current.seconds||(current.minutes||5)*60)
         settingsDialog.problem=""
@@ -213,8 +269,9 @@ Item {
             if (JSON.stringify(win.endpoints[rows[0].connector])!==original) {
                 problem=qsTr("Settings changed while this dialog was open. Reopen it before editing.");return
             }
-            problem=control.edit(rows[0],{folder:folderField.text.trim(),monitorTag:monitorField.text.trim(),
-                companionTag:companionField.text.trim(),recursive:scanField.checked,seconds:durationField.seconds})
+            var current=win.endpoints[rows[0].connector]
+            problem=control.edit(rows[0],{folder:folderField.text.trim(),monitorTag:current.monitorTag||"",
+                companionTag:current.companionTag||"",recursive:scanField.checked,seconds:durationField.seconds})
             if (!problem) {win.setNotice(qsTr("Wallpaper settings sent to %1.").arg(label),false);close()}
         }
         contentItem: ColumnLayout {
@@ -225,10 +282,6 @@ Item {
                 ArcaneButton {text:qsTr("Browse…");onClicked:folderPicker.open()}
             }
             ArcaneCheckBox {id:scanField;text:qsTr("Include Subfolders")}
-            QQC.Label {text:qsTr("Monitor Tag (Optional)")}
-            ArcaneTextField {id:monitorField;Layout.fillWidth:true;placeholderText:qsTr("e.g. 21x9")}
-            QQC.Label {text:qsTr("Companion Tag (Optional)")}
-            ArcaneTextField {id:companionField;Layout.fillWidth:true;placeholderText:qsTr("Automatic for 21x9 / 16x9")}
             QQC.Label {text:qsTr("Rotation Interval")}
             DurationEditor {id:durationField}
             QQC.Label {visible:settingsDialog.problem!=="";text:settingsDialog.problem;color:Native.Appearance.colors.danger;wrapMode:Text.WordWrap;Layout.fillWidth:true}
