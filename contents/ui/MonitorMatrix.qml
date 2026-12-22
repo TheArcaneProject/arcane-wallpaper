@@ -267,10 +267,10 @@ Item {
             })
         })
     }
-    function commit(play, recoveryChoice) {
+    function commit(play, recoveryConfirmed) {
         if (!ready || (quickAddMode&&selected.length<=(original.sets||[]).length) || (play && !playable.length)) return
         var recoverable=recoveryRows()
-        if(recoverable.length&&recoveryChoice===undefined){
+        if(recoverable.length&&!recoveryConfirmed){
             recoverScenes.playAfter=play
             recoverScenes.candidates=recoverable
             recoverScenes.open()
@@ -278,7 +278,7 @@ Item {
         }
         var drafts=selected.map(function(row){
             var draft=Object.assign({},row)
-            if(recoveryChoice==="adopt"&&recoverable.indexOf(row)>=0){
+            if(recoveryConfirmed&&recoverable.indexOf(row)>=0){
                 draft.id=row.recoveryId
                 draft.adopt=true
             }
@@ -305,33 +305,41 @@ Item {
     QQC.Dialog {
         id:recoverScenes
         objectName:"matrixRecoverScenes"
-        title:qsTr("Reuse Existing Scenes?")
+        title:playAfter?qsTr("Save and Play"):root.quickAddMode?qsTr("Add to Set"):qsTr("Save Set")
         modal:true
         anchors.centerIn:parent
         width:Math.min(root.width-24,560)
-        height:Math.min(root.height-24,460)
+        height:Math.min(root.height-24,recoveryLabel.implicitHeight+topPadding+bottomPadding+header.height+footer.height+24)
         property bool playAfter:false
         property var candidates:[]
+        readonly property var renamed:candidates.filter(function(row){
+            return root.snapshots[row.recoveryId].name!==row.name
+        })
         contentItem:QQC.ScrollView {
             id:recoveryScroll
             contentWidth:availableWidth
             clip:true
             QQC.Label {
+                id:recoveryLabel
+                objectName:"matrixRecoverySummary"
                 width:recoveryScroll.availableWidth
                 wrapMode:Text.WordWrap
                 textFormat:Text.PlainText
-                text:qsTr("These scenes already exist but do not belong to a saved set. Reuse them with the names shown in your draft and manage them as part of this set. They will be removed if their last set is deleted; original wallpapers will always be kept. Alternatively, keep the old records unchanged; a renamed draft will become a separate scene.")+"\n\n"+
-                     recoverScenes.candidates.map(function(row){
-                         var old=root.snapshots[row.recoveryId].name
-                         return old===row.name?old:old+" → "+row.name
-                     }).join("\n")
+                text:(recoverScenes.candidates.length===1
+                    ?qsTr("Arcane found one existing scene matching this set. It will be reused to avoid duplicates.")
+                    :qsTr("Arcane found %1 existing scenes matching this set. They will be reused to avoid duplicates.").arg(recoverScenes.candidates.length))+
+                    (recoverScenes.renamed.length?"\n\n"+
+                        (recoverScenes.renamed.length===1?qsTr("Scene name to be updated:"):qsTr("Scene names to be updated:"))+"\n"+
+                        recoverScenes.renamed.map(function(row){
+                            return root.snapshots[row.recoveryId].name+" → "+row.name
+                        }).join("\n"):"")+"\n\n"+
+                    qsTr("Reused scenes will be managed with this set. Removing their last set removes only the scene records. Your original wallpaper files will remain unchanged.")
             }
         }
-        onAccepted:root.commit(playAfter,"adopt")
+        onAccepted:root.commit(playAfter,true)
         footer:QQC.DialogButtonBox {
             ArcaneButton {objectName:"matrixCancelRecovery";text:qsTr("Cancel");QQC.DialogButtonBox.buttonRole:QQC.DialogButtonBox.RejectRole}
-            ArcaneButton {objectName:"matrixKeepOldScenes";text:qsTr("Keep Old Scenes");QQC.DialogButtonBox.buttonRole:QQC.DialogButtonBox.ActionRole;onClicked:{recoverScenes.close();root.commit(recoverScenes.playAfter,"keep")}}
-            ArcaneButton {objectName:"matrixAdoptScenes";text:qsTr("Reuse Scenes");highlighted:true;QQC.DialogButtonBox.buttonRole:QQC.DialogButtonBox.AcceptRole}
+            ArcaneButton {objectName:"matrixAdoptScenes";text:recoverScenes.title;highlighted:true;QQC.DialogButtonBox.buttonRole:QQC.DialogButtonBox.AcceptRole}
         }
     }
     Dialogs.FileDialog {

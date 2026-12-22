@@ -215,10 +215,10 @@ IDs are no longer eligible for playback or session history.
 When a new matrix review finds a unique unreferenced legacy scene whose
 display-to-image mapping exactly matches an unambiguous folder proposal, it
 uses the folder's name in the draft and offers explicit adoption on save.
-The confirmation lists old and proposed names and explains future ownership;
-cancelling changes nothing. Keeping old scenes preserves their identities
-and names, while adopting reuses the existing IDs, with concurrent-reference
-and membership checks under the catalogue lock. No automatic renaming of
+The Save Set confirmation lists only names that will change and explains
+future ownership. Saving reuses the existing IDs to avoid duplicates;
+cancelling changes nothing. Save and Play and Add to Set retain their original
+intent. Concurrent-reference and membership checks run under the catalogue lock. No automatic renaming of
 referenced scenes, and no guessing between competing saved mappings.
 Natural numeric ordering is used for the initial matrix review; existing
 custom orders and deliberately named shared scenes are preserved.
