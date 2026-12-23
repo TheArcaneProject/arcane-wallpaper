@@ -40,21 +40,22 @@ Item {
         requestCreation(mode,urls,folder)
     }
     property bool embeddedWorkspace:false
-    readonly property Item settingsHost:matrix.active&&matrix.item?matrix.item.settingsHost:collectionFooter
+    readonly property Item settingsHost:matrix.active&&matrix.item?matrix.item.settingsHost:superSetDialog.opened?superSetDialog.settingsHost:collectionFooter
     property bool expertControls:!embeddedWorkspace
     // A Library creation request is an intent, not just navigation.
     // Snapshot its selection before asking about the previous editor.
     property var pendingCreation:null
     property bool savingForCreation:false
     readonly property bool creationDraftDirty:matrix.active&&matrix.item
-        ? matrix.item.dirty||matrix.item.phase!=="review" : dirty
+        ? matrix.item.dirty||matrix.item.phase!=="review" : superSetDialog.opened?superSetDialog.dirty:dirty
     readonly property bool creationCanSave:matrix.active&&matrix.item
-        ? matrix.item.ready : editing&&dirty&&!!nameField.text.trim()
+        ? matrix.item.ready : superSetDialog.opened?superSetDialog.valid&&superSetDialog.dirty:editing&&dirty&&!!nameField.text.trim()
     // The window can ask about a draft even while this page is hidden.
     readonly property bool hasUnsavedSet:creationDraftDirty
     readonly property bool canSaveUnsavedSet:creationCanSave
     function saveUnsavedSet(){
         if(!canSaveUnsavedSet)return false
+        if(superSetDialog.opened)return superSetDialog.save()
         if(matrix.active&&matrix.item){
             matrix.item.commit(false)
             return !matrix.active
@@ -64,6 +65,7 @@ Item {
     function discardUnsavedSet(){
         pendingCreation=null;savingForCreation=false
         creationHandover.close()
+        if(superSetDialog.opened){superSetDialog.cancel();return}
         if(matrix.active)matrix.active=false
         load(editId)
     }
@@ -86,6 +88,7 @@ Item {
     }
     function runCreation(request){
         if(!request)return false
+        if(superSetDialog.opened)superSetDialog.close()
         if(matrix.active)matrix.active=false
         load("")
         chooseMonitorMode(request.mode)
@@ -102,6 +105,7 @@ Item {
         }
         if(choice!=="save"||!creationCanSave)return
         creationHandover.close()
+        if(superSetDialog.opened){pendingCreation=null;if(superSetDialog.save())runCreation(request);return}
         if(matrix.active&&matrix.item){
             savingForCreation=true
             matrix.item.commit(false)
@@ -114,10 +118,20 @@ Item {
     }
     function requestFolderSet(mode,url){return requestCreation(mode,[],url)}
     function requestMultiSet(urls){return requestCreation("multi",urls,"")}
-    SuperSetDialog {
-        id:superSetDialog;catalogueStore:catalogue;playbackControl:control
-        anchors.centerIn:parent;width:Math.min(win.width-24,850);height:Math.min(win.height-24,700)
-        onCommitted:{win.engine.reloadAssignments();win.reload()}
+    readonly property var catalogues:catalogue.data.superSets||({})
+    function openCatalogue(id){
+        if(creationDraftDirty){announce(qsTr("Save or discard your changes before switching."),true);if(superSetDialog.opened)superSetDialog.notice=win.notice;return}
+        if(editing)load(editId)
+        superSetDialog.show(id)
+    }
+    function closeCatalogueForSet(){
+        if(!superSetDialog.opened)return true
+        if(superSetDialog.dirty){superSetDialog.notice=qsTr("Save or discard your Catalogue changes first.");return false}
+        superSetDialog.close();return true
+    }
+    function catalogueCover(record){
+        var child=(record.children||[])[0]
+        return child?coverFor(child.collectionId,collections[child.collectionId]||{}):""
     }
     Native.WallpaperCatalogue {id:catalogue}
     Native.DisplayControl {id:control}
@@ -195,7 +209,7 @@ Item {
     function activeLabels(id){
         if(!id)return []
         var labels=[]
-        Object.keys(bindings).forEach(function(d){if(bindings[d]===id&&!Object.keys(groups).some(function(g){return groups[g].enabled&&Array.prototype.indexOf.call(groups[g].members||[],d)>=0}))labels.push(displayLabel(d))})
+        Object.keys(bindings).forEach(function(d){if(bindings[d]===id&&!displays.some(function(row){return row.id===d&&row.group&&row.group===superSetDialog.activeId})&&!Object.keys(groups).some(function(g){return groups[g].enabled&&Array.prototype.indexOf.call(groups[g].members||[],d)>=0}))labels.push(displayLabel(d))})
         Object.keys(groups).forEach(function(g){var row=groups[g];if(row.enabled&&row.collectionId===id)labels.push(win.expertControls?win.arrangementLabel(row)+qsTr(" (synchronised)"):qsTr("Synchronised across %1 displays").arg((row.members||[]).length))})
         return labels
     }
@@ -270,7 +284,9 @@ Item {
     readonly property bool hasMultiCategory:sidebarSets.some(function(r){return r.category==="multi"})
     readonly property string setContentSummary:mixedSet?qsTr("%1 wallpapers · %2 scenes").arg(effectiveImages.length).arg(setIds.length):setsMode?qsTr("%1 scenes").arg(setIds.length):qsTr("%1 wallpapers").arg(effectiveImages.length)
     readonly property string setManagementSummary:original.monitorFolder?qsTr("Linked Folder"):hasFolders?qsTr("Folder-backed set"):qsTr("Manually Managed")
-    readonly property var sidebarSets:Workspace.sidebarSets(collections)
+    readonly property var sidebarSets:Workspace.sidebarSets(collections).concat(Object.keys(catalogues).map(function(id){
+        return {id:id,label:catalogues[id].name,category:"catalogue"}
+    }).sort(function(a,b){return a.label.localeCompare(b.label)}))
     property var collapsedCategories:[]
     readonly property var visibleSidebarSets:sidebarSets.filter(function(r,i){return collapsedCategories.indexOf(r.category)<0||i===0||sidebarSets[i-1].category!==r.category})
     function toggleCategory(key){collapsedCategories=collapsedCategories.indexOf(key)>=0?collapsedCategories.filter(function(k){return k!==key}):collapsedCategories.concat([key])}
@@ -433,7 +449,7 @@ Item {
     }
     function reload(){
         catalogue.reload()
-        if(editId&&!editing&&!dirty&&!matrix.active&&collections[editId]&&JSON.stringify(original)!==JSON.stringify(collections[editId])){
+        if(!superSetDialog.opened&&editId&&!editing&&!dirty&&!matrix.active&&collections[editId]&&JSON.stringify(original)!==JSON.stringify(collections[editId])){
             var keep=selected.slice(),oldAnchor=anchor
             load(editId);selected=keep.filter(function(k){return galleryItems.indexOf(k)>=0});anchor=selected.indexOf(oldAnchor)>=0?oldAnchor:""
         }
@@ -478,6 +494,7 @@ Item {
         return requestCreation("single",urls,"")
     }
     function requestLoad(id,create){
+        if(!closeCatalogueForSet())return
         if(dirty){discard.pendingId=id;discard.pendingImages=[];discard.createDraft=!!create;discard.open();return}
         if(create)draft([]);else load(id)
     }
@@ -499,6 +516,11 @@ Item {
         if(editing||dirty||!collections[id])return
         if(!catalogue.reload()){announce(catalogue.error,true);return}
         if(!collections[id]){announce(qsTr("This set no longer exists."),true);return}
+        var affected=Object.keys(catalogues).filter(function(key){
+            var row=catalogues[key]
+            return (row.children||[]).some(function(c){return c.collectionId===id})||Object.keys(row.fallbacks||{}).some(function(d){return row.fallbacks[d].collectionId===id})
+        })
+        if(affected.length){announce(qsTr("Remove this set from these Catalogues before deleting it: %1").arg(affected.map(function(key){return catalogues[key].name}).join(", ")),true);return}
         var links=Workspace.deletionLinks(id,groups,bindings)
         confirmDelete.targetId=id
         confirmDelete.expected=JSON.parse(JSON.stringify(collections[id]))
@@ -639,7 +661,13 @@ Item {
         property var snapshot:({})
         property string prompt:""
         function ask(row,current){
+            var profile=win.catalogues[row.group]
             var group=win.groups[row.group]
+            if(profile&&superSetDialog.activeId===row.group){
+                displayId=row.id;previous=current;collectionId=win.editId;groupId=row.group;snapshot=JSON.parse(JSON.stringify(profile))
+                prompt=qsTr("Stop Catalogue “%1” and play “%2” on %3? Other displays will return to independent playback.").arg(profile.name).arg(nameField.text).arg(row.label)
+                open();return
+            }
             if(!group||!group.enabled){win.reload();win.announce(qsTr("Playback changed. Check the displays again."),true);return}
             displayId=row.id
             previous=current
@@ -946,7 +974,7 @@ Item {
         onAccepted:{win.load(win.editId);Qt.callLater(function(){createMenu.popup()})}
     }
     function startCreation(mode, source) {
-        if(editing||dirty)return
+        if(!closeCatalogueForSet()||editing||dirty)return
         chooseMonitorMode(mode)
         if(source==="folder")sourceFolder.open()
         else if(source==="images")picker.openForCreation()
@@ -958,6 +986,7 @@ Item {
         text:qsTr("New Set")
         icon.name:"list-add"
         onTriggered:{
+            if(!win.closeCatalogueForSet())return
             if(win.dirty){discardForNew.open();return}
             if(win.editing)win.load(win.editId)
             createMenu.popup()
@@ -993,6 +1022,7 @@ Item {
             QQC.MenuItem {text:qsTr("Choose from Library…");onTriggered:win.startCreation("multi","images")}
             QQC.MenuItem {objectName:"blankSetAction";visible:win.expertControls;text:qsTr("Blank Set (Advanced)");onTriggered:win.startCreation("multi","blank")}
         }
+        QQC.MenuItem {objectName:"newCatalogueAction";text:qsTr("Catalogue");onTriggered:win.openCatalogue("")}
     }
     QQC.Action {
         id:manageGroupsAction
@@ -1147,7 +1177,6 @@ Item {
                 ColumnLayout {
                     anchors.fill:parent;anchors.margins:4;spacing:6
                     ArcaneButton {objectName:win.setsSidebarOpen?"newCollection":"newCollectionHidden";action:newSetAction;Layout.fillWidth:true;highlighted:!win.showingCollection}
-                    ArcaneButton {objectName:"manageSuperSets";text:qsTr("Super Sets…");Layout.fillWidth:true;enabled:!win.creationDraftDirty;onClicked:superSetDialog.show()}
                     ListView {
                         id:sideList;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:2
                         model:win.visibleSidebarSets
@@ -1165,7 +1194,7 @@ Item {
                                 id:categoryLabel
                                 visible:sidebarEntry.firstInCategory
                                 width:parent.width;height:30;padding:4
-                                text:sidebarEntry.modelData.category==="single"?qsTr("Single Monitor"):sidebarEntry.modelData.category==="multi"?qsTr("Multi-Monitor"):qsTr("Mixed / Unclassified")
+                                text:sidebarEntry.modelData.category==="single"?qsTr("Single Monitor"):sidebarEntry.modelData.category==="multi"?qsTr("Multi-Monitor"):sidebarEntry.modelData.category==="catalogue"?qsTr("Catalogues"):qsTr("Mixed / Unclassified")
                                 onClicked:win.toggleCategory(sidebarEntry.modelData.category)
                                 TapHandler {
                                     acceptedButtons:Qt.RightButton
@@ -1196,28 +1225,32 @@ Item {
                             anchors.bottom:parent.bottom
                             width:parent.width
                             objectName:"savedSet_"+modelData.id
-                            readonly property var record:win.collections[modelData.id]||({})
-                            readonly property var active:win.activeLabels(modelData.id)
+                            readonly property bool isCatalogue:modelData.category==="catalogue"
+                            readonly property var record:(isCatalogue?win.catalogues[modelData.id]:win.collections[modelData.id])||({})
+                            readonly property var active:isCatalogue?(superSetDialog.activeId===modelData.id?[qsTr("Playing")]:[]):win.activeLabels(modelData.id)
+                            readonly property bool chosen:isCatalogue?superSetDialog.opened&&superSetDialog.profileId===modelData.id:!superSetDialog.opened&&win.editId===modelData.id
                             height:Math.max(58,collectionText.implicitHeight+14);radius:7;clip:true
                             color:"transparent"
-                            ArcaneSelectionSurface {anchors.fill:parent;selected:win.editId===collectionRow.modelData.id;hovered:hover.containsMouse}
-                            Rectangle {visible:win.editId===collectionRow.modelData.id&&collectionRow.active.length===0;anchors.left:parent.left;anchors.verticalCenter:parent.verticalCenter;width:3;height:parent.height-14;radius:1.5;color:Native.Appearance.colors.accent}
+                            ArcaneSelectionSurface {anchors.fill:parent;selected:collectionRow.chosen;hovered:hover.containsMouse}
+                            Rectangle {visible:collectionRow.chosen&&collectionRow.active.length===0;anchors.left:parent.left;anchors.verticalCenter:parent.verticalCenter;width:3;height:parent.height-14;radius:1.5;color:Native.Appearance.colors.accent}
                             Rectangle {visible:collectionRow.active.length>0;anchors.left:parent.left;anchors.top:parent.top;anchors.bottom:parent.bottom;anchors.margins:2;width:3;radius:1;color:Native.Appearance.colors.success}
                             Rectangle {
                                 id:cover;anchors.left:parent.left;anchors.leftMargin:7;anchors.verticalCenter:parent.verticalCenter
                                 width:48;height:38;radius:4;color:"transparent"
-                                ArcanePreview {id:coverImage;anchors.fill:parent;anchors.margins:2;originalSource:win.coverFor(collectionRow.modelData.id,collectionRow.record);fillMode:Image.PreserveAspectFit;previewEdge:256;asynchronous:true}
+                                ArcanePreview {id:coverImage;anchors.fill:parent;anchors.margins:2;originalSource:collectionRow.isCatalogue?win.catalogueCover(collectionRow.record):win.coverFor(collectionRow.modelData.id,collectionRow.record);fillMode:Image.PreserveAspectFit;previewEdge:256;asynchronous:true}
                                 QQC.Label {anchors.centerIn:parent;visible:!coverImage.source.toString()||coverImage.status===Image.Error;text:"▣";color:Native.Appearance.colors.accent;font.pixelSize:20}
                             }
                             ColumnLayout {
                                 id:collectionText;anchors.left:cover.right;anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter;anchors.margins:8;spacing:3
                                 QQC.Label {text:collectionRow.modelData.label;color:Native.Appearance.colors.text;font.bold:true;Layout.fillWidth:true;elide:Text.ElideRight}
-                                QQC.Label {text:collectionRow.modelData.category==="multi"?qsTr("%1 scenes").arg((collectionRow.record.sets||[]).length):collectionRow.modelData.category==="single"?(Object.keys(collectionRow.record.folders||{}).length?qsTr("%1 folders · %2 manual").arg(Object.keys(collectionRow.record.folders).length).arg((collectionRow.record.images||[]).length):qsTr("%1 wallpapers").arg((collectionRow.record.images||[]).length)):qsTr("%1 wallpapers · %2 scenes").arg((collectionRow.record.images||[]).length).arg((collectionRow.record.sets||[]).length);color:Native.Appearance.colors.muted;font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideRight}
+                                QQC.Label {text:collectionRow.isCatalogue?qsTr("%1 sets").arg((collectionRow.record.children||[]).length):collectionRow.modelData.category==="multi"?qsTr("%1 scenes").arg((collectionRow.record.sets||[]).length):collectionRow.modelData.category==="single"?(Object.keys(collectionRow.record.folders||{}).length?qsTr("%1 folders · %2 manual").arg(Object.keys(collectionRow.record.folders).length).arg((collectionRow.record.images||[]).length):qsTr("%1 wallpapers").arg((collectionRow.record.images||[]).length)):qsTr("%1 wallpapers · %2 scenes").arg((collectionRow.record.images||[]).length).arg((collectionRow.record.sets||[]).length);color:Native.Appearance.colors.muted;font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideRight}
                                 QQC.Label {visible:collectionRow.active.length>0;text:qsTr("Active · %1").arg(collectionRow.active.join(", "));color:Native.Appearance.colors.success;font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideRight}
                             }
                             MouseArea {
                                 id:hover;anchors.fill:parent;hoverEnabled:true;acceptedButtons:Qt.LeftButton|Qt.RightButton
                                 onClicked:function(mouse){
+                                    if(collectionRow.isCatalogue){win.openCatalogue(collectionRow.modelData.id);if(mouse.button===Qt.RightButton&&superSetDialog.profileId===collectionRow.modelData.id)superSetDialog.openActions();return}
+                                    if(!win.closeCatalogueForSet())return
                                     if(mouse.button===Qt.RightButton){setContext.targetId=collectionRow.modelData.id;setContext.popup()}
                                     else {if(win.editId!==collectionRow.modelData.id)win.requestLoad(collectionRow.modelData.id);gallery.forceActiveFocus()}
                                 }
@@ -1245,8 +1278,16 @@ Item {
                     onReleased:win.saveSidebarPreferences()
                 }
             }
+            SuperSetDialog {
+                id:superSetDialog;catalogueStore:catalogue;playbackControl:control
+                Layout.fillWidth:true;Layout.fillHeight:true;visible:opened
+                liveDisplays:win.displays;coverFor:function(id,record){return win.coverFor(id,record)}
+                onCommitted:{win.engine.reloadAssignments();win.reload()}
+                onNewRequested:win.openCatalogue("")
+            }
             ColumnLayout {
                 Layout.fillWidth:true;Layout.fillHeight:true;spacing:7
+                visible:!superSetDialog.opened
                 GridLayout {
                     id:setHeader
                     Layout.fillWidth:true;columns:width>=650?2:1
@@ -1270,7 +1311,6 @@ Item {
                         Layout.alignment:Qt.AlignRight
                         spacing:6
                         ArcaneButton {objectName:win.setsSidebarOpen?"newCollectionCollapsed":"newCollection";action:newSetAction;visible:!win.setsSidebarOpen;highlighted:!win.showingCollection}
-                        ArcaneButton {text:qsTr("Super Sets…");visible:!win.setsSidebarOpen;enabled:!win.creationDraftDirty;onClicked:superSetDialog.show()}
                     ArcaneButton {
                         objectName:"playSavedSet"
                         visible:win.showingCollection&&!win.editing

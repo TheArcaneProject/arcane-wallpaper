@@ -98,6 +98,12 @@ public:
         const auto count=model_->count();
         QVariantList upcomingRows,historyRows;QStringList upcoming,history;
         const auto session=model_->session();
+        const auto childIt=std::find(session.visitedChildren.begin(),session.visitedChildren.end(),child.toStdString());
+        const bool currentVisible=visible_&&session.current==*visible_;
+        const int childPosition=childIt==session.visitedChildren.end()?0:int(childIt-session.visitedChildren.begin())+1;
+        const auto childRecord=collections_.value(child).toMap();
+        const int entryPosition=currentVisible&&int(session.visitedEntries.size())<=model_->childCount(child)?int(session.visitedEntries.size()):0;
+
         auto add=[&](const Frame &frame,QVariantList &rows,QStringList &ids){
             const auto plan=model_->planFor(frame);if(!plan)return;
             QVariantMap images;
@@ -114,6 +120,8 @@ public:
         const bool canPrevious=std::any_of(back_.begin(),back_.end(),[&](const Frame &f){return model_->planFor(f).has_value();});
         return {{"id",id_},{"name",profile_.value("name")},{"collectionName",profile_.value("name")},
             {"collectionId",id_},{"superSet",true},{"childId",child},{"childName",childName},
+            {"childPosition",childPosition},{"childCount",model_->eligibleChildCount()},
+            {"entryPosition",entryPosition},{"entryCount",model_->childCount(child)},{"childOrder",childRecord.value("orderMode","shuffle")},
             {"setName",visible_?frameName(*visible_):QString()},{"members",members()},{"enabled",true},
             {"current",token(visible_)},{"images",images_},{"url",images_.value(display)},
             {"urls",model_->urls(display)},{"count",count},{"paused",paused_},{"interval",interval_},

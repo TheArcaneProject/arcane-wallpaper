@@ -98,6 +98,18 @@ public:
         updateSuperInputs(members);
         return runtime()->startSuperSet(id,expected,seconds);
     }
+    Q_INVOKABLE QString startReviewedCataloguePlayback(const QString &id,const QVariantMap &expected,int seconds,const QVariantMap &reviewed){
+        runtime()->refresh();
+        if(!runtime()->error().isEmpty())return runtime()->error();
+        const auto registered=runtime()->registered();
+        const auto members=expected.value("members").toStringList();
+        for(const auto &member:members){
+            auto *client=libraryClient(member,registered);
+            if(client&&!groupCompatible(client))return tr("Switch the selected displays to local playback first.");
+        }
+        updateSuperInputs(members);
+        return runtime()->startSuperSet(id,expected,seconds,&reviewed);
+    }
     Q_INVOKABLE QString stopSuperSetPlayback(const QString &id){return runtime()->stopSuperSet(id);}
     Q_INVOKABLE QString enableRotationGroup(const QString &id,const QVariantMap &expected,bool enabled) {
         runtime()->refresh();

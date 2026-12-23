@@ -84,8 +84,8 @@ public:
     QString activeSuperSet()const{return super_.id();}
     QStringList superMembers()const{return super_.members();}
     void setSuperInputs(const QVariantMap &inputs){superInputs_=inputs;}
-    QString startSuperSet(const QString &id,const QVariantMap &expected,int seconds){
-        if(!catalogue_.startSuperSet(id,expected,seconds))return catalogue_.error();
+    QString startSuperSet(const QString &id,const QVariantMap &expected,int seconds,const QVariantMap *reviewed=nullptr){
+        if(!catalogue_.startSuperSet(id,expected,seconds,reviewed))return catalogue_.error();
         refresh();return {};
     }
     QString stopSuperSet(const QString &id){
@@ -100,7 +100,7 @@ public:
     QString seekRemaining(const QString &id,int ms,const QString &expected){
         refresh();
         if(!error().isEmpty())return error();
-        if(!id.isEmpty()&&id==super_.id())return super_.seek(ms,expected)?QString():tr("The Super Set is no longer seekable.");
+        if(!id.isEmpty()&&id==super_.id())return super_.seek(ms,expected)?QString():tr("The Catalogue is no longer seekable.");
         auto *engine=engines_.value(id,nullptr);
         if(!engine||engine->state().value("current").toString()!=expected||
             !engine->seekRemaining(ms))return tr("The selected rotation is no longer seekable.");
@@ -268,7 +268,7 @@ public:
         if(!error().isEmpty())return error();
         if(enabled&&eligible(expected,catalogue_.data().value("sets").toMap(),catalogue_.data().value("collections").toMap()).isEmpty())
             return tr("The selected playback source needs at least one complete readable set matching this group.");
-        if(!id.isEmpty()&&id==super_.id())return enabled?tr("Super Set is already active."):stopSuperSet(id);
+        if(!id.isEmpty()&&id==super_.id())return enabled?tr("Catalogue is already active."):stopSuperSet(id);
         if(!catalogue_.setRotationGroupEnabled(id,expected,enabled))return catalogue_.error();
         refresh();return {};
     }
@@ -276,7 +276,7 @@ public:
                       const QStringList &expected,const QString &current){
         refresh();
         if(!error().isEmpty())return error();
-        if(!id.isEmpty()&&id==super_.id())return tr("Edit the child set or Super Set order instead.");
+        if(!id.isEmpty()&&id==super_.id())return tr("Edit the child set or Catalogue order instead.");
         auto *engine=engines_.value(id,nullptr);
         if(!engine)return tr("Rotation group is not enabled.");
         return engine->editQueue(action,item,relative,expected,current);
@@ -290,9 +290,9 @@ public:
         if(!id.isEmpty()&&id==super_.id()){
             if(action=="next")super_.next();
             else if(action=="nextSet")super_.next(true);
-            else if(action=="previous"){if(!super_.previous())return tr("No previous Super Set wallpaper.");}
+            else if(action=="previous"){if(!super_.previous())return tr("No previous Catalogue wallpaper.");}
             else if(action=="pause")super_.togglePause();
-            else return tr("This command is not available for Super Sets.");
+            else return tr("This command is not available for Catalogues.");
             return {};
         }
         auto *engine=engines_.value(id,nullptr);
@@ -419,7 +419,7 @@ private:
         sessions_=doc.object().value("groups").toObject();
         superSession_=doc.object().value("superSet").toObject();
         if(doc.object().contains("superSet")&&(!doc.object().value("superSet").isObject()||!SuperSetLive::validSession(superSession_))){
-            sessionWritable_=false;superSession_={};qWarning()<<"Arcane: invalid Super Set session; preserving original";
+            sessionWritable_=false;superSession_={};qWarning()<<"Arcane: invalid Catalogue session; preserving original";
         }
     }
     void writeSessions(){

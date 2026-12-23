@@ -281,14 +281,14 @@ Item {
         }).join(" + ")
     }
     function startSync(row){
-        if(row&&row.superSet){notice=qsTr("Stop the Super Set before changing its arrangement.");return}
+        if(row&&row.superSet){notice=qsTr("Stop the Catalogue before changing its arrangement.");return}
         applyInterval()
         synchronise.openFor(row?row.collectionId||"":"",row?row.members:[],row&&row.interval?row.interval/1000:300,row?row.id:"")
     }
     Native.WallpaperCatalogue {id:renameCatalogue}
     function renameArrangement(row){
         if(!row||!row.id)return
-        if(row.superSet){notice=qsTr("Rename the Super Set from the Sets page.");return}
+        if(row.superSet){notice=qsTr("Rename the Catalogue from the Sets page.");return}
         if(!renameCatalogue.reload()){notice=renameCatalogue.error;return}
         var record=(renameCatalogue.data.rotationGroups||{})[row.id]
         if(!record){notice=qsTr("This arrangement no longer exists.");return}
@@ -675,6 +675,13 @@ Item {
                         font.pixelSize:17;font.bold:true;color:Native.Appearance.colors.text;Layout.fillWidth:true;elide:Text.ElideMiddle
                     }
                     QQC.Label {text:page.selected.superSet?(page.selected.collectionName+" — "+(page.selected.childName||"")):page.grouped?(page.selected.collectionName||qsTr("All Compatible Scenes")):(page.selected.source||qsTr("Unavailable"));color:Native.Appearance.colors.muted;Layout.maximumWidth:artworkColumn.width*0.43;elide:Text.ElideRight}
+                }
+                QQC.Label {
+                    objectName:"catalogueProgress";visible:!!page.selected.superSet;Layout.fillWidth:true
+                    text:[page.selected.childPosition>0&&page.selected.childCount>=page.selected.childPosition?qsTr("Set %1 of %2").arg(page.selected.childPosition).arg(page.selected.childCount):"",
+                        page.selected.entryPosition>0?qsTr("%1 of %2").arg(page.selected.entryPosition).arg(page.selected.entryCount):"",
+                        page.selected.childOrder==="custom"?qsTr("Custom Order"):page.selected.childOrder==="filename"?qsTr("Name Order"):qsTr("Shuffle")].filter(function(t){return !!t}).join(" · ")
+                    color:Native.Appearance.colors.muted;elide:Text.ElideRight
                 }
                 Rectangle {
                     id:artworkArea;objectName:"currentArtworkArea"

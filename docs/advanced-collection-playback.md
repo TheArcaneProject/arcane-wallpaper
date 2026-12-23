@@ -166,3 +166,32 @@ transport and Next Set. Temporary queue editing and reshuffle controls are
 not offered for this new nested scheduler; change saved order in the
 corresponding set/profile instead. Ordinary playback controls are unchanged.
 Desktop acceptance is required for actual monitor handover and the editor.
+
+### Catalogue workspace refinement
+
+The user-facing name is Catalogue; the existing optional `superSets` and
+`activeSuperSet` storage keys and session format are deliberately retained.
+Catalogues appear alongside ordinary sets in the Sets sidebar. New Catalogue
+uses an inline multi-select set picker, previews, explicit list ordering and
+the original set's playback-mode label/context menu. Editing and saving uses
+the listed set order (custom); old saved profiles retain their existing mode
+until edited. Changing a child's mode changes the original set immediately,
+including when it is used elsewhere.
+
+Infer participating displays from the common complete scene arrangement;
+incompatible or inconsistent multi-monitor arrangements cannot be saved.
+Single-monitor-only Catalogues use available local displays, retaining
+temporarily disconnected explicitly assigned displays. Single-monitor
+destinations are configured on the child row; uncovered policies appear
+only for displays that need a fallback, and apply throughout the Catalogue.
+The initial interval inherits the corresponding existing group or available
+display interval (five minutes if unavailable); subsequent changes use
+Now Displaying. A reviewed start atomically disables overlapping saved
+arrangements without deleting their configuration. Explicit normal
+synchronised playback replaces an overlapping active Catalogue; a confirmed
+independent switch likewise stops Catalogue playback atomically.
+
+Now Displaying shows current child and eligible cycle progress, with the
+existing transport and Next Set. Temporary queue reordering remains outside
+Catalogue playback. The separate Library thumbnail refresh issue remains on
+the polish backlog. Desktop validation is still required.

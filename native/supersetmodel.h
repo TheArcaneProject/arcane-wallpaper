@@ -114,6 +114,8 @@ public:
         for(auto it=images.cbegin();it!=images.cend();++it)primary.emplace(it.key().toStdString(),it.value().toString().toStdString());
         return SuperSetFrame::plan(members_,kinds_.value(child),primary,policies_);
     }
+    int childCount(const QString &child)const{return frames_.value(child).size();}
+    int eligibleChildCount()const{int n=0;for(const auto &frames:frames_)if(!frames.isEmpty())++n;return n;}
     int count()const{
         int result=0;for(const auto &entries:frames_)result+=entries.size();return result;
     }

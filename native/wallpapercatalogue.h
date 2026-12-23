@@ -883,7 +883,7 @@ public:
         return ok&&added;
     }
 
-    // Super Sets reference existing collections, not their current artwork.
+    // Catalogues reference existing collections, not their current artwork.
     // Display IDs are persistent registry identities; disconnected displays
     // remain valid. No normal playback binding is changed by these operations.
     Q_INVOKABLE QString saveSuperSet(const QString &id,const QVariantMap &expected,
@@ -891,17 +891,17 @@ public:
         const auto key=id.isEmpty()?QUuid::createUuid().toString(QUuid::WithoutBraces):id;
         const bool ok=mutate([&](QJsonObject &doc,QString &message){
             if(!id.isEmpty()&&doc.value("activeSuperSet").toObject().value("id").toString()==id){
-                message=tr("Stop this Super Set before editing its definition.");return false;
+                message=tr("Stop this Catalogue before editing its definition.");return false;
             }
             auto profiles=doc.value("superSets").toObject();
             if(!id.isEmpty()&&(!profiles.contains(id)||
                 profiles.value(id).toObject()!=QJsonObject::fromVariantMap(expected))){
-                message=tr("Super Set changed elsewhere. Reload before saving.");return false;
+                message=tr("Catalogue changed elsewhere. Reload before saving.");return false;
             }
             auto row=QJsonObject::fromVariantMap(draft);
             if(row.value("name").isString())row.insert("name",row.value("name").toString().trimmed());
             if(!validSuperSet(row,doc.value("collections").toObject(),doc.value("displays").toObject())){
-                message=tr("Choose a Super Set name, unique existing sets, valid displays and fallback options.");return false;
+                message=tr("Choose a Catalogue name, unique existing sets, valid displays and fallback options.");return false;
             }
             profiles.insert(key,row);doc.insert("superSets",profiles);return true;
         });
@@ -911,11 +911,11 @@ public:
     Q_INVOKABLE bool removeSuperSet(const QString &id,const QVariantMap &expected){
         return mutate([&](QJsonObject &doc,QString &message){
             if(doc.value("activeSuperSet").toObject().value("id").toString()==id){
-                message=tr("Stop this Super Set before deleting it.");return false;
+                message=tr("Stop this Catalogue before deleting it.");return false;
             }
             auto profiles=doc.value("superSets").toObject();
             if(!profiles.contains(id)||profiles.value(id).toObject()!=QJsonObject::fromVariantMap(expected)){
-                message=tr("Super Set changed elsewhere. Reload before deleting.");return false;
+                message=tr("Catalogue changed elsewhere. Reload before deleting.");return false;
             }
             profiles.remove(id);
             if(profiles.isEmpty())doc.remove("superSets");else doc.insert("superSets",profiles);
@@ -925,22 +925,35 @@ public:
 
     // One active profile, with stable independent bindings preserved underneath.
     // Reject conflicting named groups rather than silently disabling them.
-    bool startSuperSet(const QString &id,const QVariantMap &expected,int seconds){
+    bool startSuperSet(const QString &id,const QVariantMap &expected,int seconds,const QVariantMap *reviewed=nullptr){
         return mutate([&](QJsonObject &doc,QString &message){
             const auto row=doc.value("superSets").toObject().value(id).toObject();
             if(row.isEmpty()||row!=QJsonObject::fromVariantMap(expected)||seconds<5||seconds>86400){
-                message=tr("Review the Super Set and choose a valid playback interval.");return false;
+                message=tr("Review the Catalogue and choose a valid playback interval.");return false;
             }
             if(doc.contains("activeSuperSet")){
-                message=tr("Stop the active Super Set before starting another.");return false;
+                message=tr("Stop the active Catalogue before starting another.");return false;
             }
             const auto members=row.value("members").toArray();
-            for(const auto &value:doc.value("rotationGroups").toObject()){
-                const auto group=value.toObject();
+            auto groups=doc.value("rotationGroups").toObject();
+            QJsonObject overlaps;
+            for(auto it=groups.constBegin();it!=groups.constEnd();++it){
+                const auto group=it.value().toObject();
                 if(!group.value("enabled").toBool())continue;
                 for(const auto &member:group.value("members").toArray())if(members.contains(member)){
-                    message=tr("Stop overlapping synchronised playback before starting the Super Set.");return false;
+                    overlaps.insert(it.key(),group);break;
                 }
+            }
+            if(reviewed){
+                if(overlaps!=QJsonObject::fromVariantMap(*reviewed)){
+                    message=tr("Playback arrangements changed. Review them before starting the Catalogue.");return false;
+                }
+                for(auto it=overlaps.constBegin();it!=overlaps.constEnd();++it){
+                    auto group=it.value().toObject();group.insert("enabled",false);groups.insert(it.key(),group);
+                }
+                doc.insert("rotationGroups",groups);
+            }else if(!overlaps.isEmpty()){
+                message=tr("Stop overlapping synchronised playback before starting the Catalogue.");return false;
             }
             doc.insert("activeSuperSet",QJsonObject{{"id",id},{"seconds",seconds}});return true;
         });
@@ -948,7 +961,7 @@ public:
     bool stopSuperSet(const QString &id){
         return mutate([&](QJsonObject &doc,QString &message){
             if(id.isEmpty()||doc.value("activeSuperSet").toObject().value("id").toString()!=id){
-                message=tr("The Super Set is no longer active.");return false;
+                message=tr("The Catalogue is no longer active.");return false;
             }
             doc.remove("activeSuperSet");return true;
         });
@@ -957,7 +970,7 @@ public:
         return mutate([&](QJsonObject &doc,QString &message){
             auto active=doc.value("activeSuperSet").toObject();
             if(id.isEmpty()||active.value("id").toString()!=id||seconds<5||seconds>86400){
-                message=tr("Invalid Super Set or playback interval.");return false;
+                message=tr("Invalid Catalogue or playback interval.");return false;
             }
             active.insert("seconds",seconds);doc.insert("activeSuperSet",active);return true;
         });
@@ -985,11 +998,11 @@ private:
                 const auto profile=value.toObject();
                 for(const auto &child:profile.value("children").toArray())
                     if(child.toObject().value("collectionId").toString()==id){
-                        message=tr("This set belongs to a Super Set. Remove it from the Super Set first.");return false;
+                        message=tr("This set belongs to a Catalogue. Remove it from the Catalogue first.");return false;
                     }
                 for(const auto &fallback:profile.value("fallbacks").toObject())
                     if(fallback.toObject().value("collectionId").toString()==id){
-                        message=tr("This set is a Super Set fallback. Change the fallback before deleting.");return false;
+                        message=tr("This set is a Catalogue fallback. Change the fallback before deleting.");return false;
                     }
             }
             auto groups=doc.value("rotationGroups").toObject();
@@ -1072,7 +1085,13 @@ public:
             if(bindings.value(display).toString()!=expected){
                 message=tr("Display collection changed elsewhere. Reload before applying.");return false;
             }
-            if(!groupId.isEmpty()){
+            if(!groupId.isEmpty()&&doc.value("activeSuperSet").toObject().value("id").toString()==groupId){
+                const auto profile=doc.value("superSets").toObject().value(groupId).toObject();
+                if(id.isEmpty()||profile!=QJsonObject::fromVariantMap(expectedGroup)||!profile.value("members").toArray().contains(display)){
+                    message=tr("Catalogue playback changed. Review the displays again.");return false;
+                }
+                doc.remove("activeSuperSet");
+            }else if(!groupId.isEmpty()){
                 auto groups=doc.value("rotationGroups").toObject();
                 auto group=groups.value(groupId).toObject();
                 if(id.isEmpty()||!group.value("enabled").toBool()||
@@ -1314,6 +1333,13 @@ public:
             record.insert("members",ids);record.insert("seconds",seconds);record.insert("minutes",(seconds+59)/60);
             record.insert("enabled",true);
             if(collectionId.isEmpty())record.remove("collectionId");else record.insert("collectionId",collectionId);
+            if(!expected){
+                const auto activeId=doc.value("activeSuperSet").toObject().value("id").toString();
+                const auto profile=doc.value("superSets").toObject().value(activeId).toObject();
+                for(const auto &member:profile.value("members").toArray())if(ids.contains(member)){
+                    doc.remove("activeSuperSet");break;
+                }
+            }
             groups.insert(key,record);doc.insert("rotationGroups",groups);return true;
         });
         return ok?key:QString();

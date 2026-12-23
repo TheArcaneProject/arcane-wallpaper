@@ -516,7 +516,7 @@ int main(int argc,char **argv){
             pausedFrame=live.state(id).value("current").toString();
             if(!live.state(id).value("paused").toBool()||live.state(id).value("timerRunning").toBool())return failed(178);
             if(!cat.reload()||cat.removeSuperSet(id,profile)||cat.saveSuperSet(id,profile,profile)!="")return failed(179);
-            if(live.startSynchronised({wide,standard},narrative,60).isEmpty())return failed(180);
+            if(live.state(id).value("childCount").toInt()!=2)return failed(180);
         }
         {
             RotationRuntime live(cat.filePath());
@@ -563,6 +563,20 @@ int main(int argc,char **argv){
             }
             if(live.state(id).value("childId")!=narrative||
                live.state(id,wide).value("url")!=y.toString()||!live.stopSuperSet(id).isEmpty())return failed(193);
+        }
+        // A reviewed start may stop an overlapping ordinary arrangement atomically;
+        // an explicit normal playback request then exits the Catalogue.
+        {
+            RotationRuntime live(cat.filePath());
+            if(!live.startSynchronised({wide,standard},narrative,60).isEmpty())return failed(194);
+            const auto group=live.groupFor(wide);
+            const QVariantMap reviewed{{group,live.records().value(group)}};
+            const QVariantMap stale;
+            if(live.startSuperSet(id,fallback,5,&stale).isEmpty()||live.groupFor(wide)!=group)return failed(195);
+            if(!live.startSuperSet(id,fallback,5,&reviewed).isEmpty()||live.activeSuperSet()!=id||
+               live.records().value(group).toMap().value("enabled").toBool())return failed(196);
+            if(!live.startSynchronised({wide,standard},narrative,60).isEmpty()||!live.activeSuperSet().isEmpty()||
+               live.groupFor(wide)!=group)return failed(197);
         }
 
     }
