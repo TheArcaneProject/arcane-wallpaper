@@ -138,7 +138,7 @@ Item {
     ListModel {id:queueModel}
     // Update rows in place, preserving the thumbnails of surviving queue entries.
     property bool queueDragging:false
-    readonly property bool queueEditable:!!selected.id&&!!selected.available&&!selected.waiting&&!selected.suspended&&!selected.legacy&&(grouped||!!selected.local)
+    readonly property bool queueEditable:!!selected.id&&!!selected.available&&!selected.waiting&&!selected.suspended&&!selected.legacy&&!selected.superSet&&(grouped||!!selected.local)
     function syncQueueRows(){
         if(!queueModel||queueDragging||(queueMenu&&queueMenu.visible))return
         var rows=(showHistory?previous:upcoming)||[]
@@ -281,12 +281,14 @@ Item {
         }).join(" + ")
     }
     function startSync(row){
+        if(row&&row.superSet){notice=qsTr("Stop the Super Set before changing its arrangement.");return}
         applyInterval()
         synchronise.openFor(row?row.collectionId||"":"",row?row.members:[],row&&row.interval?row.interval/1000:300,row?row.id:"")
     }
     Native.WallpaperCatalogue {id:renameCatalogue}
     function renameArrangement(row){
         if(!row||!row.id)return
+        if(row.superSet){notice=qsTr("Rename the Super Set from the Sets page.");return}
         if(!renameCatalogue.reload()){notice=renameCatalogue.error;return}
         var record=(renameCatalogue.data.rotationGroups||{})[row.id]
         if(!record){notice=qsTr("This arrangement no longer exists.");return}
@@ -442,7 +444,7 @@ Item {
         if(error&&targetKey===draft.kind+":"+draft.id&&duration)duration.load(observedInterval>0?observedInterval/1000:300)
         Qt.callLater(page.refresh)
     }
-    readonly property string playingSetId:grouped?selected.collectionId||"":(renameCatalogue.data.displayCollections||{})[selected.id]||""
+    readonly property string playingSetId:selected.superSet?"":grouped?selected.collectionId||"":(renameCatalogue.data.displayCollections||{})[selected.id]||""
     function changePlaybackOrder(mode){
         var id=playingSetId
         if(!id||!renameCatalogue.reload()){notice=renameCatalogue.error;return}
@@ -638,8 +640,8 @@ Item {
                 QQC.Menu {
                     id:arrangementMenu
                     QQC.MenuItem {text:qsTr("Start Synchronised Playback…");onTriggered:page.startSync(null)}
-                    QQC.MenuItem {text:qsTr("Change Set or Displays…");onTriggered:page.grouped?page.startSync(page.selected):page.chooseArrangement("change")}
-                    QQC.MenuItem {visible:page.expertControls;text:qsTr("Rename Playback Session…");onTriggered:page.grouped?page.renameArrangement(page.selected):page.chooseArrangement("rename")}
+                    QQC.MenuItem {visible:!page.selected.superSet;text:qsTr("Change Set or Displays…");onTriggered:page.grouped?page.startSync(page.selected):page.chooseArrangement("change")}
+                    QQC.MenuItem {visible:page.expertControls&&!page.selected.superSet;text:qsTr("Rename Playback Session…");onTriggered:page.grouped?page.renameArrangement(page.selected):page.chooseArrangement("rename")}
                     QQC.MenuItem {text:qsTr("Return to Independent…");onTriggered:page.grouped?page.stopSync(page.selected.id):page.chooseArrangement("stop")}
                 }
             }
@@ -672,7 +674,7 @@ Item {
                         text:(page.grouped?page.selected.setName:engine.filenameFor(page.selected.current||""))||(page.grouped?qsTr("Current Scene"):qsTr("Current Wallpaper"))
                         font.pixelSize:17;font.bold:true;color:Native.Appearance.colors.text;Layout.fillWidth:true;elide:Text.ElideMiddle
                     }
-                    QQC.Label {text:page.grouped?(page.selected.collectionName||qsTr("All Compatible Scenes")):(page.selected.source||qsTr("Unavailable"));color:Native.Appearance.colors.muted;Layout.maximumWidth:artworkColumn.width*0.43;elide:Text.ElideRight}
+                    QQC.Label {text:page.selected.superSet?(page.selected.collectionName+" — "+(page.selected.childName||"")):page.grouped?(page.selected.collectionName||qsTr("All Compatible Scenes")):(page.selected.source||qsTr("Unavailable"));color:Native.Appearance.colors.muted;Layout.maximumWidth:artworkColumn.width*0.43;elide:Text.ElideRight}
                 }
                 Rectangle {
                     id:artworkArea;objectName:"currentArtworkArea"
@@ -893,12 +895,12 @@ Item {
                 Item {
                     id:rotationControls;objectName:"rotationControls"
                     Layout.fillWidth:true;Layout.minimumHeight:implicitHeight;Layout.preferredHeight:implicitHeight
-                    readonly property real sideWidth:Math.max(duration.width,orderChoice.visible?orderChoice.width:0)
+                    readonly property real sideWidth:Math.max(duration.width,orderChoice.visible?orderChoice.width:nextSuperSetChild.visible?nextSuperSetChild.width:0)
                     readonly property bool singleRow:width>=2*sideWidth+transport.width+24
-                    readonly property bool sidesTogether:!orderChoice.visible||width>=duration.width+orderChoice.width+12
-                    readonly property real sidesHeight:Math.max(duration.height,orderChoice.visible?orderChoice.height:0)
+                    readonly property bool sidesTogether:(!orderChoice.visible&&!nextSuperSetChild.visible)||width>=duration.width+(nextSuperSetChild.visible?nextSuperSetChild.width:orderChoice.width)+12
+                    readonly property real sidesHeight:Math.max(duration.height,orderChoice.visible?orderChoice.height:nextSuperSetChild.visible?nextSuperSetChild.height:0)
                     implicitHeight:singleRow?Math.max(transport.height,sidesHeight):
-                        transport.height+6+(sidesTogether?sidesHeight:duration.height+6+orderChoice.height)
+                        transport.height+6+(sidesTogether?sidesHeight:duration.height+6+(nextSuperSetChild.visible?nextSuperSetChild.height:orderChoice.height))
                     ClockDurationEditor {
                         id:duration;objectName:"playbackInterval"
                         compact:true
@@ -919,6 +921,13 @@ Item {
                         canPause:!!page.selected.available&&!page.emptyPlayback&&!page.sourceSuspended&&(page.grouped?page.selected.count>0:!!page.selected.local&&!page.selected.legacy)
                         canNext:!!page.selected.available&&!!page.selected.canNext
                         onCommand:function(action){page.command(action)}
+                    }
+                    ArcaneButton {
+                        id:nextSuperSetChild;objectName:"nextSuperSetChild";text:qsTr("Next Set");visible:!!page.selected.superSet
+                        enabled:!!page.selected.canNextSet
+                        x:rotationControls.width-width;y:rotationControls.singleRow?(rotationControls.height-height)/2:
+                            rotationControls.sidesTogether?transport.height+6+(rotationControls.sidesHeight-height)/2:duration.y+duration.height+6
+                        onClicked:page.command("nextSet")
                     }
                     ArcaneComboBox {
                         id:orderChoice;objectName:"playbackOrderMode"

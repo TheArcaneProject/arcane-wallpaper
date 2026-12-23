@@ -104,12 +104,26 @@ public:
     std::optional<Rotation::Frame> nextChild(){return rotation_.nextChild();}
     std::optional<Rotation::Frame> current()const{return rotation_.current();}
     std::optional<Plan> currentPlan()const{
-        const auto frame=current();if(!frame)return std::nullopt;
-        const auto child=QString::fromStdString(frame->child),entry=QString::fromStdString(frame->entry);
+        const auto frame=current();return frame?planFor(*frame):std::nullopt;
+    }
+    std::optional<Plan> planFor(const Rotation::Frame &frame)const{
+        const auto child=QString::fromStdString(frame.child),entry=QString::fromStdString(frame.entry);
+        if(!frames_.value(child).contains(entry))return std::nullopt;
         const auto images=frames_.value(child).value(entry).toMap();
         SuperSetFrame::Artwork primary;
         for(auto it=images.cbegin();it!=images.cend();++it)primary.emplace(it.key().toStdString(),it.value().toString().toStdString());
         return SuperSetFrame::plan(members_,kinds_.value(child),primary,policies_);
+    }
+    int count()const{
+        int result=0;for(const auto &entries:frames_)result+=entries.size();return result;
+    }
+    QStringList urls(const QString &display)const{
+        QStringList result;QSet<QString> seen;
+        for(const auto &entries:frames_)for(const auto &entry:entries){
+            const auto url=entry.toMap().value(display).toString();
+            if(!url.isEmpty()&&!seen.contains(url)){seen.insert(url);result.append(url);}
+        }
+        return result;
     }
     // Versioned session payload. The caller stores the result atomically
     // alongside the other playback data; do not restore into another profile
@@ -131,6 +145,15 @@ public:
             !readArray(saved.value("visitedEntries"),state.visitedEntries)||
             !readArray(saved.value("remainingEntries"),state.remainingEntries))return false;
         return rotation_.restore(state);
+    }
+    static bool validSchedule(const QJsonObject &saved){
+        const auto id=saved.value("profileId").toString();
+        Rotation::Ids members;
+        if(id.isEmpty()||!readArray(saved.value("members"),members)||members.empty()||
+            std::set<std::string>(members.begin(),members.end()).size()!=members.size()||
+            std::find(members.begin(),members.end(),std::string())!=members.end())return false;
+        SuperSetModel model;model.members_=std::move(members);
+        return model.restoreSession(id,saved);
     }
     Rotation::Session session()const{return rotation_.session();}
     bool restore(const Rotation::Session &saved){return rotation_.restore(saved);}

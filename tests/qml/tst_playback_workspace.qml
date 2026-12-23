@@ -60,6 +60,19 @@ Item {
             tryVerify(function(){return item.visible&&item.enabled&&item.width>0&&item.height>0},2000,name)
             wait(50);mouseClick(item)
         }
+        function test_superSetNextChild(){
+            fake.rows=[{kind:"group",id:"super",label:"Story rotation",collectionName:"Story rotation",
+                childName:"Warcraft",superSet:true,available:true,interval:300000,count:4,
+                canNext:true,canNextSet:true,canPrevious:true,members:["wide","normal"],
+                images:{normal:testFixture.urls.starRegular},current:"child:entry"}]
+            page.inspectSession("group")
+            page.refresh()
+            tryVerify(function(){return page.selected.superSet===true})
+            verify(!page.queueEditable)
+            click("nextSuperSetChild")
+            compare(fake.lastCommand,"nextSet")
+            compare(fake.commandTarget,"group:super")
+        }
         function test_seekAndQueueCollapse(){
             fake.rows=fake.rows.map(function(row){return Object.assign({},row,{current:"seek-test"})})
             page.refresh()

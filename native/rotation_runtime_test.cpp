@@ -490,6 +490,72 @@ int main(int argc,char **argv){
         if(!next||next->entry!=scene.toStdString())return failed(169);
         next=restored.next();
         if(!next||next->child!=solo.toStdString()||next->entry!=x.toString(QUrl::FullyEncoded).toStdString())return failed(170);
+        // Exercise the process-wide timer, ownership, fallback, restart and
+        // conflict protection rather than only the timer-independent model.
+        const auto originalBindings=cat.data().value("displayCollections");
+        QString pausedFrame;
+        {
+            RotationRuntime live(cat.filePath());
+            live.setSuperInputs({{wide,QVariantMap{{"compatible",QStringList{x.toString(),y.toString()}}}}});
+            if(!live.startSynchronised({wide,standard},narrative,60).isEmpty())return failed(171);
+            const auto overlap=live.groupFor(wide);
+            if(overlap.isEmpty()||live.startSuperSet(id,profile,5).isEmpty())return failed(172);
+            if(!live.setEnabled(overlap,live.records().value(overlap).toMap(),false).isEmpty()||
+               !live.startSuperSet(id,profile,5).isEmpty())return failed(173);
+            auto state=live.state(id);
+            const auto firstFallback=live.state(id,wide).value("url").toString();
+            if(live.groupFor(wide)!=id||live.groupFor(standard)!=id||state.value("childId")!=solo||
+               firstFallback.isEmpty()||live.state(id,standard).value("url")!=x.toString()||
+               !state.value("timerRunning").toBool())return failed(174);
+            if(!live.command(id,"next").isEmpty()||live.state(id,wide).value("url")==firstFallback||
+               live.state(id,standard).value("url")!=y.toString())return failed(175);
+            if(!live.command(id,"next").isEmpty()||live.state(id).value("childId")!=narrative||
+               live.state(id,wide).value("url")!=y.toString())return failed(176);
+            if(!live.command(id,"previous").isEmpty()||live.state(id).value("childId")!=solo||
+               !live.command(id,"pause").isEmpty())return failed(177);
+            pausedFrame=live.state(id).value("current").toString();
+            if(!live.state(id).value("paused").toBool()||live.state(id).value("timerRunning").toBool())return failed(178);
+            if(!cat.reload()||cat.removeSuperSet(id,profile)||cat.saveSuperSet(id,profile,profile)!="")return failed(179);
+            if(live.startSynchronised({wide,standard},narrative,60).isEmpty())return failed(180);
+        }
+        {
+            RotationRuntime live(cat.filePath());
+            if(live.activeSuperSet()!=id||live.state(id).value("current")!=pausedFrame||
+               !live.state(id).value("paused").toBool()||live.state(id).value("childId")!=solo)return failed(181);
+            if(!live.command(id,"next").isEmpty()||live.state(id).value("childId")!=narrative||
+               !live.command(id,"nextSet").isEmpty()||live.state(id).value("childId")!=solo)return failed(182);
+            if(!live.stopSuperSet(id).isEmpty()||!live.groupFor(wide).isEmpty()||!live.groupFor(standard).isEmpty()||
+               !cat.reload()||cat.data().value("displayCollections")!=originalBindings)return failed(183);
+        }
+        // An independently playing fallback is not owned by the Super Set
+        // until the next complete scene; the previous binding remains intact.
+        auto edited=profile;
+        edited.insert("fallbacks",QVariantMap{{wide,QVariantMap{{"policy","independent"}}}});
+        if(cat.saveSuperSet(id,profile,edited)!=id)return failed(184);
+        {
+            RotationRuntime live(cat.filePath());
+            if(!live.startSuperSet(id,edited,5).isEmpty()||!live.groupFor(wide).isEmpty()||live.groupFor(standard)!=id)return failed(185);
+            if(!live.command(id,"nextSet").isEmpty()||live.groupFor(wide)!=id||live.state(id,wide).value("url")!=y.toString()||
+               !live.stopSuperSet(id).isEmpty())return failed(186);
+        }
+        if(!cat.reload())return failed(187);
+        auto keep=edited;keep.insert("fallbacks",QVariantMap{{wide,QVariantMap{{"policy","keep"}}}});
+        if(cat.saveSuperSet(id,edited,keep)!=id)return failed(188);
+        {
+            RotationRuntime live(cat.filePath());
+            if(!live.startSuperSet(id,keep,5).isEmpty()||live.groupFor(wide)!=id||!live.state(id,wide).value("url").toString().isEmpty()||
+               live.state(id,wide).value("count").toInt()==0||!live.stopSuperSet(id).isEmpty())return failed(189);
+        }
+        if(!cat.reload())return failed(190);
+        auto fallback=keep;fallback.insert("fallbacks",QVariantMap{{wide,QVariantMap{{"policy","set"},{"collectionId",solo}}}});
+        if(cat.saveSuperSet(id,keep,fallback)!=id)return failed(191);
+        {
+            RotationRuntime live(cat.filePath());
+            if(!live.startSuperSet(id,fallback,5).isEmpty()||live.state(id,wide).value("url")!=x.toString()||
+               !live.command(id,"next").isEmpty()||live.state(id,wide).value("url")!=y.toString()||
+               !live.stopSuperSet(id).isEmpty())return failed(192);
+        }
+
     }
     qInfo()<<"Rotation runtime checks passed";return 0;
 }

@@ -1,5 +1,6 @@
 #pragma once
 #include "wallpapercatalogue.h"
+#include "supersetlive.h"
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QProcess>
@@ -76,6 +77,8 @@ inline bool validSessions(const QJsonValue &value){
     if(!value.isObject())return false;
     const auto doc=value.toObject();
     if(doc.value("schemaVersion")!=QJsonValue(1)||!doc.value("groups").isObject())return false;
+    if(doc.contains("superSet")&&(!doc.value("superSet").isObject()||
+        !SuperSetLive::validSession(doc.value("superSet").toObject())))return false;
     const auto groups=doc.value("groups").toObject();
     for(auto it=groups.begin();it!=groups.end();++it){
         if(!it.value().isObject())return false;

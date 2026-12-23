@@ -114,6 +114,11 @@ Item {
     }
     function requestFolderSet(mode,url){return requestCreation(mode,[],url)}
     function requestMultiSet(urls){return requestCreation("multi",urls,"")}
+    SuperSetDialog {
+        id:superSetDialog;catalogueStore:catalogue;playbackControl:control
+        anchors.centerIn:parent;width:Math.min(win.width-24,850);height:Math.min(win.height-24,700)
+        onCommitted:{win.engine.reloadAssignments();win.reload()}
+    }
     Native.WallpaperCatalogue {id:catalogue}
     Native.DisplayControl {id:control}
     Native.DisplayDiscovery {id:playDiscovery}
@@ -1142,6 +1147,7 @@ Item {
                 ColumnLayout {
                     anchors.fill:parent;anchors.margins:4;spacing:6
                     ArcaneButton {objectName:win.setsSidebarOpen?"newCollection":"newCollectionHidden";action:newSetAction;Layout.fillWidth:true;highlighted:!win.showingCollection}
+                    ArcaneButton {objectName:"manageSuperSets";text:qsTr("Super Sets…");Layout.fillWidth:true;enabled:!win.creationDraftDirty;onClicked:superSetDialog.show()}
                     ListView {
                         id:sideList;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:2
                         model:win.visibleSidebarSets
@@ -1264,6 +1270,7 @@ Item {
                         Layout.alignment:Qt.AlignRight
                         spacing:6
                         ArcaneButton {objectName:win.setsSidebarOpen?"newCollectionCollapsed":"newCollection";action:newSetAction;visible:!win.setsSidebarOpen;highlighted:!win.showingCollection}
+                        ArcaneButton {text:qsTr("Super Sets…");visible:!win.setsSidebarOpen;enabled:!win.creationDraftDirty;onClicked:superSetDialog.show()}
                     ArcaneButton {
                         objectName:"playSavedSet"
                         visible:win.showingCollection&&!win.editing

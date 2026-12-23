@@ -83,11 +83,24 @@ Native.DisplayControl {
         publishCatalogue()
         if (engine) {engine.applyGroupState(rotationState());publishCollection();engine.refreshLibrary()}
     }
+    // Only the active Super Set's compatible-fallback displays need the
+    // extra library pool. Independent exclusions use their existing values.
+    readonly property var activeSuperProfile: {
+        var data=catalogue.data||({})
+        var active=data.activeSuperSet||({})
+        return (data.superSets||({}))[active.id]||({})
+    }
+    readonly property bool needsSuperCompatible: {
+        var fallback=(activeSuperProfile.fallbacks||({}))[engine.assignmentDisplayId]||({})
+        return fallback.policy==="compatible"&&engine.initialized&&engine.sourceMode===0
+    }
+    readonly property var superCompatible:needsSuperCompatible?engine.libraryFilesForDisplay():[]
     libraryState: engine.initialized ? ({
         files:engine.sourceMode===0 && engine.sourceReady ? engine.allLocalFiles() : [],
         eligible:engine.libraryEligibleSnapshot,
         current:engine.currentImage,ready:engine.playbackReady,usage:engine.libraryUsageSnapshot,
-        managed:bridge.managedLibrary,managedFiles:bridge.sourceScanner.files,playback:engine.playbackSnapshot
+        managed:bridge.managedLibrary,managedFiles:bridge.sourceScanner.files,playback:engine.playbackSnapshot,
+        superExcluded:engine.excluded,superCompatible:bridge.superCompatible
     }) : ({})
     onWallpaperRequested: function(url) {engine.displayFromLibrary(url)}
     onPlaybackRequested:function(action){engine.independentPlaybackCommand(action)}

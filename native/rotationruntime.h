@@ -1,5 +1,6 @@
 #pragma once
 #include "setrotation.h"
+#include "supersetlive.h"
 #include "wallpapercatalogue.h"
 #include "librarysources.h"
 #include <QHash>
@@ -80,19 +81,33 @@ public:
         });
         result.append(remaining);return result;
     }
+    QString activeSuperSet()const{return catalogue_.data().value("activeSuperSet").toMap().value("id").toString();}
+    QStringList superMembers()const{return catalogue_.data().value("superSets").toMap().value(activeSuperSet()).toMap().value("members").toStringList();}
+    void setSuperInputs(const QVariantMap &inputs){superInputs_=inputs;}
+    QString startSuperSet(const QString &id,const QVariantMap &expected,int seconds){
+        if(!catalogue_.startSuperSet(id,expected,seconds))return catalogue_.error();
+        refresh();return {};
+    }
+    QString stopSuperSet(const QString &id){
+        if(!catalogue_.stopSuperSet(id))return catalogue_.error();
+        refresh();return {};
+    }
     int remaining(const QString &id)const{
+        if(!id.isEmpty()&&id==super_.id())return super_.remaining();
         auto *engine=engines_.value(id,nullptr);
         return engine?engine->remaining():-1;
     }
     QString seekRemaining(const QString &id,int ms,const QString &expected){
         refresh();
         if(!error().isEmpty())return error();
+        if(!id.isEmpty()&&id==super_.id())return super_.seek(ms,expected)?QString():tr("The Super Set is no longer seekable.");
         auto *engine=engines_.value(id,nullptr);
         if(!engine||engine->state().value("current").toString()!=expected||
             !engine->seekRemaining(ms))return tr("The selected rotation is no longer seekable.");
         return {};
     }
     QVariantMap playbackOverview(const QString &id)const{
+        if(!id.isEmpty()&&id==super_.id())return super_.state();
         auto result=state(id);
         const auto sets=catalogue_.data().value("sets").toMap();
         QVariantList queue,history;
@@ -142,6 +157,10 @@ public:
     QString setInterval(const QString &id,int seconds){
         refresh();
         if(!error().isEmpty())return error();
+        if(!id.isEmpty()&&id==super_.id()){
+            if(!catalogue_.setSuperSetInterval(id,seconds))return catalogue_.error();
+            refresh();return {};
+        }
         const auto record=records().value(id).toMap();
         if(record.isEmpty()||!record.value("enabled").toBool())return tr("Rotation group is not enabled.");
         if(catalogue_.saveRotationGroupDuration(id,record,record.value("name").toString(),
@@ -150,12 +169,14 @@ public:
     }
     QString groupFor(const QString &display)const{
         if(display.isEmpty())return {};
+        if(super_.owns(display))return super_.id();
         const auto rows=records();
         for(auto it=rows.cbegin();it!=rows.cend();++it)
             if(it.value().toMap().value("enabled").toBool()&&it.value().toMap().value("members").toStringList().contains(display))return it.key();
         return {};
     }
     QVariantMap state(const QString &id,const QString &display={})const{
+        if(!id.isEmpty()&&id==super_.id())return super_.state(display);
         const auto record=records().value(id).toMap();
         if(record.isEmpty())return {};
         auto *engine=engines_.value(id,nullptr);
@@ -237,7 +258,8 @@ public:
             if(!rows.value(id).toMap().value("enabled").toBool()){sessions_.remove(id);removedSession=true;}
         }
         if(removedSession)writeSessions();
-        const auto snapshot=QVariantList{rows,sets,collections,registered()};
+        refreshSuper(collections,sets);
+        const auto snapshot=QVariantList{rows,sets,collections,registered(),catalogue_.data().value("superSets"),catalogue_.data().value("activeSuperSet")};
         if(structural||snapshot!=snapshot_){snapshot_=snapshot;emit changed();}
     }
     QString setEnabled(const QString &id,const QVariantMap &expected,bool enabled){
@@ -245,6 +267,7 @@ public:
         if(!error().isEmpty())return error();
         if(enabled&&eligible(expected,catalogue_.data().value("sets").toMap(),catalogue_.data().value("collections").toMap()).isEmpty())
             return tr("The selected playback source needs at least one complete readable set matching this group.");
+        if(!id.isEmpty()&&id==super_.id())return enabled?tr("Super Set is already active."):stopSuperSet(id);
         if(!catalogue_.setRotationGroupEnabled(id,expected,enabled))return catalogue_.error();
         refresh();return {};
     }
@@ -252,6 +275,7 @@ public:
                       const QStringList &expected,const QString &current){
         refresh();
         if(!error().isEmpty())return error();
+        if(!id.isEmpty()&&id==super_.id())return tr("Edit the child set or Super Set order instead.");
         auto *engine=engines_.value(id,nullptr);
         if(!engine)return tr("Rotation group is not enabled.");
         return engine->editQueue(action,item,relative,expected,current);
@@ -262,6 +286,14 @@ public:
         refresh();
         if(trace.isValid())qInfo()<<"ARCANE_TRANSITION native group catalogue-refresh ms"<<trace.elapsed();
         if(!error().isEmpty())return error();
+        if(!id.isEmpty()&&id==super_.id()){
+            if(action=="next")super_.next();
+            else if(action=="nextSet")super_.next(true);
+            else if(action=="previous"){if(!super_.previous())return tr("No previous Super Set wallpaper.");}
+            else if(action=="pause")super_.togglePause();
+            else return tr("This command is not available for Super Sets.");
+            return {};
+        }
         auto *engine=engines_.value(id,nullptr);
         if(!engine)return tr("Rotation group is not enabled.");
         if(trace.isValid())trace.restart();
@@ -297,6 +329,76 @@ private:
         }
         if(updated)refresh();
     }
+    SuperSetLive super_;
+    QJsonObject superSession_;
+    QVariantMap superInputs_;
+    QHash<QString,LibrarySourceScanner*> superScanners_;
+    void saveSuperSession(){
+        const auto next=super_.session();
+        if(superSession_==next)return;
+        superSession_=next;writeSessions();
+    }
+    void refreshSuper(const QVariantMap &collections,const QVariantMap &sets){
+        const auto active=catalogue_.data().value("activeSuperSet").toMap();
+        const auto id=active.value("id").toString();
+        if(id.isEmpty()){
+            super_.clear();
+            if(!superSession_.isEmpty()){superSession_={};writeSessions();}
+            for(auto *scanner:superScanners_)scanner->deleteLater();
+            superScanners_.clear();return;
+        }
+        const auto profile=catalogue_.data().value("superSets").toMap().value(id).toMap();
+        const auto members=profile.value("members").toStringList();
+        QVariantMap singles,multis,compatible;
+        QSet<QString> needed;
+        auto readable=[&](const QStringList &urls,const QString &display){
+            QStringList result;
+            QSet<QString> excluded;
+            for(const auto &url:superInputs_.value(display).toMap().value("excluded").toStringList())
+                excluded.insert(catalogue_.canonicalImage(QUrl(url)));
+            for(const auto &url:urls){
+                const auto key=catalogue_.canonicalImage(QUrl(url));
+                const QFileInfo info(QUrl(key).toLocalFile());
+                if(!key.isEmpty()&&!excluded.contains(key)&&info.isFile()&&info.isReadable())result.append(url);
+            }
+            return result;
+        };
+        auto single=[&](const QString &display,const QString &collectionId){
+            const auto collection=collections.value(collectionId).toMap();
+            const auto folders=collection.value("folders").toMap();
+            QStringList folderFiles;QVariantMap status;
+            if(!folders.isEmpty()){
+                needed.insert(collectionId);
+                auto *scanner=superScanners_.value(collectionId,nullptr);
+                if(!scanner){
+                    scanner=new LibrarySourceScanner(this);superScanners_.insert(collectionId,scanner);
+                    connect(scanner,&LibrarySourceScanner::changed,this,&RotationRuntime::refresh,Qt::QueuedConnection);
+                }
+                scanner->setFolders(folders);folderFiles=scanner->files();status=scanner->status();
+            }
+            const auto membership=catalogue_.collectionMembership(collection,{},folderFiles,status);
+            const auto pool=membership.value("ready").toBool()?readable(membership.value("urls").toStringList(),display):QStringList{};
+            auto displayPools=singles.value(display).toMap();displayPools.insert(collectionId,pool);singles.insert(display,displayPools);
+        };
+        for(const auto &value:profile.value("children").toList()){
+            const auto child=value.toMap();const auto collectionId=child.value("collectionId").toString();
+            if(child.value("kind").toString()=="single")single(child.value("displayId").toString(),collectionId);
+            else multis.insert(collectionId,eligible({{"members",members},{"collectionId",collectionId}},sets,collections));
+        }
+        const auto policies=profile.value("fallbacks").toMap();
+        for(auto it=policies.cbegin();it!=policies.cend();++it){
+            const auto policy=it.value().toMap();
+            if(policy.value("policy").toString()=="set")single(it.key(),policy.value("collectionId").toString());
+            else if(policy.value("policy").toString()=="compatible")
+                compatible.insert(it.key(),readable(superInputs_.value(it.key()).toMap().value("compatible").toStringList(),it.key()));
+        }
+        for(auto it=superScanners_.begin();it!=superScanners_.end();){
+            if(!needed.contains(it.key())){it.value()->deleteLater();it=superScanners_.erase(it);}else ++it;
+        }
+        const auto saved=superSession_;
+        super_.configure(id,active.value("seconds").toInt(),profile,collections,sets,singles,multis,compatible,naturalCompare,saved);
+        saveSuperSession();
+    }
     QHash<QString,SetRotation*> engines_;
     QHash<QString,QVariantMap> accepted_;
     QVariantList snapshot_;
@@ -314,6 +416,10 @@ private:
             sessionWritable_=false;qWarning()<<"Arcane: invalid playback session file; preserving original"<<sessionPath();return;
         }
         sessions_=doc.object().value("groups").toObject();
+        superSession_=doc.object().value("superSet").toObject();
+        if(doc.object().contains("superSet")&&(!doc.object().value("superSet").isObject()||!SuperSetLive::validSession(superSession_))){
+            sessionWritable_=false;superSession_={};qWarning()<<"Arcane: invalid Super Set session; preserving original";
+        }
     }
     void writeSessions(){
         if(!sessionWritable_||restoring_)return;
@@ -321,7 +427,9 @@ private:
         if(playbackDiagnostics_)trace.start();
         if(!QDir().mkpath(QFileInfo(sessionPath()).absolutePath())){qWarning()<<"Arcane: cannot create playback session directory";return;}
         QSaveFile f(sessionPath());
-        const auto bytes=QJsonDocument(QJsonObject{{"schemaVersion",1},{"groups",sessions_}}).toJson(QJsonDocument::Compact);
+        QJsonObject document{{"schemaVersion",1},{"groups",sessions_}};
+        if(!superSession_.isEmpty())document.insert("superSet",superSession_);
+        const auto bytes=QJsonDocument(document).toJson(QJsonDocument::Compact);
         if(!f.open(QIODevice::WriteOnly)||f.write(bytes)!=bytes.size()||!f.commit())qWarning()<<"Arcane: cannot save playback sessions"<<sessionPath();
         if(trace.isValid())qInfo()<<"ARCANE_TRANSITION native session-persist ms"<<trace.elapsed();
     }
@@ -352,6 +460,7 @@ private:
     }
     void start(){
         loadSessions();
+        super_.changed=[this]{saveSuperSession();emit changed();};
         connect(&monitorScanner_,&LibrarySourceScanner::changed,this,&RotationRuntime::importMonitorFolders,Qt::QueuedConnection);
         poll_.setInterval(2000);connect(&poll_,&QTimer::timeout,this,&RotationRuntime::refresh);
         refresh();restoring_=false;

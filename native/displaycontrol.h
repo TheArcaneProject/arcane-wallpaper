@@ -58,7 +58,9 @@ public:
     void setLibraryState(const QVariantMap &state) {
         if (libraryState_==state) return;
         if(libraryState_.value("current")!=state.value("current"))independentTimer_.clearPausedSeek();
-        libraryState_=state;emit libraryStateChanged();notifyRegistry();
+        libraryState_=state;
+        if(!runtime()->activeSuperSet().isEmpty())updateSuperInputs(runtime()->superMembers());
+        emit libraryStateChanged();notifyRegistry();
     }
     Q_INVOKABLE bool uniqueRegisteredEndpoint(const QString &id,const QVariantMap &registered) const {
         return !id.isEmpty()&&libraryClient(id,registered)==this;
@@ -84,6 +86,19 @@ public:
         state.insert("online",online);state.insert("offline",offline);state.insert("blocked",blocked);
         return state;
     }
+    Q_INVOKABLE QString startSuperSetPlayback(const QString &id,const QVariantMap &expected,int seconds){
+        runtime()->refresh();
+        if(!runtime()->error().isEmpty())return runtime()->error();
+        const auto registered=runtime()->registered();
+        const auto members=expected.value("members").toStringList();
+        for(const auto &member:members){
+            auto *client=libraryClient(member,registered);
+            if(client&&!groupCompatible(client))return tr("Switch the selected displays to local playback first.");
+        }
+        updateSuperInputs(members);
+        return runtime()->startSuperSet(id,expected,seconds);
+    }
+    Q_INVOKABLE QString stopSuperSetPlayback(const QString &id){return runtime()->stopSuperSet(id);}
     Q_INVOKABLE QString enableRotationGroup(const QString &id,const QVariantMap &expected,bool enabled) {
         runtime()->refresh();
         if(enabled){
@@ -159,6 +174,14 @@ public:
     Q_INVOKABLE void setPlaybackDiagnostics(bool enabled){runtime()->setPlaybackDiagnostics(enabled);}
     Q_INVOKABLE QVariantList playbackTargets(const QVariantMap &registered) const {
         QVariantList result;
+        const auto profile=runtime()->activeSuperSet();
+        if(!profile.isEmpty()){
+            auto row=runtime()->playbackOverview(profile);
+            if(!row.isEmpty()){
+                row.insert("kind","group");row.insert("label",row.value("name"));row.insert("available",true);
+                result.append(row);
+            }
+        }
         const auto groups=runtime()->records();
         for(auto it=groups.cbegin();it!=groups.cend();++it){
             if(!it.value().toMap().value("enabled").toBool())continue;
@@ -451,6 +474,7 @@ public:
     Q_INVOKABLE QString stopSynchronisedPlayback(const QString &id){
         runtime()->refresh();
         if(!runtime()->error().isEmpty())return runtime()->error();
+        if(!id.isEmpty()&&id==runtime()->activeSuperSet())return runtime()->stopSuperSet(id);
         const auto record=runtime()->records().value(id).toMap();
         if(record.isEmpty()||!record.value("enabled").toBool())return tr("Synchronised playback is no longer active.");
         return runtime()->setEnabled(id,record,false);
@@ -532,6 +556,17 @@ private:
         return instance.data();
     }
     static QSet<DisplayControl *> &clients() {static QSet<DisplayControl *> set;return set;}
+    static void updateSuperInputs(const QStringList &members){
+        QVariantMap inputs;
+        const auto registered=runtime()->registered();
+        for(const auto &id:members){
+            auto *client=libraryClient(id,registered);
+            if(!client||!groupCompatible(client))continue;
+            inputs.insert(id,QVariantMap{{"excluded",client->libraryState_.value("superExcluded")},
+                                        {"compatible",client->libraryState_.value("superCompatible")}});
+        }
+        runtime()->setSuperInputs(inputs);
+    }
     static void notifyRegistry() {
         // Coalesce changes; avoid rebuilding QML delegates during a settings signal.
         for (auto *client:clients()) {

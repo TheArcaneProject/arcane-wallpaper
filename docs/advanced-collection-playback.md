@@ -134,3 +134,35 @@ but no new session file is written by the live runtime yet.
 This remains an internal checkpoint: the actual timer/runtime and endpoint
 handover, fallback execution, playback controls, editor and desktop acceptance
 are still outstanding. No normal playback path is switched to Super Sets.
+
+### Live Super Set playback and editor
+
+The active profile and interval are recorded separately from ordinary display
+bindings and rotation groups. Only one Super Set is active at a time;
+starting one while an overlapping synchronised arrangement is enabled is
+rejected (stop that arrangement explicitly first). Starting/stopping a Super
+Set never overwrites the previous independent collection binding. Active
+profiles must be stopped before editing/deleting their definitions; live
+changes to referenced child collections remain supported.
+
+The process-wide runtime owns the primary timer, ordered/shuffled child
+progress, bounded previous/forward history and pause state. Separate fallback
+queues advance on primary transitions and do not consume primary entries.
+"Continue Independent" releases a display to its existing timer/binding;
+"Keep Current" retains the current artwork without advancing it. Compatible
+fallbacks use the existing display's library eligibility; specific set
+fallbacks use its existing membership and saved order. Single Monitor
+children use explicit collection membership and per-display exclusions,
+including asynchronous folder source scanning. Complete Multi-Monitor scenes
+take precedence over every fallback. Missing artwork is skipped or the
+rotation suspends if no primary artwork is available. Fallback queues are
+transient; the primary cycle, visible history position and pause state are
+saved with the configuration playback session.
+
+The Sets page's Super Sets editor exposes display membership, referenced
+children, destination displays, parent order, fallback policy, save/delete
+and play/stop. Now Displaying exposes current child context, playback
+transport and Next Set. Temporary queue editing and reshuffle controls are
+not offered for this new nested scheduler; change saved order in the
+corresponding set/profile instead. Ordinary playback controls are unchanged.
+Desktop acceptance is required for actual monitor handover and the editor.
