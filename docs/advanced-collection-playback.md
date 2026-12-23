@@ -57,3 +57,50 @@ Group rotation now has an opt-in ordered path for collection set IDs with exact 
 ## Direct synchronised collection switching
 
 Playback > Change and Collections > Play on > Switch synchronised collection reuse the active group ID, preserve its membership and pause state, and retain interval unless explicitly edited. The catalogue validates an optimistic group snapshot and a complete readable compatible set pool under the same write lock; rejected switches leave the previous arrangement intact. Independent bindings are not altered. A single matching active arrangement is suggested automatically, multiple matching arrangements require explicit choice. Starting a new arrangement remains available. Current eligible set is retained when possible; otherwise the new sequence starts at its first eligible set. Sessions remain per group/current source, not per previously used collection.
+
+## Super Sets — scheduling foundation (v1.9 development)
+
+A Super Set references existing Single Monitor and Multi-Monitor sets by their stable
+collection IDs. It does not copy artwork, create companion scenes, or change child
+memberships or order. No nested Super Sets initially.
+
+- The outer order selects whole sets (Shuffle, Filename/name order or Custom).
+  Each selected child plays one complete eligible cycle in its own saved order.
+  Shuffle does not select the same child twice before the available outer cycle
+  finishes, and does not repeat an eligible entry inside a child cycle.
+- The same image may intentionally belong to different child sets. Do not
+  deduplicate across sets or flatten the two queues into a global shuffle.
+- Next Set skips the remaining entries of the current child. Normal Next
+  advances one frame, including the boundary between children.
+- A Single Monitor child requires an explicit compatible destination display.
+  Other displays may keep their current image, continue independent playback,
+  use all compatible wallpapers or use a specified fallback set. Fallback
+  activity must not consume the primary child's queue. A Multi-Monitor child
+  must have a complete matching display layout; it supersedes fallback actions.
+  Never infer companion scenes solely from aspect ratio.
+- The primary scheduler receives eligible stable IDs, already sorted naturally
+  or in stored custom order by its caller. An unchanged catalogue refresh
+  preserves both queues. Missing entries are omitted from the remaining queue
+  without forgetting those already visited; newly eligible unseen entries enter
+  the remainder. Entirely unavailable children do not stall a playable cycle.
+  An outage affecting all children preserves progress rather than clearing it.
+- Session state includes the current child/entry and both visited/remainder
+  lists. The persistence adapter must scope this to the Super Set and display
+  arrangement, validate it on restore, and preserve the existing timer and
+  history semantics. Store references rather than duplicating image paths.
+  Deleting a Super Set must not delete its children or original artwork.
+
+The timer-independent native scheduler and display-action planner are implemented
+in `native/supersetrotation.h` and `native/supersetframe.h`, with a CTest target
+covering ordered/shuffled blocks, session state, eligibility changes, skipped
+children, invalid input and mixed display routing. The planner emits actions;
+it does not resolve fallback images or change playback. Neither helper is
+connected to the live runtime in this checkpoint.
+
+Remaining implementation: catalogue schema and transactional CRUD (including
+backup/import validation), group-level playback arbitration and session storage
+(including previous/forward, temporary queue edits, pause, interval and
+disconnect recovery), actual independent/fallback image selection and safe
+transition back to normal playback, Sets editor and Now Displaying controls,
+native/QML integration regressions and desktop acceptance. No production
+playback or configuration migration at this checkpoint.
