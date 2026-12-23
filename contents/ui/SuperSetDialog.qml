@@ -129,6 +129,16 @@ Item {
         if(target<0||target>=rows.length)return
         var row=rows.splice(index,1)[0];rows.splice(target,0,row);field("children",rows)
     }
+    function dropChild(id,target,after,expected){
+        if(!editing||choosing||id===target||JSON.stringify(draft.children)!==expected)return
+        var rows=clone(draft.children)
+        var from=rows.findIndex(function(c){return c.collectionId===id})
+        if(from<0)return
+        var moved=rows.splice(from,1)[0]
+        var to=rows.findIndex(function(c){return c.collectionId===target})
+        if(to<0)return
+        rows.splice(to+(after?1:0),0,moved);field("children",rows)
+    }
     function setFallback(id,policy,collection){
         var next=clone(draft.fallbacks),row={policy:policy}
         if(policy==="set")row.collectionId=collection||""
@@ -214,14 +224,15 @@ Item {
             ArcaneButton {objectName:"addSuperSetChild";visible:page.editing&&!page.choosing;text:qsTr("Add Sets");icon.name:"list-add";onClicked:{page.picked=[];page.choosing=true}}
         }
         QQC.ScrollView {
-            id:scroll;Layout.fillHeight:true;Layout.fillWidth:true;clip:true;contentWidth:availableWidth
+            id:scroll;Layout.fillHeight:true;Layout.fillWidth:true;clip:true;contentWidth:availableWidth;contentHeight:pickerBody.implicitHeight
             QQC.ScrollBar.horizontal.policy:QQC.ScrollBar.AlwaysOff
             ColumnLayout {
-                width:scroll.availableWidth;spacing:6
+                id:pickerBody;width:scroll.availableWidth;height:implicitHeight;spacing:6
                 Repeater {
                     model:page.choosing?page.setRows:page.draft.children
                     delegate:Rectangle {
                         id:row
+                        objectName:"catalogueRow_"+modelData.collectionId+"_"+modelData.kind
                         required property var modelData
                         required property int index
                         readonly property bool included:page.draft.children.some(function(c){return c.collectionId===modelData.collectionId})
@@ -233,9 +244,24 @@ Item {
                             id:rowBody;anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top;anchors.margins:8;spacing:6
                             RowLayout {
                                 Layout.fillWidth:true;spacing:8
-                                QQC.CheckBox {objectName:"pickCatalogueSet_"+row.modelData.collectionId+"_"+row.modelData.kind;visible:page.choosing;enabled:!row.included;checked:row.included||row.marked;onToggled:page.togglePick(row.modelData)}
-                                QQC.Label {visible:!page.choosing;text:String(row.index+1);color:Native.Appearance.colors.muted}
-                                ArcanePreview {Layout.preferredWidth:100;Layout.preferredHeight:57;originalSource:page.coverFor?page.coverFor(row.modelData.collectionId,page.collections[row.modelData.collectionId]||{}):"";previewEdge:256;fillMode:Image.PreserveAspectFit;asynchronous:true}
+                                QQC.CheckBox {objectName:"pickCatalogueSet_"+row.modelData.collectionId+"_"+row.modelData.kind;visible:page.choosing;enabled:!row.included;checked:row.included||row.marked;onClicked:page.togglePick(row.modelData)}
+                                Item {
+                                    id:handle;objectName:"catalogueDrag_"+row.modelData.collectionId;visible:!page.choosing;Layout.preferredWidth:24;Layout.preferredHeight:34
+                                    QQC.Label {anchors.centerIn:parent;text:page.editing?"⋮⋮":String(row.index+1);color:Native.Appearance.colors.muted}
+                                    MouseArea {
+                                        id:dragHandle;anchors.fill:parent;enabled:page.editing
+                                        preventStealing:true;cursorShape:drag.active?Qt.ClosedHandCursor:Qt.OpenHandCursor
+                                        drag.target:dragProxy;drag.axis:Drag.XAndYAxis
+                                        onPressed:function(mouse){
+                                            var point=mapToItem(row,mouse.x,mouse.y)
+                                            dragProxy.x=point.x-dragProxy.width/2;dragProxy.y=point.y-dragProxy.height/2
+                                            dragProxy.payload={id:row.modelData.collectionId,expected:JSON.stringify(page.draft.children)}
+                                        }
+                                        onReleased:{if(dragProxy.Drag.active)dragProxy.Drag.drop();dragProxy.payload=null}
+                                        onCanceled:{dragProxy.Drag.cancel();dragProxy.payload=null}
+                                    }
+                                }
+                                ArcanePreview {Layout.preferredWidth:page.width<500?64:100;Layout.preferredHeight:page.width<500?40:57;originalSource:page.coverFor?page.coverFor(row.modelData.collectionId,page.collections[row.modelData.collectionId]||{}):"";previewEdge:256;fillMode:Image.PreserveAspectFit;asynchronous:true}
                                 ColumnLayout {
                                     Layout.fillWidth:true;Layout.minimumWidth:0;spacing:3
                                     QQC.Label {text:page.childLabel(row.modelData);font.bold:true;Layout.fillWidth:true;elide:Text.ElideRight;color:Native.Appearance.colors.text}
@@ -259,6 +285,28 @@ Item {
                                     onActivated:{var next=page.clone(row.modelData);next.displayId=page.draft.members[currentIndex];page.replaceChild(row.index,next)}
                                 }
                             }
+                        }
+                        Rectangle {
+                            id:dragProxy;width:Math.min(row.width-12,180);height:36;radius:5;z:20
+                            color:Native.Appearance.colors.selection;visible:dragHandle.drag.active
+                            property var payload:null
+                            Drag.active:dragHandle.drag.active;Drag.source:dragProxy;Drag.keys:["arcane-catalogue-order"]
+                            Drag.supportedActions:Qt.MoveAction;Drag.hotSpot.x:width/2;Drag.hotSpot.y:height/2
+                            QQC.Label {anchors.fill:parent;anchors.margins:6;text:page.childLabel(row.modelData);elide:Text.ElideRight;verticalAlignment:Text.AlignVCenter;color:Native.Appearance.colors.text}
+                        }
+                        DropArea {
+                            id:dropTarget;anchors.fill:parent;enabled:page.editing&&!page.choosing;keys:["arcane-catalogue-order"]
+                            property bool after:false
+                            onEntered:function(event){after=event.y>height/2}
+                            onPositionChanged:function(event){after=event.y>height/2}
+                            onDropped:function(event){
+                                var payload=event.source?event.source.payload:null,target=row.modelData.collectionId,insertAfter=event.y>height/2
+                                if(!payload||payload.id===target)return
+                                event.acceptProposedAction()
+                                Qt.callLater(function(){page.dropChild(payload.id,target,insertAfter,payload.expected)})
+                            }
+                            Rectangle {visible:dropTarget.containsDrag&&dropTarget.drag.source&&dropTarget.drag.source.payload&&dropTarget.drag.source.payload.id!==row.modelData.collectionId
+                                x:4;y:dropTarget.after?parent.height-3:0;width:parent.width-8;height:3;radius:1;color:Native.Appearance.colors.accent}
                         }
                         TapHandler {acceptedButtons:Qt.RightButton;enabled:!page.choosing;onTapped:{orderMenu.childId=row.modelData.collectionId;orderMenu.popup()}}
                     }

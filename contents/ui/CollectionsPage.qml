@@ -127,7 +127,7 @@ Item {
     function closeCatalogueForSet(){
         if(!superSetDialog.opened)return true
         if(superSetDialog.dirty){superSetDialog.notice=qsTr("Save or discard your Catalogue changes first.");return false}
-        superSetDialog.close();return true
+        superSetDialog.close();if(editId&&collections[editId])load(editId);return true
     }
     function catalogueCover(record){
         var child=(record.children||[])[0]
