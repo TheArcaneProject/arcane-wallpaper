@@ -536,6 +536,62 @@ int main(int argc,char **argv) {
     if(!matrix.removeCollection(recovered,recoveryRecord)||!matrixPeer.reload()||
        matrixRows().contains(legacyScene)||matrixRows().value(standaloneScene)!=recoverySnapshot.value(standaloneScene)||
        matrixPeer.data()!=matrix.data()||!QFileInfo::exists(ma.toLocalFile())||!QFileInfo::exists(mb.toLocalFile()))return 155;
+    // Super Sets have their own IDs and optimistic edits. Saving the profile
+    // is independent of the normal collection binding or playback state.
+    {
+        const auto profilePath=dir.filePath("super-sets.json");
+        WallpaperCatalogue profiles(profilePath),peer(profilePath);
+        const auto left=profiles.createDisplay("Wide","DP-1","wide");
+        const auto right=profiles.createDisplay("Standard","HDMI-1","standard");
+        const auto pair=profiles.saveSet("","Pair",{{left,image},{right,other}});
+        const auto story=profiles.saveCollection("",{},"Story",{}, {pair});
+        const auto soloId=profiles.saveCollection("",{},"Solo",{other},{});
+        const auto filler=profiles.saveCollection("",{},"Filler",{image},{});
+        if(left.isEmpty()||right.isEmpty()||story.isEmpty()||soloId.isEmpty()||filler.isEmpty())return 230;
+        const auto before=profiles.data();
+        const QVariantList children{QVariantMap{{"collectionId",soloId},{"kind","single"},{"displayId",right}},
+                                    QVariantMap{{"collectionId",story},{"kind","multi"}}};
+        QVariantMap draft{{"name","  Mixed rotation  "},{"orderMode","custom"},
+            {"members",QStringList{left,right}},{"children",children},
+            {"fallbacks",QVariantMap{{left,QVariantMap{{"policy","set"},{"collectionId",filler}}}}}};
+        const auto profile=profiles.saveSuperSet("",{},draft);
+        if(profile.isEmpty()||!peer.reload())return 231;
+        const auto stored=peer.data().value("superSets").toMap().value(profile).toMap();
+        if(stored.value("name")!="Mixed rotation"||stored.value("children").toList()!=children)return 232;
+        auto unchanged=peer.data();unchanged.remove("superSets");
+        if(unchanged!=before)return 233;
+        // Reject duplicate child IDs, nested profiles, unknown displays and
+        // missing fallback collections without changing the persisted document.
+        auto invalid=draft;
+        auto duplicate=children;duplicate.append(children.first());invalid.insert("children",duplicate);
+        if(!profiles.saveSuperSet("",{},invalid).isEmpty())return 234;
+        invalid=draft;invalid.insert("children",QVariantList{QVariantMap{{"collectionId",profile},{"kind","multi"}}});
+        if(!profiles.saveSuperSet("",{},invalid).isEmpty())return 235;
+        invalid=draft;invalid.insert("members",QStringList{left,"unknown"});
+        if(!profiles.saveSuperSet("",{},invalid).isEmpty())return 236;
+        invalid=draft;invalid.insert("fallbacks",QVariantMap{{left,QVariantMap{{"policy","set"},{"collectionId","missing"}}}});
+        if(!profiles.saveSuperSet("",{},invalid).isEmpty())return 237;
+        invalid=draft;invalid.insert("orderMode","random");
+        if(!profiles.saveSuperSet("",{},invalid).isEmpty()||!profiles.reload()||profiles.data()!=peer.data())return 238;
+        // Archive validator rejects malformed optional profiles as well.
+        auto corruptProfile=QJsonObject::fromVariantMap(profiles.data());
+        corruptProfile.insert("superSets",QJsonObject{{profile,QJsonObject::fromVariantMap(invalid)}});
+        if(WallpaperCatalogue::validateDocument(corruptProfile))return 239;
+        // A referenced child or fallback cannot silently disappear, even via
+        // the reviewed delete API. Editing the referenced child is allowed.
+        const auto rows=profiles.data().value("collections").toMap();
+        if(profiles.removeCollection(story,rows.value(story).toMap())||
+            profiles.removeReviewedCollection(filler,rows.value(filler).toMap(),{},{}))return 240;
+        if(profiles.saveCollection(soloId,rows.value(soloId).toMap(),"Renamed Solo",{other},{})!=soloId)return 241;
+        auto revised=stored;revised.insert("orderMode","shuffle");
+        if(peer.saveSuperSet(profile,stored,revised)!=profile||
+            profiles.saveSuperSet(profile,stored,draft)!=""||profiles.removeSuperSet(profile,stored))return 242;
+        if(!peer.reload())return 243;
+        auto finalRecord=peer.data().value("superSets").toMap().value(profile).toMap();
+        auto expectedAfter=peer.data();expectedAfter.remove("superSets");
+        if(!peer.removeSuperSet(profile,finalRecord)||!profiles.reload()||profiles.data()!=expectedAfter)return 244;
+        if(!profiles.removeCollection(story,profiles.data().value("collections").toMap().value(story).toMap()))return 245;
+    }
     QLockFile lock(path+".lock");
     if (!lock.tryLock() || a.setSetupCompleted(false) ||
         a.saveSetupEdits(a.data(),{{d1,"Locked"}},false,{})) return 18;

@@ -1,4 +1,5 @@
 #include "rotationruntime.h"
+#include "supersetmodel.h"
 #include <QCoreApplication>
 #include <QTemporaryDir>
 #include <QDebug>
@@ -433,6 +434,62 @@ int main(int argc,char **argv){
         const auto state=reader.state(group);
         if(state.value("count").toInt()!=1||state.value("current").toString()!=standalone||
            !state.value("history").toStringList().isEmpty()||!state.value("upcoming").toStringList().isEmpty())return failed(129);
+    }
+    // Resolve a real saved profile through the same scene eligibility and
+    // natural ordering helpers used by live rotation. Single-display pools
+    // are supplied by the independent eligibility resolver at the boundary.
+    {
+        WallpaperCatalogue cat(dir.filePath("super-model.json"));
+        const auto wide=cat.createDisplay("Wide","DP-1","wide"),standard=cat.createDisplay("Standard","HDMI-1","standard");
+        const auto x=QUrl::fromLocalFile(dir.filePath("03 - Story.png")),y=QUrl::fromLocalFile(dir.filePath("02 - Story.png"));
+        for(const auto &image:{x,y}){QFile f(image.toLocalFile());if(!f.open(QIODevice::WriteOnly)||f.write("fixture")!=7)return failed(160);}
+        const auto scene=cat.saveSet("","10 - Scene",{{wide,x},{standard,y}});
+        const auto scene2=cat.saveSet("","02 - Scene",{{wide,y},{standard,x}});
+        const auto narrative=cat.saveCollectionOrdered("",{},"Narrative",{}, {scene,scene2},{},{},"filename",{},{});
+        const auto solo=cat.saveCollectionOrdered("",{},"Solo",{x,y},{},{},{},"custom",{x,y},{});
+        const QVariantMap draft{{"name","Mixed"},{"orderMode","custom"},{"members",QStringList{wide,standard}},
+            {"children",QVariantList{QVariantMap{{"collectionId",solo},{"kind","single"},{"displayId",standard}},
+                                     QVariantMap{{"collectionId",narrative},{"kind","multi"}}}},
+            {"fallbacks",QVariantMap{{wide,QVariantMap{{"policy","compatible"}}}}}};
+        const auto id=cat.saveSuperSet("",{},draft);
+        if(id.isEmpty())return failed(161);
+        const auto profile=cat.data().value("superSets").toMap().value(id).toMap();
+        const auto collections=cat.data().value("collections").toMap(),scenes=cat.data().value("sets").toMap();
+        auto pool=RotationRuntime::eligible({{"members",QStringList{wide,standard}},{"collectionId",narrative}},scenes,collections);
+        const QVariantMap multiPools{{narrative,pool}};
+        const QVariantMap independent{{standard,QVariantMap{{solo,QStringList{y.toString(),x.toString()}}}}};
+        SuperSetModel model;
+        auto configure=[&](SuperSetModel &m,const QVariantMap &singles,const QVariantMap &multis){
+            return m.configure(profile,collections,scenes,singles,multis,RotationRuntime::naturalCompare);
+        };
+        if(!configure(model,independent,multiPools))return failed(162);
+        auto first=model.start();auto plan=model.currentPlan();
+        if(!first||first->child!=solo.toStdString()||first->entry!=x.toString(QUrl::FullyEncoded).toStdString()||
+           !plan||plan->at(wide.toStdString()).action!=SuperSetFrame::Action::AllCompatible||
+           plan->at(standard.toStdString()).reference!=x.toString().toStdString())return failed(163);
+        // Serialise the unfinished child, restore into a fresh model, then
+        // proceed into a fully synchronised scene without reordering either queue.
+        const auto saved=model.saveSession(id);
+        const auto serialized=QJsonDocument(saved).toJson(QJsonDocument::Compact);
+        SuperSetModel restored;
+        if(!configure(restored,independent,multiPools)||!restored.restoreSession(id,QJsonDocument::fromJson(serialized).object())||
+           restored.restoreSession("other",saved)||!(restored.current()==model.current()))return failed(164);
+        auto broken=saved;broken.insert("remainingEntries",QJsonArray{1});
+        if(restored.restoreSession(id,broken)||!(restored.current()==model.current()))return failed(165);
+        auto next=restored.next();
+        if(!next||next->entry!=y.toString(QUrl::FullyEncoded).toStdString())return failed(166);
+        next=restored.next();plan=restored.currentPlan();
+        if(!next||next->child!=narrative.toStdString()||next->entry!=scene2.toStdString()||!plan||
+           plan->at(wide.toStdString()).action!=SuperSetFrame::Action::Primary||
+           plan->at(standard.toStdString()).reference!=x.toString().toStdString())return failed(167);
+        // A missing scene after refresh leaves the next complete scene
+        // eligible, and no partial scene is ever sent to a display.
+        pool.remove(scene2);
+        if(!configure(restored,independent,{{narrative,pool}})||restored.currentPlan())return failed(168);
+        next=restored.next();
+        if(!next||next->entry!=scene.toStdString())return failed(169);
+        next=restored.next();
+        if(!next||next->child!=solo.toStdString()||next->entry!=x.toString(QUrl::FullyEncoded).toStdString())return failed(170);
     }
     qInfo()<<"Rotation runtime checks passed";return 0;
 }

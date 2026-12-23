@@ -104,3 +104,33 @@ disconnect recovery), actual independent/fallback image selection and safe
 transition back to normal playback, Sets editor and Now Displaying controls,
 native/QML integration regressions and desktop acceptance. No production
 playback or configuration migration at this checkpoint.
+
+### Super Set catalogue and model checkpoint
+
+The optional schema-v1 `superSets` object stores profile UUIDs, a name and
+outer `orderMode`, registered display IDs in `members`, and ordered
+`children` records referencing existing collection UUIDs. Each child declares
+`kind` (`single` or `multi`); a single child names its destination
+`displayId`. `fallbacks` maps uncovered display IDs to a policy
+(`keep`, `independent`, `compatible`, or `set` with a collection UUID).
+The default for an uncovered display without an explicit policy is keep.
+Empty and duplicate child lists, unknown IDs, nested profiles and invalid
+policies are rejected. Existing catalogue files need no migration; save/delete
+uses the normal atomic file lock and optimistic record checking. Deleting a
+referenced collection is rejected until the reference is explicitly removed;
+deleting the profile leaves its children, scenes and normal bindings intact.
+Backups capture and validate these definitions with the existing catalogue.
+
+`SuperSetModel` connects the catalogue records and caller-supplied eligible
+independent/scene pools to the scheduler and display-action planner.
+It respects saved order and natural ordering, rejects partial multi-display
+frames, and supplies a versioned JSON representation of scheduler progress,
+scoped to a profile and display arrangement. A caller must supply compatible
+readable independent pools (including folder-backed and exclusion rules)
+and complete scene pools from the existing playback resolvers. The model does
+not scan folders or execute fallback actions. Session serialization is tested,
+but no new session file is written by the live runtime yet.
+
+This remains an internal checkpoint: the actual timer/runtime and endpoint
+handover, fallback execution, playback controls, editor and desktop acceptance
+are still outstanding. No normal playback path is switched to Super Sets.

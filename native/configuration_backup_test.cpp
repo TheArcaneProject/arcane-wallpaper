@@ -27,11 +27,20 @@ int main(int argc,char **argv){
     if(scene.isEmpty())return 4;
     const auto collection=catalogue.saveCollectionOrdered("",{},"Ordered",{u,v},{},{},{},"custom",{v,u},{});
     if(collection.isEmpty())return 5;
+    const auto multi=catalogue.saveCollection("",{},"Paired",{}, {scene});
+    const QVariantMap superDraft{{"name","Mixed"},{"orderMode","custom"},{"members",QStringList{a,b}},
+        {"children",QVariantList{QVariantMap{{"collectionId",collection},{"kind","single"},{"displayId",a}},
+                                 QVariantMap{{"collectionId",multi},{"kind","multi"}}}},
+        {"fallbacks",QVariantMap{{b,QVariantMap{{"policy","keep"}}}}}};
+    const auto superId=catalogue.saveSuperSet("",{},superDraft);
+    if(multi.isEmpty()||superId.isEmpty())return 40;
     const QJsonObject session={{"schemaVersion",1},{"groups",QJsonObject{}}};
     if(!writeBytes(sessionPath(root),json(session),error))return 6;
     QJsonObject archive;
     if(!capture(root,archive,error)){qWarning()<<error;return 7;}
     if(archive.value("wallpaperGroups").toObject().size()!=2||archive.value("activeContainments").toArray().size()!=2)return 8;
+    if(!archive.value("catalogue").toObject().value("superSets").toObject().contains(superId))return 41;
+    if(!catalogue.removeSuperSet(superId,catalogue.data().value("superSets").toMap().value(superId).toMap()))return 42;
     if(!catalogue.renameDisplay(a,"Changed")||!catalogue.setSetupCompleted(false))return 9;
     auto modified=plasma;modified.replace("/art/original","/art/changed");modified.replace("something=other","something=new");
     if(!writeBytes(plasmaPath(root),modified,error)||!QFile::remove(sessionPath(root)))return 10;
