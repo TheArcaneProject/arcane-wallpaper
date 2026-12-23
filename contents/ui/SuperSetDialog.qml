@@ -129,7 +129,7 @@ QQC.Dialog {
                 }
                 QQC.Label {text:qsTr("Displays");font.bold:true}
                 Flow {
-                    Layout.fillWidth:true;spacing:8;implicitHeight:childrenRect.height
+                    Layout.fillWidth:true;spacing:8
                     Repeater {
                         model:dialog.displayRows
                         QQC.CheckBox {

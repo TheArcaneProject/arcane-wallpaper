@@ -81,8 +81,8 @@ public:
         });
         result.append(remaining);return result;
     }
-    QString activeSuperSet()const{return catalogue_.data().value("activeSuperSet").toMap().value("id").toString();}
-    QStringList superMembers()const{return catalogue_.data().value("superSets").toMap().value(activeSuperSet()).toMap().value("members").toStringList();}
+    QString activeSuperSet()const{return super_.id();}
+    QStringList superMembers()const{return super_.members();}
     void setSuperInputs(const QVariantMap &inputs){superInputs_=inputs;}
     QString startSuperSet(const QString &id,const QVariantMap &expected,int seconds){
         if(!catalogue_.startSuperSet(id,expected,seconds))return catalogue_.error();
@@ -222,7 +222,8 @@ public:
     }
     void refresh(){
         if(!catalogue_.reload()){emit changed();return;}
-        const auto rows=records(),sets=catalogue_.data().value("sets").toMap(),collections=catalogue_.data().value("collections").toMap();
+        const auto data=catalogue_.data();
+        const auto rows=data.value("rotationGroups").toMap(),sets=data.value("sets").toMap(),collections=data.value("collections").toMap();
         QVariantMap sources;
         for(const auto &value:collections){const auto rule=value.toMap().value("monitorFolder").toMap();
             const auto path=rule.value("path").toString();if(!path.isEmpty())sources.insert(path,QVariantMap{{"enabled",true},{"recursive",true}});}
@@ -258,8 +259,8 @@ public:
             if(!rows.value(id).toMap().value("enabled").toBool()){sessions_.remove(id);removedSession=true;}
         }
         if(removedSession)writeSessions();
-        refreshSuper(collections,sets);
-        const auto snapshot=QVariantList{rows,sets,collections,registered(),catalogue_.data().value("superSets"),catalogue_.data().value("activeSuperSet")};
+        refreshSuper(data,collections,sets);
+        const auto snapshot=QVariantList{rows,sets,collections,data.value("displays"),data.value("superSets"),data.value("activeSuperSet")};
         if(structural||snapshot!=snapshot_){snapshot_=snapshot;emit changed();}
     }
     QString setEnabled(const QString &id,const QVariantMap &expected,bool enabled){
@@ -338,8 +339,8 @@ private:
         if(superSession_==next)return;
         superSession_=next;writeSessions();
     }
-    void refreshSuper(const QVariantMap &collections,const QVariantMap &sets){
-        const auto active=catalogue_.data().value("activeSuperSet").toMap();
+    void refreshSuper(const QVariantMap &data,const QVariantMap &collections,const QVariantMap &sets){
+        const auto active=data.value("activeSuperSet").toMap();
         const auto id=active.value("id").toString();
         if(id.isEmpty()){
             super_.clear();
@@ -347,7 +348,7 @@ private:
             for(auto *scanner:superScanners_)scanner->deleteLater();
             superScanners_.clear();return;
         }
-        const auto profile=catalogue_.data().value("superSets").toMap().value(id).toMap();
+        const auto profile=data.value("superSets").toMap().value(id).toMap();
         const auto members=profile.value("members").toStringList();
         QVariantMap singles,multis,compatible;
         QSet<QString> needed;

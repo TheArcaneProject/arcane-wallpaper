@@ -553,7 +553,16 @@ int main(int argc,char **argv){
             RotationRuntime live(cat.filePath());
             if(!live.startSuperSet(id,fallback,5).isEmpty()||live.state(id,wide).value("url")!=x.toString()||
                !live.command(id,"next").isEmpty()||live.state(id,wide).value("url")!=y.toString()||
-               !live.stopSuperSet(id).isEmpty())return failed(192);
+               !live.seekRemaining(id,30,live.state(id).value("current").toString()).isEmpty())return failed(192);
+            // A real timer expiry advances the same schedule and synchronises
+            // both displays; polling must not reset the sought deadline.
+            live.refresh();
+            QElapsedTimer wait;wait.start();
+            while(live.state(id).value("childId")==solo&&wait.elapsed()<1500){
+                QCoreApplication::processEvents();QThread::msleep(5);
+            }
+            if(live.state(id).value("childId")!=narrative||
+               live.state(id,wide).value("url")!=y.toString()||!live.stopSuperSet(id).isEmpty())return failed(193);
         }
 
     }
