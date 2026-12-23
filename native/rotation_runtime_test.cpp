@@ -642,7 +642,10 @@ int main(int argc,char **argv){
             const auto current=live.state(id,standard).value("url").toString();
             QUrl removed;
             for(const auto &url:urls){
-                if(url==urls[34]||url.toString()==current||played.contains(solo+":"+url.toString(QUrl::FullyEncoded)))continue;
+                // Do not invalidate the next scene while testing removal
+                // from the current single-monitor set.
+                if(url==urls[0]||url==urls[1]||url==urls[34]||url.toString()==current||
+                   played.contains(solo+":"+url.toString(QUrl::FullyEncoded)))continue;
                 removed=url;break;
             }
             if(removed.isEmpty()||!QFile::remove(removed.toLocalFile())||
@@ -656,7 +659,11 @@ int main(int argc,char **argv){
                 if(!live.command(id,"next").isEmpty())return failed(214);
             }
             if(played.size()!=34||!played.contains(solo+":"+added.toString(QUrl::FullyEncoded))||
-               live.state(id).value("childId")!=multi)return failed(215);
+               live.state(id).value("childId")!=multi){
+                qWarning()<<"Folder cycle transition"<<played.size()<<played.contains(solo+":"+added.toString(QUrl::FullyEncoded))
+                          <<live.state(id).value("childId")<<multi;
+                return failed(215);
+            }
             if(!live.stopSuperSet(id).isEmpty())return failed(216);
         }
     }
