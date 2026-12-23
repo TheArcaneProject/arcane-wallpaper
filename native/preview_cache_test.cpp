@@ -2,6 +2,8 @@
 #include <QCoreApplication>
 #include <QTemporaryDir>
 #include <QDebug>
+#include <QElapsedTimer>
+#include <QThread>
 int main(int argc,char **argv){
     QCoreApplication app(argc,argv);
     QTemporaryDir temp;
@@ -52,6 +54,21 @@ int main(int argc,char **argv){
     busy.unlock();
     if(ArcanePreviews::load(url,512,busyDir,budget).isNull()||
         !ArcanePreviews::present(ArcanePreviews::path(busyDir,changedKey,512)))return 20;
+    // Same URL, same library membership: existing tile bindings must still
+    // receive a new provider URL after an external edit.
+    PreviewCache cache;
+    const auto oldSource=cache.sourceFor(url,512);
+    const auto revision=cache.revision();
+    QImage replacement(320,180,QImage::Format_RGB32);replacement.fill(Qt::green);
+    if(!replacement.save(original))return 21;
+    QElapsedTimer wait;wait.start();
+    while(cache.revision()==revision&&wait.elapsed()<5000){
+        QCoreApplication::processEvents();QThread::msleep(10);
+    }
+    if(cache.revision()==revision||cache.sourceFor(url,512)==oldSource)return 22;
+    const auto stable=cache.revision();wait.restart();
+    while(wait.elapsed()<2200){QCoreApplication::processEvents();QThread::msleep(10);}
+    if(cache.revision()!=stable)return 23;
     qInfo()<<"Persistent preview cache checks passed";
     return 0;
 }

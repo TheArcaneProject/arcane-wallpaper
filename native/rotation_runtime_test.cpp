@@ -580,5 +580,85 @@ int main(int argc,char **argv){
         }
 
     }
+    // Folder-backed Catalogue: the first child must not be skipped while
+    // discovery is pending. Exercise the real scanner and runtime, not a
+    // manually supplied eligible pool.
+    {
+        WallpaperCatalogue cat(dir.filePath("folder-catalogue.json"));
+        const auto wide=cat.createDisplay("Wide","DP-1","wide"),standard=cat.createDisplay("Standard","HDMI-1","standard");
+        const auto folder=dir.filePath("folder-catalogue-art");
+        if(!QDir().mkpath(folder))return failed(200);
+        auto makeImage=[&](int number){
+            const auto path=QDir(folder).filePath(QString::number(number)+".png");
+            QFile file(path);if(!file.open(QIODevice::WriteOnly)||file.write("fixture")!=7)return QUrl{};
+            return QUrl::fromLocalFile(path);
+        };
+        QList<QUrl> urls;
+        for(int i=0;i<35;++i){const auto image=makeImage(i);if(image.isEmpty())return failed(201);urls.append(image);}
+        const QVariantMap folders{{folder,QVariantMap{{"enabled",true},{"recursive",true}}}};
+        const auto solo=cat.saveCollectionOrdered("",{},"WoW",{urls[0]}, {},folders,{urls[34]},"shuffle",{},{});
+        const auto scene=cat.saveSet("","Scene",{{wide,urls[0]},{standard,urls[1]}});
+        const auto multi=cat.saveCollectionOrdered("",{},"Story",{},{scene},{},{},"filename",{},{});
+        const QVariantMap draft{{"name","Folder Catalogue"},{"orderMode","custom"},{"members",QStringList{wide,standard}},
+            {"children",QVariantList{QVariantMap{{"collectionId",solo},{"kind","single"},{"displayId",standard}},
+                                     QVariantMap{{"collectionId",multi},{"kind","multi"}}}},
+            {"fallbacks",QVariantMap{{wide,QVariantMap{{"policy","compatible"}}}}}};
+        const auto id=cat.saveSuperSet("",{},draft);
+        if(id.isEmpty()||solo.isEmpty()||multi.isEmpty())return failed(202);
+        const auto profile=cat.data().value("superSets").toMap().value(id).toMap();
+        auto waitUntil=[](const std::function<bool()> &ready){
+            QElapsedTimer timer;timer.start();
+            while(!ready()&&timer.elapsed()<5000){QCoreApplication::processEvents();QThread::msleep(5);}
+            return ready();
+        };
+        QString savedFrame;
+        QSet<QString> played;
+        {
+            RotationRuntime live(cat.filePath());
+            live.setSuperInputs({{wide,QVariantMap{{"compatible",QStringList{urls[0].toString(),urls[1].toString()}}}}});
+            if(!live.startSuperSet(id,profile,60).isEmpty())return failed(203);
+            if(!waitUntil([&]{return !live.state(id).value("waiting").toBool()&&live.state(id).value("entryCount").toInt()==34;}))return failed(204);
+            auto state=live.state(id);
+            if(state.value("childId")!=solo||state.value("upcoming").toStringList().size()!=33||
+               state.value("entryPosition").toInt()!=1||state.value("childKind")!="single")return failed(205);
+            if(!live.command(id,"pause").isEmpty())return failed(206);
+            for(int i=0;i<6;++i){
+                const auto frame=live.state(id).value("current").toString();
+                if(played.contains(frame)||live.state(id).value("childId")!=solo)return failed(207);
+                played.insert(frame);
+                if(!live.command(id,"next").isEmpty())return failed(208);
+            }
+            savedFrame=live.state(id).value("current").toString();
+        }
+        {
+            RotationRuntime live(cat.filePath());
+            if(!waitUntil([&]{return !live.state(id).value("waiting").toBool()&&live.state(id).value("entryCount").toInt()==34;}))return failed(209);
+            if(live.state(id).value("current")!=savedFrame||!live.state(id).value("paused").toBool()||
+               live.state(id).value("entryPosition").toInt()!=7)return failed(210);
+            // New file joins the unfinished cycle, a removed unplayed file
+            // disappears, and the excluded file never enters the cycle.
+            const auto added=makeImage(35);
+            if(added.isEmpty()||!waitUntil([&]{return live.state(id).value("entryCount").toInt()==35;}))return failed(211);
+            const auto current=live.state(id,standard).value("url").toString();
+            QUrl removed;
+            for(const auto &url:urls){
+                if(url==urls[34]||url.toString()==current||played.contains(solo+":"+url.toString(QUrl::FullyEncoded)))continue;
+                removed=url;break;
+            }
+            if(removed.isEmpty()||!QFile::remove(removed.toLocalFile())||
+               !waitUntil([&]{return live.state(id).value("entryCount").toInt()==34;}))return failed(212);
+            for(int i=6;i<34;++i){
+                const auto state=live.state(id);
+                const auto frame=state.value("current").toString();
+                if(state.value("childId")!=solo||played.contains(frame)||
+                   frame.endsWith(urls[34].toString(QUrl::FullyEncoded))||frame.endsWith(removed.toString(QUrl::FullyEncoded)))return failed(213);
+                played.insert(frame);
+                if(!live.command(id,"next").isEmpty())return failed(214);
+            }
+            if(played.size()!=34||!played.contains(solo+":"+added.toString(QUrl::FullyEncoded))||
+               live.state(id).value("childId")!=multi)return failed(215);
+            if(!live.stopSuperSet(id).isEmpty())return failed(216);
+        }
+    }
     qInfo()<<"Rotation runtime checks passed";return 0;
 }

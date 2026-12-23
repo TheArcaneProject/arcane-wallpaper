@@ -17,6 +17,7 @@ public:
     }
     std::function<void()> changed;
     QString id()const{return id_;}
+    bool waiting()const{return waiting_;}
     QStringList members()const{return profile_.value("members").toStringList();}
     bool owns(const QString &display)const{
         if(id_.isEmpty()||!members().contains(display))return false;
@@ -24,7 +25,7 @@ public:
     }
     int remaining()const{return timer_.isActive()?timer_.remainingTime():pausedRemaining_;}
     bool seek(int ms,const QString &expected){
-        if(expected!=token(visible_)||!visible_||ms<0||ms>interval_||model_->count()<2)return false;
+        if(waiting_||!model_||expected!=token(visible_)||!visible_||ms<0||ms>interval_||model_->count()<2)return false;
         if(paused_)pausedRemaining_=ms;
         else timer_.start(qMax(1,ms));
         notify();return true;
@@ -32,7 +33,15 @@ public:
     void clear(){
         if(id_.isEmpty())return;
         timer_.stop();id_.clear();profile_.clear();model_.reset();visible_.reset();back_.clear();forward_.clear();
-        fallback_.clear();images_.clear();actions_.clear();paused_=false;pausedRemaining_=-1;notify();
+        fallback_.clear();images_.clear();actions_.clear();paused_=false;waiting_=false;pausedRemaining_=-1;notify();
+    }
+    // Do not build a partial cycle while asynchronous folder discovery is
+    // still pending. Keep existing ownership and the saved schedule intact.
+    void waitForPools(const QString &id,const QVariantMap &profile,int seconds){
+        if(waiting_&&id_==id)return;
+        if(id_!=id){clear();id_=id;profile_=profile;interval_=seconds*1000;}
+        if(timer_.isActive())pausedRemaining_=timer_.remainingTime();
+        timer_.stop();waiting_=true;notify();
     }
     // Endpoint/collection pools are resolved externally. Reconfiguration
     // preserves the main cycle and countdown when the visible frame survives.
@@ -43,11 +52,11 @@ public:
                    const QJsonObject &saved={}){
         if(id.isEmpty()||seconds<5||seconds>86400)return false;
         const auto oldState=state();
-        const bool fresh=id!=id_;
+        const bool fresh=id!=id_||!model_;
         if(fresh){clear();model_=std::make_unique<SuperSetModel>();}
         if(!model_||!model_->configure(profile,collections,scenes,singlePools,multiPools,compare))return false;
         const bool intervalChanged=interval_!=seconds*1000;
-        interval_=seconds*1000;id_=id;profile_=profile;collections_=collections;scenes_=scenes;
+        waiting_=false;interval_=seconds*1000;id_=id;profile_=profile;collections_=collections;scenes_=scenes;
         singles_=singlePools;compatible_=compatible;compare_=compare;
         if(fresh&&!saved.isEmpty()&&saved.value("paused").isBool()&&
             model_->restoreSession(id,saved.value("schedule").toObject())){
@@ -66,7 +75,7 @@ public:
         return true;
     }
     void next(bool child=false){
-        if(!model_)return;
+        if(waiting_||!model_)return;
         const auto previous=visible_;
         if(child){forward_.clear();visible_=model_->nextChild();}
         else{
@@ -78,7 +87,7 @@ public:
         resolve(true);pausedRemaining_=-1;restart();notify();
     }
     bool previous(){
-        if(!model_)return false;
+        if(waiting_||!model_)return false;
         while(!back_.empty()&&!model_->planFor(back_.back()))back_.pop_back();
         if(back_.empty())return false;
         if(visible_)push(forward_,*visible_);
@@ -86,13 +95,16 @@ public:
         resolve(true);pausedRemaining_=-1;restart();notify();return true;
     }
     void togglePause(){
-        if(id_.isEmpty())return;
+        if(id_.isEmpty()||waiting_)return;
         if(!paused_){pausedRemaining_=timer_.isActive()?timer_.remainingTime():-1;paused_=true;timer_.stop();}
         else{paused_=false;restart();}
         notify();
     }
     QVariantMap state(const QString &display={})const{
-        if(id_.isEmpty()||!model_)return {};
+        if(id_.isEmpty())return {};
+        if(!model_)return {{"id",id_},{"name",profile_.value("name")},{"collectionName",profile_.value("name")},
+            {"collectionId",id_},{"superSet",true},{"members",members()},{"enabled",true},
+            {"waiting",true},{"count",0},{"interval",interval_},{"timerRunning",false}};
         const auto child=visible_?QString::fromStdString(visible_->child):QString();
         const auto childName=collections_.value(child).toMap().value("name").toString();
         const auto count=model_->count();
@@ -102,7 +114,11 @@ public:
         const bool currentVisible=visible_&&session.current==*visible_;
         const int childPosition=childIt==session.visitedChildren.end()?0:int(childIt-session.visitedChildren.begin())+1;
         const auto childRecord=collections_.value(child).toMap();
-        const int entryPosition=currentVisible&&int(session.visitedEntries.size())<=model_->childCount(child)?int(session.visitedEntries.size()):0;
+        const int entryPosition=currentVisible?int(std::count_if(session.visitedEntries.begin(),session.visitedEntries.end(),
+            [&](const auto &entry){return model_->planFor({session.current.child,entry}).has_value();})):0;
+        QString childKind;
+        for(const auto &value:profile_.value("children").toList())
+            if(value.toMap().value("collectionId")==child){childKind=value.toMap().value("kind").toString();break;}
 
         auto add=[&](const Frame &frame,QVariantList &rows,QStringList &ids){
             const auto plan=model_->planFor(frame);if(!plan)return;
@@ -121,12 +137,12 @@ public:
         return {{"id",id_},{"name",profile_.value("name")},{"collectionName",profile_.value("name")},
             {"collectionId",id_},{"superSet",true},{"childId",child},{"childName",childName},
             {"childPosition",childPosition},{"childCount",model_->eligibleChildCount()},
-            {"entryPosition",entryPosition},{"entryCount",model_->childCount(child)},{"childOrder",childRecord.value("orderMode","shuffle")},
+            {"entryPosition",entryPosition},{"entryCount",model_->childCount(child)},{"childKind",childKind},{"childOrder",childRecord.value("orderMode","shuffle")},
             {"setName",visible_?frameName(*visible_):QString()},{"members",members()},{"enabled",true},
             {"current",token(visible_)},{"images",images_},{"url",images_.value(display)},
             {"urls",model_->urls(display)},{"count",count},{"paused",paused_},{"interval",interval_},
-            {"timerRunning",timer_.isActive()},{"canNext",count>0},{"canPrevious",canPrevious},
-            {"canShuffle",false},{"canUndoQueue",false},{"canNextSet",count>0},{"superAction",actions_.value(display)},
+            {"waiting",waiting_},{"timerRunning",timer_.isActive()},{"canNext",!waiting_&&count>0},{"canPrevious",!waiting_&&canPrevious},
+            {"canShuffle",false},{"canUndoQueue",false},{"canNextSet",!waiting_&&count>0},{"superAction",actions_.value(display)},
             {"orderMode",profile_.value("orderMode")},{"suspended",count==0},{"queue",upcoming},
             {"upcoming",upcoming},{"history",history},{"upcomingRows",upcomingRows},{"historyRows",historyRows}};
     }
@@ -162,7 +178,7 @@ private:
     std::map<QString,FallbackState> fallback_;
     QTimer timer_;
     int interval_=300000,pausedRemaining_=-1;
-    bool paused_=false;
+    bool paused_=false,waiting_=false;
     void notify(){if(changed)changed();}
     void restart(){
         timer_.stop();

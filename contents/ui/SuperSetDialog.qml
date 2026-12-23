@@ -53,10 +53,41 @@ Item {
     function clone(value){return JSON.parse(JSON.stringify(value))}
     function modeLabel(id){var c=collections[id]||{};return c.orderMode==="custom"?qsTr("Custom Order"):c.orderMode==="filename"?qsTr("Name Order"):qsTr("Shuffle")}
     function childLabel(row){return (collections[row.collectionId]||{}).name||qsTr("Unavailable Set")}
+    // Each linked set retains its own recursion and exclusion rules. Do not
+    // use the selected set's scanner or the count of saved manual URLs.
+    property int membershipRevision:0
+    Repeater {
+        id:linkedMemberships
+        model:page.opened?page.singleRows.filter(function(row){
+            return Object.keys((page.collections[row.collectionId]||{}).folders||{}).length&&
+                (page.choosing||page.draft.children.some(function(child){return child.collectionId===row.collectionId}))
+        }):[]
+        onItemAdded:page.membershipRevision++
+        onItemRemoved:page.membershipRevision++
+        delegate:Item {
+            id:membershipRow
+            required property var modelData
+            visible:false
+            readonly property var record:page.collections[modelData.collectionId]||({})
+            Native.LibrarySourceScanner {id:linkedScanner;folders:membershipRow.record.folders||({})}
+            readonly property var membership:page.catalogueStore.collectionMembership(record,[],linkedScanner.files,linkedScanner.status)
+            onMembershipChanged:page.membershipRevision++
+        }
+    }
     function summary(row){
         var c=collections[row.collectionId]||{}
-        return row.kind==="multi"?qsTr("%1 scenes · Multi-Monitor").arg((c.sets||[]).length):
-            qsTr("%1 wallpapers · Single Monitor").arg((c.images||[]).length)+(Object.keys(c.folders||{}).length?qsTr(" · Linked folders"):"")
+        if(row.kind==="multi")return qsTr("%1 scenes · Multi-Monitor").arg((c.sets||[]).length)
+        if(!Object.keys(c.folders||{}).length)return qsTr("%1 wallpapers · Single Monitor").arg((c.images||[]).length)
+        var revision=membershipRevision
+        for(var i=0;i<linkedMemberships.count;i++){
+            var item=linkedMemberships.itemAt(i)
+            if(!item||item.modelData.collectionId!==row.collectionId)continue
+            var m=item.membership||{}
+            if((m.waiting||[]).length)return qsTr("Scanning wallpapers… · Single Monitor")
+            if((m.unavailable||[]).length)return qsTr("%1 wallpapers · Linked folder unavailable").arg(m.total||0)
+            return qsTr("%1 wallpapers · Single Monitor · Linked folders").arg(m.total||0)
+        }
+        return qsTr("Scanning wallpapers… · Single Monitor")
     }
     function layoutProblem(children){
         var layout=""
@@ -265,7 +296,7 @@ Item {
                                 ColumnLayout {
                                     Layout.fillWidth:true;Layout.minimumWidth:0;spacing:3
                                     QQC.Label {text:page.childLabel(row.modelData);font.bold:true;Layout.fillWidth:true;elide:Text.ElideRight;color:Native.Appearance.colors.text}
-                                    QQC.Label {text:page.summary(row.modelData);Layout.fillWidth:true;elide:Text.ElideRight;color:Native.Appearance.colors.muted}
+                                    QQC.Label {objectName:"catalogueSummary_"+row.modelData.collectionId+"_"+row.modelData.kind;text:page.summary(row.modelData);Layout.fillWidth:true;elide:Text.ElideRight;color:Native.Appearance.colors.muted}
                                     QQC.Label {text:page.modeLabel(row.modelData.collectionId);Layout.fillWidth:true;color:Native.Appearance.colors.accentText}
                                 }
                                 ArcaneToolButton {visible:!page.choosing;text:"⋮";Accessible.name:qsTr("Set Playback Order");onClicked:{orderMenu.childId=row.modelData.collectionId;orderMenu.popup()}}

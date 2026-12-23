@@ -1,9 +1,11 @@
 import QtQuick
 import QtTest
+import Arcane.Wallpaper.Native 1.0 as Native
 import "../../contents/ui" as UI
 
 Item {
     id:host;width:1000;height:800
+    Native.WallpaperCatalogue {id:resolver}
     QtObject {
         id:store
         property string error:""
@@ -12,6 +14,7 @@ Item {
                          story:{name:"Story",images:[],sets:["scene"],orderMode:"filename"}},
             sets:{scene:{members:{wide:"file:///wide.png",normal:"file:///normal.png"}}},superSets:{}})
         function reload(){return true}
+        function collectionMembership(record,scanned,files,status){return resolver.collectionMembership(record,scanned,files,status)}
         function saveSuperSet(id,expected,draft){
             var snapshot=JSON.parse(JSON.stringify(data))
             snapshot.superSets[id||"profile"]=JSON.parse(JSON.stringify(draft))
@@ -36,6 +39,29 @@ Item {
             var item=findChild(editor,name);verify(item,name)
             tryVerify(function(){return item.visible&&item.enabled&&item.width>0&&item.height>0},2000,name)
             wait(80);mouseClick(item)
+        }
+        function test_folderMembership(){
+            editor.close()
+            var before=store.data
+            var snapshot=JSON.parse(JSON.stringify(before))
+            var path=testFixture.folder+"/StarWars"
+            snapshot.collections.folder={name:"Folder",images:[testFixture.urls.starWide],sets:[],folders:{},
+                excludedImages:[testFixture.urls.starRegular]}
+            snapshot.collections.folder.folders[path]={enabled:true,recursive:false}
+            snapshot.superSets.folderProfile={name:"Folder Catalogue",orderMode:"custom",members:["wide","normal"],
+                children:[{collectionId:"folder",kind:"single",displayId:"normal"}],fallbacks:{wide:{policy:"keep"}}}
+            store.data=snapshot;editor.show("folderProfile")
+            var label=findChild(editor,"catalogueSummary_folder_single")
+            verify(label)
+            tryCompare(label,"text","1 wallpapers · Single Monitor · Linked folders",5000)
+            snapshot=JSON.parse(JSON.stringify(store.data))
+            snapshot.collections.folder.excludedImages=[]
+            store.data=snapshot
+            tryVerify(function(){
+                var item=findChild(editor,"catalogueSummary_folder_single")
+                return item&&item.text==="2 wallpapers · Single Monitor · Linked folders"
+            },5000)
+            editor.close();store.data=before
         }
         function test_createAndPlay(){
             editor.show("")

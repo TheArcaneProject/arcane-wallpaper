@@ -288,6 +288,7 @@ public:
         if(trace.isValid())qInfo()<<"ARCANE_TRANSITION native group catalogue-refresh ms"<<trace.elapsed();
         if(!error().isEmpty())return error();
         if(!id.isEmpty()&&id==super_.id()){
+            if(super_.waiting())return tr("Waiting for Catalogue folders to finish scanning.");
             if(action=="next")super_.next();
             else if(action=="nextSet")super_.next(true);
             else if(action=="previous"){if(!super_.previous())return tr("No previous Catalogue wallpaper.");}
@@ -335,6 +336,7 @@ private:
     QVariantMap superInputs_;
     QHash<QString,LibrarySourceScanner*> superScanners_;
     void saveSuperSession(){
+        if(super_.waiting())return;
         const auto next=super_.session();
         if(superSession_==next)return;
         superSession_=next;writeSessions();
@@ -352,6 +354,7 @@ private:
         const auto members=profile.value("members").toStringList();
         QVariantMap singles,multis,compatible;
         QSet<QString> needed;
+        bool waiting=false;
         auto readable=[&](const QStringList &urls,const QString &display){
             QStringList result;
             QSet<QString> excluded;
@@ -378,6 +381,7 @@ private:
                 scanner->setFolders(folders);folderFiles=scanner->files();status=scanner->status();
             }
             const auto membership=catalogue_.collectionMembership(collection,{},folderFiles,status);
+            waiting|=!membership.value("waiting").toStringList().isEmpty();
             const auto pool=membership.value("ready").toBool()?readable(membership.value("urls").toStringList(),display):QStringList{};
             auto displayPools=singles.value(display).toMap();displayPools.insert(collectionId,pool);singles.insert(display,displayPools);
         };
@@ -396,6 +400,7 @@ private:
         for(auto it=superScanners_.begin();it!=superScanners_.end();){
             if(!needed.contains(it.key())){it.value()->deleteLater();it=superScanners_.erase(it);}else ++it;
         }
+        if(waiting){super_.waitForPools(id,profile,active.value("seconds").toInt());return;}
         const auto saved=superSession_;
         super_.configure(id,active.value("seconds").toInt(),profile,collections,sets,singles,multis,compatible,naturalCompare,saved);
         saveSuperSession();

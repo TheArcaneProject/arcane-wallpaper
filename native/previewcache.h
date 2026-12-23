@@ -16,6 +16,10 @@
 #include <QMutex>
 #include <QMutexLocker>
 #include <QSet>
+#include <QHash>
+#include <QTimer>
+#include <QFutureWatcher>
+#include <QtConcurrent/QtConcurrentRun>
 #include <QThreadPool>
 #include <QRunnable>
 #include <QQuickImageProvider>
@@ -184,7 +188,24 @@ class PreviewCache : public QObject {
     Q_PROPERTY(int budgetMiB READ budgetMiB WRITE setBudgetMiB NOTIFY budgetChanged)
     Q_PROPERTY(int revision READ revision NOTIFY revisionChanged)
 public:
-    using QObject::QObject;
+    explicit PreviewCache(QObject *parent=nullptr):QObject(parent){
+        // Revalidate requested previews independent of folder membership.
+        // An in-place edit normally leaves the scanner's URL list unchanged.
+        // Limit the tracked working set so large libraries stay bounded.
+        validation_.setInterval(2000);
+        connect(&validation_,&QTimer::timeout,this,&PreviewCache::validateRequested);
+        connect(&fingerprints_,&QFutureWatcher<QHash<QString,QString>>::finished,this,[this]{
+            bool changed=false;
+            const auto result=fingerprints_.result();
+            for(auto it=result.cbegin();it!=result.cend();++it){
+                auto current=requested_.find(it.key());
+                if(current!=requested_.end()&&current.value()!=it.value()){
+                    current.value()=it.value();changed=true;
+                }
+            }
+            if(changed){++revision_;emit revisionChanged();}
+        });
+    }
     int budgetMiB()const{return ArcanePreviews::budgetMiB();}
     void setBudgetMiB(int value){
         value=qBound(128,value,16384);
@@ -195,9 +216,15 @@ public:
         ArcanePreviews::workers().prewarm.start(QRunnable::create([]{ArcanePreviews::trim(ArcanePreviews::directory(),ArcanePreviews::budgetBytes());}),-1);
     }
     int revision()const{return revision_;}
-    Q_INVOKABLE QUrl sourceFor(const QUrl &url,int edge)const {
+    Q_INVOKABLE QUrl sourceFor(const QUrl &url,int edge) {
         if(url.isEmpty()||!url.isLocalFile())return url;
         const auto key=ArcanePreviews::fingerprint(url);
+        const auto identity=url.toString(QUrl::FullyEncoded);
+        if(!requested_.contains(identity)){
+            if(requested_.size()>=1024)requested_.remove(requested_.begin().key());
+            requested_.insert(identity,key);
+        }
+        if(!validation_.isActive())validation_.start();
         if(key.isEmpty())return url;
         const auto encoded=url.toEncoded().toBase64(QByteArray::Base64UrlEncoding|QByteArray::OmitTrailingEquals);
         return QUrl("image://arcane-preview/"+QString::number(ArcanePreviews::tier(edge))+"/"+key+"/"+QString::fromLatin1(encoded));
@@ -214,7 +241,19 @@ signals:
     void budgetChanged();
     void revisionChanged();
 private:
+    void validateRequested(){
+        if(fingerprints_.isRunning()||requested_.isEmpty())return;
+        const auto keys=requested_.keys();
+        fingerprints_.setFuture(QtConcurrent::run([keys]{
+            QHash<QString,QString> result;
+            for(const auto &key:keys)result.insert(key,ArcanePreviews::fingerprint(QUrl(key)));
+            return result;
+        }));
+    }
     QStringList last_;
+    QHash<QString,QString> requested_;
+    QTimer validation_;
+    QFutureWatcher<QHash<QString,QString>> fingerprints_;
     int revision_=0;
 };
 class ArcanePreviewResponse : public QQuickImageResponse {

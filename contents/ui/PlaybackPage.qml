@@ -324,9 +324,11 @@ Item {
     readonly property bool emptyPlayback:!!selected.id&&!!selected.available&&!selected.legacy&&!selected.waiting&&selected.count===0
     readonly property bool sourceSuspended:!!selected.available&&!!selected.suspended
     readonly property string emptyPlaybackMessage:sourceSuspended?qsTr("Artwork is temporarily unavailable. Playback will resume automatically when files return."):grouped?(selected.linkedSource?qsTr("Waiting for compatible scenes in the linked folder. Playback will recover automatically."):qsTr("No readable scenes in this set. Restore its files or edit the set to add available scenes.")):qsTr("No readable wallpapers in this source. Restore the files or choose a different set.")
-    readonly property bool sequentialPlayback:selected.orderMode==="custom"||selected.orderMode==="filename"
+    readonly property string effectiveOrderMode:selected.superSet?(selected.childOrder||"shuffle"):(selected.orderMode||"shuffle")
+    readonly property bool sequentialPlayback:effectiveOrderMode==="custom"||effectiveOrderMode==="filename"
     readonly property string orderStatusText:{
         if(!sequentialPlayback)return qsTr("Shuffled Playback")
+        if(selected.superSet)return qsTr("Sequential Playback")
         var position=Number(selected.sequencePosition||0),count=Number(selected.sequenceCount||0)
         if(position<1||position>count)return qsTr("Sequential Playback")
         return qsTr("Sequential Playback — %1").arg(grouped?qsTr("Scene %1 of %2").arg(position).arg(count):qsTr("Image %1 of %2").arg(position).arg(count))
@@ -679,7 +681,7 @@ Item {
                 QQC.Label {
                     objectName:"catalogueProgress";visible:!!page.selected.superSet;Layout.fillWidth:true
                     text:[page.selected.childPosition>0&&page.selected.childCount>=page.selected.childPosition?qsTr("Set %1 of %2").arg(page.selected.childPosition).arg(page.selected.childCount):"",
-                        page.selected.entryPosition>0?qsTr("%1 of %2").arg(page.selected.entryPosition).arg(page.selected.entryCount):"",
+                        page.selected.entryPosition>0?(page.selected.childKind==="single"?qsTr("Wallpaper %1 of %2"):qsTr("Scene %1 of %2")).arg(page.selected.entryPosition).arg(page.selected.entryCount):page.selected.entryCount>0?(page.selected.childKind==="single"?qsTr("%1 eligible wallpapers"):qsTr("%1 eligible scenes")).arg(page.selected.entryCount):"",
                         page.selected.childOrder==="custom"?qsTr("Custom Order"):page.selected.childOrder==="filename"?qsTr("Name Order"):qsTr("Shuffle")].filter(function(t){return !!t}).join(" · ")
                     color:Native.Appearance.colors.muted;elide:Text.ElideRight
                 }

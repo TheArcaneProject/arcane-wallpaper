@@ -62,13 +62,16 @@ Item {
         }
         function test_superSetNextChild(){
             fake.rows=[{kind:"group",id:"super",label:"Story rotation",collectionName:"Story rotation",
-                childName:"Warcraft",superSet:true,available:true,interval:300000,count:4,
+                childName:"Warcraft",superSet:true,available:true,interval:300000,count:35,
+                orderMode:"custom",childOrder:"shuffle",childKind:"single",childPosition:2,childCount:3,entryPosition:1,entryCount:34,
                 canNext:true,canNextSet:true,canPrevious:true,members:["wide","normal"],
                 images:{normal:testFixture.urls.starRegular},current:"child:entry"}]
             page.inspectSession("group")
             page.refresh()
             tryVerify(function(){return page.selected.superSet===true})
             verify(!page.queueEditable)
+            compare(page.orderStatusText,"Shuffled Playback")
+            compare(findChild(page,"catalogueProgress").text,"Set 2 of 3 · Wallpaper 1 of 34 · Shuffle")
             click("nextSuperSetChild")
             compare(fake.lastCommand,"nextSet")
             compare(fake.commandTarget,"group:super")
