@@ -282,7 +282,7 @@ Item {
                                     model:page.draft.members.map(function(id){return {id:id,label:(page.displays[id]||{}).label||id}})
                                     textRole:"label";currentIndex:page.draft.members.indexOf(row.modelData.displayId)
                                     displayText:currentIndex<0?qsTr("Choose display"):currentText
-                                    onActivated:{var next=page.clone(row.modelData);next.displayId=page.draft.members[currentIndex];page.replaceChild(row.index,next)}
+                                    onActivated:function(index){var next=page.clone(row.modelData);next.displayId=page.draft.members[index];page.replaceChild(row.index,next)}
                                 }
                             }
                         }
@@ -325,14 +325,14 @@ Item {
                             objectName:"catalogueFallback_"+fallback.modelData;Layout.fillWidth:true;enabled:page.editing
                             model:[qsTr("Keep Current Wallpaper"),qsTr("Continue Independent"),qsTr("All Compatible Wallpapers"),qsTr("Use a Set")]
                             currentIndex:["keep","independent","compatible","set"].indexOf(fallback.policy.policy)
-                            onActivated:page.setFallback(fallback.modelData,["keep","independent","compatible","set"][currentIndex],fallback.policy.collectionId)
+                            onActivated:function(index){page.setFallback(fallback.modelData,["keep","independent","compatible","set"][index],fallback.policy.collectionId)}
                         }
                         ArcaneComboBox {
                             visible:fallback.policy.policy==="set";Layout.fillWidth:true;enabled:page.editing
                             model:page.singleRows.map(function(c){return {id:c.collectionId,label:page.childLabel(c)}});textRole:"label"
                             currentIndex:page.singleRows.findIndex(function(c){return c.collectionId===fallback.policy.collectionId})
                             displayText:currentIndex<0?qsTr("Choose set"):currentText
-                            onActivated:page.setFallback(fallback.modelData,"set",page.singleRows[currentIndex].collectionId)
+                            onActivated:function(index){page.setFallback(fallback.modelData,"set",page.singleRows[index].collectionId)}
                         }
                     }
                 }
