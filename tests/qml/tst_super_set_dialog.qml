@@ -33,8 +33,8 @@ Item {
             tryCompare(editor,"visible",true)
             verify(!editor.valid)
             var name=findChild(editor,"superSetName")
-            verify(name);name.forceActiveFocus();keyClick(Qt.Key_M,Qt.ShiftModifier);keyClick(Qt.Key_I);keyClick(Qt.Key_X);keyClick(Qt.Key_E);keyClick(Qt.Key_D)
-            compare(editor.draft.name,"Mixed")
+            verify(name);name.forceActiveFocus();keyClick(Qt.Key_M);keyClick(Qt.Key_I);keyClick(Qt.Key_X);keyClick(Qt.Key_E);keyClick(Qt.Key_D)
+            compare(editor.draft.name,"mixed")
             var add=findChild(editor,"addSuperSetChild");verify(add);mouseClick(add)
             tryVerify(function(){return editor.draft.children.length===1})
             // Select the matching complete scene, then a single-monitor child
