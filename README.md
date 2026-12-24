@@ -123,6 +123,12 @@ Local wallpaper management works without a mandatory online account. Wallhaven s
 - [Configuration backup and restore](docs/configuration-backup.md)
 - [Roadmap](docs/roadmap.md)
 
+## Support development
+
+Arcane Wallpaper Engine is free and open source. If you enjoy using it and would like to support its continued development, you can buy me a coffee through Arcane Forge. Contributions are entirely optional and always appreciated.
+
+[![Buy me a coffee](https://img.shields.io/badge/Buy_me_a_coffee-7C3AED?style=flat&logo=buymeacoffee&logoColor=white)](https://buymeacoffee.com/arcaneforge)
+
 ## Licence
 
 MIT — see [LICENSE](LICENSE).
